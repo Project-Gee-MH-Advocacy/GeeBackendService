@@ -57,8 +57,7 @@ else
   jq -e --argjson since "$since" '
     [.events[].message | split("gee-health ")[1] | fromjson? | select((.tick|type)=="number" and .tick>=$since)]
     | group_by(.tick) | map({tick: .[0].tick, ok: all(.[];
-        .ok == true and .checks.visitors.result == "ok" and .checks.visitorsWWW.result == "ok"
-        and .checks.founder.result == "ok" and .checks.founderWWW.result == "ok")}) | .[-2:]
+        .ok == true and .checks.visitors.result == "ok" and .checks.visitorsWWW.result == "ok")}) | .[-2:]
     | if length==2 and .[1].tick-.[0].tick==300000 and (.[1].tick/1000 | now - . >= 0 and now - . < 390)
          and all(.[]; .ok)
       then . else error("Need two recent, healthy scheduled checks five minutes apart") end
