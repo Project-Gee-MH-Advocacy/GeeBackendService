@@ -13,6 +13,49 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 and service counters. When enabled, the [Java workflow](.github/workflows/agent.yml) tests the JAR against
 fictional scenarios and synthesizes its AWS template. The website and SAM simulator keep their existing entry points.
 
+## Five-minute production health checks
+
+The [health stack](monitoring/stack.cjs) runs separately from releases and GitHub Actions.
+Once deployed, EventBridge Scheduler invokes a small Lambda at minutes 01, 06, 11 and so on, UTC.
+The [canary](monitoring/canary.cjs) checks the public site and the shared visitor counter.
+
+| Check | Passing result |
+| --- | --- |
+| Home | The homepage contains the chat controls and a valid public catalogue revision. |
+| Rights | The rights guide loads at `/rights` with its own content. |
+| Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
+| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on each of `projectgee.com`, `gabrielisntcrazy.com` and their two www aliases returns HTTP 200, plain text, `no-store` and an equal or higher total. |
+
+Entry page loads increment the shared total as they happen. Visible Project Gee tabs refresh the
+display every five seconds. Our Stats shows the time of the last successful check on that device.
+The five-minute checks never increment, reset or backfill the counter. Zero new visits is normal.
+The health log reports `badge`, `visitors`, `visitorsWWW`, `founder` and `founderWWW` separately.
+No counts or page contents are logged by the probe.
+
+Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
+output. Keep the separate model probe and the disabled six-hour preview unchanged.
+
+Run `./gee check` and `bash monitoring/test-cli.sh` offline. To inspect the template, run
+`node monitoring/stack.cjs`. The [operator script](monitoring/health.sh) requires Node.js 24, Bash, jq,
+OpenSSL and AWS CLI v2 with the production profile selected. It checks the account before changing
+only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges apply.
+
+1. Run `bash monitoring/health.sh deploy` to deploy and run one live smoke check.
+   On first deployment the alarm has no recipients. To route alarm and recovery events, set
+   `GEE_HEALTH_TOPIC` to an approved, existing SNS topic ARN in the same account and region before deployment.
+2. After two scheduled runs, use `bash monitoring/health.sh verify`. It checks the enabled schedule,
+   two recent successful ticks five minutes apart from the current deployment and an OK CloudWatch alarm.
+   A manual smoke check cannot satisfy this verification.
+3. Check the `project-gee-com-health` alarm for two consecutive five-minute periods with a failed or
+   missing probe or a counter error. If reads pass but the count looks frozen, check
+   `ProjectGee/PublicWeb` → `CounterFailures` by site (`ProjectGee` and `Founder`). This metric also
+   covers failed increments. A successful read alone cannot prove that writes are working.
+   Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
+   Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
+   Missing runs warrant checking Scheduler delivery and Lambda throttles. The new alarm may start in
+   ALARM until metrics arrive. To roll back, redeploy the last verified monitoring revision.
+
 ## Release verification
 
 The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
