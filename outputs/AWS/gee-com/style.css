@@ -552,7 +552,7 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  .hero .actions{width:100%;grid-template-columns:1fr 1.19fr}
  .hero .actions a{min-height:50px}
  .hero .actions .secondary{grid-column:1/-1;font-size:.9375rem;gap:8px;min-height:50px}
- .hero .actions .primary svg{display:none}
+ .hero .actions .primary svg:not(.gee-external){display:none}
  .hero .actions a{padding-inline:7px;text-wrap:balance}
 }
 @media(min-width:821px) and (max-width:950px){
@@ -560,7 +560,7 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  .hero .actions .secondary svg{width:22px;height:22px}
 }
 @media(max-width:440px){
- .hero .actions .story-action svg{display:none}
+ .hero .actions .story-action svg:not(.gee-external){display:none}
  .hero .actions a{font-size:.875rem}
 }
 @media(max-width:360px){.hero .actions a{font-size:.875rem}.hero .actions .story-action svg{width:16px}}
