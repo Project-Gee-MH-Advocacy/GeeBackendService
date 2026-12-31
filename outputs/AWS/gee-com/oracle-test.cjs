@@ -47,6 +47,7 @@ async function main(){
  const page=new El('article'),body=new El('body'),field=new El('textarea')
  body.append(page)
  for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','draft-status','erase','about-chat'])page.append(new El('div',cls))
+ page.querySelector('.about-chat').append(new El('span','chat-status'))
  const customize=new El('input','customize-gee')
  customize.checked=true
  page.append(field,customize)

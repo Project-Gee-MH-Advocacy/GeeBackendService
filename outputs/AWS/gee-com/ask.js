@@ -233,6 +233,7 @@ function startQuestions(page,countAnswer,activity){
  }
  function show(){
   if(!field.value.trim())return
+  page.classList.add('has-replies')
   field.blur()
   const selected=field.value===field.dataset.suggested
   const start=performance.now()
@@ -251,7 +252,7 @@ function startQuestions(page,countAnswer,activity){
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
-    appendReply(item,selected?item.querySelector('h3')?.textContent:'');page.classList.add('has-replies')
+    appendReply(item,selected?item.querySelector('h3')?.textContent:'')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -337,7 +338,6 @@ function startQuestions(page,countAnswer,activity){
   const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
-  page.classList.add('has-replies')
   if(key==='urgent')turn.setAttribute('role','alert')
   appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'')
   function recheck(){

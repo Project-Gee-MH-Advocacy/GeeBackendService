@@ -287,6 +287,15 @@ async function checkNewTabIcons(page){
      await fit()
      if(key==='gee'){
        const chatPanel=p.locator('dialog [data-panel=gee]')
+       const hello=chatPanel.locator('.chat-hello')
+       assert(await hello.isVisible())
+       assert.equal(await hello.locator('h3').textContent(),'Hi, I’m Gee 👋')
+       assert.equal(await chatPanel.locator('.chat-links,.chat-about,[data-open=practice],[data-open=support]').count(),0)
+       const contract=hello.locator('.about-chat a')
+       assert.equal(await contract.textContent(),'operating contract')
+       assert.equal(await contract.getAttribute('href'),'https://gabrielisntcrazy.com/rights/operating-contract')
+       assert.equal(await contract.getAttribute('rel'),'noreferrer')
+       assert.equal(await contract.getAttribute('target'),'_blank')
        assert.doesNotMatch(await chatPanel.innerText(),/preview/i)
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
@@ -300,11 +309,22 @@ async function checkNewTabIcons(page){
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+       const fiveRows=async()=>assert(await input.evaluate(el=>{
+         const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
+         return el.rows===5&&Math.abs(el.clientHeight-padding-5*parseFloat(css.lineHeight))<2&&
+           parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
+       }),'Five visible lines with space above the input at '+width)
+       await fiveRows()
+       await input.fill('one\ntwo\nthree\nfour\nfive')
+       await fiveRows()
+       assert(await input.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+       await input.fill('')
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
        const showReply=async submit=>{
          const counted=p.waitForResponse('https://projectgee.com/answer-metrics')
          await submit()
+         assert(await hello.isHidden())
          const guide=last.locator('.local-reference')
          if(await guide.count()){
            assert(!await guide.evaluate(d=>d.open))
@@ -325,6 +345,8 @@ async function checkNewTabIcons(page){
          await options.locator('.erase').click()
          assert(!await options.evaluate(d=>d.open))
          assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
+         assert(await hello.isVisible())
+         await fiveRows()
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
@@ -344,6 +366,7 @@ async function checkNewTabIcons(page){
        assert(!await reportButton.isVisible())
        await menu.press('Enter')
        assert(await reportButton.isVisible())
+       assert(await options.getByRole('checkbox',{name:'Review before sending'}).isVisible())
        await p.keyboard.press('Escape')
        assert(await chatPanel.isVisible())
        assert(!await options.evaluate(d=>d.open))
@@ -369,6 +392,7 @@ async function checkNewTabIcons(page){
        await input.fill('Keep this fictional draft')
        await question.click()
        assert.equal(await input.inputValue(),'Keep this fictional draft')
+       assert(await hello.isVisible())
        assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
        assert.equal(counts.length,0)
        await input.fill('')
@@ -382,6 +406,7 @@ async function checkNewTabIcons(page){
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
        await input.press('End');await input.press('Enter')
+       assert(await hello.isVisible())
        assert.equal(counts.length,0)
        await showReply(()=>input.press('Control+Enter'))
        assert.match(await last.innerText(),/section 22/)
@@ -423,7 +448,10 @@ async function checkNewTabIcons(page){
        await p.keyboard.press('Escape')
        await p.click('.actions .secondary')
        assert.equal(await input.inputValue(),'')
+       assert(await hello.isVisible())
        if(width===320)await p.setViewportSize({width,height:880})
+       await p.keyboard.press('Escape')
+       await p.click('main [data-open=words]')
        await p.click('dialog [data-open=practice]')
        assert(await p.locator('dialog [data-panel=practice]').isVisible())
        counts.length=0
