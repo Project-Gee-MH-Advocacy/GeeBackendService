@@ -1,5 +1,9 @@
 # GeePrivateBackend
 
+**Local verification** · GitHub Actions is disabled across all 12 Project Gee repositories.
+Run `./gee check` and `./gee local --smoke`. With Docker and AWS SAM CLI available, also run `./gee sam --smoke`.
+Include your revision, commands and results in the review. Keep Actions disabled until the owner explicitly resumes it.
+
 **Project Gee · Private repository**
 
 This repository contains the private application under [outputs](outputs/), a local simulator and the AWS SAM development template.
@@ -11,23 +15,29 @@ fictional scenarios and synthesizes its AWS template. The website and SAM simula
 
 ## Release verification
 
-Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/local-development.yml).
-Merge queue entries also run the checks. The private release job runs the shared contracts and the 54 release commands plus the Oracle regression test on this checkout.
-Only a successful release job on a push to the default branch retains the nine verified files in a private artifact for seven days.
-The workflow has no deployment credentials and does not publish either site.
+The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
+Use a clean checkout with fictional fixtures. Run `python3.12 -B -m unittest discover -s ci -p 'test_*.py'`
+and `./gee browser` with the dependencies listed below. To check the complete local site adapters, run
+`GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
+
+The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
+The website monitor, Alpha, Gamma and production promotion are paused in Actions. Leave the repository setting
+and each workflow disabled. A failed or missing run does not authorize a restart or another deployment path.
 
 The initial private import came from the shared development revision `4f82b75851d55887674e2e93ea1c2089e650643b`.
 The follow-up import uses `06145b23671279b0780e185688dd0444ec3ea557` (tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788`). The next test refresh imports 15 changed files from `47db6e508fb61df6fc6c36d8e6f4aff97b28784f` (tree `dc19858ac93bb9e3d4ab113701c658e41fb22337`). It retains the GitHub story edits, checks the new answer binding and compares both packed catalogue formats. The guidance tests and matching application files include the changes from `083f5a586e26277643209aed585dbf3a91b15b4f` through `c04835b112316389010c1526a02e71e5b904c405`. The last automatic CodeCommit snapshot was `8fdb199a16598e73ce27a02dcdae2b78dfc8fa18`. It adds a check for the search and filter controls. Both legacy build triggers are disabled. Submit new code and tests through GitHub. The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image metadata was removed from test copies and
 the preview browser runs offline. Keep the originals and attribution for publication. Review each new source path individually.
 The ignore rule for `outputs/` protects untracked files such as local records and generated data. Never add that entire directory.
 
-[Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
+When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
 It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
 
 ## Website promotion
+
+This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
 [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) starts after a successful push run on the current private `main` branch.
 It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
@@ -45,7 +55,7 @@ Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the re
 
 Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
 
-Provision both roles as described below before setting the variable in GitHub Actions. The next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
+Provision both roles as described below before setting the variable in GitHub Actions. With Actions and the stage jobs enabled, the next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
 
 ### Release a reviewed revision
 
@@ -69,7 +79,7 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 
 ### Retrieve the verified package
 
-After a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
+When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
 downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
 
@@ -78,8 +88,8 @@ python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" -
 ```
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
-Do not apply them to start a new schedule. Use the GitHub dispatch commands above for website releases.
-For current synthetic monitoring use the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
+Do not apply them to start a new schedule. Keep GitHub dispatches paused.
+For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
 Older AWS dashboards and local feeds may continue to display their last recorded value.
 
 ## Local development
@@ -285,7 +295,7 @@ Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the orig
 checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
-On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
+When enabled for pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
 checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/69f803e2cd0acdbd62d8db94962a4ea71cf59d3d)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 All jobs have read-only repository access and use no deployment secrets.
