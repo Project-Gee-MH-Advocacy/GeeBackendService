@@ -72,9 +72,16 @@ bash ci/check-release.sh
 | `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
 | `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
 
-Keep both JARs separate from the nine-file website archive. Website promotion checks the deployed service and
-cannot install the gateway or the private workers. The page renderers embedded in AWS templates,
-account and worker services, and portions of release verification still require Python.
+Keep the two answer JARs separate from the ten-file release archive. The archive includes `runtime.jar` for the page, counter, dashboard and identity handlers. Website promotion cannot install a runtime. Before a separately approved infrastructure change, stage the exact JAR in a versioned, private S3 bucket in the stack region. Supply `RuntimeBucket`, `RuntimeKey` and `RuntimeVersion` to the patient, regional and identity templates. The page switch has its own artifact and parameters `SwitchBucket`, `SwitchKey` and `SwitchVersion`. Keep the previous templates and object versions together for rollback.
+
+The [Java 21 service checks](outputs/tests/services.sh) use synthetic records and local AWS doubles. Run these commands from a clean checkout. The package commands require new output paths.
+
+```bash
+bash outputs/tests/services.sh all
+bash outputs/tests/services.sh public_routes
+bash outputs/tests/services.sh package ../runtime.jar
+bash ci/release.sh package-switch ../switch.jar
+```
 
 The [offline release checks](ci/check-release.sh) compare the contributor revisions, check workflow file paths
 and run the Java launcher, preview, monitor and gateway tests. Expect `Release checks passed` followed by
@@ -114,7 +121,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach a821c04bfbf0de546ef485b68061773819642f11
+git -C GeeTestingPlatform switch --detach 7cb6620ab933be94545059c107e6af91d40cd349
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -243,11 +250,10 @@ processing workers. To include them, pass the `build/<sha256>.zip` key printed b
 bash outputs/AWS/dev/templates.sh delivery ../Delivery.json
 bash outputs/AWS/dev/templates.sh stack ../base.json
 bash outputs/AWS/dev/templates.sh operations project-g-synthetic-dev-Records-Test ../operations.json
-bash outputs/AWS/dev/bundle.sh "$DEPENDENCY_DIRECTORY" ../workers.zip
+bash outputs/AWS/dev/bundle.sh ../workers.zip
 ```
 
-The bundle command expects a prepared directory of worker dependencies. It builds only the synthetic
-processing archive. The website answer service has [separate Java packages](#java-answer-service).
+The Java 21 worker build reads the seven allowlisted synthetic inputs. It validates each digest and includes the reviewed audio and poster derivatives alongside the worker classes. The website answer service has [separate Java packages](#java-answer-service).
 
 ## Optional personal AWS sandbox
 
@@ -300,10 +306,7 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee test` | Offline checks followed by the 13 sibling contributor suites |
 
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
-Follow its README for
-the dependencies, including Python 3.12, `npm ci --ignore-scripts` and `npx playwright install chromium` in that checkout.
-Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the original service tests install the
-checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
+Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
 need their own public sibling checkouts. Run those from GeeTestingPlatform. To exercise the release launcher
 offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
@@ -311,7 +314,7 @@ offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deploym
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 The paused [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/a821c04bfbf0de546ef485b68061773819642f11)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/7cb6620ab933be94545059c107e6af91d40cd349)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 The release job runs the pinned private checkout checks against the same backend revision.
 All four jobs have read-only repository access and use no deployment secrets.
@@ -394,8 +397,7 @@ a simulated model. The [contributor preview](#start-a-contributor-preview) uses 
 A passing result in one path does not exercise the other two.
 
 The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
-Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` first, then
-`python3.12 -B -m unittest discover -s ci -p 'test_*.py'` for the remaining archive and promotion checks.
+Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` for the Java 21 archive, stage and promotion checks. The offline template checks cover structure and references. They do not verify cloud configuration or permissions.
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
@@ -442,7 +444,7 @@ just to verify a previous one.
 `StartPipelineExecution` one second later. Execution `e4e055d2-7d82-494a-8a79-23eadfee039e` and CodeBuild
 #360 both succeeded on `e2640749747e7c6ad0a6ba03a14f57e5025a0577`. The encrypted object was 84,936,422 bytes.
 The AWS buildspec declared nine files. The GitHub [candidate buildspec](outputs/AWS/dev/buildspec.yml)
-also lists two Java archives. This execution gives no assurance about those archives, a running DEV service,
+also lists the gateway, worker and web runtime JARs. This execution gives no assurance about those archives, a running DEV service,
 the live model or either public site. Verify any deployment separately against the target stack and artifact.
 
 ## Website promotion
@@ -471,8 +473,8 @@ Recheck the counts after the merge. Keep promotion and AWS verification separate
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) would start after a successful push run on the current private `main` branch.
-It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) is paused. Its release checks require a successful push run on the current private `main` branch.
+It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
 It tests the returned patient page with Oracle and resource checks. Gamma runs the Java monitor and browser
@@ -488,9 +490,16 @@ Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the re
 
 ### Enable AWS stages
 
-Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
+Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with a Java in-memory storage simulator. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
 
-Provision both roles as described below before setting the variable in GitHub Actions. With Actions and the stage jobs enabled, the next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
+For a local rehearsal, use the verified archive directory and its `sha256:` digest in a shell without AWS credentials. Each command creates a new directory containing the four returned assets.
+
+```sh
+bash ci/release.sh rehearse alpha --folder ../verified-release --sha "$REVIEWED_GITHUB_SHA" --digest "$DIGEST" --output ../alpha
+bash ci/release.sh rehearse gamma --folder ../verified-release --sha "$REVIEWED_GITHUB_SHA" --digest "$DIGEST" --output ../gamma
+```
+
+The AWS stages require both roles described below. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
 
 ### Release a reviewed revision
 
@@ -506,7 +515,9 @@ The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issue
 
 The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
 
-The founder site uses a gateway handoff. The release check pins both the portable Regional template and the exact deployed template after the handoff. A change to either hash requires a separate review. For the patient site the build generates the answer revision from source and compares it with the existing answer service before publication. This workflow never replaces the answer service.
+For a separately approved infrastructure update, build `bash ci/release.sh package-switch ../switch.jar` from the same checkout as the patient template. The package binds the exact bytes of `Site.yml` by SHA-256. Use the versioned object coordinates `SwitchBucket`, `SwitchKey` and `SwitchVersion` in the access stack. The switch requires the Java 21 patient stack and preserves every parameter except `PageKey`, including the runtime object version. The release role can invoke only the published numeric version. The website workflow verifies the answer revision and leaves the answer service unchanged.
+
+**Founder promotion remains blocked pending a reviewed Java gateway handoff.** The [reviewed hashes](ci/founder-handoff.json) identify the previous portable and deployed Regional templates. Retain that pair until the new portable template and the exact deployed handoff have both been reviewed. The `founder`, `both` and `kb` scopes check both hashes before writing any assets. Local Alpha and Gamma rehearsals require no deployed template.
 
 The operator confirms the exact commit in a manual dispatch. This is a single-operator confirmation. Configure required reviewers separately if available. GitHub can write only the release assets and request a patient page change through the pinned function. The function checks the existing stack, template, prior page and encrypted object hash before changing the page key. It reuses the existing template. A gateway or routing change requires separate review.
 
@@ -515,11 +526,11 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 ### Retrieve the verified package
 
 When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
-downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
+downloads the exact run's archive with read-only access and checks its digest and all ten files. Use an authenticated GitHub CLI and JDK 21
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
 
 ```sh
-python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
+bash ci/release.sh fetch-release --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
 ```
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.

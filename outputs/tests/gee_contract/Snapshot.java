@@ -73,19 +73,8 @@ final class Snapshot {
             + ",\n  \"rules\": " + object + "\n}\n";
     }
 
-    // Legacy Mac checkouts have separate source. Check its four reviewed functions as text only.
-    // A policy change needs a corresponding Java guard update before refreshing any fixture.
     static void verifyGuards(Path local, Path here) throws IOException {
-        if (Files.isRegularFile(local.resolve("Guards.java"))) {
-            require(Files.mismatch(local.resolve("Guards.java"), here.resolve("Guards.java")) == -1);
-            return;
-        }
-        String source = Files.readString(local.resolve("preview.py")).replace("\r\n", "\n");
-        var methods = Pattern.compile("(?m)^def (?:allowed|signature|signed|chat)\\([^\\n]*\\):[^\\n]*(?:\\n(?:[ \\t][^\\n]*|(?=\\n)))*")
-            .matcher(source).results().map(match -> match.group().stripTrailing()).toList();
-        require(methods.size() == 4);
-        require(digest(String.join("\n\n", methods) + "\n")
-            .equals("2976fafec39603a37fabc75851d984452f733832ab2be5924ad90709ef4b1f8c"));
+        require(Files.mismatch(local.resolve("Guards.java"), here.resolve("Guards.java")) == -1);
     }
 
     public static void main(String[] args) throws IOException {

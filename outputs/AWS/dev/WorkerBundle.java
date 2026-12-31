@@ -1,7 +1,6 @@
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -51,13 +50,19 @@ final class WorkerBundle {
                 String name = relative.toString().replace(java.io.File.separatorChar, '/');
                 require(!name.contains("\\") && !name.contains(":") && !name.startsWith("/")
                         && name.chars().noneMatch(c -> c < 32));
-                if (name.endsWith(".pyc") || List.of(name.split("/")).contains("__pycache__")) continue;
+                require(name.matches("[A-Za-z0-9_$]+[.]class"));
+                try (var in = new java.io.DataInputStream(Files.newInputStream(file, NO_LINK))) {
+                    require(in.readInt() == 0xcafebabe && in.readUnsignedShort() == 0 && in.readUnsignedShort() == 65);
+                }
                 result.add(new Member(file, name, null));
             }
         }
-        for (String name : List.of("mark.png", "media.py", "speech.py", "pipeline.py")) {
-            result.add(new Member(root.resolve(name), name, null));
-        }
+        for (String type : List.of("Pipeline", "DevStore", "Speech", "Media", "DevPdf", "Json", "Aws", "Dev"))
+            require(result.stream().anyMatch(m -> m.name.equals(type + ".class")));
+        result.add(new Member(root.resolve("mark.png"), "mark.png", null));
+        Path media = root.resolve("media");
+        require(Files.isDirectory(media, NO_LINK));
+        result.add(new Member(media.resolve("manifest.json"), "media/manifest.json", null));
         require(Files.isRegularFile(manifest, NO_LINK));
         byte[] data;
         try (var input = Files.newInputStream(manifest, NO_LINK)) { data = input.readAllBytes(); }
@@ -73,40 +78,21 @@ final class WorkerBundle {
             Path parent = name.endsWith("pdf") ? tests : tests.resolve("fictional");
             require(Files.isDirectory(parent, NO_LINK));
             result.add(new Member(parent.resolve(name), "samples/" + name, (String) entry.getKey()));
+            String sha = (String) entry.getKey();
+            String kind = Media.detect(Media.sample(sha));
+            if (kind.equals("video") || kind.equals("audio")) {
+                Map<?, ?> details = (Map<?, ?>) Media.MEDIA.get(sha);
+                for (String type : List.of("poster.jpg", "speech.flac")) {
+                    if (kind.equals("audio") && type.equals("poster.jpg")) continue;
+                    byte[] content = Media.derivative(sha, type);
+                    if (content == null) continue;
+                    String file = name + "." + type;
+                    result.add(new Member(media.resolve(file), "media/" + file, (String) details.get(type)));
+                }
+            }
         }
         require(result.size() < 65535 && result.stream().map(Member::name).distinct().count() == result.size());
         return result;
-    }
-
-    private static int unsignedShort(RandomAccessFile file) throws IOException {
-        return Short.toUnsignedInt(Short.reverseBytes(file.readShort()));
-    }
-
-    // ZipOutputStream lacks a POSIX mode API. Set the ZIP32 central-directory host and
-    // modes so bundled executables such as ffmpeg still run after Lambda extraction.
-    private static void permissions(Path path, List<Member> members) throws IOException {
-        try (var zip = new RandomAccessFile(path.toFile(), "rw")) {
-            long end = zip.length() - 22; // Archive produced here has no comment.
-            require(end > 0 && end < 0xffff_ffffL);
-            zip.seek(end);
-            require(zip.readInt() == 0x504b0506);
-            zip.seek(end + 10);
-            require(unsignedShort(zip) == members.size());
-            zip.seek(end + 16);
-            long pos = Integer.toUnsignedLong(Integer.reverseBytes(zip.readInt()));
-            for (Member member : members) {
-                zip.seek(pos);
-                require(zip.readInt() == 0x504b0102);
-                zip.seek(pos + 5);
-                zip.writeByte(3); // Unix
-                zip.seek(pos + 28);
-                int name = unsignedShort(zip), extra = unsignedShort(zip), comment = unsignedShort(zip);
-                zip.seek(pos + 40);
-                zip.writeShort(Short.reverseBytes((short) (Files.isExecutable(member.source) ? 0100755 : 0100644)));
-                pos += 46L + name + extra + comment;
-            }
-            require(pos == end);
-        }
     }
 
     public static void main(String[] args) throws Exception {
@@ -130,7 +116,6 @@ final class WorkerBundle {
                     archive.closeEntry();
                 }
             }
-            permissions(temp, files);
             String hash = copy(temp, OutputStream.nullOutputStream());
             Files.createLink(out, temp); // Atomic no-replace publication on the same filesystem.
             System.out.println("build/" + hash + ".zip");

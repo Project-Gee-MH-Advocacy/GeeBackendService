@@ -1,0 +1,9 @@
+{
+  "name": "Project Gee", "short_name": "Project Gee", "id": "/", "start_url": "/", "scope": "/",
+  "display": "fullscreen", "theme_color": "#0d3045", "background_color": "#fffefa",
+  "icons": [
+    {"src":"/app-icon.svg","sizes":"any","type":"image/svg+xml"},
+    {"src":"/apple-touch-icon.png","sizes":"180x180","type":"image/png"}
+  ],
+  "shortcuts":[{"name":"Chat with Gee AI","url":"/#gee"}]
+}

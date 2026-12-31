@@ -1,0 +1,52 @@
+# Synthetic DEV workers
+
+The four queue consumers use `Pipeline::handleRequest` on Java 21. Each consumer checks its own queue ARN, the record version, the malware scan result and the original file digest. A queue message carries only a job identifier and an object version. Processing stops at owner review. Role checks run again when a member opens a record.
+
+## Run locally
+
+From the private repository root, put JDK 21 on `PATH`. The following commands use in-memory AWS doubles. They never contact a model or send mail.
+
+```bash
+bash outputs/tests/services.sh dev_mail
+bash outputs/tests/services.sh dev_sonnet
+bash outputs/tests/services.sh test_sonnet_watch
+bash outputs/tests/services.sh processing
+```
+
+Run one case by appending its name, for example `bash outputs/tests/services.sh processing.workstation`. The full service suite also runs these checks.
+
+## Build the archive
+
+Use a new destination. The builder compiles a fixed set of classes and verifies Java class version 65. It checks the digests in [fixtures.json](fixtures.json) and [media/manifest.json](media/manifest.json) before writing the ZIP. Each build prints its content-addressed object key.
+
+```bash
+key=$(bash outputs/AWS/dev/bundle.sh ../workers.zip)
+bash outputs/AWS/dev/templates.sh stack "$key" ../workers-stack.json
+bash outputs/AWS/dev/templates.sh stack ../storage-only.json
+```
+
+The first stack includes the four workers and their trigger resources. The second omits them. Rendering writes files locally. Supplying `FictionalDev.json` directly to CloudFormation requires the `WorkerArchiveKey` parameter. The archive must be present in the synthetic bucket under the printed key before deployment.
+
+## Accepted inputs
+
+Only the seven reviewed synthetic files can enter the pipeline. Text, PNG and the one-page training PDF use JDK code. The PDF reader accepts the pinned ReportLab fixture and copies its original page into the reviewed document. A different PDF layout needs a reviewed importer. Media processing uses the matching mono speech tracks and poster images from [media](media/). The silent video has no speech track. No native decoder is executed in Lambda.
+
+To refresh the audio and poster assets after reviewing a fixture change, update the input digest and run `bash outputs/AWS/dev/operator.sh prepare-media /absolute/path/to/ffmpeg`. This optional local preparation step decodes media through stdin using a trusted FFmpeg installation. Review the new manifest and assets together. Ordinary builds and tests use the checked-in assets and need only JDK 21.
+
+## Explicit operator commands
+
+These commands access the synthetic AWS account through the `project-g-dev` CLI profile. Invoke them individually with `bash outputs/AWS/dev/operator.sh` followed by the command below. They are excluded from the offline test suite.
+
+| Command | Effect |
+| --- | --- |
+| `sonnet` | Read the Canadian routing, quota, logging and activation state. |
+| `deploy_sonnet_watch create` or `deploy_sonnet_watch update` | Upload the Java watcher archive and apply its isolated stack. The schedule can run fixed model prompts, send a notice to the tagged DEV mailbox and stop itself on success. |
+| `integration ../receipts.json` | Submit or resume all seven jobs and wait for owner review. |
+| `dev_records` | Exercise revisions and grants on a new synthetic desk. |
+| `dev_batch` | Submit 100 drafts to a new isolated desk and verify that no grants appear. |
+| `dev_speech` | Submit a fictional dialogue and check its speaker labels and timestamps. |
+| `dev_operations` | Check dashboard and alert delivery, then run a backup. |
+| `recovery` | Restore a temporary table and verify version rollback in object storage. |
+| `vault_restore JOB_ID` | Restore a matching recovery point into a new temporary table and verify snapshots. |
+
+The live exercises can incur charges. The backup drills create and remove isolated resources. No operator command is required for the worker build.

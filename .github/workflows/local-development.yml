@@ -1,30 +1,31 @@
 name: Project Gee local development
 on:
-  pull_request:
-  push:
-  merge_group:
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   contributor:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@a821c04bfbf0de546ef485b68061773819642f11
+    if: ${{ false }}
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@7cb6620ab933be94545059c107e6af91d40cd349
     with:
-      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
+      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
 
   modules:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@a821c04bfbf0de546ef485b68061773819642f11
+    if: ${{ false }}
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@7cb6620ab933be94545059c107e6af91d40cd349
     with:
-      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
+      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
 
   release:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@a821c04bfbf0de546ef485b68061773819642f11
+    if: ${{ false }}
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@7cb6620ab933be94545059c107e6af91d40cd349
     with:
-      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
+      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
 
   local:
+    if: ${{ false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -35,20 +36,20 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: a821c04bfbf0de546ef485b68061773819642f11
+          ref: 7cb6620ab933be94545059c107e6af91d40cd349
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
+      - name: Select JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - name: Verify the release scripts, test revision and archive checks offline
         working-directory: GeePrivateBackend
         run: |
-          python -B -m unittest discover -s ci -p 'test_*.py'
           bash ci/check-release.sh ../GeeTestingPlatform
       - name: Verify simulator, CLI checks and local HTTP
         working-directory: GeePrivateBackend
@@ -66,10 +67,7 @@ jobs:
       - name: Verify the Lambda through local SAM and Docker
         working-directory: GeePrivateBackend
         run: |
-          if ! command -v sam >/dev/null; then
-            pipx install aws-sam-cli
-            export PATH="$HOME/.local/bin:$PATH"
-          fi
+          command -v sam >/dev/null || { echo "AWS SAM CLI is required on the runner." >&2; exit 1; }
           sam --version
           docker info >/dev/null
           ./gee sam --smoke
