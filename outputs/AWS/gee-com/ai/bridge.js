@@ -53,7 +53,8 @@ function publicAnswers(page, node, countAnswer, activity){
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
-  if(!production||closed||ticket||active)return
+  if(!production){mode.textContent='You’re using prepared answers. No one monitors this chat. I can’t contact anyone for you.';return}
+  if(closed||ticket||active)return
   retry.hidden=true
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
   // Only retry readiness. Never replay an answer request.
