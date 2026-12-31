@@ -518,9 +518,9 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
 }
 .hero .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}
 /* Primary action, reading and conversation */
-.hero .actions .primary{--tones:#21465a,#0d2a3c;--ink:#fff;--edge:#112f43}
-.hero .actions .story-action{--tones:#fffefa,#f6f6f2;--ink:#122f40;--edge:#88999c}
-.hero .actions .secondary{--tones:#15585c,#103d48;--ink:#fff;--edge:#123e46}
+.hero .actions .primary{--tones:#f3f9f9,#dcebed;--ink:#123849;--edge:#91afb6}
+.hero .actions .story-action{--tones:#266472,#194e5b;--ink:#fff;--edge:#194e5b}
+.hero .actions .secondary{--tones:#193d54,#0b263a;--ink:#fff;--edge:#0b263a}
 .hero .actions a{
  background:linear-gradient(150deg,var(--tones));color:var(--ink);border:1px solid var(--edge)
 }
@@ -545,7 +545,7 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
 @media(max-width:820px){
  .hero .actions{width:100%;grid-template-columns:1fr 1.19fr}
  .hero .actions a{min-height:50px}
- .hero .actions .secondary{grid-column:1/-1;font-size:1.0625rem;gap:10px;min-height:56px}
+ .hero .actions .secondary{grid-column:1/-1;font-size:.9375rem;gap:8px;min-height:50px}
  .hero .actions .primary svg{display:none}
  .hero .actions a{padding-inline:7px;text-wrap:balance}
 }
@@ -686,8 +686,8 @@ header nav a.stats-link{--nav-symbol:url(data:image/svg+xml;base64,PHN2ZyB4bWxuc
  #phone-nav-toggle[aria-expanded=false] .cross,#phone-nav-toggle[aria-expanded=true] .lines{display:none}
 }
 @media(max-width:379px){
- html:not(.enlarged) .hero .actions{width:calc(100% + 12px);margin-inline:-6px;gap:6px;grid-template-columns:1fr 1.22fr}
- html:not(.enlarged) .hero .actions :is(.primary,.story-action){padding-inline:2px;font-family:Arial,sans-serif;font-weight:700;font-size:clamp(.8125rem,4vw,.875rem);letter-spacing:-.025em}
+ html:not(.enlarged) .hero .actions{gap:6px;grid-template-columns:1fr 1.22fr}
+ html:not(.enlarged) .hero .actions :is(.primary,.story-action){padding-inline:2px;font-size:clamp(.8125rem,4vw,.875rem);letter-spacing:-.025em}
 }
 /* End Project Gee direct navigation */
 /* Homepage reading rhythm and paths to support */
@@ -1007,3 +1007,7 @@ body>dialog[data-short]:has([data-panel=gee]){--top:env(safe-area-inset-top,0px)
 [data-short] [data-panel=gee] .chat-tools{padding-bottom:0}
 [data-short] [data-panel=gee] .ask-area{padding-top:4px;row-gap:3px}
 [data-short] [data-panel=gee] .chat-stream{padding-block:6px 12px}
+
+@media screen and (max-width:760px){
+ body>footer{display:none!important}
+}

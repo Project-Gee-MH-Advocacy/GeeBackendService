@@ -109,5 +109,8 @@ body main article.gee-story .letter-excerpt blockquote{background:none;border-ra
 body main article.gee-story .letter-excerpt blockquote p{line-height:1.5;text-wrap:balance}
 body main article.gee-story .letter-excerpt .letter-bridge{color:#476567;letter-spacing:.005em}
 body main article.gee-story .source-intro p{text-wrap:balance}
-body main article.gee-story .source-link{margin-block:.95em .1em}
+body main article.gee-story .source-origin .source-link{
+ width:min(100%,16.5rem);margin:1.1rem auto 0;
+ font-weight:600;line-height:20px;letter-spacing:-.01em
+}
 body main article.gee-story .source-end .source-back{margin-top:.55em}

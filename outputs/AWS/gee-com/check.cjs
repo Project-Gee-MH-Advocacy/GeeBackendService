@@ -198,7 +198,8 @@ async function checkNewTabIcons(page){
    const footer=p.locator('footer')
    const owner=p.locator('footer a.mac-admin')
    assert.equal(await owner.isVisible(),width>960)
-   assert(await owner.locator('..').locator('code').isVisible())
+   assert.equal(await footer.isVisible(),width>760)
+   assert.equal(await owner.locator('..').locator('code').isVisible(),width>760)
    if(width<=960){
     assert.equal(await owner.evaluate(a=>getComputedStyle(a).display),'none')
    }else{
@@ -251,9 +252,9 @@ async function checkNewTabIcons(page){
      assert.equal(await toggle.getAttribute('aria-expanded'),'false')
    }
    assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
-   assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
-   assert.match(await footer.innerText(),/Canada · 24\/7/)
-   for(const scheme of ['tel','sms']){
+   if(width>760) assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
+   if(width>760) assert.match(await footer.innerText(),/Canada · 24\/7/)
+   if(width>760) for(const scheme of ['tel','sms']){
      const button=footer.locator('a[href^="'+scheme+':988"]')
      assert(await button.evaluate(a=>a.offsetHeight>=44 && getComputedStyle(a,'::before').top==='5px'))
    }
