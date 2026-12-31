@@ -144,6 +144,12 @@ header #sizes{top:100%}
 .origin-letters span:last-child{color:var(--teal);font-weight:bold}
 .origin-contact{border-top:1px solid var(--border);padding-top:1em;font-size:.94rem}
 .origin-contact a{display:block;overflow-wrap:anywhere;padding:.35em 0}
+.origin-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin:1.5rem 0 2rem}
+.origin-links a{padding:1.1rem 1.2rem;border-radius:12px;background:#eaf5ee;text-decoration:none;color:var(--ink)}
+.origin-links a:hover,.origin-links a:focus-visible{background:#daeee6}
+.origin-links strong{display:block;color:var(--teal);text-decoration:underline;text-underline-offset:.2em}
+.origin-links strong::after{content:" →"}
+.origin-links span{display:block;margin-top:.45em;font-size:.94em;line-height:1.5}
 @media(min-width:761px) and (max-width:1080px){.art:after{background:linear-gradient(90deg,var(--paper) 6%,#fffaf0f5 26%,#fffaf0d1 40%,#fffaf053 54%,transparent 67%)}}
 .legal a{display:inline-block}
 @media(max-width:580px){.legal p:last-child{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:0}.legal p:last-child a{padding:.45em;font-size:.92rem}.legal p:last-child span{display:none}}
