@@ -38,16 +38,21 @@ public final class PublicSite {
         return text;
     }
 
+    private static String digest(byte[] data) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     private static String pinned(String file, String sha256) {
         try {
             byte[] data = Files.readAllBytes(AWS.resolve(file));
-            var hash = MessageDigest.getInstance("SHA-256").digest(data);
-            require(HexFormat.of().formatHex(hash).equals(sha256), "Review source edition before changing " + file);
+            require(digest(data).equals(sha256), "Review source edition before changing " + file);
             return new String(data, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
-        } catch (NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
         }
     }
 
@@ -289,6 +294,20 @@ public final class PublicSite {
         checked(css, "</style");
     }
 
+    // The contract host shares two inline story icons. Keep rejecting every other URL.
+    private static void checkEntryStyles(String css) {
+        var approved = Set.of(
+            "e69d5cea88f5c1251480418b3a7d87bde13b5cd8409d1179e5ce92926ed7104b", // message
+            "112478bffc082a77ae783cb7ac079b2da8de86299cebae78b0b12779adc47c16"  // envelope
+        );
+        var masks = Pattern.compile("mask(?:-image)?:url\\(data:image/svg\\+xml;base64,([A-Za-z0-9+/]+=*)\\)").matcher(css);
+        checkStyles(masks.replaceAll(match -> {
+            byte[] svg = Base64.getDecoder().decode(match.group(1));
+            require(approved.contains(digest(svg)), "Unreviewed story icon");
+            return "";
+        }));
+    }
+
     private static String tile(int i, List<?> pictures, List<?> labels) {
         String role = i == 3 ? "Involuntarily Committed Patient" : (String) labels.get(i);
         String path = (String) pictures.get(i);
@@ -332,7 +351,7 @@ public final class PublicSite {
         String styles = read(ROOT.resolve("style.css"));
         String css = styles.substring(0, locate(styles, GUIDE_STYLES, 0)) + read(PROD.resolve("guest.css"))
             + read(PROD.resolve("entry.css")) + ADMIN_CSS + ORACLE_CSS;
-        checkStyles(css);
+        checkEntryStyles(css);
 
         // Keep scripts within the articles extracted by the route handler.
         String essay = checked(read(PROD.resolve("reflection.js")), "</script");

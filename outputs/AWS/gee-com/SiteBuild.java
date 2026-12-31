@@ -94,6 +94,9 @@ public final class SiteBuild {
     }
 
     private static void checkFrame(String page) {
+        // Allow one public contract link. No other founder URLs or chat referrers.
+        String contract = "href=\"https://gabrielisntcrazy.com/rights/operating-contract\" rel=\"noreferrer\" target=\"_blank\"";
+        exclude(replace(page, contract, ""), "https://gabrielisntcrazy.com");
         check(count(page, "GEE_NONCE") == 2 && count(page, "VISITORS") == 1, "Invalid page placeholders");
     }
 
@@ -137,7 +140,7 @@ public final class SiteBuild {
         checkFrame(result);
         unique(result, "<h1");
         exclude(result, "<form", "auth/", "href=\"/login", "href=\"/admin", "localStorage",
-            "sessionStorage", "document.cookie", "https://gabrielisntcrazy.com");
+            "sessionStorage", "document.cookie");
         return result;
     }
 
@@ -322,7 +325,7 @@ public final class SiteBuild {
         check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page");
         checkFrame(page);
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
-            "document.cookie", "https://gabrielisntcrazy.com");
+            "document.cookie");
         if (!offline) page = PublicSite.adminFooter(page);
         // Build the standalone story before adding the patient-only guide and statistics.
         String story = storyDocument(page, styles);
