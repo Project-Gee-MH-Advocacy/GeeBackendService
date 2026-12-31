@@ -37,12 +37,15 @@ final class DevTemplates {
     private static String stack(String key) throws IOException {
         require(key == null || key.matches(KEY));
         var template = obj(Json.parse(Files.readString(Path.of("FictionalDev.json"))));
+        require(obj(template,"Parameters").keySet().equals(Set.of("WorkerArchiveKey")));
+        template.remove("Parameters");
         var resources = obj(template, "Resources");
         for (var worker : WORKERS) {
             var properties = obj(resources, worker, "Properties");
             var code = obj(properties, "Code");
             require(("project-g-fixture-" + worker.toLowerCase(java.util.Locale.ROOT)).equals(properties.get("FunctionName")));
-            require(Map.of("Ref","Bucket").equals(code.get("S3Bucket")) && code.get("S3Key").toString().matches(KEY));
+            require(Map.of("Ref","Bucket").equals(code.get("S3Bucket")) && Map.of("Ref","WorkerArchiveKey").equals(code.get("S3Key")));
+            require("java21".equals(properties.get("Runtime")) && "Pipeline::handleRequest".equals(properties.get("Handler")));
             if (key == null) {
                 for (String suffix : List.of("Log", "Role", "", "Source")) require(resources.remove(worker + suffix) != null);
             } else code.put("S3Key", key);

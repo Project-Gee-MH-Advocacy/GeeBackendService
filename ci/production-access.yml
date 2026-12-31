@@ -4,6 +4,10 @@ Description: Project Gee website release access. Does not publish a page or modi
 # Read these values from the existing stacks in ca-central-1. Use full IDs so
 # that a replacement stack cannot silently inherit permission to publish.
 Parameters:
+  # A reviewed, versioned JAR from "bash ci/release.sh package-switch".
+  SwitchBucket: {Type: String, MinLength: 3}
+  SwitchKey: {Type: String, AllowedPattern: '[-a-zA-Z0-9_./]+[.]jar'}
+  SwitchVersion: {Type: String, AllowedPattern: '(?!null$).+'}
   PatientStackId:
     Type: String
     AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-gee-com-web/[a-f0-9-]{36}'
@@ -134,8 +138,8 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: project-gee-web-prod-switch
-      Runtime: python3.13
-      Handler: index.handler
+      Runtime: java21
+      Handler: PageSwitch::handleRequest
       Role: !GetAtt SwitchRole.Arn
       Timeout: 45
       MemorySize: 256
@@ -149,76 +153,16 @@ Resources:
           STACK_ROLE: !Ref StackRoleArn
           OWNER: !Ref AWS::AccountId
       Code:
-        ZipFile: |
-          """Switch one published page. Never accept a template, role or parameter list."""
-          import hashlib
-          import os
-          import re
-          from contextlib import closing
-
-          import boto3
-
-          # SHA-256 of outputs/AWS/gee-com/Site.yml as deployed, including newlines.
-          TEMPLATE_SHA = "4f0af5a75761ccece7033bda9d1b1703658b27bcd4550722b6f09ad484f67b9a"
-          PARAMETERS = {"Website", "KeyArn", "PageKey", "AnswerGatewayArn", "Daily", "Visitors"}
-          STACK = os.environ["PATIENT_STACK"]
-          BUCKET = os.environ["BUCKET"]
-          KEY_ARN = os.environ["KEY_ARN"]
-          OWNER = os.environ["OWNER"]
-          ROLE = os.environ["STACK_ROLE"]
-          PAGE = re.compile(r"gee-com/[0-9a-f]{64}[.]html")
-          TOKEN = re.compile(r"GeeWeb-[0-9a-f]{32}(-restore)?")
-          cf = boto3.client("cloudformation")
-          s3 = boto3.client("s3")
-
-
-          def check(ok):
-              if not ok:
-                  raise ValueError("Release conditions changed or input is invalid")
-
-
-          def snapshot(previous):
-              row = cf.describe_stacks(StackName=STACK)["Stacks"][0]
-              params = {p["ParameterKey"]: p["ParameterValue"] for p in row["Parameters"]}
-              check(row["StackId"] == STACK and row["StackStatus"] in ("CREATE_COMPLETE", "UPDATE_COMPLETE"))
-              check(row.get("RoleARN", "") == ROLE and set(params) == PARAMETERS)
-              check(params["PageKey"] == previous and params["Website"] == BUCKET and params["KeyArn"] == KEY_ARN)
-              return params, row.get("LastUpdatedTime", row["CreationTime"])
-
-
-          def verify_page(key):
-              row = s3.get_object(Bucket=BUCKET, Key=key, ExpectedBucketOwner=OWNER)
-              with closing(row["Body"]) as body:
-                  check(row.get("ServerSideEncryption") == "aws:kms" and row.get("SSEKMSKeyId") == KEY_ARN)
-                  check(row.get("VersionId") not in (None, "", "null") and not row.get("ContentEncoding"))
-                  check(row["ContentType"].split(";")[0] == "text/html" and 0 < row["ContentLength"] <= 6000000)
-                  data = body.read(6000001)
-                  check(len(data) == row["ContentLength"] and key == "gee-com/" + hashlib.sha256(data).hexdigest() + ".html")
-
-
-          def handler(event, context):
-              check(context.function_version.isdigit() and context.function_version != "0")
-              check(isinstance(event, dict) and set(event) == {"stack_id", "previous_key", "page_key", "token"})
-              check(all(type(v) is str for v in event.values()) and event["stack_id"] == STACK)
-              previous, target, token = event["previous_key"], event["page_key"], event["token"]
-              check(previous != target and PAGE.fullmatch(previous) and PAGE.fullmatch(target) and TOKEN.fullmatch(token))
-              before = snapshot(previous)
-              template = cf.get_template(StackName=STACK, TemplateStage="Original")["TemplateBody"]
-              check(isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == TEMPLATE_SHA)
-              verify_page(target)
-              check(snapshot(previous) == before)
-              args = [dict(ParameterKey=k, ParameterValue=target) if k == "PageKey"
-                      else dict(ParameterKey=k, UsePreviousValue=True) for k in sorted(PARAMETERS)]
-              result = cf.update_stack(StackName=STACK, UsePreviousTemplate=True, Parameters=args,
-                                       Capabilities=["CAPABILITY_IAM"], ClientRequestToken=token)
-              check(result["StackId"] == STACK)
-              return {"accepted": True, "stack_id": STACK, "token": token}
+        S3Bucket: !Ref SwitchBucket
+        S3Key: !Ref SwitchKey
+        S3ObjectVersion: !Ref SwitchVersion
 
   # Change the version logical ID when broker code or environment changes.
-  SwitchVersion3:
+  SwitchVersion4:
     Type: AWS::Lambda::Version
     Properties:
       FunctionName: !Ref Switch
+      Description: !Sub 'Java 21 page switch package version ${SwitchVersion}'
 
   ReleaseRole:
     Type: AWS::IAM::Role
@@ -257,7 +201,7 @@ Resources:
                 Resource: !Ref PatientStackId
               - Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !Ref SwitchVersion3
+                Resource: !Ref SwitchVersion4
               - Effect: Allow
                 Action: [s3:GetBucketPublicAccessBlock, s3:GetBucketVersioning]
                 Resource: [!Sub 'arn:aws:s3:::${PatientBucket}', !Sub 'arn:aws:s3:::${FounderBucket}']
@@ -319,4 +263,4 @@ Outputs:
   RoleArn:
     Value: !GetAtt ReleaseRole.Arn
   SwitchFunctionArn:
-    Value: !Ref SwitchVersion3
+    Value: !Ref SwitchVersion4

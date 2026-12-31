@@ -23,11 +23,12 @@ if [[ $# == 1 ]]; then
 fi
 
 # Treat each repository-local workflow path as data. Never run commands extracted from YAML.
-paths=$(grep -hEo '(ci|outputs)/[A-Za-z0-9_./-]+\.(java|sh|py|cjs)' \
+paths=$(grep -hEo '(ci|outputs)/[A-Za-z0-9_./-]+\.(java|sh|cjs)' \
   "$local_workflow" .github/workflows/{production-preview,verify-package}.yml | sort -u)
 while IFS= read -r path; do
   [[ -f $path ]] || fail "Missing workflow input: $path"
 done <<< "$paths"
+bash ci/release.sh test
 bash ci/dispatch.sh --test
 bash outputs/AWS/prod/publish.sh --offline
 bash ci/production-preview.sh --test

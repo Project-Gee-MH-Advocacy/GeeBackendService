@@ -193,4 +193,4 @@ async function test(url,pin){
   console.log('Immediate revocation, audit integrity and administrator logout passed')
  }finally{await b.close()}
 }
-lab(({email,password})=>inbox.set(email,password),test,live?undefined:require('node:path').join(__dirname,'login_broker.py')).catch(e=>{console.error(e.name,e.message.split('Call log')[0],e.stack?.split('\n').filter(x=>x.includes('login_integration.cjs')).join('\n'));process.exitCode=1})
+lab(({email,password})=>inbox.set(email,password),test,live?undefined:'login_broker').catch(e=>{console.error(e.name,e.message.split('Call log')[0],e.stack?.split('\n').filter(x=>x.includes('login_integration.cjs')).join('\n'));process.exitCode=1})

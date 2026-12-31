@@ -11,8 +11,6 @@ node_modules/
 private/
 samconfig.*
 cdk.out/
-.venv/
-__pycache__/
 reports/
 
 # Track reviewed application files only. Ignore new files here until individually approved.

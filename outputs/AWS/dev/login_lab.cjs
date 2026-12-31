@@ -2,7 +2,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
 const {fork,execFileSync}=require('node:child_process')
 const {once}=require('node:events')
 const crypto=require('node:crypto')
-module.exports=async function lab(inbox,run,broker=path.join(__dirname,'identity_bridge.py')){
+module.exports=async function lab(inbox,run,broker='identity_bridge'){
  const root=path.resolve(__dirname,'../..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'gee-lab-'))
  let child
  try{
@@ -15,8 +15,8 @@ module.exports=async function lab(inbox,run,broker=path.join(__dirname,'identity
   execFileSync('openssl',['req','-newkey','rsa:2048','-nodes','-x509','-days','1','-keyout','dev.key','-out','dev.crt','-subj','/CN=127.0.0.1'],{cwd:dir,stdio:'ignore'})
   const cert=new crypto.X509Certificate(fs.readFileSync(dir+'/dev.crt'))
   const pin=crypto.createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64')
-  const env={...process.env,DEV_BROKER:broker,GEE_ISOLATED_DEV:'1'}
-  env.GEE_DESK=broker.endsWith('identity_bridge.py')?(process.env.GEE_DESK||'preview'):''
+  const env={...process.env,DEV_BROKER:broker,GEE_SERVICES:path.join(root,'tests','services.sh'),GEE_ISOLATED_DEV:'1'}
+  env.GEE_DESK=broker==='identity_bridge'?(process.env.GEE_DESK||'preview'):''
   delete env.FILES;delete env.FILE_KEY
   child=fork(dir+'/server.mjs',[],{cwd:dir,env})
   await new Promise((resolve,reject)=>{

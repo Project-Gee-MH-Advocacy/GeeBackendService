@@ -1,5 +1,5 @@
 // Daily check: node tests/public_resources.cjs --live
-// CI replays the real public handlers via public_resources.py, including forced failures.
+// CI replays the real public handlers via services.sh public_resources, including forced failures.
 const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
