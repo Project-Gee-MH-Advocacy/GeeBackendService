@@ -22,6 +22,13 @@ for (const [site, pages] of Object.entries(sites)) {
     for (const [, href] of html.split('<script>')[0].matchAll(/(?:href|src|action)="(\/[^"]*)"/g)) {
       assert(pages.has(href.split(/[?#]/)[0]), 'Missing local destination on ' + site + ' ' + route)
     }
+    if (site === 'patient') {
+      const menu = html.match(/<nav aria-label="Main">([\s\S]*?)<\/nav>/)?.[1]
+      assert(menu, 'Missing main navigation on ' + route)
+      const links = [...menu.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+      assert.deepEqual(links.filter(([, href]) => href === '/rights/data-sources').map(([, , label]) => label),
+        ['Knowledge Base'], 'Expected one Knowledge Base link on ' + route)
+    }
   }
 }
 
