@@ -161,7 +161,9 @@ public final class SiteBuild {
         String slot = "/* INSERT_PUBLIC_STYLES */";
         String styles = read("style.css").lines().map(String::stripLeading)
             .filter(line -> line.equals(slot) || !line.matches("/\\* [^*]+ \\*/\\s*"))
-            .collect(joining("\n"));
+            // Both frames carry the chat. Drop line breaks after CSS delimiters,
+            // retaining whitespace between selector and property value tokens.
+            .collect(joining("\n")).replaceAll("(?<=[{};,])\\n+", "");
         return replace(styles, slot, shared + STORY_STYLES);
     }
 

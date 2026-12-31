@@ -412,6 +412,39 @@ It also runs on changes to the monitor on main and on manual request. The browse
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
+### Manual AWS DEV verification
+
+The Canada Central synthetic build is independent of GitHub Actions. A GitHub push does not copy a change
+into CodeCommit. The manual path publishes a candidate to the private AWS source branch and produces a
+verified build artifact. It ends before deployment. Keep Actions, source polling and automatic triggers off.
+
+**Read-only check.** In `ca-central-1`, use `project-g-synthetic-dev` for the CodeCommit repository,
+CodePipeline pipeline and CodeBuild project. For an existing run, start at step 3. Do not start a new run
+just to verify a previous one.
+
+1. For an approved DEV change, read the current CodeCommit `dev` head with `GetBranch`. Compare the reviewed
+   files against that revision. Apply only the agreed source changes and fictional fixtures. Exclude local
+   records, credentials and generated reports. Use `CreateCommit` with that exact `parentCommitId` and
+   `branchName=dev`. If the branch moves, review the new diff before retrying. Record the returned AWS commit ID
+   separately from any GitHub SHA.
+2. For an approved build, call CodePipeline `StartPipelineExecution` with one `sourceRevisions` entry.
+   Use `actionName=Source`, `revisionType=COMMIT_ID` and the full CodeCommit ID as `revisionValue`.
+   Save the execution ID. CodeBuild takes its input from CodePipeline.
+3. Look up that execution with `GetPipelineExecution` and `ListActionExecutions`. Require successful
+   `Source` and `Verify` actions. Compare the source revision with the recorded commit. Use the Verify
+   action’s external execution ID with CodeBuild `BatchGetBuilds`. Require `SUCCEEDED` and an exact
+   `resolvedSourceVersion` match. For historical runs, use the recorded revision even if the branch has advanced.
+4. Follow the Verify action’s `VerifiedDevBundle` location. Check the object with S3 `HeadObject` for nonzero
+   length and KMS encryption. Inspect the buildspec at the AWS revision for the expected inventory.
+   Object metadata alone cannot establish individual file contents. Stop on a mismatch or missing evidence.
+
+**Verified example · 31 December 2026 UTC.** CloudTrail recorded `CreateCommit` at 22:26:48 and a pinned
+`StartPipelineExecution` one second later. Execution `e4e055d2-7d82-494a-8a79-23eadfee039e` and CodeBuild
+#360 both succeeded on `e2640749747e7c6ad0a6ba03a14f57e5025a0577`. The encrypted object was 84,936,422 bytes.
+The AWS buildspec declared nine files. The GitHub [candidate buildspec](outputs/AWS/dev/buildspec.yml)
+also lists two Java archives. This execution gives no assurance about those archives, a running DEV service,
+the live model or either public site. Verify any deployment separately against the target stack and artifact.
+
 ## Website promotion
 
 Reconcile release fixes into `main` before selecting a new candidate. The `production` branch records
