@@ -31,6 +31,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      errors.push(u.href.slice(0,80));return r.abort()
    })
    await p.goto('https://projectgee.com/my-story')
+   assert.match(await p.locator('main .gee-story').innerText(),/Alexa was already in people’s homes when I joined Amazon[\s\S]*Alexa’s artifacts/)
    assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
    assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
    assert.equal(await p.locator('.story-share strong').evaluate(el=>getComputedStyle(el).display),'inline')
@@ -299,6 +300,15 @@ const how=p.locator('.service-page .how-guide')
      }
      if(path==='/rights/why-gee'){
        assert.equal(await p.locator('main h1').innerText(),'Why "G"?')
+       const storyText=await p.locator('main .origin-text').innerText()
+       assert.match(storyText,/Years before I joined Amazon[\s\S]*Project D[\s\S]*one of many software engineers at Amazon who worked on Alexa\+/)
+       assert.match(storyText,/throughout Alexa’s software[\s\S]*public code examples/)
+       assert.doesNotMatch(storyText,/Android app|Google Play|Jeff Bezos|BeerService/)
+       assert.equal(await p.locator('main .origin-text a[href="/get-help"]').count(),1)
+       await p.click('main .origin-text [data-open="words"]')
+       assert(await p.locator('dialog[open] [data-panel=words]').isVisible())
+       await p.keyboard.press('Escape')
+       await p.waitForURL('https://projectgee.com/rights/why-gee')
        const h=(await p.locator('main .origin-cover').boundingBox()).height
        assert(Math.abs(h-Math.max(60,Math.min(90,.055*width)))<1)
      }
