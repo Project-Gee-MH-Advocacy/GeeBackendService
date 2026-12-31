@@ -6,7 +6,7 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-[Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Release verification](#release-verification)
+[Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
@@ -243,6 +243,39 @@ and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-buil
 | Complete DEV agent | `bash agent/scripts/test-build.sh` | Both JARs, 17 synthetic requests and failed-upgrade recovery |
 
 The [Java workflow](.github/workflows/agent.yml) remains disabled. These tests use fictional records.
+
+## Five-minute production health checks
+
+The [health stack](monitoring/stack.cjs) runs separately from releases and GitHub Actions.
+Once deployed, EventBridge Scheduler invokes a small Lambda at minutes 01, 06, 11 and so on, UTC.
+The [canary](monitoring/canary.cjs) checks three things on `projectgee.com`.
+
+| Check | Passing result |
+| --- | --- |
+| Home | The homepage contains the chat controls and a valid public catalogue revision. |
+| Rights | The rights guide loads at `/rights` with its own content. |
+| Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
+
+Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
+output. Keep the separate model probe and the disabled six-hour preview unchanged.
+
+Run `./gee check` and `bash monitoring/test-cli.sh` offline. To inspect the template, run
+`node monitoring/stack.cjs`. The [operator script](monitoring/health.sh) requires Node.js 24, Bash, jq,
+OpenSSL and AWS CLI v2 with the production profile selected. It checks the account before changing
+only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges apply.
+
+1. Run `bash monitoring/health.sh deploy` to deploy and run one live smoke check.
+   On first deployment the alarm has no recipients. To route alarm and recovery events, set
+   `GEE_HEALTH_TOPIC` to an approved, existing SNS topic ARN in the same account and region before deployment.
+2. After two scheduled runs, use `bash monitoring/health.sh verify`. It checks the enabled schedule,
+   two recent successful ticks five minutes apart from the current deployment and an OK CloudWatch alarm.
+   A manual smoke check cannot satisfy this verification.
+3. Check the `project-gee-com-health` alarm for two consecutive failed or missing five-minute periods.
+   Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
+   Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
+   Missing runs warrant checking Scheduler delivery and Lambda throttles. The new alarm may start in
+   ALARM until metrics arrive. To roll back, redeploy the last verified monitoring revision.
 
 ## Release verification
 
