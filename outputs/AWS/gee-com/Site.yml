@@ -803,7 +803,10 @@ Resources:
                   result['headers'].update({'content-type':mime,'cache-control':'public, max-age=86400'})
                   if method=='GET':result['isBase64Encoded']=True
                   return result
-              if path=='/visitor-count':return reply(200,total(values))
+              if path=='/visitor-count':
+                  # A failed read is not a successful sample. Match the founder endpoint.
+                  current=total(values)
+                  return reply(200,current) if current else reply(204)
               if path not in kinds:
                   return reply(404,'Page not found. Visit https://projectgee.com/')
               try:html=content()
