@@ -10,14 +10,14 @@ permissions:
 
 jobs:
   contributor:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@50ed45c52bc6103473f68cc094439e16e2e752e4
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@056e97e195c6c00dbe879ad7891f6b4c1d100ce5
     with:
-      tests_sha: 50ed45c52bc6103473f68cc094439e16e2e752e4
+      tests_sha: 056e97e195c6c00dbe879ad7891f6b4c1d100ce5
 
   release:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@50ed45c52bc6103473f68cc094439e16e2e752e4
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@056e97e195c6c00dbe879ad7891f6b4c1d100ce5
     with:
-      tests_sha: 50ed45c52bc6103473f68cc094439e16e2e752e4
+      tests_sha: 056e97e195c6c00dbe879ad7891f6b4c1d100ce5
 
   local:
     runs-on: ubuntu-24.04
@@ -30,19 +30,21 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: 50ed45c52bc6103473f68cc094439e16e2e752e4
+          ref: 056e97e195c6c00dbe879ad7891f6b4c1d100ce5
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Run the Java 17 agent consumer contract
-        working-directory: GeeTestingPlatform
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check release downloads and production preview validation offline
+        working-directory: GeePrivateBackend
         run: |
-          export JAVA_HOME="$JAVA_HOME_17_X64"
-          export PATH="$JAVA_HOME/bin:$PATH"
-          bash agent/test.sh
+          python -B ci/test_fetch_release.py
+          python -B ci/test_production_preview.py
       - name: Verify simulator, CLI checks and local HTTP
         working-directory: GeePrivateBackend
         run: |

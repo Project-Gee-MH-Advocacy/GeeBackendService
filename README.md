@@ -7,7 +7,7 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 
 ## Release verification
 
-Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](../../actions/workflows/local-development.yml).
+Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/local-development.yml).
 Merge queue entries also run the checks. The private release job runs the shared contracts and the 54 release commands on this checkout.
 Only a successful release job on a push to the default branch retains the nine verified files in a private artifact for seven days.
 The workflow has no deployment credentials and does not publish either site.
@@ -17,11 +17,26 @@ The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image meta
 the preview browser runs offline. Keep the originals and attribution for publication. Review each new source path individually.
 The ignore rule for `outputs/` protects untracked files such as local records and generated data. Never add that entire directory.
 
-[Production preview](../../actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
+[Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
 It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
+
+### Retrieve the verified package
+
+After a successful main push, [Check the verified release package](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
+downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
+to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
+
+```sh
+python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
+```
+
+The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
+Do not apply them to start a new schedule. The GitHub package is independent of any publish script still expecting an AWS pipeline execution.
+For current synthetic monitoring use the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
+Older AWS dashboards and local feeds may continue to display their last recorded value.
 
 ## Local development
 
@@ -53,7 +68,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 50ed45c52bc6103473f68cc094439e16e2e752e4
+git -C GeeTestingPlatform switch --detach 056e97e195c6c00dbe879ad7891f6b4c1d100ce5
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -227,7 +242,7 @@ checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS s
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/50ed45c52bc6103473f68cc094439e16e2e752e4)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/056e97e195c6c00dbe879ad7891f6b4c1d100ce5)
 using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the

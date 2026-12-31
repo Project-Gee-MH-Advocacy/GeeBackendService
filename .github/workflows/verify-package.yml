@@ -1,0 +1,41 @@
+name: Check the verified release package
+on:
+  workflow_run:
+    workflows: ["Project Gee local development"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    if: >-
+      github.event.repository.private == true &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /ci/fetch_release.py
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Verify the original artifact via the read-only maintainer path
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          python -B ci/fetch_release.py --sha "$REVISION" --run-id "$RELEASE_RUN" \
+            --output "$RUNNER_TEMP/verified" | tee "$RUNNER_TEMP/receipt"
+          echo "## Verified all nine private release files" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/receipt" >> "$GITHUB_STEP_SUMMARY"
