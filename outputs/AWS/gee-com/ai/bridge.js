@@ -4,10 +4,32 @@ function publicAnswers(page, node, countAnswer, activity){
  const mode=page.querySelector('.about-chat')
  const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
  let active=false, pending=null, ticket=null, current=null
+ // Refresh only public data. Never execute downloaded markup or persist a chat.
+ let liveCatalog=catalog
+ async function renew(signal){
+  const r=await fetch('/',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
+  if(!r.ok||!r.headers.get('content-type')?.startsWith('text/html'))return false
+  const line=(await r.text()).split('\n').find(x=>x.startsWith('const catalog={'))
+  if(!line||line.length>900000||signal.aborted||closed)return false
+  const next=JSON.parse(line.slice('const catalog='.length))
+  if(!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
+     !Array.isArray(next.terms)||!Number.isInteger(next.start)||next.start<1||
+     !Array.isArray(next.verified)||next.terms.length!==next.start+next.verified.length||
+     !next.sources||JSON.stringify(next.intents)!==JSON.stringify(catalog.intents)||
+     JSON.stringify(next.styles)!==JSON.stringify(catalog.styles))return false
+  liveCatalog=next
+  return true
+ }
+ // Match the original selection by label and type. Fail closed on removed or ambiguous topics.
+ function translate(id,target){
+  if(target===catalog)return id
+  const matches=target.terms.flatMap(([name],i)=>name===catalog.terms[id][0]&&(i<target.start)===(id<catalog.start)?[i]:[])
+  return matches.length===1?matches[0]:-1
+ }
  async function post(body,signal){
   const response=await fetch('/gee-answer',{method:'POST',body,signal,credentials:'omit',
    cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'cors',
-   headers:{'X-Gee-Answer':catalog.version}})
+   headers:{'X-Gee-Answer':liveCatalog.version}})
   if(response.status===403)return {state:'refresh'}
   if(response.status!==200||!response.headers.get('content-type')?.startsWith('application/json'))throw Error()
   const text=await response.text()
@@ -42,6 +64,7 @@ function publicAnswers(page, node, countAnswer, activity){
    let ready=false
    try{
     const reply=await post('status',controller.signal)
+    if(reply.state==='refresh'&&!attempt)await renew(controller.signal)
     ready=!controller.signal.aborted&&reply.state==='ready'
    }catch{}finally{clearTimeout(timer)}
    if(closed||!page.isConnected)return
@@ -61,7 +84,7 @@ function publicAnswers(page, node, countAnswer, activity){
   ticket=null
   current?.offline?.()
   current=null
-  mode.textContent='I couldn’t connect to AI. If retrying fails, reload the page to get the latest version.'
+  mode.textContent='I couldn’t connect to AI. You can retry here without losing your chat.'
   retry.hidden=false
  }
  let prior=null
@@ -185,7 +208,7 @@ function publicAnswers(page, node, countAnswer, activity){
   const focused=chosen.length===1&&['a review hearing request on a patient’s behalf','whether a second opinion requires a treatment change','rights advice without signing Form 13.1'].includes(chosen[0].label)
   return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id),broad:!matches.length}
  }
- async function checked(reply,ids){
+ async function checked(reply,ids,catalog){
   if(!reply||reply.state!=='answered')return false
   const shape=Object.keys(reply).sort().join(',')
   const {answer,ask,cite,proof}=reply
@@ -311,17 +334,25 @@ function publicAnswers(page, node, countAnswer, activity){
    const started=performance.now(),controller=new AbortController()
    pending=controller
    const timer=setTimeout(()=>controller.abort(),23500)
-   const ids=[...query.ids]
+   const target=liveCatalog
+   const ids=query.ids.map(id=>translate(id,target))
    const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')
    let findings=[],state='offline'
-   prior={intent:query.intent,ids}
+   prior={intent:query.intent,ids:[...query.ids]}
    edit.remove();submit.disabled=select.disabled=box.disabled=true
    status.textContent='Gee is writing your answer. Oracle will check it against the sources…'
    try{
+    if(ids.includes(-1)){state='changed';throw Error()}
+    const catalog=target
     const reply=await post(code,controller.signal)
+    if(reply.state==='refresh'){
+     state='refresh'
+     if(await renew(controller.signal))state='updated'
+     throw Error()
+    }
     state=reply?.state
     if(reply?.state==='withheld'&&typeof reply.findings==='string'&&/^[1-6]{1,12}$/.test(reply.findings)&&/[2-6]/.test(reply.findings))findings=[...reply.findings].map(Number)
-    if(controller.signal.aborted||!(await checked(reply,ids))||!record.recheck())throw Error()
+    if(controller.signal.aborted||!(await checked(reply,ids,catalog))||!record.recheck())throw Error()
     if(!turn.isConnected||current!==record||!area.isConnected)return
     const result=node('div','','ai-answer'),ratings=node('div')
     const heading=node('h4','Gee AI · Your rights in B.C.')
@@ -387,9 +418,11 @@ function publicAnswers(page, node, countAnswer, activity){
    }catch{
     if(turn.isConnected&&current===record){
      const unavailable=state==='offline'||controller.signal.aborted
-     const retryable=unavailable||state==='incomplete'
+     const retryable=unavailable||state==='incomplete'||state==='updated'||state==='refresh'
      status.textContent=unavailable?'I couldn’t reach the answer service. You can try again later.':
-      state==='refresh'?'I couldn’t connect. Reload the page to get the latest version. Reloading clears this chat.':
+      state==='updated'?'Gee updated while you were chatting. You can send this question again.':
+      state==='changed'?'This topic has changed. Please ask in different words.':
+      state==='refresh'?'I couldn’t connect to the current service. Please try again shortly.':
       state==='incomplete'?'The accuracy check returned an incomplete result. I held back the draft.':
       state==='insufficient'?'I couldn’t verify an answer from these sources. Try asking about one topic at a time.':
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'

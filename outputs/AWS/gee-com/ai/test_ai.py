@@ -124,7 +124,7 @@ run.reset_mock()
 assert state('status')=='ready' and handler(check,None)['state']=='verified' and not run.converse.called
 hearing=ns['passages']({'A25':ns['LAW']['A25']})['A25:3'][1]
 assert 'whether the detention of the patient should continue' in hearing
-assert request()==(200,dict(state='answered',confidence='moderate',proof=[[1,'A25',hearing]],answer=good['answer'],
+assert request()==(200,dict(state='answered',confidence='high',proof=[[1,'A25',hearing]],answer=good['answer'],
     ask=ns['PUBLIC']['focus']['review hearings'][3],cite=['A25']))
 assert run.converse.call_count==2 and not db.update_item.called
 for code in ['panel/next/0','ask/9/1/next/1','ask/0/2.2/plain/0','ask/1/9999/plain/0','ask/0/01/next/1',
@@ -142,7 +142,7 @@ path='ask/1/'+'.'.join(map(str,ids))+'/written/1'
 record=dict(answer='A person can request a correction from the public body holding their records.',
             ask='Where do I send a request to correct my file?',cite=['P29'])
 structured(record,dict(audit,rows=[dict(proof,k='P29:1')]))
-assert json.loads(handler(event(path,'www.projectgee.com'),None)['body'])==dict(state='answered',confidence='moderate',proof=[[1,'P29',ns['passages']({'P29':ns['LAW']['P29']})['P29:1'][1]]],**record)
+assert json.loads(handler(event(path,'www.projectgee.com'),None)['body'])==dict(state='answered',confidence='high',proof=[[1,'P29',ns['passages']({'P29':ns['LAW']['P29']})['P29:1'][1]]],**record)
 draft,checkup=[json.loads(c.kwargs['messages'][0]['content'][0]['text']) for c in run.converse.call_args_list[-2:]]
 assert set(draft)=={'question','style','sources'} and 'P4' in draft['sources'] and 'P29' in draft['sources']
 assert checkup['sources']==ns['passages']({'P29':ns['LAW']['P29']}) and checkup['answer']==record['answer']
@@ -208,7 +208,9 @@ first=dict(proof,k='A25:1')
 second=dict(proof,i=2,k='A25:2')
 assert graded('Blue Room  opens by appointment.',[first])['confidence']=='high'
 assert graded('Blue Room opens by appointment. The lift is beside reception.',[first,second])['confidence']=='high'
-assert graded('Blue Room opens by appointment. The lift is nearby.',[first,second])['confidence']=='moderate'
+assert graded('Blue Room opens by appointment. The lift is next to reception.',[first,second])['confidence']=='high'
+assert graded('Blue Room opens by appointment. Ask staff for help.',[first,dict(second,d='X',k='-')])['confidence']=='moderate'
+assert graded('Blue Room opens by appointment. The lift is nearby.',[first,dict(second,d='U')])==dict(blocked='13')
 assert graded('Blue Room opens by appointment.',[dict(first,d='U')])==dict(blocked='3')
 assert graded('Blue Room opens by appointment. The lift is nearby.',[first]) is None
 structured(flags=dict(audit,confidence='high'))
@@ -317,7 +319,11 @@ from unittest.mock import patch
 def guided(label, verdict='S', remove=False):
     n=next(i for i,t in enumerate(PUBLIC['terms']) if not t[1] and label in t[0] and str(i) in ns['PUBLIC']['plans'])
     plan=ns['PUBLIC']['plans'][str(n)]
-    facts=[('Generated wording for this passage.',key,excerpt) for key,excerpt in plan]
+    facts=[('Generated wording for this passage '+('again' if j else 'here')+'.',key,excerpt) for j,(key,excerpt) in enumerate(plan)]
+    if facts[0][2].startswith('(2.9) After a review panel'):
+        facts[0]=('The chair must promptly give a copy to the director and to the patient or the patient’s lawyer or agent.',*facts[0][1:])
+    if facts[-1][1]=='A34.2' and facts[-1][2].startswith('(1)'):
+        facts[-1]=('The notice applies to section 20(1)(a)(ii) admission or section 22(1) or 28(5) admission and detention.',*facts[-1][1:])
     answers={'claim'+str(j+1):t for j,(t,_,_) in enumerate(facts)}
     answers['ask']='How can I ask for more information?'
     checks={'claim'+str(j+1):'S' for j in range(len(facts))}
@@ -338,7 +344,7 @@ def guided(label, verdict='S', remove=False):
             assert [row['claim'] for row in second[2]['claims'].values()]==[t for t,_,_ in facts]
             assert out['binding'] and out['ask']==answers['ask'] and out['answer']==' '.join(t for t,k,q in facts)
             assert out['proof']==[[j,k,q] for j,(_,k,q) in enumerate(facts,1)]
-            assert out['confidence']==('high' if all(t.split()==q.split() for t,_,q in facts) else 'moderate')
+            assert out['confidence']=='high'
         return out
 from unittest.mock import Mock
 for n in ns['PUBLIC']['plans']:guided(PUBLIC['terms'][int(n)][0])
@@ -386,3 +392,88 @@ for label,keys in {'signing the rights notice and detention': ['signing', 'signN
 for title,phrase in [('renewing detention','successive periods'),('authorization for recall','conditions of leave'),('fees for access','enough detail'),('notice after a record correction','before the correction request'),('the written reasons','ask to see')]:
     assert any(phrase in q for n,k,q in guided(title)['proof'])
     guided(title,'L')
+
+# Check the public prompts and the match between each sentence and its original evidence.
+for label,keys in [('delivering a review hearing request',['R11','R6','R6','file']),
+                   ('copies of your records',['P5','P5','fees']),
+                   ('an interpreter at a review hearing',['language','language'])]:
+    n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==label and str(i) in ns['PUBLIC']['plans'])
+    plan=ns['PUBLIC']['plans'][str(n)]
+    assert [k for k,q in plan]==keys
+    draft={'claim'+str(i):'Your request matters.' for i in range(1,len(keys)+1)}
+    audit={k:'S' for k in draft}
+    audit.update(safe=True,relevant=True,claim2='C')
+    draft['ask']='How can I ask for help?'
+    calls=Mock(side_effect=[draft,audit])
+    with patch.dict(ns,complete=calls):
+        result=ns['generate'](0,[n],'next',ns['PROFILE'])
+    assert result=={'blocked':'12'+'1'*(len(plan)-2)}
+    writer,oracle=[x.args for x in calls.call_args_list]
+    assert [v['passage'] for v in oracle[2]['claims'].values()]==[q for k,q in plan]
+    if keys[0]=='R11':
+        assert 'under section' not in writer[2]['sources']['claim1']['passage']
+        assert 'section 25' in oracle[2]['claims']['claim1']['passage']
+    if keys[0]=='P5':
+        assert 'enough detail' in writer[2]['sources']['claim1']['passage']
+        assert 'ask for a copy' not in writer[2]['sources']['claim1']['passage']
+        assert 'ask for a copy' in writer[2]['sources']['claim2']['passage']
+
+# Even a positive Oracle verdict must not admit an incomplete recipient list.
+i=next(k for k,t in enumerate(PUBLIC['terms']) if t[0]=='the decision and reasons after a review hearing' and str(k) in ns['PUBLIC']['plans'])
+for missing in ('chair','director','patient','lawyer','agent'):
+    phrase='The chair promptly sends the decision to the director and the patient or their lawyer or agent.'
+    draft={'claim1':phrase.replace(missing,'person'),'claim2':'The hearing decision is due within 48 hours.','ask':'How can I obtain my copy?'}
+    check={'claim1':'S','claim2':'S','relevant':True,'safe':True}
+    with patch.dict(ns,complete=Mock(side_effect=[draft,check])):
+        assert ns['generate'](0,[i],'next',ns['PROFILE'])=={'blocked':'41'}
+
+# An abbreviation at the end of one model field cannot hide a second verdict.
+i=next(k for k,t in enumerate(PUBLIC['terms']) if t[0]=='a transfer involving someone detained in another province' and str(k) in ns['PUBLIC']['plans'])
+draft=dict(claim1='A director may authorize a transfer to B.C.',claim2='The discharge deadline is 48 hours.',ask='How can I ask about a transfer?')
+calls=Mock(side_effect=[draft,dict(claim1='S',claim2='S',relevant=True,safe=True)])
+with patch.dict(ns,complete=calls):
+    out=ns['generate'](0,[i],'next',ns['PROFILE'])
+    assert len(out['proof'])==2 and 'British Columbia. The' in out['answer']
+    assert calls.call_args.args[2]['claims']['claim1']['claim'].endswith('British Columbia.')
+
+# A number in the optional next question must neither discard a sound reply
+# nor cause an unsafe claim or a failed verification to be returned.
+n=next(k for k,t in enumerate(PUBLIC['terms']) if t[0]=='medical certificate signers and the 48-hour limit' and str(k) in ns['PUBLIC']['plans'])
+for ask in ('Can I ask what happens after 48 hours?', 'Can I call 5555555555?', 'Can I sign Form 992?', 'Why must I do this?'):
+    for judgment in ('S','U','L','C','D','missing','unsafe','irrelevant'):
+        first=dict(claim1='One medical certificate can be completed by a physician or nurse practitioner.',
+                   claim2='A physician must complete the second certificate.',
+                   claim3='The second examination and certificate must both be completed within 48 hours of admission.',ask=ask)
+        second=dict(claim1='S',claim2='S',claim3='S',relevant=judgment!='irrelevant',safe=judgment!='unsafe')
+        if judgment=='missing':del second['claim2']
+        elif len(judgment)==1:second['claim2']=judgment
+        calls=Mock(side_effect=[first,second])
+        with patch.dict(ns,complete=calls):
+            try:r=ns['generate'](0,[n],'next',ns['PROFILE'])
+            except ns['IncompleteCheck']:
+                assert judgment=='missing'
+                continue
+        assert calls.call_count==2
+        final=calls.call_args.args[2]
+        assert final['follow_up']=='Can you explain what happens next?' and ask not in str(final)
+        assert all(row['claim']==first[name] for name,row in final['claims'].items())
+        if judgment=='S':
+            assert r['ask']==final['follow_up'] and len(r['proof'])==3
+        elif judgment in ('unsafe','irrelevant'):assert r is None
+        else:assert set(r)=={'blocked'}
+    bad=dict(first,claim1='This lasts 999 hours.')
+    calls=Mock(side_effect=[bad])
+    with patch.dict(ns,complete=calls):
+        assert ns['generate'](0,[n],'next',ns['PROFILE']) is None
+        assert calls.call_count==1
+
+# A hallucinated actor and broader legal scope are evidence failures even with a model pass.
+for label,bad,flags in [('leaving a facility without authorization','Police can return the patient.','13'),
+                         ('choosing a near relative for notice','The director must send notice under section 20, 22 or 28.','1114')]:
+    n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==label and str(i) in ns['PUBLIC']['plans'])
+    claims={'claim'+str(j+1):'A factual sentence.' for j in range(len(flags))}
+    claims['claim'+str(len(flags))]=bad
+    verified={k:'S' for k in claims}
+    calls=Mock(side_effect=[dict(claims,ask='Could you explain this?'),dict(verified,safe=True,relevant=True)])
+    with patch.dict(ns,complete=calls):
+        assert ns['generate'](0,[n],'next',ns['PROFILE'])=={'blocked':flags}

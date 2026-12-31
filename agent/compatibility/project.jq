@@ -48,6 +48,7 @@ check_instructions($version[0]; $preview[0])
 | {
     focus: private_focus($version[0]),
     channel: ($stack | section("rules['public_channel']=("; "\nprobe=")),
+    tone: ($answer | section("    tone=("; "\n    draft=complete(profile,")),
     generation: ($answer | section("    draft=complete(profile,"; "\n        dict(question=")),
     verification: ($answer | section("    check=complete(profile,"; "\n        dict(question="))
   }

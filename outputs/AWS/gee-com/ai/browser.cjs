@@ -8,12 +8,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const p=await browser.newPage({viewport:{width,height:width===320?640:860},reducedMotion:'reduce'})
    p.setDefaultTimeout(5000)
    const errors=[],requests=[],metrics=[]
+   const version=(before+home+after).match(/"version":"([a-f0-9]{16})"/)[1]
+   const stale=version==='0123456789abcdef'?'fedcba9876543210':'0123456789abcdef'
+   let renewals=0
    p.on('pageerror',e=>errors.push(e.message))
-   const pass={state:'answered',confidence:'moderate',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']]}
+   const pass={state:'answered',confidence:'high',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']]}
    const goals=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'guide.json'))).goals
    function sample(title){
     const [,,units,ask]=goals.find(([name])=>name.includes(title))
-    const item={state:'answered',confidence:'moderate',answer:units.map(u=>u[0]).join(' '),ask,
+    const item={state:'answered',confidence:'high',answer:units.map(u=>u[0]).join(' '),ask,
      cite:[...new Set(units.map(u=>u[1]))],proof:units.map(([,k,q],i)=>[i+1,k,q])}
     item.binding=require('node:crypto').createHash('sha256').update(JSON.stringify([item.answer,item.cite,item.proof,item.ask])).digest('base64')
     return item
@@ -23,7 +26,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const held=new Promise(resolve=>{signal=resolve})
    await p.route('**/*',async r=>{
     const req=r.request(),url=req.url()
-    if(url===origin+'/')return r.fulfill({contentType:'text/html',body:before+home+after})
+    if(url===origin+'/'){
+     const initial=req.isNavigationRequest()
+     if(!initial){
+      renewals++
+      const h=await req.allHeaders()
+      if(h.cookie||h.referer||req.postData())errors.push('unexpected data on update')
+     }
+     const html=before+home+after
+     return r.fulfill({contentType:'text/html',body:initial&&width===390?html.replace(version,stale):html})
+    }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
     if(url===origin+'/answer-metrics'){
      metrics.push(req.postData())
@@ -35,6 +47,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        headers.origin!==origin||!/^[a-f0-9]{16}$/.test(headers['x-gee-answer']))errors.push('headers')
     const code=req.postData()
     requests.push(code)
+    if(headers['x-gee-answer']===stale)return r.fulfill({status:403,json:{}})
     if(code==='status')return r.fulfill({json:{state:requests.length<=offline?'offline':'ready'}})
     if(hold)await new Promise(resolve=>{release=resolve;signal()})
     return r.fulfill({json:payload}).catch(()=>{})
@@ -49,6 +62,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    await p.locator('dialog .about-chat').filter({hasText:'Nova 2 Lite'}).waitFor({state:'attached'})
    assert.deepEqual(requests,Array(offline+1).fill('status'))
+   assert.equal(renewals,width===390?1:0)
    requests.splice(0,offline)
    assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
@@ -240,8 +254,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await checked.waitFor()
    assert.match(requests.at(-1),/^ask\/7\/[0-9.]+\/next\/0$/)
    assert((await checked.innerText()).includes(filing.answer))
-   assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'Moderate')
-   assert.equal(await checked.locator('.oracle-grade').innerText(),'Moderate')
+   assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'High')
+   assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
+   assert.match(await checked.locator('.oracle-reason').textContent(),/checked every claim/)
+   assert.equal(await checked.getByRole('meter').getAttribute('aria-valuenow'),'3')
    assert.equal(await checked.locator('a').count(),filing.cite.length)
    assert(await checked.locator('a[href$="#section6"]').count()===1)
    await fit()
@@ -418,7 +434,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await submit.click()
     await checked.waitFor()
     assert((await checked.innerText()).includes(booking.answer))
-    assert.equal(await checked.locator('.oracle-grade').innerText(),'Moderate')
+    assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
     if(bookingCode)assert.equal(requests.at(-1),bookingCode)
     bookingCode=requests.at(-1)
     await fit()

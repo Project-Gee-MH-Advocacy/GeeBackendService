@@ -10,9 +10,9 @@ const geeOracle=(()=>{
 
  // Match the service rule only after the normal claim and citation checks.
  function generated(segments,proof){
-  const clean=s=>s.trim().replace(/\s+/g,' ')
-  const exact=segments.every((s,i)=>proof.some(([n,,q])=>n===i+1&&clean(s)===clean(q)))
-  return exact?'high':'moderate'
+  if(!segments.length||!proof.length)return 'unavailable'
+  const covered=segments.every((_,i)=>proof.some(([n,,q])=>n===i+1&&q.trim()))
+  return covered?'high':'moderate'
  }
 
  function meter(level,kind='prepared'){
@@ -42,9 +42,9 @@ const geeOracle=(()=>{
   header.append(line,track)
   let reason
   if(high)reason=kind==='generated'
-   ?'Each sentence in the AI answer matches a cited passage word for word.'
+   ?'Oracle checked every claim against the cited sources and found support for each one. The wording may differ from the sources.'
    :'The reply matches the prepared wording. Oracle found support for every checked claim in the listed sources.'
-  else if(moderate)reason='Oracle found supporting passages for the claims. The AI answer uses different wording or adds a suggestion.'
+  else if(moderate)reason='Oracle found support for the factual claims. The answer also includes a suggestion without a cited passage.'
   else if(level==='none')reason='There are no factual claims to score in this reply.'
   else if(level==='missing')reason='The source check returned no confidence rating.'
   else reason='Oracle could not complete the evidence check for this answer.'

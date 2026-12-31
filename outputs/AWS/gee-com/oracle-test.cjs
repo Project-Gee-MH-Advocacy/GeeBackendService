@@ -48,7 +48,7 @@ async function main(){
  customize.checked=true
  page.append(field,customize)
  const q=s=>page.querySelector(s),log=q('.chat-log')
- const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']],confidence:'moderate'}
+ const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']],confidence:'high'}
  let payload=pass,delay,release
  const ctx={btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
   assert.equal(url,'/gee-answer')
@@ -77,21 +77,21 @@ async function main(){
   // Match the transport's UTF-8 payload, including the ordered evidence and follow-up.
   const binding=require('node:crypto').createHash('sha256')
    .update(JSON.stringify([answer,cite,proof,ask])).digest('base64')
-  return {state:'answered',answer,ask,confidence:'moderate',cite,proof,binding}
+  return {state:'answered',answer,ask,confidence:'high',cite,proof,binding}
  }
  payload=guidedReply('booking rights advice and getting help from intake')
  for(const text of ['How do I find a rights advisor?', 'Where can I find an independent rights adviser?', 'How do I contact a rights advisor?']){
   const reply=ask(text)
   await reply.querySelector('.ask-ai').onclick()
-  assert.equal(rating(reply.querySelector('.ai-answer')),'Moderate',text)
+  assert.equal(rating(reply.querySelector('.ai-answer')),'High',text)
  }
  const sealed=guidedReply('applications for review hearings')
  const hearing='How do I ask for a review hearing in BC?'
  payload=sealed
  let turn=ask(hearing)
  await turn.querySelector('.ask-ai').onclick()
- assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
- for(const invalid of [{...sealed,confidence:'high'},{...sealed,ask:sealed.ask+'?'},{...sealed,binding:undefined}]){
+ assert.equal(rating(turn.querySelector('.ai-answer')),'High')
+ for(const invalid of [{...sealed,confidence:'moderate'},{...sealed,ask:sealed.ask+'?'},{...sealed,binding:undefined}]){
   payload=invalid;turn=ask(hearing);await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
   assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
@@ -101,15 +101,24 @@ async function main(){
  assert.equal(rating(turn),'High')
  assert.equal(turn.querySelector('.oracle-track').getAttribute('aria-valuenow'),'3')
  await turn.querySelector('.ask-ai').onclick()
- assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
- assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'2')
+ assert.equal(rating(turn.querySelector('.ai-answer')),'High')
+ assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'3')
+ assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
  assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
- for(const bad of [{...pass,confidence:'high'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
+ for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
   payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
   assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
   assert.equal(rating(turn.querySelector('.local-reference')),'High')
  }
+ const suggestion={...pass,answer:pass.answer+' Ask staff for help.',confidence:'moderate'}
+ payload=suggestion
+ turn=ask();await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
+ assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'2')
+ payload={...suggestion,confidence:'high'}
+ turn=ask();await turn.querySelector('.ask-ai').onclick()
+ assert(!turn.querySelector('.ai-answer'))
  payload={...pass,confidence:'high',proof:[[1,'A25',pass.answer]]}
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'High')

@@ -119,7 +119,17 @@ def build(*,offline=False):
    ask=(base/'ask.js').read_text()
    assert chr(96) not in ask
    ask='\n'.join(line.lstrip() for line in ask.splitlines() if not line.lstrip().startswith('//'))
-   text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
+   # Verify the pinned source first. Drop only indentation in the inline copy.
+   practical=public['practical_script']()
+   assert chr(96) not in practical and chr(92)+chr(10) not in practical
+   practical='\n'.join(line.lstrip() for line in practical.split('\n'))
+   # Keep the evidence bytes and mutation-test anchors intact. Only trim the checked JS wrapper.
+   policy_lines=policy.decode().splitlines()
+   assert all(line.count(chr(96))%2==0 for line in policy_lines)
+   checker='\n'.join(line.lstrip() for line in policy_lines if not line.lstrip().startswith('//') or line.startswith('// Factual coverage'))
+   checker=checker.replace('__APPROVED_PUBLIC_EVIDENCE__',evidence.decode())
+   assert '</script' not in checker.lower()
+   text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+practical+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
   if key=='STYLES':text+=public['PRACTICAL_CSS']+public['ORACLE_CSS']
   h=h.replace(key,text)
  for old,fn,m in [('PAINTING','inlet.webp','image/webp'),('SHIELD','Project-G.svg','image/svg+xml')]:

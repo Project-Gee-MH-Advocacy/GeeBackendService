@@ -54,7 +54,7 @@ assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(
 CONFIG['focus']=FOCUS
 # Closed, public concepts. Keep all legal conditions and the matching quotations together.
 graw=(ROOT/'guide.json').read_bytes()
-assert hashlib.sha256(graw).hexdigest()=='005d9141953660fa24dbb0b898fd3719aea993da1e35fdbe10810929f41ac41b'
+assert hashlib.sha256(graw).hexdigest()=='ca5b2f0d9eb6b7d03a1e9568d3bacc982604e8be271df1015345142f346cbb48'
 guide=json.loads(graw)
 assert not LAWS.keys() & guide['sources'].keys()
 LAWS.update(guide['sources'])
@@ -74,6 +74,16 @@ for label,signals,facts,ask in guide['goals']:
         points=guide['focus'][label]
         assert len(points)==len(facts)
         CONFIG['points'][str(index)]=points
+    # Keep the actor, statutory scope and trigger of these rules in the draft.
+    for j,(_,key,quote) in enumerate(facts):
+        point=None
+        if key=='A41':
+            point=('within 60 days of leaving, director may issue a warrant. Put time first, then action. Keep conditions' if not j else
+                   'within 48 hours, patient may be apprehended for return even without a warrant. Use passive voice. No named actor or other detail')
+        if key=='A34.2' and quote.startswith('(1)'):
+            point='write the exact legal references 20(1)(a)(ii), 22(1) and 28(5) for immediate written notice by director. Preserve alternatives and admission and detention'
+        if key=='Q4' and not j:point='only for EXTERNAL complaints, explain referral with consent and directions. Start with For an external complaint'
+        if point:CONFIG['points'][str(index)][j]=point
     PUBLIC['terms'].append([label,[],cite])
     def seal(values):
         return base64.b64encode(hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).digest()).decode('ascii')
@@ -89,6 +99,20 @@ for term,goal in [('access to medical records','copies of your records'),
            for fact in facts if fact[1]==source]
     assert len(units)==2 and all(len(q)<=720 for _,_,q in units)
     CONFIG['reviewed_focus'][term]=[[k,q] for _,k,q in units]
+CONFIG['reader_topics']={
+        'delivering a review hearing request':('How do I get Form 7 to the Review Board?',[
+            'Start with Use. Name the required form and its purpose. No section numbers.',
+            'Use active voice. Explain when the director must have received your second medical certificate before you can apply.',
+            'Who to give your request to and where the director must send it. Say review panel office.',
+            'Only staff help sending the form. No delivery methods.']),
+        'an interpreter at a review hearing':('Can I get a free interpreter at my hearing?',[
+            'Start with Yes, then explain who can arrange a qualified interpreter at no cost to you.',
+            'Tell me who to ask and both timing options. Preserve at least and business days.']),
+        'copies of your records':('How do I get a copy of my own medical records from a public body?',[
+            'Start with Write. Name the public body you think holds the records and say to describe them clearly. Under 22 words.',
+            'Only the choice between getting a copy and looking at your records. No extra conditions, location or examples.',
+            'Start with You. Explain which usual access fees you do not pay when requesting your own personal information. No blanket promises.'])
+    }
 INDEX={k:[label,text] for k,(label,_,_,text) in LAWS.items()}
 # Include the fixed prompts as data with the source index to keep the stack
 # small for a versioned CloudFormation TemplateURL. Only string literals enter the bundle.
@@ -121,6 +145,19 @@ assert hashlib.sha256(probe).hexdigest()=='c282c83d1d87bb82ca6840913bfc09cffb2c3
 rules['fixtures']=json.loads(probe)
 assert len(rules['fixtures'])==132
 channel=(ROOT.parents[2]/'tests/gee_contract/nova_channel.py').read_text()
+# Store long static instructions in the existing data bundle. Never execute the data.
+# All replacements are literal strings with exactly the same value as in answer.py.
+for f in ast.parse(src).body:
+    if isinstance(f,ast.FunctionDef) and f.name=='grounded':
+        for node in sorted(ast.walk(f),key=lambda n:-getattr(n,"lineno",0)):
+            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>200:
+                old=ast.get_source_segment(src,node)
+                assert old and src.count(old)==1 and ast.literal_eval('('+old+')')==node.value
+                key='instruction'+str(node.lineno)
+                assert key not in rules
+                rules[key]=node.value
+                src=src.replace(old,"RULES["+repr(key)+"]")
+
 BUNDLE=base64.b85encode(lzma.compress(json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode(),preset=9))
 # Keep the inline package small. Verify that removing comments, blank lines and
 # redundant indentation preserves every statement, expression and string.
