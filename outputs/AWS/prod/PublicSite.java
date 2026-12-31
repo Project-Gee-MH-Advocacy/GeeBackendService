@@ -85,7 +85,7 @@ public final class PublicSite {
     static final String ADMIN_CSS = PRACTICAL_CSS + checked(read(PROD.resolve("admin.css")), "</style");
 
     static String practicalScript() {
-        return checked(pinned("practical.js", "1bdad33e48a1bd024b068a0e417a32b3ffc884948518188f1ef207de580e9fdf"), "</script");
+        return checked(pinned("practical.js", "ceedae12d5b614d864a3d634b5866b57ff89a4518a3d09e42b7ef27773c13c58"), "</script");
     }
 
     // Deliberate navigation only. No probe, return URL, or credentials on either public host.
@@ -209,11 +209,15 @@ public final class PublicSite {
         }
     }
 
+    static String newTabIcons(String app) {
+        return checked(between(app, "/* Shared new-tab icons */", "/* End new-tab icons */"), "</script");
+    }
+
     private static String enablePreview(String markup) {
         return replaceOne(markup, LAUNCH, "<button class=\"gee-launch\" type=\"button\">")
             .replace("AI Powered Chat Bot", "Ask about your rights in B.C. Gee drafts an answer and checks it against public sources."
                 + "<span class=\"gee-mode\">Opens ProjectGee.com in a new tab</span>")
-            .replace(">Coming Soon</span>", ">Gee AI ↗</span>");
+            .replace(">Coming Soon</span>", " data-new-tab>Gee AI</span>");
     }
 
     // Keep the established whitespace in the signed site payload.
@@ -332,10 +336,10 @@ public final class PublicSite {
 
         // Keep scripts within the articles extracted by the route handler.
         String essay = checked(read(PROD.resolve("reflection.js")), "</script");
-        String reading = checked(read(PROD.resolve("reading.js")), "</script");
+        String reading = checked(read(PROD.resolve("reading.js")), "</script") + newTabIcons(app);
         html = replaceOne(html, reflection, replaceOne(reflection, "</article>", "<script nonce=\"ENTRY_NONCE\">" + essay + "</script></article>"));
         html = replaceOne(html, "</article></template>", "</article><script nonce=\"ENTRY_NONCE\">" + reading + "</script></template>");
-        String preview = previewScript();
+        String preview = previewScript() + newTabIcons(app);
         html = replaceOne(html, "</body>", guestBook(app, notice, styles, preview) + "</body>");
         String entry = read(PROD.resolve("zoom.js")) + replaceOne(read(PROD.resolve("entry.js")), "\"__PATIENT_INLET__\"",
             Json.stringify(scene).replace("<", "\\u003c"));

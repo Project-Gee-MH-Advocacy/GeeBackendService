@@ -168,8 +168,8 @@ public final class SiteBuild {
         check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
         exclude(catalogue, "<");
         String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
-        exclude(browser + ask + practical + bridge, String.valueOf((char) 96));
-        exclude(practical, "\\\n");
+        exclude(browser + ask + practical + bridge + site, String.valueOf((char) 96));
+        exclude(practical + site, "\\\n");
         String compactEvidence = Json.stringify(Json.parse(evidence));
         exclude(compactEvidence, "<");
         check(Json.parse(compactEvidence).equals(Json.parse(evidence)), "Changed public evidence");
@@ -178,7 +178,7 @@ public final class SiteBuild {
         exclude(questions, "<");
         check(Json.parse(questions).equals(Json.parse(reviewed)), "Changed reply data");
         String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
-        String script = replace(site, "/* INSERT_SHARED_KB */", kb);
+        String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
         String result = String.join("\n;", checker, PublicSite.ORACLE_JS, compact(bridge, "// Only a code"),
             practical.lines().map(String::stripLeading).collect(joining("\n")),
@@ -291,9 +291,10 @@ public final class SiteBuild {
         List<?> entries = array(Json.parse(data));
         check(entries.size() >= 250, "Incomplete public catalogue");
         String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(css, data));
-        page = replace(page, "STYLES", style(offline));
+        String icons = section(styles, "/* Shared new-tab icons */", "/* End new-tab icons */");
+        page = replace(page, "STYLES", style(offline) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");

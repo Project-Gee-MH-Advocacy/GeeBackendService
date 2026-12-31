@@ -223,7 +223,7 @@ function startQuestions(page,countAnswer,activity){
    const evidence=[]
    for(const [i,id] of refs.entries()){
     const [label,url,asset,part,type]=reviewed.sources[id]
-    if(links[i].getAttribute('href')!==url||links[i].textContent!==label+' ↗'||
+    if(links[i].getAttribute('href')!==url||links[i].textContent!==label||
      details[i].textContent!==type+' · '+label+' · Asset '+asset+' · SEQ 0 · Part '+part)return 4
     evidence.push([asset,0,part,links[i].href])
    }
@@ -301,7 +301,7 @@ function startQuestions(page,countAnswer,activity){
   for(const id of refs){
    if(!Object.hasOwn(sources,id)||!Array.isArray(sources[id]))continue
    const [label,url,asset,part,type]=sources[id]
-   const link=node('a',label+' ↗','direct-source')
+   const link=node('a',label,'direct-source')
    link.href=url;link.target='_blank';link.rel='noopener noreferrer'
    turn.append(link)
   }

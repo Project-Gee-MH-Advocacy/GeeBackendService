@@ -30,8 +30,4 @@ body>footer:has(.release-meta)>span>small{display:flex;align-items:center;flex-w
 body dialog.gp-issue[open]{position:static;inset:auto;box-sizing:border-box;width:100%;max-width:720px;max-height:none;margin:12px auto;box-shadow:none}
 body dialog.gp-issue[open]{max-width:440px;margin:0 auto;overflow:auto;min-height:0}
 :is(.gp-bar,.chat-tools):has(+.gp-issue[open])~:not(.gp-issue){display:none!important}
-body a.mac-admin[target="_blank"]::after,header a.hosting[target="_blank"]::after,
-body :is(.gee-story,.service-page[data-panel="story"]) a[target="_blank"]:not(.direct-source):not([href*="one_pager_involuntary_patients"])::after{
- content:"↗" / "opens in a new tab";display:inline-block;font:600 .9em/1 system-ui;margin-inline-start:.23em
-}
 @media print{body>footer .release-meta{display:none}}
