@@ -24,9 +24,9 @@ cd GeePrivateBackend
 ./gee local
 ```
 
-Open [the preview](http://127.0.0.1:4173/) once the URL appears in the terminal. Try **How do I ask for a review hearing?**
+Open [the preview](http://127.0.0.1:4173/) once the URL appears in the terminal. Try **How do I ask for a review hearing in BC?**
 and expand **Review simulated request**. The first request checks availability. Clicking **Send to simulator** returns
-the fixed A25 example from the contributor consent tests. Try another topic to see the unavailable-answer flow.
+the [fixed A25 example](#trace-a-review-hearing-request) from the contributor consent tests. Try another topic to see the unavailable-answer flow.
 Clear the chat and check [source search](http://127.0.0.1:4173/rights/data-sources) with “Form 7 and section 25”.
 
 A developer changing a fixture can restart with Control-C and the same command. To use your own clone, set
@@ -39,6 +39,71 @@ git -C GeeTestingPlatform switch --detach 033fbad5d9b549ff981143fe8c95f69d706fdd
 cd GeePrivateBackend
 ./gee local --smoke
 ```
+
+## Trace a review hearing request
+
+In the contributor preview, filter the Network panel by `/gee-answer` and reload the page. The first POST
+checks availability. Ask **How do I ask for a review hearing in BC?** and open **Review simulated request**.
+The prepared Form 7 guidance is already visible. Leave the defaults in place and click **Send to simulator**
+to see the second POST.
+
+```mermaid
+sequenceDiagram
+    accTitle: A review hearing in the contributor preview
+    accDescr: The browser checks availability and answers locally. A confirmed selection becomes one named scenario. The transport checks the simulator reply before the browser checks its evidence.
+    participant B as Browser
+    participant G as Local gateway
+    participant T as Transport
+    participant S as Simulator
+    B->>G: POST /gee-answer · status
+    G->>T: ready
+    T->>S: Run ready fixture
+    S-->>T: ready
+    T-->>G: ready
+    G-->>B: 200 · ready
+    B->>B: Route locally and show Form 7
+    opt Send to simulator
+        B->>G: POST /gee-answer · ask/7/18/next/0
+        G->>G: Validate origin, headers, codes and limits
+        G->>T: review
+        T->>S: Run review fixture
+        S-->>T: Fixed answer and A25 evidence
+        alt Local result or matching remote result
+            T-->>G: answered
+            G-->>B: 200 · answer, citation and proof
+            B->>B: Check evidence and active request
+        else Invocation failure or mismatch
+            T-->>G: Error
+            G-->>B: 503 · offline
+            B->>B: Keep prepared guidance
+        end
+    end
+```
+
+The [gateway](dev/gateway.mjs) receives `text/plain`. In this example, `7` selects the request intent,
+`18` selects review hearings, `next` asks for an answer and next step, and `0` leaves the tally off.
+[`scenarioFor`](dev/transport.mjs) reduces that selection to `{"scenario":"review"}` before any Lambda
+invocation. Every valid question with topic `18` alone gets this fixture. All other valid topic lists select `withhold`.
+
+[The handler](dev/simulator/index.js) always runs in process to produce the expected result. In SAM and
+personal AWS modes, the transport also invokes Lambda and compares the entire response to that result.
+The [target design](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#2-sample-request-flow)
+describes retrieval, generation and fact checking. The simulator uses fixed data for all three modes.
+
+<details>
+<summary>Test rejection, fallback and late replies</summary>
+
+| Input or event | Expected result | Regression test |
+| --- | --- | --- |
+| Duplicate topic in `ask/7/18.18/next/0` | HTTP 400 before invocation | [Gateway](dev/tests/gateway.test.mjs) |
+| Valid selection with another topic list | HTTP 200 with `withheld`. The local answer stays available. | [Smoke check](dev/smoke.mjs) |
+| Lambda returns a different fixture | HTTP 503 with `offline` | [Transport](dev/tests/transport.test.mjs) |
+| Mocked reply repeats a citation | The browser rejects the reply and keeps the prepared answer. | [Consent](dev/snapshot/web/consent.cjs) |
+| Clear the chat before a delayed reply | The reply cannot restore the cleared exchange. | [Consent](dev/snapshot/web/consent.cjs) |
+
+Run `./gee check` for offline coverage. Use `./gee local --smoke` to exercise HTTP on loopback.
+
+</details>
 
 ## Run both websites and test records
 
