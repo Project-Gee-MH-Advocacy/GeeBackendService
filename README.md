@@ -355,7 +355,13 @@ The five-minute checks never increment, reset or backfill the counter. Zero new 
 The health log reports `badge`, `visitors` and `visitorsWWW` separately. Retired founder aliases serve a move notice and are excluded.
 No counts or page contents are logged by the probe.
 
-Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+If readiness returns 403 during a release, the probe reads the homepage again immediately,
+then at 18 and 40 seconds from the start of the run if needed. It retries `status` **once**
+only after validating a different public revision. A healthy recovery logs `initialResult` as
+`http-403`, `retried` as true and `result` as `ok`. A missing update or failed retry still
+fails the run. The visitor checks run once.
+
+All page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
 sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
 output. Keep the separate model probe and the disabled six-hour preview unchanged.
 

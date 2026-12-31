@@ -79,6 +79,72 @@ test('packed catalogue uses the public revision and validates the compressed pay
   assert.equal(calls[2].options.headers['X-Gee-Answer'], version);
 });
 
+const denied = () => new Response('secret', { status: 403 });
+const nextVersion = 'feedfeedfeedfeed';
+const newHome = packedHome({ terms: [['topic']] }).replace(version, nextVersion);
+
+function rolloutClock(t) {
+  let now = 0;
+  const waits = [];
+  t.mock.method(performance, 'now', () => now);
+  t.mock.method(global, 'setTimeout', (resolve, ms) => {
+    waits.push(ms);
+    now += ms;
+    queueMicrotask(resolve);
+  });
+  return waits;
+}
+
+for (const [label, switchAt, second, result, waits] of [
+  ['already changed', 2, ready, 'ok', []],
+  ['18 seconds later', 3, ready, 'ok', [18000]],
+  ['late in the rollout', 4, ready, 'ok', [18000, 22000]],
+  ['unchanged version', Infinity, ready, 'http-403', [18000, 22000]],
+  ['still forbidden', 2, denied, 'http-403', []],
+  ['new service offline', 2, () => Response.json({state:'offline'}), 'unready', []]
+]) test('readiness 403 during deployment: ' + label, async t => {
+  const delays = rolloutClock(t);
+  let pages = 0, posts = 0;
+  const { calls, checks } = await run(t, {
+    '/': () => html(++pages >= switchAt ? newHome : home),
+    '/gee-answer': () => ++posts === 1 ? denied() : second()
+  }, result === 'ok');
+  assert.deepEqual(delays, waits);
+  assert.equal(checks.answer.initialResult, 'http-403');
+  assert.equal(checks.answer.retried, switchAt !== Infinity);
+  assert.equal(checks.answer.result, result);
+  assert.equal(checks.answer.ms, waits.reduce((a,b) => a+b, 0));
+  assert.doesNotMatch(JSON.stringify(checks), /feedfeed/);
+  assert.equal(pages, Math.min(switchAt, 4));
+  assert.equal(calls.filter(c => c.url.endsWith('/visitor-count')).length, 2);
+  const requests = calls.filter(c => c.options.method === 'POST');
+  assert.deepEqual(requests.map(c => c.options.headers['X-Gee-Answer']),
+    switchAt === Infinity ? [version] : [version, nextVersion]);
+  for (const {url, options} of calls) {
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+    if (options.method === 'POST') {
+      assert.equal(url, origin+'/gee-answer');
+      assert.equal(options.body, 'status');
+    } else {
+      assert.equal(options.headers.Purpose, 'prefetch');
+      assert.equal(options.headers['Sec-Purpose'], 'prefetch');
+    }
+  }
+});
+
+test('invalid replacement catalogue never authorizes a retry', async t => {
+  let pages = 0;
+  const { calls, checks } = await run(t, {
+    '/': () => html(++pages === 1 ? home : newHome.replace(nextVersion, 'bad')),
+    '/gee-answer': denied
+  });
+  assert.equal(checks.answer.result, 'http-403');
+  assert.equal(checks.answer.refreshError, 'catalog');
+  assert.equal(checks.answer.retried, false);
+  assert.equal(calls.filter(c => c.options.method === 'POST').length, 1);
+});
+
 for (const [label, path, response, reason] of [
   ['home misrouted', '/', () => html(guide), 'chat'],
   ['rights misrouted', '/rights', () => html(home), 'guide'],
@@ -91,7 +157,6 @@ for (const [label, path, response, reason] of [
   ['redirect', '/', () => Response.redirect(origin+'/rights'), 'http-302'],
   ['transport error', '/rights', () => { throw new Error('secret'); }, 'transport'],
   ['timeout', '/rights', () => { throw new DOMException('secret', 'TimeoutError'); }, 'timeout'],
-  ['version mismatch', '/gee-answer', () => new Response('secret', { status: 403 }), 'http-403'],
   ['service error', '/gee-answer', () => new Response('secret', { status: 503 }), 'http-503'],
   ['HTTP 200 offline', '/gee-answer', () => Response.json({state:'offline'}), 'unready'],
   ['extra answer data', '/gee-answer', () => Response.json({state:'ready',answer:'secret'}), 'unready'],
@@ -156,7 +221,7 @@ test('the packaged handler is scheduled every five minutes with no deferred retr
   assert.equal(NoReplay.Properties.MaximumRetryAttempts, 0);
   assert.equal(Probe.Properties.Code.ZipFile, readFileSync(new URL('../../monitoring/canary.cjs', import.meta.url), 'utf8'));
   assert.equal(Probe.Properties.Handler, 'index.handler');
-  assert.ok(Probe.Properties.Timeout < 60 && Probe.Properties.Timeout > 16);
+  assert.ok(Probe.Properties.Timeout < 60 && Probe.Properties.Timeout > 40 + 2 * 8);
   const grants = role => role.Properties.Policies[0].PolicyDocument.Statement[0];
   assert.deepEqual(grants(ProbeRole).Action, ['logs:CreateLogStream', 'logs:PutLogEvents']);
   assert.equal(grants(ScheduleRole).Action, 'lambda:InvokeFunction');

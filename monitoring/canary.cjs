@@ -113,13 +113,42 @@ async function check(action) {
   return { value, summary: { result, ms: Math.round(performance.now() - start) } };
 }
 
+async function checkAnswer(version, started) {
+  const start = performance.now();
+  const first = await check(() => answer(version));
+  if (first.summary.result !== 'http-403') return first;
+
+  // The gateway and public catalogue roll out separately. Never guess a revision
+  // or replay a question. Leave two full request windows before Lambda times out.
+  const summary = first.summary;
+  summary.initialResult = 'http-403';
+  summary.retried = false;
+  for (const offset of [0, 18000, 40000]) {
+    const delay = started + offset - performance.now();
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    const page = await check(home);
+    if (!page.value) {
+      summary.refreshError = page.summary.result;
+      break;
+    }
+    if (page.value.version === version) continue;
+    summary.retried = true;
+    const retry = await check(() => answer(page.value.version));
+    summary.result = retry.summary.result;
+    break;
+  }
+  summary.ms = Math.round(performance.now() - start);
+  return first;
+}
+
 exports.handler = async event => {
+  const started = performance.now();
   const [page, guide] = await Promise.all([check(home), check(rights)]);
   const skipped = { summary: { result: 'skipped', ms: 0 } };
   const badge = page.value ? await check(() => count(page.value.badge)) : skipped;
-  // All independent second-stage requests share the same eight-second window.
+  // Counter reads run once, independently of a catalogue refresh.
   const [api, ...counters] = await Promise.all([
-    page.value ? check(() => answer(page.value.version)) : skipped,
+    page.value ? checkAnswer(page.value.version, started) : skipped,
     ...Object.values(COUNTERS).map(origin => check(() => visitorCount(origin, badge.value)))
   ]);
   const checks = { home: page.summary, rights: guide.summary, answer: api.summary, badge: badge.summary };

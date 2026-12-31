@@ -41,6 +41,7 @@ const actions = { 'Fn::If': ['Notify', [ref('AlarmTopic')], ref('AWS::NoValue')]
 const template = {
   AWSTemplateFormatVersion: '2010-09-09',
   Description: 'Independent Project Gee production health checks',
+  Metadata: { AWSToolsMetrics: { AWSAgentToolkit: 'aws-cloudformation@3' } },
   Parameters: {
     AlarmTopic: {
       Type: 'String', Default: '',
@@ -56,7 +57,8 @@ const template = {
     ProbeRole: role('lambda.amazonaws.com', ['logs:CreateLogStream', 'logs:PutLogEvents'], arn('Log')),
     Probe: resource('AWS::Lambda::Function', {
       FunctionName: ref('AWS::StackName'), Runtime: 'nodejs24.x', Handler: 'index.handler',
-      MemorySize: 256, Timeout: 25, Role: arn('ProbeRole'),
+      // Last refresh at 40 seconds, then 8 seconds each for the page and status.
+      MemorySize: 256, Timeout: 58, Role: arn('ProbeRole'),
       Code: { ZipFile: readFileSync(join(__dirname, 'canary.cjs'), 'utf8') }
     }),
     NoReplay: resource('AWS::Lambda::EventInvokeConfig', {
@@ -94,6 +96,14 @@ const template = {
       EvaluationPeriods: 2, DatapointsToAlarm: 2, TreatMissingData: 'breaching',
       AlarmActions: actions, OKActions: actions
     })
+  }
+};
+
+template.Resources.Probe.Metadata = {
+  'com.aws.cloudformation.Context': {
+    why: 'Verify public readiness while the website catches up to a gateway deployment.',
+    must: ['Use only prefetch reads and status checks. Never send a question or record a visit.',
+      'Retry a 403 once only after validating a changed public revision. Keep persistent failures visible.']
   }
 };
 
