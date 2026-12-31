@@ -5,7 +5,6 @@ import com.projectgee.telemetry.AttemptMetrics.Snapshot;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
@@ -38,8 +37,9 @@ final class ServiceTotals implements AutoCloseable {
     void schedule() {
         try {
             exporter.execute(() -> counts.exportTo(sink));
-        } catch (RejectedExecutionException busy) {
-            // A pending flush will pick up this delta. Shutdown may lose the final batch.
+        } catch (RuntimeException schedulingFailure) {
+            // A full queue or a failed thread factory must never block the response.
+            // A later flush can drain pending counts. Never replay a request for export.
         }
     }
 

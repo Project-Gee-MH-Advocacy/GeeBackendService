@@ -19,9 +19,10 @@ public final class PipelineTest {
     public static void main(String[] args) throws Exception {
         publicContract();
         telemetryFailure();
+        schedulerFailure();
         queuedMetrics();
         promptTransport();
-        System.out.println("Passed 17 DEV requests, aggregate totals, sink failure and prompt routing");
+        System.out.println("Passed 17 DEV requests, aggregate totals, exporter failures and prompt routing");
     }
 
     private static void publicContract() {
@@ -56,6 +57,21 @@ public final class PipelineTest {
         }
     }
 
+    private static void schedulerFailure() {
+        AtomicInteger attempts = new AtomicInteger();
+        var totals = new ServiceTotals(task -> {
+            attempts.incrementAndGet();
+            throw new IllegalStateException("Synthetic exporter startup failure");
+        }, batch -> { throw new AssertionError("No export should be attempted"); });
+        try (DevHandler handler = new DevHandler(totals)) {
+            require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
+            require("unavailable".equals(handler.handleRequest(null).get("outcome")));
+            var counts = handler.totals();
+            require(attempts.get() == 4 && counts.started() == 2 && counts.observed() == 2);
+            require(counts.ready() == 1 && counts.unavailable() == 1);
+        }
+    }
+
     private static void queuedMetrics() {
         List<Runnable> queue = new ArrayList<>();
         List<Long> deliveries = new ArrayList<>();
@@ -76,31 +92,30 @@ public final class PipelineTest {
         var limit = Duration.ofMillis(750);
         require(!prompts.generation(true).equals(prompts.generation(false)));
         require(!prompts.verification(true).equals(prompts.verification(false)));
-        var model = new AnswerModel() {
-            @Override public Draft draft(Generation input, Duration budget) {
-                require(input.instruction().equals(prompts.generation(true)));
-                require(input.question().equals("How can someone ask for a map, a quiet seat in B.C.?"));
-                require(input.style().equals(prompts.style("plain")));
-                require(budget.equals(limit) && input.sources().size() == 2);
-                return new Draft(List.of(input.sources().get(0).text()), "Could you explain my options?",
-                        List.of("form"));
-            }
-
-            @Override public Audit review(Review input, Duration budget) {
-                require(input.instruction().equals(prompts.verification(true)));
-                require(input.originals().size() == 1 && input.originals().get(0).id().equals("form:1"));
-                require(budget.equals(limit));
-                return new Audit(List.of(new Claim(1, "S", "form:1")), true, true, "X");
-            }
+        AnswerModel.Drafter drafter = (input, budget) -> {
+            require(input.instruction().equals(prompts.generation(true)));
+            require(input.question().equals("How can someone ask for a map, a quiet seat in B.C.?"));
+            require(input.style().equals(prompts.style("plain")));
+            require(budget.equals(limit) && input.sources().size() == 2);
+            return new Draft(List.of(input.sources().get(0).text()), "Could you explain my options?",
+                    List.of("form"));
         };
-        var stage = new VerifiedAnswer(prompts, model, Map.of(0, "a map", 1, "a quiet seat"));
+        AnswerModel.Reviewer reviewer = (input, budget) -> {
+            require(input.instruction().equals(prompts.verification(true)));
+            require(input.originals().size() == 1 && input.originals().get(0).id().equals("form:1"));
+            require(budget.equals(limit));
+            return new Audit(List.of(new Claim(1, "S", "form:1")), true, true, "X");
+        };
+        var labels = Map.of(0, "a map", 1, "a quiet seat");
+        var generator = new DraftGenerator(prompts, drafter, labels);
+        var checker = new VerifiedAnswer(prompts, reviewer, labels);
         var selection = new Selection(7, List.of(0, 1), "plain", "test-v1");
         var sources = List.of(new Passage("form:1", "test-v1", "Printed maps are available at the welcome desk."),
                 new Passage("guide:1", "test-v1", "Quiet seats are available during staffed hours."));
-        var draft = stage.generate(selection, sources, limit);
-        require(stage.verify(selection, sources, draft, limit).accepted());
+        var draft = generator.generate(selection, sources, limit);
+        require(checker.verify(selection, sources, draft, limit).accepted());
         try {
-            stage.generate(new Selection(7, List.of(9), "plain", "test-v1"), sources, limit);
+            generator.generate(new Selection(7, List.of(9), "plain", "test-v1"), sources, limit);
             throw new AssertionError("Unlisted topic reached generation");
         } catch (IllegalArgumentException expected) {
             require("Unknown topic".equals(expected.getMessage()));

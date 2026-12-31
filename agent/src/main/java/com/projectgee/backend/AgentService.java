@@ -15,10 +15,17 @@ final class AgentService implements AutoCloseable {
     private final PromptLibrary prompts = new PromptLibrary();
     private final ExecutorService workers = AgentOrchestrator.newWorkers(2);
 
-    Result run(Selection choice, AgentOrchestrator.Catalogue catalogue, Map<Integer, String> labels,
-               AnswerModel model, AttemptMetrics.Attempt attempt, BooleanSupplier cancelled) {
-        var stages = new VerifiedAnswer(prompts, model, labels);
-        var orchestrator = new AgentOrchestrator(workers, catalogue, stages, stages, signal -> {
+    record Sources(AgentOrchestrator.Catalogue catalogue, Map<Integer, String> labels,
+                   AnswerModel.Drafter drafter, AnswerModel.Reviewer reviewer) {
+        Sources {
+            labels = Map.copyOf(labels);
+        }
+    }
+
+    Result run(Selection choice, Sources sources, AttemptMetrics.Attempt attempt, BooleanSupplier cancelled) {
+        var generator = new DraftGenerator(prompts, sources.drafter(), sources.labels());
+        var checker = new VerifiedAnswer(prompts, sources.reviewer(), sources.labels());
+        var orchestrator = new AgentOrchestrator(workers, sources.catalogue(), generator, checker, signal -> {
             // Count once at ingress, including requests that fail before this call.
             if (signal != Event.STARTED) attempt.finish(AttemptMetrics.Outcome.valueOf(signal.name()));
         });

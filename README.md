@@ -5,6 +5,10 @@
 This repository contains the private application under [outputs](outputs/), a local simulator and the AWS SAM development template.
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) to contribute with fictional data.
 
+**Java agent · DEV** — [Build and trace a request](agent/README.md) through the orchestrator, evidence checks
+and service counters. When enabled, the [Java workflow](.github/workflows/agent.yml) tests the JAR against
+fictional scenarios and synthesizes its AWS template. The website and SAM simulator keep their existing entry points.
+
 ## Release verification
 
 Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/local-development.yml).

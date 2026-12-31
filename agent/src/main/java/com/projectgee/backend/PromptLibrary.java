@@ -1,5 +1,6 @@
 package com.projectgee.backend;
 
+import com.projectgee.orchestration.AgentOrchestrator.Selection;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -28,9 +29,13 @@ final class PromptLibrary {
         return form ? formAudit : audit;
     }
 
-    String question(int intent, List<String> publicLabels) {
-        return template.replace("{intent}", intents.get(intent))
-                .replace("{topics}", String.join(separator, publicLabels));
+    String question(Selection choice, Map<Integer, String> labels) {
+        List<String> topics = choice.topics().stream().map(labels::get).toList();
+        if (topics.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new IllegalArgumentException("Unknown topic");
+        }
+        return template.replace("{intent}", intents.get(choice.intent()))
+                .replace("{topics}", String.join(separator, topics));
     }
 
     String style(String key) {

@@ -1,5 +1,7 @@
 package com.projectgee.backend;
 
+import com.projectgee.backend.AnswerModel.Generation;
+import com.projectgee.backend.AnswerModel.Review;
 import com.projectgee.backend.DevProtocol.Scenario;
 import com.projectgee.oracle.FactCheckerOracle.Audit;
 import com.projectgee.oracle.FactCheckerOracle.Claim;
@@ -13,14 +15,22 @@ import java.util.Map;
 import java.util.concurrent.TimeoutException;
 
 /** An isolated, deterministic DEV model. No network access, records or live rights catalogue. */
-final class LibraryFixture implements AnswerModel, AgentOrchestrator.Catalogue {
-    static final String EDITION = "library-v1";
-    static final Map<Integer, String> TOPICS = Map.of(0, "a library map");
+final class LibraryFixture implements AgentOrchestrator.Catalogue {
+    private static final String EDITION = "library-v1";
+    private static final Map<Integer, String> TOPICS = Map.of(0, "a library map");
     private static final String PASSAGE = "Printed maps are available at the welcome desk.";
     private final Scenario scenario;
 
     LibraryFixture(Scenario scenario) {
         this.scenario = scenario;
+    }
+
+    Selection selection() {
+        return new Selection(7, List.of(0), "next", EDITION);
+    }
+
+    AgentService.Sources sources() {
+        return new AgentService.Sources(this, TOPICS, this::draft, this::review);
     }
 
     @Override
@@ -31,14 +41,12 @@ final class LibraryFixture implements AnswerModel, AgentOrchestrator.Catalogue {
         return List.of(new Passage("guide:1", scenario == Scenario.STALE ? "library-v0" : EDITION, PASSAGE));
     }
 
-    @Override
-    public Draft draft(Generation request, Duration remaining) {
+    private Draft draft(Generation request, Duration remaining) {
         String sentence = scenario == Scenario.UNSUPPORTED ? "All library maps are delivered by post." : PASSAGE;
         return new Draft(List.of(sentence), "Could you explain where to find a map?", List.of("guide"));
     }
 
-    @Override
-    public Audit review(Review request, Duration remaining) {
+    private Audit review(Review request, Duration remaining) {
         // Deliberately approve an unsupported claim to exercise the independent oracle.
         return new Audit(List.of(new Claim(1, "S", "guide:1")), true, scenario != Scenario.UNSAFE, "X");
     }

@@ -1,9 +1,7 @@
 package com.projectgee.backend;
 
 import com.projectgee.backend.DevProtocol.Scenario;
-import com.projectgee.orchestration.AgentOrchestrator.Selection;
 import com.projectgee.telemetry.AttemptMetrics;
-import java.util.List;
 import java.util.Map;
 
 /** IAM-invoked Lambda for synthetic scenarios. No patient or free-text interface. */
@@ -29,8 +27,7 @@ public final class DevHandler implements AutoCloseable {
                 return DevProtocol.unavailable();
             }
             var fixture = new LibraryFixture(scenario);
-            var choice = new Selection(7, List.of(0), "next", LibraryFixture.EDITION);
-            return DevProtocol.response(service.run(choice, fixture, LibraryFixture.TOPICS, fixture,
+            return DevProtocol.response(service.run(fixture.selection(), fixture.sources(),
                     attempt, () -> scenario == Scenario.CANCEL));
         } catch (RuntimeException failure) {
             attempt.finish(AttemptMetrics.Outcome.UNAVAILABLE);

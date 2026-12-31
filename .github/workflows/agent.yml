@@ -1,5 +1,5 @@
 name: Verify Java agent
-on: [push, pull_request, workflow_dispatch]
+on: [push, pull_request, merge_group, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,9 @@ jobs:
         with:
           path: GeePrivateBackend
           persist-credentials: false
-          sparse-checkout: agent
+          sparse-checkout: |
+            agent
+            outputs/AWS/gee-com/ai
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK
@@ -22,6 +24,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Verify shared instructions and private service rules
+        working-directory: GeePrivateBackend
+        run: bash agent/compatibility/check.sh
       - name: Compile JDK 17 service, test pinned dependencies and verify recovery
         working-directory: GeePrivateBackend
         run: |
@@ -38,7 +43,7 @@ jobs:
           echo "Verified agent.jar SHA-256 $GEE_AGENT_SHA256" >> "$GITHUB_STEP_SUMMARY"
       - name: Preserve verified private artifact
         if: github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: GeeAgent-dev-${{ github.sha }}
           path: GeePrivateBackend/agent/build/agent.jar
