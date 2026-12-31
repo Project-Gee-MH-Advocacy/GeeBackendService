@@ -56,6 +56,20 @@ for host in ['projectgee.com','www.projectgee.com']:
  assert 'id="visitorCount">999<' in story['body'] and 'class="story-contact"' in story['body']
  assert 'localStorage' not in story['body'] and '<form' not in story['body']
  assert story['body'].count('src="data:image/jpeg;base64,')==6
+ narrative,records=story['body'].split('<section class="story-source"',1)
+ records='<section class="story-source"'+records
+ assert 'least of your concerns' not in narrative.lower() and 'least of her concerns' not in narrative.lower()
+ assert records.count('class="story-source"')==2
+ assert records.count('class="source-back"')==4
+ assert records.count('class="story-source" id="original-messages" data-nosnippet')==1
+ assert records.count('class="story-source" id="original-email" data-nosnippet')==1
+ assert not re.search(r'[\w.+-]+@[\w.-]+|\b\d{6,}\b',records.split('</article>',1)[0])
+ assert 'class="source-link" href="#original-email"' in narrative
+ assert 'class="source-link" href="#original-messages"' in narrative
+ assert 'id="the-night-i-left-home"' in narrative
+ assert records.count('[number withheld]')==2
+ assert 'RE: Seperation and next steps' in records
+ assert all('class="story-source"' not in item for item in (a['body'],guide,kb))
  assert all('<!--GEE_ESSAY-->' not in item and 'class="gee-story"' not in item for item in (a['body'],guide,kb))
  assert request('/my-story',method='HEAD',host=host)['body']==''
  assert 'setInterval(()=>sync(),5000)' in story['body']

@@ -5,6 +5,40 @@
  if(!article)return
  prepareStory(article)
  prepareStoryShare(article)
+ // The original messages and email have independent, bookmarkable views.
+ // Hash navigation works with the browser's own Back and Forward controls.
+ if(article.querySelector('.story-source')){
+  const storyTitle=document.title
+  const back=article.querySelector('.essay-tools > a')
+  const home=back.getAttribute('href')
+  const homeText=back.lastChild.textContent
+  let previous=null
+  function syncSource(){
+   if(!article.isConnected){removeEventListener('hashchange',syncSource);return}
+   const target=document.getElementById(location.hash.slice(1))
+   const source=target?.matches('.story-source')&&article.contains(target)?target:null
+   const from=previous
+   previous=source
+   // Keep one return action next to the text-size control, even on a narrow phone.
+   const returnTo=source?.querySelector('.source-back')
+   back.setAttribute('href',returnTo?.getAttribute('href')||home)
+   back.lastChild.textContent=returnTo?'Back to story':homeText
+   article.classList.toggle('reading-source',Boolean(returnTo))
+   document.title=source?source.dataset.title+' | Project Gee':storyTitle
+   const link=from&&article.querySelector('.source-link[href="#'+from.id+'"]')
+   const origin=target?.closest('.source-origin')||link?.closest('.source-origin')
+   const focus=source||origin?.querySelector('.source-link')
+   if(!focus)return
+   requestAnimationFrame(()=>{
+    if(!focus.isConnected||!focus.getClientRects().length)return
+    focus.focus({preventScroll:true})
+    if(source)window.scrollTo({top:0,behavior:'instant'})
+    else origin.scrollIntoView({block:'start',behavior:'instant'})
+   })
+  }
+  addEventListener('hashchange',syncSource)
+  syncSource()
+ }
  if($('logout'))signedStoryNavigation(article,true)
 function signedStoryNavigation(art,guest){
  const icon=d=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
@@ -123,10 +157,11 @@ function prepareStoryShare(article){
  nav.insertAdjacentHTML('beforeend','<label><span>Text size</span><select aria-label="Text size" id="size"><option value="100">Regular</option><option value="135">Large</option><option value="200">Extra large</option></select></label>');
  article.querySelector('.essay-cover svg').setAttribute('preserveAspectRatio','xMidYMid slice');
  article.querySelectorAll('h2').forEach((head,i)=>{
+   head.dataset.chapterNumber=String(i+1).padStart(2,'0')
    const a=document.createElement('a');a.href='#chapters';a.className='chapter-return';a.textContent='Chapters ↑';head.before(a);
    a.onclick=e=>{e.preventDefault();nav.scrollIntoView({block:'center'});menu.focus({preventScroll:true})}
  });
- const text=[...article.querySelectorAll('p,figcaption,h2,.chapter-return')].filter(el=>!el.closest('.essay-cover'));
+ const text=[...article.querySelectorAll('p,figcaption,h2,.chapter-return,.letter-subject,.source-link,.source-back')].filter(el=>!el.closest('.essay-cover'));
  const size=article.querySelector('#size');
  const key='projectG.textPercent'
  try{const saved=Number(localStorage.getItem(key));size.value=saved>=168?'200':saved>=118?'135':'100'}catch{}
