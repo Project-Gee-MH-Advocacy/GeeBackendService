@@ -9,6 +9,9 @@
  // Hash navigation works with the browser's own Back and Forward controls.
  if(article.querySelector('.story-source')){
   const storyTitle=document.title
+  const back=article.querySelector('.essay-tools > a')
+  const home=back.getAttribute('href')
+  const homeText=back.lastChild.textContent
   let previous=null
   function syncSource(){
    if(!article.isConnected){removeEventListener('hashchange',syncSource);return}
@@ -16,6 +19,11 @@
    const source=target?.matches('.story-source')&&article.contains(target)?target:null
    const from=previous
    previous=source
+   // Keep one return action next to the text-size control, even on a narrow phone.
+   const returnTo=source?.querySelector('.source-back')
+   back.setAttribute('href',returnTo?.getAttribute('href')||home)
+   back.lastChild.textContent=returnTo?'Back to story':homeText
+   article.classList.toggle('reading-source',Boolean(returnTo))
    document.title=source?source.dataset.title+' | Project Gee':storyTitle
    const link=from&&article.querySelector('.source-link[href="#'+from.id+'"]')
    const origin=target?.closest('.source-origin')||link?.closest('.source-origin')
@@ -149,6 +157,7 @@ function prepareStoryShare(article){
  nav.insertAdjacentHTML('beforeend','<label><span>Text size</span><select aria-label="Text size" id="size"><option value="100">Regular</option><option value="135">Large</option><option value="200">Extra large</option></select></label>');
  article.querySelector('.essay-cover svg').setAttribute('preserveAspectRatio','xMidYMid slice');
  article.querySelectorAll('h2').forEach((head,i)=>{
+   head.dataset.chapterNumber=String(i+1).padStart(2,'0')
    const a=document.createElement('a');a.href='#chapters';a.className='chapter-return';a.textContent='Chapters ↑';head.before(a);
    a.onclick=e=>{e.preventDefault();nav.scrollIntoView({block:'center'});menu.focus({preventScroll:true})}
  });
