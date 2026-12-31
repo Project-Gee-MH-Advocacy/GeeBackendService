@@ -2,6 +2,7 @@ version: 0.2
 phases:
   install:
     runtime-versions:
+      java: corretto21
       python: 3.12
       nodejs: 24
     commands:
@@ -10,18 +11,17 @@ phases:
       - npx playwright install --with-deps chromium
   build:
     commands:
-      - CI=true TEST_PYTHON=python GEE_REPORT=gee-contract-results.json node outputs/tests/gee_contract/run.cjs --shared-dev
-      - python outputs/tests/gee_contract/test_nova_raw.py
-      - python outputs/tests/test_gateway.py
-      - CI=true GUIDE_REPORT=gee-guidance-results.json python outputs/AWS/dev/gateway.py --cloudwatch
+      - CI=true GEE_REPORT=gee-contract-results.json node outputs/tests/gee_contract/run.cjs --shared-dev
+      - bash outputs/tests/gee_contract/contract.sh unit
+      - CI=true GUIDE_REPORT=gee-guidance-results.json bash outputs/tests/gee_contract/contract.sh gateway --cloudwatch
       - node --check outputs/app.js
       - node --check outputs/AWS/gee-com/site.js
       - cfn-lint -r ca-central-1 -t outputs/AWS/gee-com/Site.yml
-      - python outputs/AWS/gee-com/ai/test_ai.py
-      - python outputs/AWS/gee-com/ai/stack.py > gee-answer.json
+      - bash outputs/AWS/gee-com/build.sh answer answer-package
+      - cp answer-package/gee-answer.json answer-package/gee-answer.jar answer-package/gee-workers.jar .
       - cfn-lint -r ca-central-1 -t gee-answer.json
       - python outputs/AWS/gee-com/test.py
-      - python outputs/AWS/gee-com/build.py gee-com.html
+      - bash outputs/AWS/gee-com/build.sh patient gee-com.html
       - CI=true node outputs/AWS/gee-com/check.cjs gee-com.html
       - CI=true node outputs/AWS/gee-com/ai/browser.cjs gee-com.html
       - node --check outputs/server.mjs
@@ -43,10 +43,10 @@ phases:
       - node --check outputs/AWS/dev/chat/features.js
       - node --check outputs/AWS/dev/chat/advocacy.js
       - python outputs/tests/test_advocacy.py
-      - CI=true TEST_PYTHON=python node outputs/tests/advocacy.cjs
+      - CI=true node outputs/tests/advocacy.cjs
       - node --check outputs/AWS/dev/chat/capture.js
       - python outputs/tests/dev_mail.py
-      - python outputs/AWS/dev/operations.py project-g-synthetic-dev-Records-Test operations.json
+      - bash outputs/AWS/dev/templates.sh operations project-g-synthetic-dev-Records-Test operations.json
       - cfn-lint -r ca-central-1 -t operations.json
       - python outputs/tests/processing.py
       - node outputs/tests/flows.cjs
@@ -54,15 +54,15 @@ phases:
       - CI=true node outputs/tests/private_form.cjs
       - CI=true DEV_PYTHON=python node outputs/tests/login_integration.cjs
       - "python -m pip install -r outputs/AWS/dev/requirements.txt --target bundle --only-binary=:all:"
-      - python outputs/AWS/prod/public.py public.zip
+      - bash outputs/AWS/gee-com/build.sh founder public.zip
       - unzip -q public.zip -d public-preview
       - CI=true node outputs/AWS/prod/test-public.cjs public-preview
       - CI=true node outputs/tests/source_checks.cjs public-preview gee-com.html
       - CI=true python outputs/tests/public_resources.py public-preview gee-com.html
-      - CI=true python outputs/AWS/prod/gateway/monitor.py public-preview
-      - python outputs/AWS/prod/gateway/monitor_stack.py > public-monitor.json
+      - CI=true bash outputs/AWS/prod/gateway/monitor.sh public-preview
+      - bash outputs/AWS/prod/gateway/monitor.sh --stack > public-monitor.json
       - cfn-lint -r ca-central-1 -t public-monitor.json
-      - python outputs/AWS/dev/bundle.py bundle workers.zip
+      - bash outputs/AWS/dev/bundle.sh bundle workers.zip
       - test -s workers.zip
 artifacts:
   files:
@@ -74,4 +74,6 @@ artifacts:
     - public.zip
     - gee-com.html
     - gee-answer.json
+    - gee-answer.jar
+    - gee-workers.jar
     - public-monitor.json

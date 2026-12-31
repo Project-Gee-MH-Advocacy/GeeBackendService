@@ -1,0 +1,232 @@
+{
+  "Parameters": {
+    "SiteBucket": {
+      "Type": "String"
+    },
+    "SiteKey": {
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "Log": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/project-g/public/answer-gateway",
+        "KmsKeyId": {
+          "Ref": "SiteKey"
+        },
+        "RetentionInDays": 30
+      }
+    },
+    "Runner": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "sts:AssumeRole"
+              ],
+              "Principal": {
+                "Service": "codebuild.amazonaws.com"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:aws:codebuild:${AWS::Region}:${AWS::AccountId}:project/project-gee-prod-gateway"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "FictionalChecksOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Log",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${SiteBucket}/index.html"
+                    },
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${SiteBucket}/style.css"
+                    },
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${SiteBucket}/Project-G.svg"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:Decrypt"
+                  ],
+                  "Resource": {
+                    "Ref": "SiteKey"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "kms:ViaService": "s3.ca-central-1.amazonaws.com"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Probe": {
+      "Type": "AWS::CodeBuild::Project",
+      "Properties": {
+        "Name": "project-gee-prod-gateway",
+        "Source": {
+          "Type": "NO_SOURCE",
+          "BuildSpec": "@BUILD_SPEC@"
+        },
+        "Artifacts": {
+          "Type": "NO_ARTIFACTS"
+        },
+        "ServiceRole": {
+          "Fn::GetAtt": [
+            "Runner",
+            "Arn"
+          ]
+        },
+        "TimeoutInMinutes": 10,
+        "ConcurrentBuildLimit": 1,
+        "Environment": {
+          "Type": "LINUX_CONTAINER",
+          "ComputeType": "BUILD_GENERAL1_SMALL",
+          "Image": "aws/codebuild/standard:7.0",
+          "PrivilegedMode": false,
+          "EnvironmentVariables": [
+            {
+              "Name": "SITE_BUCKET",
+              "Value": {
+                "Ref": "SiteBucket"
+              }
+            }
+          ]
+        },
+        "LogsConfig": {
+          "CloudWatchLogs": {
+            "Status": "ENABLED",
+            "GroupName": {
+              "Ref": "Log"
+            }
+          }
+        }
+      }
+    },
+    "Trigger": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "sts:AssumeRole"
+              ],
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": {
+                    "Ref": "AWS::AccountId"
+                  }
+                },
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/project-gee-prod-gateway"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "FictionalChecksOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "codebuild:StartBuild"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Probe",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Schedule": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "Name": "project-gee-prod-gateway",
+        "ScheduleExpression": "rate(6 hours)",
+        "State": "DISABLED",
+        "Targets": [
+          {
+            "Id": "Probe",
+            "Arn": {
+              "Fn::GetAtt": [
+                "Probe",
+                "Arn"
+              ]
+            },
+            "RoleArn": {
+              "Fn::GetAtt": [
+                "Trigger",
+                "Arn"
+              ]
+            },
+            "RetryPolicy": {
+              "MaximumRetryAttempts": 1,
+              "MaximumEventAgeInSeconds": 600
+            }
+          }
+        ]
+      }
+    }
+  }
+}

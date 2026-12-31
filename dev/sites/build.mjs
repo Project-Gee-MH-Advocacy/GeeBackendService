@@ -8,24 +8,22 @@ import { inflateSync } from 'node:zlib'
 
 function bundles(root) {
   const dir = mkdtempSync(join(tmpdir(), 'gee-public-'))
-  const page = join(dir, 'patient.html')
-  const zip = join(dir, 'founder.zip')
+  const page = join(dir, 'assembled', 'gee-com.html')
+  const zip = join(dir, 'assembled', 'public.zip')
   const options = {
     cwd: dir, env: { PATH: process.env.PATH, HOME: dir, LANG: 'en_US.UTF-8' },
-    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 30000,
+    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 120000,
     stdio: ['ignore', 'pipe', 'pipe']
   }
   try {
-    const build = (script, out) => execFileSync('python3', ['-IB', resolve(root, script), out], options)
-    build('AWS/gee-com/build.py', page)
-    build('AWS/prod/public.py', zip)
+    execFileSync('bash', [resolve(root, 'AWS/gee-com/build.sh'), 'sites', join(dir, 'assembled')], options)
     const member = file => execFileSync('unzip', ['-p', zip, file], options)
     return {
       patient: readFileSync(page, 'utf8'), founder: member('index.html'),
       css: member('style.css'), logo: member('Project-G.svg')
     }
   } catch (error) {
-    throw new Error('Cannot assemble both sites. Check the source checkout, python3, unzip and the source integrity checks.', { cause: error })
+    throw new Error('Cannot assemble both sites. Check the source checkout, JDK 21, unzip and the source integrity checks.', { cause: error })
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

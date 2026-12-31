@@ -1,6 +1,6 @@
 // Exercise the assembled DEV script in a browser. Only fictional inputs and test IDs.
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict')
-const script=require('node:child_process').execFileSync(process.env.TEST_PYTHON||'python3',['-B',__dirname+'/guide_fixture.py'],{encoding:'utf8'})
+const script=require('node:child_process').execFileSync('bash',[__dirname+'/contract.sh','guide'],{encoding:'utf8'})
 const topics={
  rights:['My rights','notice,advisor,hearing','notice','rights notice'],
  notice:['Rights notice','notice','advisor','rights notice'],
