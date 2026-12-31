@@ -1,4 +1,4 @@
-// Questions are never shown, saved or transmitted. Only approved content reaches the answer view.
+// Raw questions are never shown, saved or transmitted. Only approved content reaches the answer view.
 function startQuestions(page,countAnswer,activity){
  const q=s=>page.querySelector(s), field=q('textarea'), send=q('.send-question')
  const stream=q('.chat-stream'), log=q('.chat-log'), prompts=q('.chat-prompts')
@@ -144,6 +144,21 @@ function startQuestions(page,countAnswer,activity){
  }
  const updateButton=()=>{send.disabled=!field.value.trim()}
  const practical=geePractical.chat(prompts,field,updateButton)
+ // The topic picker fills an approved prompt before the click bubbles here.
+ prompts.addEventListener('click',e=>{
+  if(e.target.closest('button')&&field.value&&field.value===field.dataset.suggested)show()
+ })
+ function appendReply(turn,label){
+  const exchange=node('div','','chat-exchange')
+  if(label)exchange.append(node('div',label,'chat-question'))
+  exchange.append(turn)
+  log.append(exchange)
+  if(log.childElementCount>8)log.firstElementChild.remove()
+ }
+ function reveal(turn){
+  const top=turn.parentElement.getBoundingClientRect().top
+  stream.scrollTop+=top-stream.getBoundingClientRect().top-10
+ }
  function suggest(ids){
   prompts.replaceChildren()
   for(const k of ids){
@@ -151,7 +166,7 @@ function startQuestions(page,countAnswer,activity){
    b.onclick=()=>{
     if(!field.value.trim()||field.value===field.dataset.suggested){
      field.value=cards[k][0];field.dataset.suggested=field.value
-     updateButton()
+     updateButton();return
     }else q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
     field.focus({preventScroll:true})
    }
@@ -194,6 +209,8 @@ function startQuestions(page,countAnswer,activity){
  }
  function show(){
   if(!field.value.trim())return
+  field.blur()
+  const selected=field.value===field.dataset.suggested
   const start=performance.now()
   let key='private',known,query,style='next'
   try{
@@ -208,7 +225,7 @@ function startQuestions(page,countAnswer,activity){
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
-    item.append(confidence,rating);log.append(item);page.classList.add('has-replies')
+    item.append(confidence,rating);appendReply(item,selected?item.querySelector('h3')?.textContent:'');page.classList.add('has-replies')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -220,8 +237,7 @@ function startQuestions(page,countAnswer,activity){
       return false
      },false)
     }
-    if(log.childElementCount>8)log.firstElementChild.remove()
-    stream.scrollTop+=item.getBoundingClientRect().top-stream.getBoundingClientRect().top-8
+    reveal(item)
     // Report only the checked factual units. Suggested scripts are not counted.
     void countAnswer(rating,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
     return
@@ -294,7 +310,7 @@ function startQuestions(page,countAnswer,activity){
   turn.querySelector('.answer-text').after(confidence)
   page.classList.add('has-replies')
   if(key==='urgent')turn.setAttribute('role','alert')
-  log.append(turn)
+  appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'')
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
    confidence.replaceWith(geeOracle.meter('unavailable'))
@@ -302,9 +318,8 @@ function startQuestions(page,countAnswer,activity){
   }
   if(!blocked&&query)ai.attach(turn,query,style,recheck,['private','unknown'].includes(key))
   else ai.stop()
-  if(log.childElementCount>8)log.firstElementChild.remove()
   suggest(key==='urgent'?['urgent']:blocked?['practice','advisor']:next)
-  stream.scrollTop+=turn.getBoundingClientRect().top-stream.getBoundingClientRect().top-8
+  reveal(turn)
   // A preview is not an answer. If the prepared guide starts closed,
   // measure preparation now and report it just once when first shown.
   const slow=performance.now()-start>=2000
@@ -326,7 +341,7 @@ function startQuestions(page,countAnswer,activity){
  field.onkeydown=e=>{
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();if(!e.repeat)show()}
  }
- send.onclick=()=>{show();field.focus({preventScroll:true})}
- q('.erase').onclick=()=>{reset();field.focus({preventScroll:true})}
+ send.onclick=show
+ q('.erase').onclick=()=>{reset();q('.chat-more summary')?.focus({preventScroll:true})}
  reset();activity()
 }

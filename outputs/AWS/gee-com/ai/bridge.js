@@ -53,7 +53,8 @@ function publicAnswers(page, node, countAnswer, activity){
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
-  if(!production||closed||ticket||active)return
+  if(!production){mode.textContent='You’re using prepared answers. No one monitors this chat. I can’t contact anyone for you.';return}
+  if(closed||ticket||active)return
   retry.hidden=true
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
   // Only retry readiness. Never replay an answer request.
@@ -71,7 +72,7 @@ function publicAnswers(page, node, countAnswer, activity){
    if(ready){
     ticket=null
     active=true
-    mode.textContent='I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
+    mode.textContent='AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
     if(current){current.waiting?.();offer()}
     return
    }
@@ -340,7 +341,7 @@ function publicAnswers(page, node, countAnswer, activity){
    let findings=[],state='offline'
    prior={intent:query.intent,ids:[...query.ids]}
    edit.remove();submit.disabled=select.disabled=box.disabled=true
-   status.textContent='Gee is writing your answer. Oracle will check it against the sources…'
+   status.textContent='Writing your answer and checking sources…'
    try{
     if(ids.includes(-1)){state='changed';throw Error()}
     const catalog=target
@@ -389,7 +390,9 @@ function publicAnswers(page, node, countAnswer, activity){
     }
     const quote=node('blockquote','“'+reply.ask+'”')
     quote.prepend(node('b','You could ask'))
-    result.append(quote,node('b','Check the sources'))
+    const sources=node('details','','answer-sources')
+    sources.append(node('summary','Check the sources'))
+    result.append(quote,sources)
     const links=new Set(reply.cite)
     for(const [key] of conditions)links.add(key)
     if(links.has('Q7'))links.add('Q4')
@@ -398,7 +401,7 @@ function publicAnswers(page, node, countAnswer, activity){
      const sourceLink=node('a',title+' ↗','direct-source')
      sourceLink.href=url;sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.title='Source edition · '+date
      if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
-     result.append(sourceLink)
+     sources.append(sourceLink)
     }
     result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'),ratings)
     const number=reply.proof.length+conditions.length
@@ -412,8 +415,11 @@ function publicAnswers(page, node, countAnswer, activity){
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
     result.insertBefore(proof,ratings)
     area.replaceWith(result);current=null
-    heading.focus({preventScroll:true})
-    result.scrollIntoView({block:'start'});activity()
+    // Keep the question in view and leave focus alone if a new draft has begun.
+    const stream=page.querySelector('.chat-stream')
+    const offset=turn.getBoundingClientRect().top-stream.getBoundingClientRect().top
+    if(offset>stream.clientHeight/3&&offset<stream.clientHeight)stream.scrollTop+=offset-10
+    activity()
     void countAnswer(ratings,3,false,performance.now()-started>=2000,1,Array(number).fill(1))
    }catch{
     if(turn.isConnected&&current===record){
