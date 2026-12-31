@@ -114,7 +114,13 @@ async function checkNewTabIcons(page){
      assert.match(await section.innerText(),/File \[number withheld\]/)
     }else{
      assert.match(await section.innerText(),/RE: Seperation and next steps/)
-     assert.match(await section.innerText(),/Cert \[number withheld\]/)
+     assert.deepEqual(await section.locator('.mail-fields b').allTextContents(),['From','To','Date'])
+     assert.equal(await section.locator('.mail-fields time').innerText(),'December 24, 2026 7:27 PM')
+     assert.equal(await section.locator('.letter-paper>p').count(),14)
+     assert(await section.locator('.letter-paper').evaluate(el=>
+      /Cert #CA\d{6}\b/.test(el.innerText) && !el.querySelector('a[href^="mailto:"]') &&
+      el.querySelectorAll('.mail-fields span').length===2 &&
+      [...el.querySelectorAll('.mail-fields span')].every(s=>/^[\w.+-]+@[\w.-]+$/.test(s.innerText))))
     }
     for(const size of ['200','100']){
      await p.locator('#size').selectOption(size)

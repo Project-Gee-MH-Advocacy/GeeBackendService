@@ -149,7 +149,12 @@ public final class SiteBuild {
             if (admin.startsWith(PublicSite.PRACTICAL_CSS)) admin = admin.substring(PublicSite.PRACTICAL_CSS.length());
             shared += admin;
         }
-        return replace(read("style.css"), "/* INSERT_PUBLIC_STYLES */", shared + STORY_STYLES);
+        // The frame ships twice. Skip standalone CSS notes and indentation in both copies.
+        String slot = "/* INSERT_PUBLIC_STYLES */";
+        String styles = read("style.css").lines().map(String::stripLeading)
+            .filter(line -> line.equals(slot) || !line.matches("/\\* [^*]+ \\*/\\s*"))
+            .collect(joining("\n"));
+        return replace(styles, slot, shared + STORY_STYLES);
     }
 
     private static String compact(String script, String preserve) {

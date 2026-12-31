@@ -82,15 +82,27 @@ for host in ['projectgee.com','www.projectgee.com']:
  narrative,records=story['body'].split('<section class="story-source"',1)
  records='<section class="story-source"'+records
  assert 'least of your concerns' not in narrative.lower() and 'least of her concerns' not in narrative.lower()
+ assert '<span>Lol</span>' not in narrative and 'My answer was three letters long.' not in narrative
  assert records.count('class="story-source"')==2
  assert records.count('class="source-back"')==4
  assert records.count('class="story-source" id="original-messages" data-nosnippet')==1
  assert records.count('class="story-source" id="original-email" data-nosnippet')==1
- assert not re.search(r'[\w.+-]+@[\w.-]+|\b\d{6,}\b',records.split('</article>',1)[0])
+ messages,email=records.split('<section class="story-source" id="original-email"',1)
+ email=email.split('</section>',1)[0]
+ assert not re.search(r'[\w.+-]+@[\w.-]+|\b\d{6,}\b',messages)
+ assert 'File [number withheld]' in messages
+ assert email.count('class="mail-fields"')==1 and 'mailto:' not in email
+ # Only the two address fields and the licence in the published letter are exceptions.
+ rest,address_count=re.subn(r'<b>(?:From|To)</b><span>[\w.+-]+@[\w.-]+</span>','',email)
+ rest,licence_count=re.subn(r'Commercial Pilot License Cert #CA\d{6}\b','',rest)
+ assert (address_count,licence_count)==(2,1)
+ assert not re.search(r'@|\b\d{6,}\b',rest)
+ assert '<b>Date</b><time datetime="2026-12-24T19:27">December 24, 2026 7:27 PM</time>' in email
+ assert email.count('<strong>')==2 and '<p class="letter-closing">Regards,<br>Gabriel</p>' in email
  assert 'class="source-link" href="#original-email"' in narrative
  assert 'class="source-link" href="#original-messages"' in narrative
  assert 'id="the-night-i-left-home"' in narrative
- assert records.count('[number withheld]')==2
+ assert records.count('[number withheld]')==1 and '[number withheld]' not in email
  assert 'RE: Seperation and next steps' in records
  assert all('class="story-source"' not in item for item in (a['body'],guide,kb))
  assert all('<!--GEE_ESSAY-->' not in item and 'class="gee-story"' not in item for item in (a['body'],guide,kb))
