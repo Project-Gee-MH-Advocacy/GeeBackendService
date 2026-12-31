@@ -814,9 +814,10 @@ main article.gee-story .source-link,main article.gee-story .source-back{
   content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:5px;
   background:linear-gradient(160deg,#23475c,#102c40)
  }
- main article.gee-story .source-link::before{content:"";flex:none;width:16px;height:16px;background:currentColor;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgNWEyIDIgMCAwIDEgMi0yaDE0YTIgMiAwIDAgMSAyIDJ2MTBhMiAyIDAgMCAxLTIgMkg5bC01IDR2LTRhMiAyIDAgMCAxLTEtMlogTTggOGg4bS04IDRoNSIvPjwvc3ZnPg==) center/contain no-repeat}
- main article.gee-story .letter-excerpt .source-link::before{mask-image:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHJlY3QgeD0iMiIgeT0iNSIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE0IiByeD0iMiIvPjxwYXRoIGQ9Im0zIDYgOSA3IDktNyIvPjwvc3ZnPg==)}
- main article.gee-story .source-origin .source-link svg{display:none}
+ /* Use the links' own SVGs so the shared stylesheet needs no image URLs. */
+ main article.gee-story .source-origin .source-link svg{order:-1;width:16px;height:16px;stroke-width:1.6}
+ main article.gee-story .source-link svg path{d:path("M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2Z M8 8h8m-8 4h5")}
+ main article.gee-story .letter-excerpt .source-link svg path{d:path("M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M3 6l9 7 9-7")}
  main article.gee-story .source-origin .source-link:is(:hover,:focus-visible)::after{background:#124d55}
  main article.gee-story .source-origin .source-link:focus-visible{outline:none}
  main article.gee-story .source-link:focus-visible::after{outline:2px solid #087269;outline-offset:3px}
