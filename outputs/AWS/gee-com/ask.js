@@ -169,17 +169,28 @@ function startQuestions(page,countAnswer,activity){
   const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
+ function answerHead(label,confidence,sources){
+  const head=node('div','','answer-head')
+  head.append(label,confidence)
+  const show=node('button',sources.querySelector('a')?'View sources':'View checks','answer-link')
+  show.type='button'
+  show.onclick=()=>{
+   sources.open=true
+   sources.querySelector('summary').focus()
+  }
+  confidence.append(show)
+  return head
+ }
  function organizeReply(turn,confidence,label){
   // Reuse the checked nodes so the source links can still be verified at send time.
   const links=Array.from(turn.querySelectorAll('.direct-source'))
   const sources=node('details','','answer-sources')
   sources.append(node('summary',links.length?'Sources and checks':'Answer checks'),...links)
-  for(const selector of ['.source-details','.practical-proof','.chat-checks']){
+  for(const selector of ['.claim-proof','.source-details','.practical-proof','.chat-checks']){
    const detail=turn.querySelector(selector)
    if(detail)sources.append(detail)
   }
-  sources.append(confidence)
-  turn.prepend(node('span',label,'answer-label'))
+  turn.prepend(answerHead(node('span',label,'answer-label'),confidence,sources))
   turn.append(sources)
   return sources
  }
@@ -197,7 +208,7 @@ function startQuestions(page,countAnswer,activity){
    prompts.append(b)
   }
  }
- const ai=publicAnswers(page,node,countAnswer,activity,reveal)
+ const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead)
  function reset(){
   ai.stop();practical.clear()
   warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
@@ -290,14 +301,14 @@ function startQuestions(page,countAnswer,activity){
   if(!['private','urgent','safety','unknown'].includes(key))turn.append(caption)
   const body=node('p',text,'answer-text')
   turn.append(body)
-  if(!warned&&(refs.length||key==='care')){
-   turn.append(node('p','This answer hasn’t been independently verified or reviewed by a lawyer, doctor or nurse.','review-note'))
-   // Set the notice state only after the proposed reply passes its checks.
-  }
   if(line){
    const quote=node('blockquote','“'+line+'”')
    quote.prepend(node('b','You could say'))
    turn.append(quote)
+  }
+  if(!warned&&(refs.length||key==='care')){
+   turn.append(node('p','This answer hasn’t been independently verified or reviewed by a lawyer, doctor or nurse.','review-note'))
+   // Set the notice state only after the proposed reply passes its checks.
   }
   for(const id of refs){
    if(!Object.hasOwn(sources,id)||!Array.isArray(sources[id]))continue
@@ -319,7 +330,7 @@ function startQuestions(page,countAnswer,activity){
   const score=node('details','','chat-checks')
   const match=!missed&&key!=='private'
   const passed=1+Number(match)+Number(refs.length>0)+Number(text.length>0&&text.length+line.length<=4000)
-  score.append(node('summary','Answer checks · '+passed+'/4 checks'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
+  score.append(node('summary',passed+' of 4 checks passed'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
   turn.append(score)
   const audit=[];audit.proof=[]
   const result=checkTurn(key,known,turn,refs,audit)

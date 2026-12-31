@@ -113,6 +113,11 @@ def build(*,offline=False):
   assert h.count(key)==1
   text=(base/fn).read_text()
   if key=='STYLES':
+   # Mirror the Java 21 builder. Both frames carry the conversation styles.
+   import re
+   text='\n'.join(line.lstrip() for line in text.splitlines()
+                  if line.strip()=='/* INSERT_PUBLIC_STYLES */' or not re.fullmatch(r'/\* [^*]+ \*/\s*',line.lstrip()))
+   text=re.sub(r'(?<=[{};,])\n+', '', text)
    # The admin stylesheet also contains the shared practical rules.
    shared=public['PRACTICAL_CSS']+public['ORACLE_CSS']
    if not offline:shared+=public['ADMIN_CSS'].removeprefix(public['PRACTICAL_CSS'])
