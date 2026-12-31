@@ -83,6 +83,12 @@
       "https://www.bcmhrb.ca/faq/",
       "31 Dec 2026",
       "The Board says the review panel decides whether involuntary detention continues. It has no authority over other decisions, including treatment and privileges."
+    ],
+    "nomination": [
+      "Form 15 · Nomination of Near Relative",
+      "https://www2.gov.bc.ca/assets/gov/health/forms/3515.pdf#page=1",
+      "31 Dec 2026",
+      "Form 15 lets a patient name the near relative they want notified. If the patient names no one, the director must select a near relative. If the director has no information about relatives, the Public Guardian and Trustee receives notice."
     ]
   },
   "goals": [
@@ -1260,14 +1266,14 @@
       ],
       [
         [
-          "Fraser Health asks psychiatric inpatients to tell staff whom they want informed of admission.",
-          "sharing",
-          "Fraser Health asks patients on psychiatric units to tell staff who they want informed about admission, departure or a review application. Its guidance on disclosure without consent describes possible sharing of relevant details to support continued care and recovery planning. Staff assess risk and decide when and how to disclose. Discuss privacy preferences with your service provider."
+          "You can name the near relative you want notified on Form 15.",
+          "nomination",
+          "Form 15 lets a patient name the near relative they want notified. If the patient names no one, the director must select a near relative. If the director has no information about relatives, the Public Guardian and Trustee receives notice."
         ],
         [
-          "The definition lists grandparents, parents, children, spouses, siblings, half siblings, friends, caregivers and companions designated by a patient.",
-          "A1",
-          "\"near relative\" means a grandparent, parent, child, spouse, sibling, half sibling, friend, caregiver or companion designated by a patient and includes the legal guardian of a minor and a representative under an agreement made under the Representation Agreement Act and a committee having custody of the person of a patient under the Patients Property Act ;"
+          "The nomination for section 34.2 must be on Form 15.",
+          "R11",
+          "(15) A nomination of a near relative for the purposes of section 34.2 of the Act must be in Form 15."
         ],
         [
           "The director must send a near relative written notice of rights immediately after the admissions listed in section 34.2(1).",
@@ -1275,7 +1281,7 @@
           "(1) The director must send to a near relative of the patient a written notice setting out the patient's rights under sections 21, 23, 24, 25 and 33 immediately after (a) the admission of the patient to the designated facility under section 20 (1) (a) (ii), or (b) the admission and detention of the patient in the designated facility under section 22 (1) or 28 (5)."
         ]
       ],
-      "Could you explain how this applies to me?"
+      "Can you help me complete Form 15 and confirm who will receive notice?"
     ],
     [
       "who qualifies as a near relative",

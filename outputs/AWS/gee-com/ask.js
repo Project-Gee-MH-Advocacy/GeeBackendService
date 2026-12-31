@@ -207,13 +207,18 @@ function startQuestions(page,countAnswer,activity){
     const audit=[],ok=practical.reply(local,field.value,item,audit)
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
-    item.append(rating);log.append(item);page.classList.add('has-replies')
+    const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
+    item.append(confidence,rating);log.append(item);page.classList.add('has-replies')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
      const fingerprint=()=>JSON.stringify([card.textContent,...Array.from(card.querySelectorAll('a'),a=>a.href)])
      const expectedCard=fingerprint()
-     ai.attach(item,query,style,()=>item.contains(card)&&fingerprint()===expectedCard,false)
+     ai.attach(item,query,style,()=>{
+      if(item.contains(card)&&fingerprint()===expectedCard)return true
+      confidence.replaceWith(geeOracle.meter('unavailable'))
+      return false
+     },false)
     }
     if(log.childElementCount>8)log.firstElementChild.remove()
     stream.scrollTop+=item.getBoundingClientRect().top-stream.getBoundingClientRect().top-8
@@ -270,7 +275,7 @@ function startQuestions(page,countAnswer,activity){
   const score=node('details','','chat-checks'),ratings=node('div')
   const match=!missed&&key!=='private'
   const passed=1+Number(match)+Number(refs.length>0)+Number(text.length>0&&text.length+line.length<=4000)
-  score.append(node('summary','Confidence · '+passed+'/4 checks'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
+  score.append(node('summary','Answer checks · '+passed+'/4 checks'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
   turn.append(score,ratings)
   const audit=[];audit.proof=[]
   const result=checkTurn(key,known,turn,refs,audit)
@@ -285,10 +290,17 @@ function startQuestions(page,countAnswer,activity){
     'Checked against the B.C. reference edition.'+(refs.some(id=>id==='meeting'||id==='lawyer')?' Service instructions checked separately on 31 December 2026.':''),'reference-edition'))
   }
   if(result===1)geeExplain(turn.querySelector('.source-details'),audit.proof)
+  const confidence=geeOracle.meter(geeOracle.prepared(result,audit))
+  turn.querySelector('.answer-text').after(confidence)
   page.classList.add('has-replies')
   if(key==='urgent')turn.setAttribute('role','alert')
   log.append(turn)
-  if(!blocked&&query)ai.attach(turn,query,style,()=>checkTurn(key,known,turn,refs)===result,['private','unknown'].includes(key))
+  function recheck(){
+   if(checkTurn(key,known,turn,refs)===result)return true
+   confidence.replaceWith(geeOracle.meter('unavailable'))
+   return false
+  }
+  if(!blocked&&query)ai.attach(turn,query,style,recheck,['private','unknown'].includes(key))
   else ai.stop()
   if(log.childElementCount>8)log.firstElementChild.remove()
   suggest(key==='urgent'?['urgent']:blocked?['practice','advisor']:next)

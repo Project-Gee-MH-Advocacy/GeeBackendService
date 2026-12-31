@@ -488,6 +488,7 @@
     "Changes": {
       "Type": "AWS::Events::Rule",
       "Properties": {
+        "State": "DISABLED",
         "EventPattern": {
           "source": [
             "aws.codecommit"

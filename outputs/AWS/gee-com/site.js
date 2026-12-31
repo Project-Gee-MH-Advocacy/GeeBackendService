@@ -229,11 +229,13 @@ function practise(page){
    // A preset always matches and uses prepared wording. No direct source is attached.
    const length=intro.length+words.textContent.length
    const passed=2+Number(length>0&&length<=4000)
-   summary.textContent='Confidence · '+passed+'/4 checks'
+   summary.textContent='Answer checks · '+passed+'/4 checks'
    ratings.replaceChildren()
    response.scrollIntoView({block:'nearest'})
    const verdict=assessPractice(btn,i,alt,response)
    if(verdict>1)response.replaceChildren(document.createTextNode('I couldn’t check that suggestion. Try another question.'),ratings)
+   response.querySelector('.oracle-confidence')?.remove()
+   ratings.before(geeOracle.meter(verdict===0?'none':'unavailable'))
    void countAnswer(ratings,passed,false,performance.now()-start>=2000,verdict)
   }
   phrase.onclick=()=>{

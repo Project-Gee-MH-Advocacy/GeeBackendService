@@ -46,6 +46,6 @@ add('Probe','CodeBuild::Project',Name=name,Source=dict(Type='NO_SOURCE',BuildSpe
     LogsConfig={'CloudWatchLogs':dict(Status='ENABLED',GroupName=ref('Log'))})
 add('Trigger','IAM::Role',**role('events','arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/'+name,
     allow('codebuild:StartBuild',arn('Probe'))))
-add('Schedule','Events::Rule',Name=name,ScheduleExpression='rate(6 hours)',State='ENABLED',
+add('Schedule','Events::Rule',Name=name,ScheduleExpression='rate(6 hours)',State='DISABLED',
     Targets=[dict(Id='Probe',Arn=arn('Probe'),RoleArn=arn('Trigger'),RetryPolicy=dict(MaximumRetryAttempts=1,MaximumEventAgeInSeconds=600))])
 print(json.dumps(dict(Parameters={'SiteBucket':{'Type':'String'},'SiteKey':{'Type':'String'}}, Resources=r),indent=2))

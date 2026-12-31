@@ -153,38 +153,5 @@ function prepareStoryShare(article){
   })
  })
  observer.observe(article)
- for(const [i,crop] of article.querySelectorAll('.form-pair figure').entries()){
-  const enlarge=document.createElement('button')
-  enlarge.type='button'
-  enlarge.innerText='Enlarge excerpt'
-  enlarge.setAttribute('aria-label','Enlarge excerpt · '+crop.querySelector('b').textContent)
-  crop.append(enlarge)
-  enlarge.onclick=()=>{
-   article.querySelector('#excerptDialog')?.remove()
-   const dialog=document.createElement('dialog')
-   dialog.id='excerptDialog'
-   dialog.setAttribute('aria-labelledby','excerptTitle')
-   dialog.innerHTML='<div class="row"><h2 id="excerptTitle"></h2><button type="button" autofocus>Close</button></div><div class="form-pair"></div><p></p>'
-   const copy=crop.cloneNode(true)
-   copy.querySelector('button').remove()
-   dialog.querySelector('h2').textContent=crop.querySelector('b').textContent+' · Form 4.2'
-   dialog.querySelector('.form-pair').append(copy)
-   copy.classList.toggle('admission',i===1)
-   dialog.querySelector('p').textContent=copy.querySelector('img').alt
-   dialog.querySelector('button').onclick=()=>dialog.close()
-   if($('logout')){
-    const out=document.createElement('button')
-    out.textContent='Sign out'
-    out.onclick=()=>$('logout').click()
-    dialog.firstChild.append(out)
-   }
-   dialog.onclose=()=>{dialog.remove();enlarge.focus()}
-   crop.closest('.form-pair').after(dialog)
-   dialog.onkeydown=e=>{if(e.key==='Escape')dialog.close()}
-   dialog.show()
-   dialog.scrollIntoView({block:'nearest'})
-  }
- }
-
 }
 })()

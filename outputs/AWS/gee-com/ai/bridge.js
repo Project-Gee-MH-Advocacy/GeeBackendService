@@ -20,24 +20,47 @@ function publicAnswers(page, node, countAnswer, activity){
   }else current?.area?.remove()
   current=null
  }
- page.addEventListener('gee-close',()=>{ticket?.abort();stop()},{once:true})
+ let closed=false
+ const retry=node('button','Retry AI connection','gee-reconnect')
+ retry.type='button'
+ retry.hidden=true
+ retry.onclick=()=>void check()
+ mode.after(retry)
+ mode.setAttribute('role','status')
+ page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
-  if(!production)return
-  ticket=new AbortController()
-  const timer=setTimeout(()=>ticket.abort(),4500)
-  try{
-   const reply=await post('status',ticket.signal)
-   if(!ticket.signal.aborted&&page.isConnected&&reply.state==='ready'){
+  if(!production||closed||ticket||active)return
+  retry.hidden=true
+  mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
+  // Only retry readiness. Never replay an answer request.
+  for(let attempt=0;attempt<2;attempt++){
+   const controller=new AbortController()
+   ticket=controller
+   const timer=setTimeout(()=>controller.abort(),attempt?8500:4500)
+   let ready=false
+   try{
+    const reply=await post('status',controller.signal)
+    ready=!controller.signal.aborted&&reply.state==='ready'
+   }catch{}finally{clearTimeout(timer)}
+   if(closed||!page.isConnected)return
+   if(ready){
+    ticket=null
     active=true
     mode.textContent='I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
     if(current)offer()
+    return
    }
-  }catch{}finally{
-   clearTimeout(timer)
-   if(!active&&page.isConnected)mode.textContent='AI is unavailable. I can still share prepared answers here. No one monitors this chat.'
+   if(!attempt){
+    mode.textContent='I’m checking the AI connection again. Prepared answers are available now.'
+    await new Promise(resolve=>setTimeout(resolve,600))
+    if(closed||!page.isConnected)return
+   }
   }
+  ticket=null
+  current=null
+  mode.textContent='I couldn’t connect to AI. Prepared answers are available. If retrying fails, reload the page to get the latest version.'
+  retry.hidden=false
  }
- // Derive an editable set of public concepts, never a transcript or redacted text.
  let prior=null
  const indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
  // Match combinations of public concepts locally. A focused answer is indivisible.
@@ -52,7 +75,9 @@ function publicAnswers(page, node, countAnswer, activity){
   if(prior&&/^(?:could you |can you |please )?(?:what next|and then|what now|explain (?:it|that) simply|in plain language|what should i say|what can i say|help me write (?:it|that|a request)|write (?:it|that) down|in writing)$/.test(s))return {...prior,ids:[...prior.ids]}
   // Multi-action editing stays in the general catalogue; do not drop the other action.
   const mixed=/\b(?:and|also|plus) (?:how|what|can|when|could|do|who|correct|see|get|ask|request|apply|where)\b/.test(s)
-  const goal=mixed?-1:rules.findIndex(conditions=>conditions.every(re=>re.test(s)))
+  // Match the delivery goal ahead of the general Form 7 application goal.
+  const goalText=s.replace(/\bget(?:ting)? (?:my |the )?form 7 to (?:the )?(?:mental health )?review board\b/,'deliver form 7 to the review board')
+  const goal=mixed?-1:rules.findIndex(conditions=>conditions.every(re=>re.test(goalText)))
   if(goal>=0){
    const id=catalog.start+goal,label=catalog.terms[id][0]
    const law=catalog.terms.slice(0,catalog.start).some(([t])=>t===label)
@@ -109,7 +134,7 @@ function publicAnswers(page, node, countAnswer, activity){
     return {intent:6,ids:[indices.get('whether signing Form 13.1 is optional')],broad:false}
    if(narrow(/\b(?:extended leave)\b/,/\b(?:rights advi\w*)\b/,'rights advice|booking a rights meeting|extended leave'))
     return {intent:6,ids:[indices.get('booking rights advice on extended leave')],broad:false}
-   if(narrow(/\b(?:(?:review|panel) hearing|form 7)\b/,/\b(?:where (?:do|to|should|must)|receiv\w*|submit\w*|deliver\w*|start|file|filing)\b/,'Form 7|review hearings|submitting an application'))
+   if(narrow(/\b(?:(?:review|panel) hearing|form 7)\b/,/\b(?:where (?:do|to|should|must)|receiv\w*|submit\w*|deliver\w*|start|file|filing|(?:send(?:ing)?|get(?:ting)?) (?:my |the )?form 7 to (?:the )?(?:mental health )?review board)\b/,'Form 7|review hearings|submitting an application'))
     return {intent:6,ids:[indices.get('delivering a review hearing request')],broad:false}
    if(narrow(/\b(?:(?:review|panel) hearing)\b/,/\b(?:documents?|records?|files?)\b/,'documents and access to evidence|review hearings|access to medical records'))
     return {intent:6,ids:[indices.get('access to documents for a review hearing')],broad:false}
@@ -150,14 +175,17 @@ function publicAnswers(page, node, countAnswer, activity){
   return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id),broad:!matches.length}
  }
  async function checked(reply,ids){
-  if(!reply||reply.state!=='answered'||Object.keys(reply).sort().join(',')!=='answer,ask,cite,proof,state')return false
+  if(!reply||reply.state!=='answered')return false
+  const shape=Object.keys(reply).sort().join(',')
+  if(shape!=='answer,ask,cite,proof,state'&&shape!=='answer,ask,cite,confidence,proof,state')return false
   const {answer,ask,cite,proof}=reply
   if(ids.some(n=>n>=catalog.start)){
    if(ids.length!==1||!Array.isArray(proof)||!proof.length||proof.length>6)return false
    const bytes=new TextEncoder().encode(JSON.stringify([answer,cite,proof,ask]))
    const digest=await crypto.subtle.digest('SHA-256',bytes)
-   const seal=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
-   return catalog.verified[ids[0]-catalog.start][1].includes(seal)
+   const seal=btoa(String.fromCharCode(...new Uint8Array(digest)))
+   if(!catalog.verified[ids[0]-catalog.start][1].includes(seal))return false
+   return !Object.hasOwn(reply,'confidence')||reply.confidence===geeOracle.generated(answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),proof)
   }
   if(typeof answer!=='string'||typeof ask!=='string'||answer.length<15||answer.length>580||ask.length<8||ask.length>195||!ask.endsWith('?'))return false
   if(/[\x00-\x1f<>@/\\{}*\[\]#|\x60]|https?|www\.|\d{4,}|\b(hours?|days?|weeks?|months?|years?|minutes?|stop taking|skip your|your diagnosis|guaranteed|definitely|you must refuse)\b/i.test(answer+' '+ask))return false
@@ -168,9 +196,10 @@ function publicAnswers(page, node, countAnswer, activity){
   const segments=answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/)
   if(!Array.isArray(proof)||!proof.length||proof.length>12||!Array.isArray(cite))return false
   if(!proof.every(row=>Array.isArray(row)&&row.length===3&&Number.isInteger(row[0])&&row[0]>=1&&
-    row[0]<=segments.length+1&&cite.includes(row[1])&&typeof row[2]==='string'&&row[2].length<=720&&row[2].trim().split(/\s+/).length>=4))return false
+    row[0]<=segments.length&&cite.includes(row[1])&&typeof row[2]==='string'&&row[2].length<=720&&row[2].trim().split(/\s+/).length>=4))return false
   if(!segments.every((s,i)=>proof.some(r=>r[0]===i+1)||/^(Ask|Check|Talk|Speak|Contact|Find out)\b/.test(s))||
      !cite.every(k=>proof.some(r=>r[1]===k)))return false
+  if(Object.hasOwn(reply,'confidence')&&reply.confidence!==geeOracle.generated(segments,proof))return false
   return Array.isArray(cite)&&cite.length>0&&cite.length<=3&&new Set(cite).size===cite.length&&cite.every(k=>typeof k==='string'&&Object.hasOwn(catalog.sources,k)&&expected.has(k))
  }
  function offer(){
@@ -242,7 +271,11 @@ function publicAnswers(page, node, countAnswer, activity){
   if(customize)area.append(prompt,edit,label,explain,optin,submit,status)
   else area.append(status)
   const prepared=turn.querySelector('.answer-text')
-  if(standalone){prepared.hidden=true;turn.querySelector('.chat-checks').hidden=true}
+  if(standalone){
+   prepared.hidden=true
+   turn.querySelector('.chat-checks').hidden=true
+   turn.querySelector('.oracle-confidence').hidden=true
+  }
   if(standalone)prepared.after(area)
   else{
    const reference=node('details','','local-reference')
@@ -269,7 +302,8 @@ function publicAnswers(page, node, countAnswer, activity){
     const result=node('div','','ai-answer'),ratings=node('div')
     const heading=node('h4','Gee AI · Your rights in B.C.')
     heading.tabIndex=-1
-    result.append(heading,node('p',reply.answer,'ai-explanation'))
+    result.append(heading,node('p',reply.answer,'ai-explanation'),
+     geeOracle.meter(reply.confidence??'missing','generated'))
     // Keep material statutory limits visible even when the generated summary omits them.
     const limits=[],conditions=[]
     if(ids[0]<catalog.start){
@@ -332,7 +366,7 @@ function publicAnswers(page, node, countAnswer, activity){
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
      const ratings=node('div')
-     area.replaceChildren(status,link,ratings);area.open=true
+     area.replaceChildren(status,geeOracle.meter('unavailable'),link,ratings);area.open=true
      const guide=turn.querySelector('details.local-reference')
      if(guide)guide.open=true
      void countAnswer(ratings,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
@@ -348,5 +382,6 @@ function publicAnswers(page, node, countAnswer, activity){
   if(!production||!query)return
   current={turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
   if(active)offer()
+  else if(!ticket)void check()
  }}
 }

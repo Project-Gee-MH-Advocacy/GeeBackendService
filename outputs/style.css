@@ -1223,20 +1223,9 @@ body main article.gee-story .time-row time{color:#12374b;font-variant-numeric:ta
 main article.gee-story :is(#certificate-times,#spread-the-word,#my-first-night-home,#my-commitment){scroll-margin-top:88px}
 main article.gee-story>.form-pair>figure{display:flex;flex-direction:column;align-items:stretch}
 main article.gee-story>.form-pair figcaption{flex:1 0 auto}
-main article.gee-story>.form-pair button{display:block;align-self:center;min-height:44px;max-width:100%;margin:12px auto 0;padding:9px clamp(6px,2cqi,18px);border:1px solid #8dbeb5;border-radius:24px;background:white;color:#075e55;font:600 14px/1.4 system-ui,sans-serif;cursor:pointer}
-main article.gee-story>.form-pair button:hover{background:#edf6f2}
-main article.gee-story>.form-pair button:focus-visible{outline:3px solid #08746b;outline-offset:3px}
 main article.gee-story .story-contact .email-privacy{text-wrap:balance}
 main article.gee-story .story-timing>figcaption{text-wrap:balance}
 
-#excerptDialog{width:min(92vw,770px);padding:clamp(14px,3vw,30px);max-height:90dvh;background:#fff;color:#14384b;border:1px solid #b3cbcf;border-radius:18px}
-#excerptDialog::backdrop{background:#0b233aba}
-#excerptDialog .form-pair{display:block;margin:18px 0}
-#excerptDialog .form-pair figure.admission img{width:115.33333%;top:-41.8%;left:-14.66667%}
-#excerptDialog #excerptTitle{margin:0 auto 0 0;font:600 20px/1.4 system-ui;padding:0}
-#excerptDialog #excerptTitle:before{display:none}
-#excerptDialog .row{display:flex;position:sticky;top:0;z-index:1;flex-wrap:wrap;background:white;padding:6px 0}
-#excerptDialog p{font:400 17px/1.55 system-ui}
 /* Shared story ends */
 body.signedout main:is(.publicHome,#main):has(#reflection){width:min(94%,780px);margin:24px auto}
 body :is(.publicHome,#main) #reflection{margin:0;padding:clamp(20px,5vw,56px);background:#fffdf9;border:0;border-radius:18px;max-width:100%;color:#193747;font:400 clamp(18px,2vw,22px)/1.62 Georgia,serif}
@@ -1350,14 +1339,6 @@ body main article.gee-story>.form-pair figure{
 }
 body main article.gee-story>.form-pair figcaption{font:400 clamp(14px,2.24cqi,16px)/1.42 system-ui,sans-serif;color:#365665;margin-top:12px;text-wrap:balance}
 body main article.gee-story>.form-pair figcaption b{font-size:1.17em;color:#11374b;font-weight:640;letter-spacing:-.02em;margin-bottom:4px}
-body main article.gee-story>.form-pair button{
- display:flex;align-items:center;justify-content:center;gap:7px;
- padding:6px 10px;min-height:44px;margin:12px auto 0;
- color:#005c53;border:1px solid #9fc7bf;border-radius:10px;background:#f7fbf9;
- font:600 14px/1.32 system-ui,sans-serif
-}
-body main article.gee-story>.form-pair button:hover{background:#e3f2ed}
-body main article.gee-story>.form-pair button:focus-visible{outline:3px solid #006d63;outline-offset:3px}
 @container (max-width:310px){
  body main article.gee-story>.form-pair{grid-template-columns:minmax(0,1fr);row-gap:24px}
 }
@@ -1365,13 +1346,6 @@ body main article.gee-story>.form-pair button:focus-visible{outline:3px solid #0
 #certificate-times figcaption i{display:inline-block;max-width:100%}
 #certificate-times .time-row>div:not(.interval)>span i{display:inline-block;max-width:100%}
 #certificate-times .time-row{margin:clamp(14px,3cqi,26px) 0}
-body main article.gee-story>.form-pair button{padding:6px 11px}
-@container (min-width:350px){
- body main article.gee-story>.form-pair button::before{
-  content:"";width:16px;height:16px;flex:none;
-  background:radial-gradient(circle at 38% 38%, transparent 4px,#00685e 4.6px 5.8px,transparent 6.2px),linear-gradient(45deg,transparent 40%,#00685e 42% 58%,transparent 61%) bottom right/7px 7px no-repeat,linear-gradient(#00685e,#00685e) 5.4px 3.3px/1.35px 5.6px no-repeat,linear-gradient(#00685e,#00685e) 3.3px 5.4px/5.6px 1.35px no-repeat
- }
-}
 body main article.gee-story:has(#size [value="135"]:checked){--reading-zoom:1.35}
 body main article.gee-story:has(#size [value="200"]:checked){--reading-zoom:2}
 #certificate-times .time-note{font-size:calc(clamp(16px,3cqi,21px)*var(--reading-zoom,1));overflow-wrap:anywhere}

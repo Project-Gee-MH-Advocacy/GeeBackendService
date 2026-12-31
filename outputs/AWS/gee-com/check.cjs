@@ -38,7 +38,13 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.match(await p.locator('.story-funding').innerText(),/privately funded by its founder/)
    assert(await p.locator('.story-funding p').first().isVisible())
    assert.match(await p.locator('main .gee-story').innerText(),/almost all sense of agency, almost all sovereignty over my own life/)
-   assert.equal(await p.locator('.story-contact a').getAttribute('href'),'mailto:icareaboutyou@gabrielisntcrazy.com')
+   assert.equal(await p.locator('.story-contact a').getAttribute('href'),'mailto:icareaboutyou@projectgee.com')
+   assert.equal(await p.locator('main .gee-story .form-pair figure img').count(),2)
+   assert.equal(await p.locator('main .gee-story .form-pair button, main .gee-story #excerptDialog').count(),0)
+   assert(await p.locator('main .gee-story').evaluate(article=>{
+    const lines=[...article.querySelectorAll('.story-question em')].filter(el=>['Dee.','G became Gee.'].includes(el.textContent))
+    return lines.length===2 && getComputedStyle(lines[0]).fontSize===getComputedStyle(lines[1]).fontSize
+   }),'Dee and Gee should have the same emphasis')
    assert.equal(await p.locator('main .gee-story .story-photo').count(),4)
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    await p.goto('https://projectgee.com/')
@@ -118,7 +124,10 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      const rows=new Set(links.map(a=>a.offsetTop)).size
      return rows===(w<=680?4:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
        const r=a.getBoundingClientRect()
-       return r.left>=-0.5&&r.right<=w+0.5&&r.height>=44&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
+       const label=document.createRange()
+       label.selectNodeContents(a)
+       const fits=w<=680 ? r.height===40 && label.getClientRects().length===1 : r.height>=44
+       return r.left>=-0.5&&r.right<=w+0.5&&fits&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
      })
    },width),'All seven navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
@@ -219,6 +228,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        await check('My name is TestExample and I can’t breathe',/call button now/)
        assert(!/TestExample|9230123481|Peru/.test(await p.locator('dialog').innerText()))
        assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
+       assert.equal(await p.locator('.gee-turn .oracle-confidence').count(),8)
+       assert.deepEqual(await p.locator('.gee-turn .oracle-grade').allTextContents(),[...Array(5).fill('High'),...Array(3).fill('Not scored')])
        assert.equal(counts.length,8)
        assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
        assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
@@ -235,7 +246,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        for(const btn of await p.locator('dialog [data-topic]').all()){
          await btn.click();const words=p.locator('dialog blockquote'),before=await words.textContent()
          await p.waitForSelector('dialog .gp-vote button')
-         assert.equal(await p.locator('dialog .response summary').innerText(),'Confidence · 3/4 checks')
+         assert.equal(await p.locator('dialog .response details:not(.oracle-confidence) summary').innerText(),'Answer checks · 3/4 checks')
          await p.getByRole('button',{name:'Try another way'}).click();assert.notEqual(await words.textContent(),before)
          await p.waitForSelector('dialog .gp-vote button')
          await fit()
@@ -258,8 +269,26 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
      if(path==='/rights/how-it-works'){
        assert.equal(await p.locator('main h1').innerText(),'How the Agent works')
-       assert.deepEqual(await p.locator('.service-page .how-topics summary').allTextContents(),['How Gee answers','Testing','Assurance','Telemetry'])
-       for(const el of await p.locator('.service-page .how-topics summary').all()){await el.click();await fit()}
+const how=p.locator('.service-page .how-guide')
+       assert.equal(await how.locator('.how-path li').count(),3)
+       assert.match(await how.locator('.how-reply').innerText(),/Form 7/)
+       assert.equal(await how.locator('.how-example a').getAttribute('href'),'/rights?topic=hearing')
+       assert.deepEqual(await how.locator('.how-links a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+         ['/#gee','/get-help','/rights/data-sources','/rights/privacy'])
+       assert.deepEqual(await how.locator('.how-topics summary').allTextContents(),[
+         'Can I change what Gee understood?', 'Who sees my question?', 'How can I check an answer?',
+         'What if Gee gets it wrong or can’t answer?', 'How do I clear a chat?', 'How do you test Gee?', 'What does Gee count?'
+       ])
+       const send=await how.locator('.how-path li').nth(1).innerText()
+       assert.match(send,/Send uses it right away/)
+       for(const el of await how.locator('.how-topics summary').all()){
+         await el.focus()
+         await el.press('Enter')
+         assert(await el.evaluate(s=>s.parentElement.open))
+         await fit()
+       }
+       assert.match(await how.innerText(),/15 minutes/)
+       assert.match(await how.innerText(),/Canada or the United States/)
        await p.click('.service-page .how-links a[href="/rights/privacy"]')
        await p.waitForURL('https://projectgee.com/rights/privacy')
        assert.equal(await p.locator('main h1').innerText(),'Privacy and page counts')
@@ -307,6 +336,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    await p.click('.qa>details:nth-child(3) summary')
    await p.click('.qa>details:nth-child(3) a')
    await p.waitForURL('https://projectgee.com/rights/data-sources#hearing')
+   await p.locator('#results .kb-entry').first().waitFor({state:'attached'})
    const entries=p.locator('#results li:visible')
    assert.equal(await entries.count(),52)
    assert(await entries.evaluateAll(rows=>rows.every(r=>r.dataset.topics.split(' ').includes('hearing'))))

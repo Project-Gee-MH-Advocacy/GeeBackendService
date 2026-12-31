@@ -97,7 +97,12 @@ def audit_claims(profile,question,ans,evidence):
     if len(grades)>12:return None
     if set(grades)!={'1'}:return dict(blocked=''.join(grades))
     # Do not display unsubstantiated links supplied by the first call.
-    return dict(ans,cite=[k for k in evidence if k in used],proof=proof)
+    # Only a complete, passing audit can carry a rating. Compare whole passages,
+    # so dropping a qualification cannot earn the stronger wording match.
+    exact=all(any(i==n and q.split()==sentence.split() for i,_,q in proof)
+              for n,sentence in enumerate(parts,1))
+    return dict(ans,cite=[k for k in evidence if k in used],proof=proof,
+                confidence='high' if exact else 'moderate')
 
 
 OPTIONS = Config(connect_timeout=2, read_timeout=3, retries={'total_max_attempts':1},
@@ -224,7 +229,9 @@ def grounded(profile,question,style,plan):
         grades.append(str(1+codes.index(v)))
     if not all(v=='1' for v in grades):return dict(blocked=''.join(grades))
     if not (check['safe'] and check['relevant']):return None
+    exact=all(t.split()==q.split() for t,_,q in facts)
     return dict(answer=' '.join(t for t,_,_ in facts),ask=ask,cite=list(dict.fromkeys(k for _,k,_ in facts)),
+                confidence='high' if exact else 'moderate',
                 proof=[[n,k,q] for n,(_,k,q) in enumerate(facts,1)])
 
 def generate(i,ids,style,profile):
@@ -238,6 +245,8 @@ def generate(i,ids,style,profile):
     if focus and i in (1,7,8) and focus[0] in ('A25','A35','A39','A31','advice'):
         focus=None
     if focus:
+        reviewed=PUBLIC['reviewed_focus'].get(PUBLIC['terms'][ids[0]][0])
+        if reviewed:return grounded(profile,question,style,reviewed)
         k,n,hint,ask=focus
         title,excerpt=passages(sources)[k+':'+str(n)]
         material={k:[title,excerpt]}

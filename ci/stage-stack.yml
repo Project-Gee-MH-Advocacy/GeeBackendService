@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private Project Gee web release checks in a single nonproduction stage
+Parameters:
+  Stage:
+    Type: String
+    AllowedValues: [alpha, gamma]
+  EnableDeploymentRole:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+  CreateGitHubProvider:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+    Description: Set to false for an existing account provider. Gamma always reuses it.
+
+Conditions:
+  DeployRole: !Equals [!Ref EnableDeploymentRole, 'true']
+  CreateProvider: !And
+    - !Condition DeployRole
+    - !Equals [!Ref Stage, alpha]
+    - !Equals [!Ref CreateGitHubProvider, 'true']
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    # The provider is shared with Gamma. Keep it if Alpha is retired.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  ReleaseBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'project-gee-web-${AWS::AccountId}-${Stage}'
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: ReleaseExpiry
+            Status: Enabled
+            Prefix: releases/
+            ExpirationInDays: 7
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 1
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: ClearExpiredMarkers
+            Status: Enabled
+            Prefix: releases/
+            ExpiredObjectDeleteMarker: true
+
+  SecureTransport:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReleaseBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ReleaseBucket.Arn
+              - !Sub '${ReleaseBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${ReleaseBucket.Arn}/releases/*'
+            Condition:
+              StringNotEquals:
+                s3:x-amz-server-side-encryption: AES256
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${ReleaseBucket.Arn}/releases/*'
+            Condition:
+              'Null':
+                s3:if-none-match: 'true'
+
+  ReleaseRole:
+    Condition: DeployRole
+    Type: AWS::IAM::Role
+    DependsOn: SecureTransport
+    Properties:
+      RoleName: !Sub 'project-gee-web-${Stage}'
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !Ref GitHubProvider
+                - !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: 'repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:ref:refs/heads/main'
+      Policies:
+        - PolicyName: VerifiedReleaseObjects
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                # Single-character wildcards bind the two segment lengths.
+                # The publisher validates lowercase hexadecimal SHA and digest.
+                Resource:
+                  - !Sub '${ReleaseBucket.Arn}/releases/????????????????????????????????????????/????????????????????????????????????????????????????????????????/gee-com.html'
+                  - !Sub '${ReleaseBucket.Arn}/releases/????????????????????????????????????????/????????????????????????????????????????????????????????????????/index.html'
+                  - !Sub '${ReleaseBucket.Arn}/releases/????????????????????????????????????????/????????????????????????????????????????????????????????????????/style.css'
+                  - !Sub '${ReleaseBucket.Arn}/releases/????????????????????????????????????????/????????????????????????????????????????????????????????????????/Project-G.svg'
+
+Outputs:
+  BucketName:
+    Value: !Ref ReleaseBucket
+  RoleArn:
+    Condition: DeployRole
+    Value: !GetAtt ReleaseRole.Arn

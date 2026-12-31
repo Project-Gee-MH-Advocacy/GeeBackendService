@@ -8,12 +8,12 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 ## Release verification
 
 Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/local-development.yml).
-Merge queue entries also run the checks. The private release job runs the shared contracts and the 54 release commands on this checkout.
+Merge queue entries also run the checks. The private release job runs the shared contracts and the 54 release commands plus the Oracle regression test on this checkout.
 Only a successful release job on a push to the default branch retains the nine verified files in a private artifact for seven days.
 The workflow has no deployment credentials and does not publish either site.
 
 The initial private import came from the shared development revision `4f82b75851d55887674e2e93ea1c2089e650643b`.
-The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image metadata was removed from test copies and
+The follow-up import uses `06145b23671279b0780e185688dd0444ec3ea557` (tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788`). The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image metadata was removed from test copies and
 the preview browser runs offline. Keep the originals and attribution for publication. Review each new source path individually.
 The ignore rule for `outputs/` protects untracked files such as local records and generated data. Never add that entire directory.
 
@@ -23,9 +23,39 @@ offline. The run summary and seven-day numeric report show the results. Latency 
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
 
+## Website promotion
+
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) starts after a successful push run on the current private `main` branch.
+It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
+Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
+
+| Order | Destination in ca-central-1 | Gate |
+| --- | --- | --- |
+| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Oracle, route and browser integration checks. |
+| 2 | `project-gee-web-gamma` | Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds. |
+| 3 | `prod` | Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks. |
+
+Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the returned pages with simulated handlers. Gamma's load test measures S3 reads with three workers and at most four starts per second. It sends no traffic to either public site or a live model.
+
+### Release a reviewed revision
+
+1. Open the successful **Project Gee local development** push on main and copy its numeric run ID. Review the exact SHA and the media rights. Verify that the current production settings support this release.
+2. Select **Run workflow** in **Promote verified websites** on main and enter the run ID. Leave **approval** empty to run Alpha and Gamma alone.
+3. To promote a reviewed release, choose the site scope and enter `PUBLISH <full private GitHub SHA>` as **approval** on a fresh dispatch. The workflow repeats Alpha and Gamma and checks the digest again. The production job requires the configured `prod` environment and role. A rerun cannot publish.
+
+With Python 3.12 and an authenticated GitHub CLI, use `python3 ci/dispatch.py --scope both --check` to inspect the candidate or `--stage` to request the two test stages. Use `--publish --sha "$REVIEWED_GITHUB_SHA"` only for an approved release. The founder convenience command is `python3 outputs/AWS/prod/publish.py --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. No launcher patches a live page or starts an AWS build.
+
+### Stack lifecycle and recovery
+
+The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Only the private main branch can access the four allowed release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
+
+Set the `GEE_PROD_ROLE_ARN` environment variable only in a protected `prod` environment restricted to main. The separate role must trust only this repository's prod environment. Configure any required reviewers before enabling access. Without the role the production job stops. Never use the test roles to publish. No workflow stores an AWS key.
+
+Review the failed stage before retrying. A post-write failure attempts to restore only object versions and stack changes owned by that operation. If ownership changed or automatic recovery fails, inspect the current versions and stack events with the release operator. Never replay a stale plan.
+
 ### Retrieve the verified package
 
-After a successful main push, [Check the verified release package](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
+After a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
 downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
 
@@ -34,7 +64,7 @@ python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" -
 ```
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
-Do not apply them to start a new schedule. The GitHub package is independent of any publish script still expecting an AWS pipeline execution.
+Do not apply them to start a new schedule. Use the GitHub dispatch commands above for website releases.
 For current synthetic monitoring use the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
 Older AWS dashboards and local feeds may continue to display their last recorded value.
 
@@ -68,7 +98,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 056e97e195c6c00dbe879ad7891f6b4c1d100ce5
+git -C GeeTestingPlatform switch --detach aec5ab964ad500842cf7a9be639632b3099afb71
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -242,7 +272,7 @@ checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS s
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/056e97e195c6c00dbe879ad7891f6b4c1d100ce5)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/aec5ab964ad500842cf7a9be639632b3099afb71)
 using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the

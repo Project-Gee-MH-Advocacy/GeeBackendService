@@ -1,41 +1,269 @@
-name: Check the verified release package
+name: Promote verified websites
 on:
   workflow_run:
     workflows: ["Project Gee local development"]
     types: [completed]
     branches: [main]
-
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Project Gee local development push run on current main
+        required: true
+        type: string
+      scope:
+        description: Production website selection
+        type: choice
+        options: [both, patient, founder, kb]
+        default: both
+      approval:
+        description: Leave empty for testing. Enter PUBLISH and the full reviewed SHA to approve the sites and media.
+        type: string
+        required: false
 permissions:
   contents: read
   actions: read
-
+concurrency:
+  group: gee-web-promotion
+  cancel-in-progress: false
+env:
+  REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+  RELEASE_RUN: ${{ github.event.workflow_run.id || inputs.run_id }}
+  AWS_EC2_METADATA_DISABLED: 'true'
 jobs:
   verify:
     if: >-
       github.event.repository.private == true &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.id == github.event.repository.id &&
-      github.event.workflow_run.head_branch == github.event.repository.default_branch
+      github.repository == 'Project-Gee-MH-Advocacy/GeePrivateBackend' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' &&
+        (inputs.approval == '' || inputs.approval == format('PUBLISH {0}', github.sha))) ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.id == github.event.repository.id &&
+        github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    outputs:
+      digest: ${{ steps.verify.outputs.digest }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ github.sha }}
           persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /ci/fetch_release.py
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Verify the original artifact via the read-only maintainer path
+      - name: Require the current main push and verify all nine files
+        id: verify
         env:
           GH_TOKEN: ${{ github.token }}
-          REVISION: ${{ github.event.workflow_run.head_sha }}
-          RELEASE_RUN: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          python -B ci/fetch_release.py --sha "$REVISION" --run-id "$RELEASE_RUN" \
-            --output "$RUNNER_TEMP/verified" | tee "$RUNNER_TEMP/receipt"
-          echo "## Verified all nine private release files" >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/receipt" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+            --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
+
+  alpha:
+    name: Alpha · Unit and integration
+    needs: verify
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      DIGEST: ${{ needs.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Require the current main push and verify all nine files
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+            --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
+      - name: Install the pinned AWS SDK
+        run: python -m pip install --disable-pip-version-check boto3==1.45.11
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Chromium before assuming any AWS role
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Use short-lived alpha credentials for this deployment step
+        id: aws
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: arn:aws:iam::436001847949:role/project-gee-web-alpha
+          role-session-name: gee-alpha-${{ github.run_id }}
+          role-duration-seconds: 900
+          aws-region: ca-central-1
+          allowed-account-ids: '436001847949'
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+      - name: Deploy the four assets and verify all four readbacks
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
+          python -B ci/promote.py alpha --sha "$REVISION" --run "$RELEASE_RUN" \
+            --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
+      - name: Run unit and integration tests with the Alpha readback
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          python -B outputs/tests/test_gateway.py
+          python -B outputs/tests/gee_contract/test_nova_raw.py
+          python -B outputs/AWS/gee-com/ai/test_ai.py
+          node outputs/AWS/gee-com/oracle-test.cjs "$RUNNER_TEMP/deployed/gee-com.html"
+          python -B outputs/tests/public_resources.py "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
+
+  gamma:
+    name: Gamma · Harness and load
+    needs: [verify, alpha]
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      DIGEST: ${{ needs.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Require the current main push and verify all nine files
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+            --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
+      - name: Install the pinned AWS SDK
+        run: python -m pip install --disable-pip-version-check boto3==1.45.11
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install Chromium before assuming any AWS role
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Use short-lived gamma credentials for this deployment step
+        id: aws
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: arn:aws:iam::436001847949:role/project-gee-web-gamma
+          role-session-name: gee-gamma-${{ github.run_id }}
+          role-duration-seconds: 900
+          aws-region: ca-central-1
+          allowed-account-ids: '436001847949'
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+      - name: Deploy identical bytes and measure 24 paced private GETs
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
+          python -B ci/promote.py gamma --sha "$REVISION" --run "$RELEASE_RUN" \
+            --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
+      - name: Run the browser harness against the Gamma readback
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          python -B outputs/AWS/prod/gateway/monitor.py "$RUNNER_TEMP/deployed"
+          node outputs/AWS/gee-com/ai/browser.cjs "$RUNNER_TEMP/deployed/gee-com.html"
+          node outputs/tests/source_checks.cjs "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
+
+  prod:
+    name: Prod · Approved website release
+    needs: [verify, gamma]
+    if: github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == format('PUBLISH {0}', github.sha)
+    environment: prod
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DIGEST: ${{ needs.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Require the current main push and verify all nine files
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+            --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
+      - name: Install the pinned AWS SDK
+        run: python -m pip install --disable-pip-version-check boto3==1.45.11
+      - name: Use short-lived prod credentials for this deployment step
+        id: aws
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: ${{ vars.GEE_PROD_ROLE_ARN }}
+          role-session-name: gee-prod-${{ github.run_id }}
+          role-duration-seconds: 2700
+          aws-region: ca-central-1
+          allowed-account-ids: '436001847949'
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+      - name: Publish the approved scope and verify live responses
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.aws.outputs.aws-session-token }}
+          RELEASE_APPROVAL: ${{ inputs.approval }}
+          SCOPE: ${{ inputs.scope }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
+          unset GH_TOKEN
+          python -B ci/promote.py prod --sha "$REVISION" --run "$RELEASE_RUN" \
+            --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --scope "$SCOPE"
