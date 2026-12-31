@@ -1384,8 +1384,8 @@ Board directory entries identify where to check. Their presence alone does not v
 <p>These four information pages are open to everyone.</p>
 </section>
 <section hidden id="geeSources" aria-labelledby="sourcesTitle">
-<h2 id="sourcesTitle">Data Sources (KB)</h2>
-<p class="info-intro">Search by topic, form number or source ID. Select tags to narrow your results. Links open in a new tab.</p>
+<h2 id="sourcesTitle">Knowledge Base</h2>
+<p class="info-intro">Search B.C. laws, forms and support services by topic or source ID.</p>
 <div id="geeReferences"><div id="kb-browser">
 <div id="kb-catalogue" hidden>[
 {"id":"BC5DF991","seq":0,"title":"Form 13.1 · Rights of an involuntary patient (page 1 of 2)","caption":"BC Reg 233/99, printed page 24","url":"https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=26","tags":["BC Mental Health Form","BC Mental Health Regulation"],"parts":["B407E29C","245495E4"],"topics":["forms","rights"],"keywords":"Why am I being kept in hospital? why stay leave go home let me out reasons for admission admitted second opinion another doctor treatment meds certificate detained held here understand independent advice review rights notice form13.1 PDF MHR why cant i leave","related":[["Patient rights notice (PDF)","https://www2.gov.bc.ca/assets/gov/health/forms/3513_1_fil.pdf"],["Form 13.1 on BC Laws","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/157_2025_Form13.1"]],"ref":"reason","note":"What are my options if I’m told I can’t leave the hospital?","paths":{"admission":1,"rights":6}},
@@ -1678,7 +1678,7 @@ Board directory entries identify where to check. Their presence alone does not v
 <nav class="gee-links" aria-label="About Project Gee">
 <a href="/rights/why-gee" data-panel="geeStory" title="Why Gee? Our Story"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-3 6-6 3 3-6z" fill="#b4e4db"/></svg>Why Gee?</a>
 <a href="/rights/operating-contract" data-panel="geeContract" title="Gee’s AI Operating Contract"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 14h8M8 18h5"/></svg>AI contract</a>
-<a href="/rights/data-sources" data-panel="geeSources" title="Data Sources (KB)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Data Sources (KB)</a>
+<a href="/rights/data-sources" data-panel="geeSources" title="Knowledge Base"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Knowledge Base</a>
 <a href="/rights/privacy" data-panel="geePrivacy" title="Privacy and Confidentiality"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2Q7 5 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Q17 5 12 2Z" fill="#d8f1eb"/><path d="m8.5 12 2.5 2.5 5-5"/></svg>Privacy</a>
 </nav>
 <button class="gee-launch" type="button" disabled>
@@ -2734,18 +2734,6 @@ function setupRightsBook(book){
    indigenous:'Where can I find Indigenous support?',
    police:'What if police were involved?'
   }
-  const colors={
-   'Service Summary':'turquoise',
-   rights:'teal',forms:'blue',hearing:'gold',cases:'rust',support:'green',complaints:'red',records:'slate',
-   treatment:'turquoise',leave:'green',timing:'gold',police:'navy',legal:'blue',youth:'teal',indigenous:'rust',access:'turquoise',
-   'BC Mental Health Form':'blue','BC Mental Health Act':'teal','BC Mental Health Regulation':'gold',
-   'BC Case Law':'rust','Project Gee Guide':'turquoise','Independent Rights Advice':'green',
-   'Directory Link':'slate','Other BC Legislation':'navy','Mental Health Review Board':'gold',
-   'Annual Report Summary':'slate','Professional Regulator':'navy','Hospital Complaints':'red',
-   'Independent Oversight':'rust','Legal Support':'green','Private Lawyer':'blue','BC Government Guide':'teal',
-   'Case Summary':'gold','Leave Decision Note':'blue','Supreme Court of Canada':'navy',
-   'Federal Rights Guide':'blue','Hospital Guide':'turquoise'
-  }
   const make=(tag,cls='',text='')=>{
    const element=document.createElement(tag)
    if(cls)element.className=cls
@@ -2757,17 +2745,20 @@ function setupRightsBook(book){
   const ui=make('div','kb-interface')
   ui.innerHTML='<div class="kb-find" role="search" aria-label="Knowledge base">'+
    '<div class="kb-line"><label class="kb-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>'+
-   '<input id="search" type="search" aria-label="Search sources" aria-controls="results" placeholder="Search forms or topics" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'+
-   '<button class="kb-toggle" type="button" aria-expanded="false" aria-controls="kb-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>All tags</span></button></div>'+
+   '<input id="search" type="search" aria-label="Search sources" aria-controls="results" placeholder="Try “Form 7” or “Can I leave?”" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'+
+   '<label class="kb-path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9 11 11 0 0 1-4-.8L3 21l1.4-5A9 9 0 1 1 21 11Z"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .6-1.5.8-1.5 2m0 2.5v.1"/></svg>'+
+   '<span class="kb-question" aria-hidden="true"></span><select class="kb-pick" aria-label="Browse by question" aria-controls="results"><option value="">Browse by question</option></select></label>'+
+   '<button class="kb-toggle" type="button" aria-expanded="false" aria-controls="kb-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>Filters</span></button></div>'+
    '<div class="kb-quick" role="group" aria-label="Quick filters"></div>'+
-   '<div id="kb-drawer" hidden><input type="search" class="kb-tag-search" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">'+
-   '<p class="kb-help">Choose any topics and any source types. Results match at least one selection in each group.</p>'+
+   '<div id="kb-drawer" hidden><input type="search" class="kb-tag-search" aria-label="Find a filter" placeholder="Search topics and source types" autocomplete="off" spellcheck="false">'+
+   '<p class="kb-help">Choose one or more topics. You can also narrow the list by source type.</p>'+
    '<div class="kb-options" role="group" aria-label="Topics"><strong>Topics</strong></div>'+
    '<div class="kb-options" role="group" aria-label="Source types"><strong>Source types</strong></div>'+
-   '<p class="kb-no-tags" role="status" hidden>No matching tags. Try a shorter name.</p><button class="kb-done" type="button">Show results</button></div></div>'+
-   '<div class="kb-bar"><div class="kb-status"><output class="source-count" role="status" aria-live="polite" aria-atomic="true"></output><button id="clear-search" type="button" hidden>Clear all</button></div>'+
-   '<label class="kb-path"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 5-2 8 3 5-2v13l-5 2-8-3-5 2zM8 4v13m8-10v13"/></svg><select class="kb-pick" aria-label="Browse by question" aria-controls="results"><option value="">Browse by question</option></select></label></div>'+
-   '<div id="no-matches" hidden><strong>No matching entries</strong><p>Try fewer words or remove a tag.</p><button type="button">Show all entries</button></div>'
+   '<p class="kb-no-tags" role="status" hidden>No matching filters. Try a shorter name.</p><button class="kb-done" type="button">Show results</button></div></div>'+
+   '<div class="kb-status"><output class="source-count" role="status" aria-live="polite" aria-atomic="true"></output><button id="clear-search" type="button" hidden>Clear all</button></div>'+
+   '<div id="no-matches" hidden><strong>No sources found</strong><p>Try a shorter search or remove a filter.</p><button type="button">Show all sources</button></div>'
+  const intro=root.previousElementSibling
+  if(intro?.classList.contains('kb-intro'))ui.querySelector('.kb-find').prepend(intro)
   list.before(ui)
   const field=query('#search'),tagSearch=query('.kb-tag-search'),quick=query('.kb-quick'),drawer=query('#kb-drawer')
   const toggle=query('.kb-toggle'),reset=query('#clear-search'),note=query('.source-count'),empty=query('#no-matches')
@@ -2786,7 +2777,7 @@ function setupRightsBook(book){
    if(value)kept.add(row)
    else kept.delete(row)
    row.keep.setAttribute('aria-pressed',String(value))
-   row.keep.textContent=value?'✓ Selected':'+ Select'
+   row.keep.lastElementChild.textContent=value?'Selected':'Select'
   }
   for(const [key,label] of Object.entries(paths)){
    const option=make('option','',label)
@@ -2817,16 +2808,20 @@ function setupRightsBook(book){
   }
   function tag(k,where){
    const b=make('button','kb-tag'+(where==='card'?' source-kind':''))
-   b.type='button';b.dataset.tag=k;b.dataset.tone=colors[k]||'navy'
+   b.type='button';b.dataset.tag=k
    b.setAttribute('aria-controls','results')
    b.append(make('span','kb-label',nameOf(k)))
-   if(where!=='card')b.append(make('span','kb-num'))
+   if(where==='drawer')b.append(make('span','kb-num'))
+   if(where==='card'){
+    b.title='Filter by '+nameOf(k)
+    b.setAttribute('aria-label',b.title)
+   }
    b.onclick=()=>{
     choose(k)
     if(where==='card'){
      field.focus({preventScroll:true})
      ui.scrollIntoView({block:'start'})
-    }else if(where==='quick'&&b.hidden)toggle.focus()
+    }else if(where==='quick'&&(b.hidden||b.checkVisibility?.()===false))toggle.focus()
    }
    buttons.push({b,k,where})
    return b
@@ -2887,14 +2882,17 @@ function setupRightsBook(book){
    item.dataset.kinds=r.tags.join('|')
    item.dataset.topics=r.topics.join(' ')
    const badges=make('div','kb-badges')
-   for(const kind of r.tags)badges.append(tag(kind,'card'))
+   badges.append(tag(r.tags[0],'card'))
    const h=make('h2','kb-title'),a=link(r.title,r.url,'kb-primary')
    a.dataset.source=r.id||r.ref
    h.append(a)
    item.append(badges,h)
    if(r.note)item.append(make('p','kb-note',r.note))
-   if(r.caption)item.append(make('p','kb-caption',r.caption))
-   for(const [label,url] of r.related)item.append(link(label,url,'kb-related'))
+   if(r.related.length){
+    const links=make('div','kb-related-links')
+    for(const [label,url] of r.related)links.append(link(label,url,'kb-related'))
+    item.append(links)
+   }
    const meta=make('div','kb-meta'),host=a.hostname.replace(/^www\./,''),details=make('details','kb-details')
    const identity=r.id?'Asset '+r.id+' · SEQ '+r.seq+(r.ref?' · Reference '+r.ref:''):'Gee reference '+r.ref
    const ids=make('small','kb-ids',identity)
@@ -2907,6 +2905,7 @@ function setupRightsBook(book){
    if(partLabel)ids.append(make('span','kb-parts',partLabel))
    if(extra)ids.append(make('span','kb-extra','On this page · '+extra.where))
    const summary=make('summary','','Source details')
+   summary.setAttribute('aria-label','Source details for '+r.title)
    const copy=make('button','kb-copy','Copy citation')
    copy.type='button'
    copy.setAttribute('aria-label','Copy citation for '+r.title)
@@ -2927,7 +2926,14 @@ function setupRightsBook(book){
      const text=details.querySelector('.kb-manual');text.focus();text.select()
     }
    }
-   details.append(summary,ids,copy,notice)
+   details.append(summary)
+   if(r.caption)details.append(make('p','kb-caption',r.caption))
+   if(r.tags.length>1){
+    const tags=make('div','kb-other-types')
+    for(const kind of r.tags.slice(1))tags.append(tag(kind,'card'))
+    details.append(tags)
+   }
+   details.append(ids,copy,notice)
    const picks=Object.keys(r.paths||{})
    if(picks.length){
     details.append(make('strong','kb-more','Related questions'))
@@ -2941,7 +2947,9 @@ function setupRightsBook(book){
    const keep=make('button','kb-keep')
    keep.type='button'
    keep.setAttribute('aria-label','Select '+r.title)
-   meta.append(make('span','kb-host',host),details,keep)
+   keep.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg><span></span>'
+   badges.append(keep)
+   meta.append(make('span','kb-host',host),details)
    item.append(meta)
    const primary=[r.caption,host,identity,extra?.id||'',extra?.where||'',...partList,...r.tags,...r.related.map(e=>e[0])].flatMap(words)
    const row={item,r,i,keep,note:clean(r.note),heading:clean(r.title),title:words(r.title),primary,index:words([r.keywords,r.note||'',...r.topics.map(nameOf)].join(' '))}
@@ -3049,17 +3057,18 @@ function setupRightsBook(book){
     b.setAttribute('aria-pressed',String(on))
     if(where==='card')continue
     if(where==='quick')b.hidden=!quickKeys.includes(k)&&!on
-    b.lastElementChild.textContent=String(counts.get(k)||0)
+    if(where==='drawer')b.lastElementChild.textContent=String(counts.get(k)||0)
    }
    view.hidden=!kept.size;clear.hidden=!only
    view.textContent=only?'All sources':'View selected ('+kept.size+')'
    view.setAttribute('aria-pressed',String(only))
    view.title='Your selection lasts until this page reloads.'
    const n=topicSet.size+typeSet.size
-   toggle.querySelector('span').textContent=drawer.hidden?'All tags'+(n?' ('+n+')':''):'Close tags'
+   toggle.querySelector('span').textContent=drawer.hidden?'Filters'+(n?' ('+n+')':''):'Close filters'
+   query('.kb-question').textContent=paths[pick.value]||'Browse by question'
    reset.hidden=!field.value&&!n&&!tagSearch.value&&!pick.value
-   note.textContent=(visible===rows.length?'All '+visible:visible+' of '+rows.length)+' entries'
-   query('.kb-done').textContent=visible?'Show '+visible+(visible===1?' entry':' entries'):'Close tags'
+   note.textContent=visible+(visible===1?' source':' sources')+(only?' in selection':'')
+   query('.kb-done').textContent=visible?'Show '+visible+(visible===1?' source':' sources'):'Close filters'
    empty.hidden=!!visible
   }
   function showDrawer(open){
@@ -3073,7 +3082,12 @@ function setupRightsBook(book){
    showDrawer(false);field.focus()
   }
   toggle.onclick=()=>showDrawer(drawer.hidden)
-  query('.kb-done').onclick=()=>showDrawer(false)
+  query('.kb-done').onclick=()=>{
+   showDrawer(false)
+   const first=list.querySelector('li:not([hidden]) .kb-primary')
+   const destination=first||empty.querySelector('button')
+   destination.focus()
+  }
   reset.onclick=clearAll
   empty.querySelector('button').onclick=()=>{only=false;clearAll()}
   tagSearch.oninput=()=>{tagFilter();reset.hidden=!field.value&&!topicSet.size&&!typeSet.size&&!tagSearch.value&&!pick.value}
@@ -3086,6 +3100,7 @@ function setupRightsBook(book){
    }
   }
   filter()
+  query('.kb-fallback')?.remove()
  }
  /* End shared source browser */
  const links=[...book.querySelectorAll('.gee-links a')]
@@ -3836,7 +3851,7 @@ function setupRightsBook(book){
   const menu=current.parentElement
   menu.className='info-menu'
   current.setAttribute('aria-current','page')
-  const labels={geeStory:'Why Gee?',geeContract:'AI contract',geeSources:'Data Sources (KB)',geePrivacy:'Privacy'}
+  const labels={geeStory:'Why Gee?',geeContract:'AI contract',geeSources:'Knowledge Base',geePrivacy:'Privacy'}
   for(const item of links){
    if(item.title)item.setAttribute('aria-description',item.title)
    item.textContent=labels[item.dataset.panel]
