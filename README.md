@@ -35,7 +35,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 033fbad5d9b549ff981143fe8c95f69d706fddfc
+git -C GeeTestingPlatform switch --detach cb03378c2b9bee8b29eb0c411263a1713ef428c9
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -208,7 +208,9 @@ Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the orig
 checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
-The included [GitHub Actions workflow](.github/workflows/local-development.yml) checks the contributor preview,
-browser and local SAM. It has read-only repository permissions and receives no deployment secrets.
+On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/cb03378c2b9bee8b29eb0c411263a1713ef428c9)
+using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
+Both have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.

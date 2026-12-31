@@ -2,12 +2,18 @@ name: Project Gee local development
 on:
   pull_request:
   push:
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  contributor:
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@cb03378c2b9bee8b29eb0c411263a1713ef428c9
+    with:
+      tests_sha: cb03378c2b9bee8b29eb0c411263a1713ef428c9
+
   local:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -19,7 +25,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: 033fbad5d9b549ff981143fe8c95f69d706fddfc
+          ref: cb03378c2b9bee8b29eb0c411263a1713ef428c9
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
