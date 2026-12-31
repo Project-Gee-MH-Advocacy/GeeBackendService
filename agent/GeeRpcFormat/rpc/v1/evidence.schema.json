@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/evidence.schema.json",
+  "oneOf": [{"$ref": "reference.schema.json"},{"$ref": "provider.schema.json"}]
+}

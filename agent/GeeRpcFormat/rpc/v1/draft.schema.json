@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/draft.schema.json",
+  "type": "object",
+  "properties": {
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": { "type": "string", "pattern": "\\S", "maxLength": 580 }
+    },
+    "ask": { "type": "string", "pattern": "\\?(?![\\s\\S])", "maxLength": 195 },
+    "citations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^(?!-$)[A-Za-z0-9_-]{1,64}(?![\\s\\S])" }
+    }
+  },
+  "required": ["segments", "ask", "citations"],
+  "additionalProperties": false
+}

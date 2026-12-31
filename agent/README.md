@@ -4,7 +4,8 @@
 
 **Private · Java 21 · Synthetic DEV requests**
 
-The handler validates requests and tracks outcomes. [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts and checks evidence.
+The handler uses [GeeRpcFormat](GeeRpcFormat/README.md) to validate messages and tracks outcomes.
+[GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts and checks evidence.
 The input is a fictional library scenario. The [website and SAM simulator](../README.md) have separate entry points.
 This handler has no browser route, live model, patient records or network client.
 
@@ -46,20 +47,22 @@ bash agent/compatibility/check.sh
 bash agent/scripts/test-build.sh
 ```
 
-The first command compares the current website service with the pinned instructions. The second builds and tests the business package on its own, then runs [PipelineTest](src/test/java/com/projectgee/backend/PipelineTest.java)
+The first command compares the current website service with the pinned instructions. The second tests the RPC format and business packages separately, then runs [PipelineTest](src/test/java/com/projectgee/backend/PipelineTest.java)
 against the packaged JAR. Expect `Passed 17 DEV requests` and `Identical rebuild and failed-upgrade recovery passed.`
-It rebuilds in a path containing spaces, compares both artifacts and proves a bad prompt checksum leaves both prior JARs intact.
+It validates the fictional asset outputs and evidence references. It rebuilds in a path containing spaces,
+compares all three artifacts and proves a bad prompt checksum leaves the prior JARs intact.
 
 To check the dependency list without a JDK or network, run `bash agent/scripts/test-lock.sh`.
 The [inventory check](scripts/check-lock.sh) runs before any dependency fetch in a full build.
 It expects five unique, alphabetically ordered names and complete commit identifiers. A missing module,
 a duplicate, an unreviewed name, an extra field, a branch or an incomplete final line must fail.
 
-For a focused check, run `bash agent/build.sh --logic-only`. It builds `agent/build/GeeAgentBusinessLogicImpl.jar`
-using only the orchestrator, Oracle and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
+Use `bash agent/build.sh --rpc-only` for the standalone `agent/build/GeeRpcFormat.jar`. This check runs offline.
+Run `bash agent/build.sh --logic-only` to build `agent/build/GeeAgentBusinessLogicImpl.jar`
+with the RPC format, orchestrator, Oracle and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
 run without backend classes. Use `bash agent/build.sh` to also build `agent/build/agent.jar` with the handler,
 telemetry and the tested business package. Only the combined JAR is a Lambda artifact.
-Delete the two JARs to clean up. Temporary sources and classes are removed on exit.
+Delete the three JARs to clean up. Temporary sources and classes are removed on exit.
 
 **Offline builds.** Put one Git clone per entry in [sources.lock](sources.lock) under a common directory.
 Each clone must contain the pinned commit. Set `GEE_SOURCES` to that directory's absolute path before running
@@ -68,7 +71,9 @@ No AWS account, model key, Maven repository or external Java runtime library is 
 
 ## 2. Trace a request
 
-The entry point is `com.projectgee.backend.DevHandler::handleRequest`. Supply exactly one string field.
+The entry point is `com.projectgee.backend.DevHandler::handleRequest`. New callers send
+`{"version":1,"scenario":"map"}` and receive the same version in the response. Unknown versions
+return only the supported version and `unavailable`. The original caller still sends exactly one field.
 
 ```json
 {"scenario":"map"}
@@ -109,6 +114,7 @@ It must reach 100% to release a draft. It says nothing about the probability tha
 | Responsibility    | Start here                                                                 | Preserve                                                       |
 | ----------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Lambda entry      | [DevHandler](src/main/java/com/projectgee/backend/DevHandler.java)         | Count before parsing and finish once.                          |
+| RPC contracts     | [GeeRpcFormat](GeeRpcFormat/README.md) | Versioned schemas, field checks and cross-field consistency. |
 | Input and output  | [DevProtocol](src/main/java/com/projectgee/backend/DevProtocol.java)       | Exact allowlist and outcome-only failures.                     |
 | Request lifecycle | [AgentService](src/main/java/com/projectgee/backend/AgentService.java)     | Shared workers and one request deadline.                       |
 | Fictional data    | [LibraryFixture](src/main/java/com/projectgee/backend/LibraryFixture.java) | Keep all synthetic behaviour outside the coordinator.          |
@@ -175,7 +181,7 @@ The artifact archive and deployed **JAR** have different digests. Use the JAR di
 
 | Check | Inputs | What it proves |
 | --- | --- | --- |
-| Local Java contract | 17 synthetic requests | The adapter implements the contract and recovers after failures. |
+| Local Java contract | 17 original requests and 24 versioned cases | The adapter implements both contracts and recovers after failures. |
 | CDK synthesis | Tested JAR and template | The stack can be packaged without invoking a function. |
 | [CDK operator checks](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK/blob/b2bfc4af54ef8cf46a182b6965a9c57f630a4e05/scripts/dev.sh) | Eight named scenarios and one malformed request | Only `map` can return text across these nine invocations. |
 

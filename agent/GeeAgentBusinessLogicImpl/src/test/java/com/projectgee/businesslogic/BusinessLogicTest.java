@@ -59,6 +59,14 @@ public final class BusinessLogicTest {
             require(events.equals(List.of(Event.STARTED, Event.UNAVAILABLE)));
             require(reviews.get() == 2);
 
+            for (var rows : List.of(List.of(new Claim(1, "U", "guide:1")),
+                    java.util.Collections.nCopies(13, new Claim(1, "S", "guide:1")))) {
+                var malformed = new Sources(catalogue, supported.labels(), supported.drafter(),
+                        (request, remaining) -> new Audit(rows, true, true, "X"));
+                var withheld = logic.run(choice, malformed, () -> false, events::add);
+                require(withheld.outcome() == Event.UNAVAILABLE && withheld.draft() == null && withheld.verdict() == null);
+            }
+
             // Single-topic requests must stop before review even when both citations exist.
             var second = new Passage("other:1", "test-v1", "Maps are printed in colour.");
             var multiple = new Sources((selection, budget) -> List.of(passage, second), supported.labels(),

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/response.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "outcome": {"const": "ready"},
+        "answer": {"type": "string", "pattern": "\\S", "maxLength": 580},
+        "ask": {"type": "string", "pattern": "\\?(?![\\s\\S])", "maxLength": 195},
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?!-(?![\\s\\S]))[A-Za-z0-9_-]{1,64}(?![\\s\\S])",
+            "maxLength": 64
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "coveragePercent": {"const": 100}
+      },
+      "required": ["version", "outcome", "answer", "ask", "citations", "coveragePercent"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {"const": 1},
+        "outcome": {"enum": ["unavailable", "interrupted", "cancelled", "timed_out"]}
+      },
+      "required": ["version", "outcome"],
+      "additionalProperties": false
+    }
+  ]
+}

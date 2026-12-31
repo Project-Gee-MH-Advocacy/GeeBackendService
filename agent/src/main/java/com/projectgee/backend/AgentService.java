@@ -6,8 +6,10 @@ import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Event;
 import com.projectgee.orchestration.AgentOrchestrator.Result;
 import com.projectgee.orchestration.AgentOrchestrator.Selection;
+import com.projectgee.rpc.v1.RpcFormat;
 import com.projectgee.telemetry.AttemptMetrics;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
@@ -18,6 +20,8 @@ final class AgentService implements AutoCloseable {
     private final GeeAgentBusinessLogicImpl logic = new GeeAgentBusinessLogicImpl(workers, REQUEST_BUDGET);
 
     Result run(Selection choice, Sources sources, AttemptMetrics.Attempt attempt, BooleanSupplier cancelled) {
+        RpcFormat.require("selection", Map.of("intent", choice.intent(), "topics", choice.topics(),
+                "style", choice.style(), "edition", choice.edition()));
         return logic.run(choice, sources, cancelled, signal -> {
             // Count once at ingress, including requests that fail before this call.
             if (signal != Event.STARTED) attempt.finish(AttemptMetrics.Outcome.valueOf(signal.name()));

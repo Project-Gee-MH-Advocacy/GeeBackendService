@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/provider.schema.json",
+  "type": "object",
+  "properties": {
+    "asset": {"type": "string", "pattern": "^[0-9A-F]{8}(?![\\s\\S])", "maxLength": 8, "minLength": 8},
+    "seq": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "part": {"type": "string", "pattern": "^[0-9A-F]{8}(?![\\s\\S])", "maxLength": 8, "minLength": 8},
+    "locator": {"type": "string", "pattern": "\\S", "maxLength": 512},
+    "url": {"type": "string", "pattern": "^https://[^\\s]+(?![\\s\\S])", "maxLength": 2048},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])", "maxLength": 64, "minLength": 64},
+    "edition": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])",
+          "maxLength": 10,
+          "minLength": 10
+        },
+        {"const": "Unknown"}
+      ]
+    },
+    "spans": {"const": []},
+    "provider": {
+      "type": "object",
+      "properties": {
+        "checked": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])",
+          "maxLength": 10,
+          "minLength": 10
+        },
+        "location": {"type": "string", "pattern": "\\S", "maxLength": 1024},
+        "excerpts": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "\\S", "maxLength": 16384},
+          "minItems": 1,
+          "maxItems": 256
+        }
+      },
+      "required": ["checked", "location", "excerpts"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["asset", "seq", "part", "locator", "url", "sha256", "edition", "spans", "provider"],
+  "additionalProperties": false
+}

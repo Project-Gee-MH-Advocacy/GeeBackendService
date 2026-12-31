@@ -1,7 +1,9 @@
 package com.projectgee.backend;
 
 import com.projectgee.testing.AgentContract;
+import com.projectgee.rpc.v1.RpcFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -12,10 +14,33 @@ public final class PipelineTest {
 
     public static void main(String[] args) {
         publicContract();
+        versionedContract();
         telemetryFailure();
         schedulerFailure();
         queuedMetrics();
-        System.out.println("Passed 17 DEV requests, aggregate totals and exporter failures");
+        System.out.println("Passed 17 DEV requests, versioned RPC, aggregate totals and exporter failures");
+    }
+
+    private static void versionedContract() {
+        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, ignored -> {}))) {
+            // Exercise the same consumer expectations through the opt-in v1 adapter.
+            AgentContract.verify(input -> {
+                var request = new HashMap<>(input);
+                request.put("version", 1);
+                var response = new HashMap<>(handler.handleRequest(request));
+                require(RpcFormat.valid("response", response));
+                require(Integer.valueOf(1).equals(response.remove("version")));
+                return response;
+            });
+            var withheld = Map.of("version", 1, "outcome", "unavailable");
+            for (Object version : List.of(0, 2, -1, "1", true, 1.1)) {
+                require(handler.handleRequest(Map.of("version", version, "scenario", "map")).equals(withheld));
+            }
+            require(handler.handleRequest(Map.of("version", 1, "scenario", "map", "question", "private"))
+                    .equals(withheld));
+            require(handler.totals().started() == 24 && handler.totals().observed() == 24);
+            require(handler.totals().ready() == 2 && handler.totals().unavailable() == 19);
+        }
     }
 
     private static void publicContract() {

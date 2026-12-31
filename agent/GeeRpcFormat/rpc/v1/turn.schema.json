@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/turn.schema.json",
+  "type": "object",
+  "properties": {
+    "speaker": {
+      "type": "string",
+      "pattern": "^(?:Speaker (?:[1-9]|10)|Unassigned)(?![\\s\\S])",
+      "maxLength": 10
+    },
+    "start": {"type": "number", "minimum": 0, "maximum": 86400},
+    "end": {"type": "number", "minimum": 0, "maximum": 86400},
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 8388608}
+  },
+  "required": ["speaker", "start", "end", "text"],
+  "additionalProperties": false
+}

@@ -23,7 +23,7 @@ record VerifiedAnswer(PromptLibrary prompts, AnswerModel.Reviewer reviewer, Map<
                 .filter(passage -> draft.citations().contains(passage.id().split(":", 2)[0])).toList();
         AnswerModel.Review request = new AnswerModel.Review(prompts.verification(draft.citations().contains("form")),
                 prompts.question(choice, labels), draft, original);
-        var audit = reviewer.review(request, remaining);
+        var audit = AnswerModel.checked(reviewer.review(request, remaining));
         var passages = evidence.stream()
                 .map(p -> new FactCheckerOracle.Passage(p.id(), p.edition(), p.text())).toList();
         var candidate = new FactCheckerOracle.Draft(draft.segments(), draft.ask(), draft.citations());

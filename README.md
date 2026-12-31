@@ -233,6 +233,7 @@ development simulator. The deployment script validates and packages that templat
 
 ## Java agent checks
 
+The [versioned RPC package](agent/GeeRpcFormat/README.md) validates messages, asset metadata and evidence references.
 The [business logic package](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
@@ -240,8 +241,9 @@ and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-buil
 | What to check | Command | Expected result |
 | --- | --- | --- |
 | Dependency list | `bash agent/scripts/test-lock.sh` | Six invalid source lists rejected, no JDK required |
+| RPC format only | `bash agent/build.sh --rpc-only` | Offline schema checks and a digest for GeeRpcFormat.jar |
 | Business logic only | `bash agent/build.sh --logic-only` | Isolated tests and a digest for the business logic JAR |
-| Complete DEV agent | `bash agent/scripts/test-build.sh` | Both JARs, 17 synthetic requests and failed-upgrade recovery |
+| Complete DEV agent | `bash agent/scripts/test-build.sh` | Three JARs, asset fixtures, legacy and v1 requests, failed-upgrade recovery |
 
 The [Java workflow](.github/workflows/agent.yml) remains disabled. These tests use fictional records.
 
