@@ -10,12 +10,12 @@ body main .practical-group>details>summary:after,body .gee-practical .practical-
 body main .practical-group>details[open]>summary:after,body .gee-practical .practical-proof[open]>summary:after{content:"−"}
 body .practical-group summary::-webkit-details-marker,body .gee-practical summary::-webkit-details-marker{display:none}
 body .gee-practical{overflow-wrap:anywhere;min-width:0;line-height:1.55;padding:0 0 .6em}
-body .gee-practical .practical-next{padding:.8em 1em;background:#edf6f2;border-radius:10px;color:#173e40;margin:.85em 0}
+body .gee-practical .practical-next{padding:.8em 1em;background:#edf6f2;border-radius:6px;color:#173e40;margin:.85em 0}
 body .gee-practical .practical-next strong{display:block;color:#005e56;font-size:.9em}
 body .gee-practical a.direct-source{display:block;white-space:normal;min-height:44px;padding:.65em 0;color:#005e56;text-decoration:underline;font-weight:600;line-height:1.45}
 body .gee-practical details.practical-proof{font-size:.92em;padding:0;background:none;border:0}
 body .gee-practical .practical-entry{border-left:3px solid #a2cbc2;padding-left:.8em;margin:.8em 0}
 body .gee-practical .practical-entry p{font-size:1em;margin:.35em 0;line-height:1.5}
-body .gee-practical p.review-note{font-size:.84em;font-weight:400;line-height:1.5;margin:.85em 0 0;padding:.75em .9em;background:#fff6e5;color:#664413;border-radius:8px}
-body select.practical-picker{max-width:100%;min-height:44px;padding:.4em .8em;border:1px solid #b4cec9;background:white;color:#005e56;border-radius:10px;font:500 1em/1.3 system-ui;margin:8px 0}
+body .gee-practical p.review-note{font-size:.84em;font-weight:400;line-height:1.5;margin:.85em 0 0;padding:.75em .9em;background:#fff6e5;color:#664413;border-radius:6px}
+body select.practical-picker{max-width:100%;min-height:44px;padding:.4em .8em;border:1px solid #b4cec9;background:white;color:#005e56;border-radius:6px;font:500 1em/1.3 system-ui;margin:8px 0}
 body select.practical-picker[hidden]{display:none}

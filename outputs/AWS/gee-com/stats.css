@@ -22,7 +22,7 @@
 .gs-title span{display:inline-flex;align-items:center;gap:.5em;color:var(--muted);font-size:.91rem;font-weight:550}
 .gs-title svg{color:var(--accent);width:1.18em;height:1.18em}
 .gs-pair,.gs-load,.gs-web{display:grid;grid-template-columns:1.06fr 1fr;margin-top:1.5rem;gap:1.3rem}
-.gs :where(.gs-score,.gs-history,.gs-web>div,.gs-load){border-radius:21px;border:1px solid var(--edge);min-width:0;background:#fff;box-shadow:0 4px 14px #16394307}
+.gs :where(.gs-score,.gs-history,.gs-web>div,.gs-load){border-radius:6px;border:1px solid var(--edge);min-width:0;background:#fff;box-shadow:0 4px 14px #16394307}
 .gs .gs-score{display:flex;flex-direction:column;justify-content:space-between;gap:1.25rem;padding:clamp(1.35rem,2.5vw,2.15rem);background-color:#10394a;background-image:radial-gradient(ellipse at 95% 100%,#17655f 0%,transparent 66%),linear-gradient(125deg,#0a2d43,#104351);border:none;color:white;box-shadow:0 7px 18px #0f3f5015}
 .gs-id{font-size:.8rem;letter-spacing:.075em;font-weight:630;line-height:1.5;text-transform:uppercase;color:var(--teal)}
 .gs-score .gs-id{color:#a3f1d9}
@@ -44,7 +44,7 @@
 .gs-history h3,.gs-history p{padding-left:.45rem}
 .gs-history h3{font:normal clamp(1.55rem,2.2vw,1.95rem)/1.15 var(--serif);letter-spacing:-.035em}
 .gs-history p{color:var(--muted);margin:.38rem 0 .85rem}
-.gs-history button,.gs-bin{display:grid;grid-template-columns:1.22rem 3.6em minmax(35px,1fr) 3.65em;gap:.65em;width:100%;align-items:center;text-align:left;padding:.55em .7em;border-radius:10px;line-height:1.34;color:#355664;font-size:.96rem}
+.gs-history button,.gs-bin{display:grid;grid-template-columns:1.22rem 3.6em minmax(35px,1fr) 3.65em;gap:.65em;width:100%;align-items:center;text-align:left;padding:.55em .7em;border-radius:6px;line-height:1.34;color:#355664;font-size:.96rem}
 .gs-history button{min-height:44px}
 .gs-history button:hover{background-color:#f1f7f6}
 .gs-history button[aria-pressed=true]{color:#005c51;box-shadow:0 0 0 1px #8bc7b5 inset;background:var(--shade)}
@@ -53,10 +53,10 @@
 .gs-mark svg{visibility:hidden;width:80%;height:80%;stroke-width:3}
 .gs-history button[aria-pressed=true] .gs-mark{background:var(--accent);color:white;border-color:var(--accent)}
 .gs-history button[aria-pressed=true] svg{visibility:visible}
-.gs progress{--fill:#538491;appearance:none;width:100%;height:.76em;min-width:0;display:block;border:none;border-radius:10px;background:#e6eeef;overflow:hidden}
-.gs progress::-webkit-progress-bar{background:#e6eeef;border-radius:10px}
-.gs progress::-webkit-progress-value{background:var(--fill);border-radius:10px}
-.gs progress::-moz-progress-bar{background:var(--fill);border-radius:10px}
+.gs progress{--fill:#538491;appearance:none;width:100%;height:.76em;min-width:0;display:block;border:none;border-radius:6px;background:#e6eeef;overflow:hidden}
+.gs progress::-webkit-progress-bar{background:#e6eeef;border-radius:6px}
+.gs progress::-webkit-progress-value{background:var(--fill);border-radius:6px}
+.gs progress::-moz-progress-bar{background:var(--fill);border-radius:6px}
 .gs [aria-pressed=true] progress,.gs-bin progress{--fill:linear-gradient(90deg,#006d66,#138e79)}
 .gs-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-block:2rem}
 .gs-kpis>div{display:flex;gap:1rem;padding-inline:clamp(16px,2vw,30px);border-left:1px solid var(--edge)}
@@ -69,7 +69,7 @@
 .gs-kpis b,.gs-web b{font-size:clamp(1.8rem,2.65vw,2.35rem);letter-spacing:-.04em;font-weight:560;color:var(--ink);line-height:1.15;display:block}
 .gs-kpis h3{font-size:1rem;margin:.42em 0 .35em}
 .gs-kpis p,.gs-web p,.gs-folds p,.gs-list span{font-size:.94rem;color:var(--muted)}
-.gs-note{display:flex;align-items:flex-start;gap:.85em;background:#fdf3dc;border:1px solid #efddb5;border-radius:14px;padding:1.05rem 1.35rem;font-size:.96rem;color:#523f26}
+.gs-note{display:flex;align-items:flex-start;gap:.85em;background:#fdf3dc;border:1px solid #efddb5;border-radius:6px;padding:1.05rem 1.35rem;font-size:.96rem;color:#523f26}
 .gs-note svg{flex:none;width:1.32em;height:1.32em;color:#8b551d;margin-top:2px}
 .gs-note strong{display:block;margin-bottom:.2em;color:#694717}
 .gs-sub{margin:1.7rem 0 .65rem}
@@ -90,7 +90,7 @@
 .gs-list b{color:#03665e}
 .gs-folds p{max-width:52rem;margin:1em .5rem}
 .gs-switch{display:flex;flex-wrap:wrap;margin:1.2rem 0 0;gap:.5em}
-.gs-switch button{font-size:.94rem;line-height:1.35;border-radius:10px;border:1px solid #adcac6;padding:.6em 1em;color:#155569}
+.gs-switch button{font-size:.94rem;line-height:1.35;border-radius:6px;border:1px solid #adcac6;padding:.6em 1em;color:#155569}
 .gs-switch small{font:inherit;font-weight:400;margin-left:.5em}
 .gs-switch button:hover{background:#eaf6f2}
 .gs-switch button[aria-pressed=true]{color:#fff;background:#075953;border-color:#075953}
@@ -186,7 +186,7 @@ html.enlarged .gs .gs-list>div,html.enlarged .gs .gs-list dd,html.enlarged .gs .
 }
 
 /* Two separately reviewed question sets. The text always carries each score. */
-.gs-report{display:grid;grid-template-columns:1.04fr 1fr;margin-top:1.35rem;border-radius:20px 20px 0 0;border:1px solid var(--edge);overflow:hidden;background:white}
+.gs-report{display:grid;grid-template-columns:1.04fr 1fr;margin-top:1.35rem;border-radius:6px 6px 0 0;border:1px solid var(--edge);overflow:hidden;background:white}
 .gs-rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em;align-content:center;text-align:center;background:linear-gradient(115deg,#0d3047,#114b53);color:#fff;padding:1.7rem 1rem}
 .gs-dial{width:min(82%,9.2rem);margin:auto;display:grid;align-items:center;aspect-ratio:1;position:relative}
 .gs-dial svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);stroke-width:6}
@@ -202,7 +202,7 @@ html.enlarged .gs .gs-list>div,html.enlarged .gs .gs-list dd,html.enlarged .gs .
 .gs-gaps>div:before{content:"";position:absolute;left:0;top:.45em;background:#bd650d;width:.6em;height:.6em;border-radius:2px}
 .gs-gaps p,.gs-topics p,.gs .gs-body .gs-caveat{font-size:.95rem;color:var(--muted);line-height:1.48}
 .gs-gaps b{color:var(--ink)}
-.gs-topics{border:1px solid var(--edge);border-top:none;border-radius:0 0 18px 18px;background:#fff;overflow:hidden}
+.gs-topics{border:1px solid var(--edge);border-top:none;border-radius:0 0 6px 6px;background:#fff;overflow:hidden}
 .gs-topics summary{cursor:pointer;color:#075f58;background:#edf7f3;display:flex;align-items:center;justify-content:space-between;gap:.8em;min-height:52px;padding:.7em 1.3em;font-weight:600;list-style:none}
 .gs .gs-topics summary:focus-visible{outline-offset:-3px}
 .gs-topics summary::-webkit-details-marker{display:none}

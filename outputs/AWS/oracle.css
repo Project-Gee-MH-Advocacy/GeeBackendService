@@ -1,7 +1,7 @@
 details.oracle-confidence{
  --ink-o:#506372;--tint-o:#edf1f4;
  box-sizing:border-box;width:min(100%,26rem);min-width:0;container-type:inline-size;
- margin:1em 0;padding:0;border:1px solid #cadae0;border-radius:15px;
+ margin:1em 0;padding:0;border:1px solid #cadae0;border-radius:6px;
  background:#fff;box-shadow:0 2px 5px #15394d0a;
  color:#17394b;font:500 .9em/1.45 system-ui;text-align:left;overflow-wrap:anywhere
 }
@@ -27,14 +27,14 @@ details.oracle-confidence .oracle-heading{
  margin-right:.45em;vertical-align:-.17em;background:var(--ink-o);
  clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)
 }
-.oracle-grade{font-size:.91em;padding:.15em .75em;background:var(--tint-o);color:var(--ink-o);border-radius:2em}
+.oracle-grade{font-size:.91em;padding:.15em .75em;background:var(--tint-o);color:var(--ink-o);border-radius:6px}
 .oracle-grade:after{
  content:"";display:inline-block;width:.42em;height:.42em;
  margin:0 .1em .24em .62em;border:solid;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)
 }
 [open]>.oracle-heading .oracle-grade:after{transform:rotate(225deg);vertical-align:-.2em}
 .oracle-track{display:flex;gap:4px;height:8px}
-.oracle-step{flex:1;border-radius:1em;background:var(--fill-o,#e0e8ed);background-size:310% 100%}
+.oracle-step{flex:1;border-radius:6px;background:var(--fill-o,#e0e8ed);background-size:310% 100%}
 .oracle-step:nth-child(2){background-position:center}
 .oracle-step:last-child{background-position:right}
 [data-level=moderate] .oracle-step:last-child{background:#e0e8ed}
