@@ -181,7 +181,8 @@ def complete(profile,system,payload,name,properties):
     schema={'type':'object','properties':properties,'required':list(properties),'additionalProperties':False}
     tool={'name':name,'description':'Return the result in the required fields.', 'inputSchema':{'json':schema}}
     config={'maxTokens':384 if 'claim1' in properties and name=='answer_rights' else MAX_OUTPUT}
-    if profile==PROFILE:config['temperature']=0.0
+    # Only a communication draft can vary. All reviews and factual answers stay at zero.
+    if profile==PROFILE:config['temperature']=0.55 if 'message' in properties else 0.0
     out=client('bedrock-runtime').converse(modelId=profile,system=[{'text':system}],
         messages=[{'role':'user','content':[{'text':json.dumps(payload,ensure_ascii=False)}]}],
         toolConfig={'tools':[{'toolSpec':tool}],'toolChoice':{'tool':{'name':name}}},inferenceConfig=config)
@@ -458,7 +459,7 @@ GOALS={
     'w':'a brief note stating what I need and asking one friendly question about next steps. Avoid a second question.',
     'h':'one concrete action to get started, only from the passage, without a sample script',
     'n':'a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures.',
-    'd':'one personal check-in asking for an update on my earlier request. Mention progress or news. No new request.',
+    'd':'a short check-in asking for an update on my earlier request. Include the word request. No new request.',
     'r':'supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights',
     'o':'one open question asking what alternatives might be possible without proposing or promising specific services',
     'p':'the central idea in very simple everyday language, without jargon',
@@ -555,7 +556,7 @@ def continue_chat(i,ids,turns,profile):
         if move=='s' and topic=='applications for review hearings':goal='one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.'
         if move=='w' and 'second opinion' in topic:goal='a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.'
         if move=='s' and 'second opinion' in topic:goal='a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.'
-        if move=='s' and 'booking rights advice' in topic:goal='one short first-person question asking for help arranging a meeting with a rights advisor. Only that question.'
+        if move in 'sw' and 'booking rights advice' in topic:goal='a brief request to meet with a rights advisor. Only ask how to arrange a meeting. No reason or other service.'
         if move=='s' and topic=='copies of your records':goal='a direct question asking for a copy of my records. Do not name any place, institution, role or process.'
         if move=='s' and 'complaint' in topic:goal='a first-person request for help raising a concern about care.'
         packet['task']=goal
@@ -580,7 +581,7 @@ def continue_chat(i,ids,turns,profile):
         ('Explain only what the evidence directly supports including conditions. Focus on one point. Do not give contact details, names of individuals or advice. Never change or omit a qualification, including the word business in business days. Keep may and can distinct from will.' if explain else
          'Name no authority, job title or procedure absent from this topic. Do not mention forms or a recipient. No legal or procedural claims. Do not give dates, times, numbers, form identifiers, policy details, rights, outcomes or fees. '
          'Use ordinary language. Ask rather than assume. Do not assert that anything happened. '+
-         ('Write as a patient talking to someone who can help. Stay in my voice. Ask directly, never ask how to say it. Mention the topic once. Use different sentence shapes. Avoid stock greetings.' if script else
+         ('Write as a patient talking to someone who can help. Write as me. Ask directly and kindly. No commands, clichés or asking how to ask. Mention the topic once. Vary both openings.' if script else
           'Speak directly to the reader as a supportive person. Give a useful suggestion or ask a focused question, not a script.'))+
         ' Return an empty string if unsafe.')
     # Ask for two independent phrasings in one call. Only a candidate that
@@ -595,7 +596,7 @@ def continue_chat(i,ids,turns,profile):
     text=None
     for k in (('alternative',field) if variant & 8 else (field,'alternative')):
         t=clean_candidate(draft[k],goal,topic,selected_pairs,explain)
-        if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)',t,re.I):continue
+        if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)|^ask me',t,re.I):continue
         if not text:text=t
         if not script or not re.match('(can|could|would) you help',t,re.I):
             text=t

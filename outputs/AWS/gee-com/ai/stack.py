@@ -247,7 +247,8 @@ literals=[node for fn in (func,clean) for node in ast.walk(fn) if isinstance(nod
 for node in sorted(literals,key=lambda n:(n.lineno,n.col_offset),reverse=True):
     literal=ast.get_source_segment(src,node)
     assert src.count(literal)==1 and ast.literal_eval('('+literal+')')==node.value
-    key='t'+str(len(rules))
+    key='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[len(rules)]
+    assert key not in rules
     rules[key]=node.value
     src=src.replace(literal,'R['+repr(key)+']')
 rules['goals']=ast.literal_eval(goals.value)
