@@ -38,11 +38,49 @@ main article.gee-story .story-source .dec22 .mine:has(+ .reply-run) span{border-
  main article.gee-story .source-back{font-size:14px}
  main article.gee-story .source-intro time{font-size:.92rem}
 }
-main article.gee-story .letter-paper{max-width:39rem;margin:0 auto 2.25em}
-main article.gee-story .letter-paper>p{line-height:1.65;text-wrap:pretty;overflow-wrap:anywhere;orphans:3;widows:3}
-main article.gee-story .letter-subject{margin:0 0 1.65em;padding:0 0 1em;border-bottom:1px solid #d6e3de;font:500 1.125rem/1.42 system-ui;letter-spacing:-.02em;color:#1b3f50}
-main article.gee-story .letter-subject small{display:block;margin-bottom:.4em;font:650 .875rem/1.4 system-ui;color:#356652;letter-spacing:.13em;text-transform:uppercase}
-main article.gee-story .letter-paper .letter-closing{font-style:italic;margin:1.5em 0 0;color:#105951;break-inside:avoid}
+/* The sent message has its own header. All field values scale with the reader. */
+main article.gee-story .letter-paper{
+ max-width:44rem;margin:1.25em auto 1.8em;padding:clamp(18px,5cqi,38px);
+ border:1px solid #d8e3e1;border-radius:16px;background:white;box-shadow:0 6px 26px #16384b08
+}
+main article.gee-story .letter-subject{font:400 1rem/1.48 system-ui;color:#16384a;margin:0 0 1.4em}
+main article.gee-story .mail-folder{
+ display:flex;align-items:center;gap:.5em;color:#07645e;font-size:.875em;font-weight:650
+}
+main article.gee-story .mail-folder span{margin-left:auto;font-weight:500;color:#506971;text-align:right}
+main article.gee-story .letter-subject h3{
+ margin:.9em 0 .8em;font:650 1.6em/1.24 system-ui;color:#102f40;letter-spacing:-.028em;text-wrap:pretty
+}
+main article.gee-story .letter-subject small{
+ display:block;font:500 .58em/1.4 system-ui;letter-spacing:0;color:#526872;margin:0 0 .3em
+}
+main article.gee-story .mail-info{
+ display:flex;gap:1em;align-items:flex-start;border-block:1px solid #dae5e4;padding:1em 0
+}
+main article.gee-story .mail-avatar{
+ flex:none;display:grid;place-items:center;border-radius:50%;width:2.75em;aspect-ratio:1;
+ font-weight:650;background:#e0f3ed;color:#08615a
+}
+main article.gee-story .mail-fields{min-width:0;font-size:.96em}
+main article.gee-story .mail-fields>div{display:grid;grid-template-columns:3.25em minmax(0,1fr);gap:.35em}
+main article.gee-story .mail-fields>div+div{margin-top:.27em}
+main article.gee-story .mail-fields b{color:#536974;font-weight:500}
+main article.gee-story .mail-fields>div:first-child span{font-weight:630}
+main article.gee-story .mail-fields time{font:inherit;overflow-wrap:anywhere}
+body main article.gee-story .story-source .letter-paper>p{
+ color:#1d3440;font:400 clamp(16px,2.55cqi,18px)/1.63 system-ui;text-wrap:pretty;orphans:3;widows:3
+}
+main article.gee-story .letter-paper .letter-closing{break-inside:avoid}
+@container(max-width:540px){
+ main article.gee-story .letter-paper{padding:0;margin:1em auto;border:0;border-radius:0;background:none;box-shadow:none}
+ main article.gee-story .mail-avatar{display:none}
+ main article.gee-story .letter-subject h3{font-size:1.37em}
+ main article.gee-story .mail-fields>div{grid-template-columns:3em minmax(0,1fr)}
+}
+@media print{
+ main article.gee-story .letter-paper{padding:0;box-shadow:none;border:0}
+ main article.gee-story .letter-subject{break-inside:avoid;break-after:avoid}
+}
 
 /* Keep a focused reading surface for the dated documents. */
 body main article.gee-story:has(>.story-source:target){--spread:0px;padding-top:clamp(8px,1.6vw,16px)}
