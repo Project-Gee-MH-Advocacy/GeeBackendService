@@ -250,6 +250,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(new Set(requests.slice(1).map(r=>r.split('/')[2])).size,1)
    assert(requests.slice(1).every(r=>/^ask\/\d+\/\d+\/next\/0$/.test(r)))
    requests.splice(1)
+   payload=sample('copies of your records')
+   await ask('How do I request my hospital records?')
+   await checked.waitFor()
+   const recordTopic=requests.at(-1).split('/')[2]
+   for(const [question,history] of [['',''],['Can you help me phrase that?','s'],['Write me a short note','sw'],['Nobody has replied','swd']]){
+    if(question){
+     payload=follow(sample('copies of your records'),history,'Service response for '+history+'.')
+     await ask(question)
+    }
+    const reply=p.locator('.gee-turn').last().locator('.ai-answer')
+    await reply.waitFor()
+    const refs=await reply.locator('.record-reference').allTextContents()
+    assert.equal(refs.length,2)
+    for(const part of ['21AA8D22','017D1286'])assert(refs.some(t=>t.includes('Asset 31727E94 · SEQ 0 · Part '+part)))
+    assert.equal(requests.at(-1).split('/')[2],recordTopic)
+    assert.equal(requests.at(-1).split('/')[5]||'',history)
+   }
+   await clearChat()
+   requests.splice(1)
    // The practice card must not swallow a wording request after a checked answer.
    for(const question of ['What should I say?','What can I say?','What do I say to them?']){
     payload=language

@@ -456,7 +456,11 @@ if(!view)return
 for(const item of views)item.hidden=item!==view
 title.textContent=view.dataset.title
 document.title=title.textContent+' | Project Gee'
-if(event){
+const deepDive=location.hash==='#deep-dive'&&view.querySelector('#deep-dive')
+if(deepDive){
+deepDive.focus({preventScroll:true})
+deepDive.scrollIntoView({block:'start'})
+}else if(event){
 title.tabIndex=-1
 title.focus({preventScroll:true})
 window.scrollTo(0,0)

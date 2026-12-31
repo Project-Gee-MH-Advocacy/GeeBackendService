@@ -14,7 +14,9 @@ class StoryRecord(public['Check']):
    if key in ('href','src','srcset','style','xlink:href'):raise ValueError(key)
    super().handle_starttag(tag,[(key,value)])
 
-def story_document(frame):
+HOW = '<!--GEE_HOW_IT_WORKS-->'
+
+def story_document(frame, load_catalogue):
  # Use the approved public article and photographs, without a second copy of the text.
  root=base.parents[1]
  article=public['public_story']()
@@ -49,6 +51,13 @@ def story_document(frame):
  before=before.replace('<body id="top">','<body id="top" class="signedout reading">')
  before=before.replace('Project Gee | Help for involuntary patients in B.C.','My Story. My Mission. | Project Gee')
  before=before.replace('/* INSERT_STORY_STYLES */',css)
+ # The story links to the guide and catalogue on separate routes.
+ start='/* Shared source browser */'
+ if any(after.count(x)!=1 for x in (HOW,start,load_catalogue)):
+  raise ValueError('Unexpected story frame')
+ after=after.replace(HOW,'')
+ i=after.index(start)
+ after=after[:i]+after[after.index(load_catalogue,i)+len(load_catalogue):]
  after=after.replace('</script>','\n;'+reading+'\n</script>')
  result=before+article+after
  assert result.count('GEE_NONCE')==2 and result.count('VISITORS')==1 and result.count('<h1')==1
@@ -112,7 +121,7 @@ def build(*,offline=False):
    text=text.replace('/* INSERT_SHARED_KB */',js)
    mount="if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))"
    assert text.count(mount)==1
-   text=text.replace(mount,'''if($('.knowledge')){
+   load_catalogue='''if($('.knowledge')){
  const index=$('#kb-catalogue')
  const bytes=Uint8Array.from(atob(index.textContent),c=>c.charCodeAt(0))
  async function loadCatalogue(){
@@ -123,7 +132,8 @@ def build(*,offline=False):
   mountKnowledgeBase($('#kb-browser'))
  }
  loadCatalogue().catch(()=>{index.hidden=false;index.textContent='The source list could not load. Please try a current browser.'})
-}''')
+}'''
+   text=text.replace(mount,load_catalogue)
    import json
    conf=runpy.run_path(str(base/'ai/stack.py'))
    data=conf['PUBLIC']
@@ -176,7 +186,7 @@ def build(*,offline=False):
  marker='/* INSERT_STATS */'
  assert h.count(marker)==1
  # The essay needs the navigation link but has no stats view or data.
- essay=story_document(h)
+ essay=story_document(h,load_catalogue)
  for block in (
   "const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'\n",
   "isStats?null:", "isStats?nav.querySelector('.stats-link'):",
@@ -184,6 +194,15 @@ def build(*,offline=False):
   assert essay.count(block)==1
   essay=essay.replace(block,'')
  h=h.replace('/* INSERT_STORY_STYLES */','')
+ guide=(base/'how-it-works.html').read_text()
+ if h.count(HOW)!=1 or guide.count('<article id="how-it-works">')!=1:
+  raise ValueError('Unexpected guide frame')
+ if any(x in guide.lower() for x in ('<script','<style','<form','auth/','/login','/admin','localstorage',
+                                     'sessionstorage','document.cookie','https://gabrielisntcrazy.com')):
+  raise ValueError('Unexpected guide content')
+ if any(x in guide for x in ('<!--GEE_PAGE-->','<!--GEE_ESSAY-->',marker,HOW,'PAINTING','SHIELD')):
+  raise ValueError('Unexpected guide marker')
+ h=h.replace(HOW,guide)
  stats=json.loads((base/'stats.json').read_text())
  stats['library']={'entries':len(entries),'links':len({item['url'] for item in entries}),
                    'assets':len({item['id'] for item in entries if item.get('id')})}
@@ -217,8 +236,9 @@ def build(*,offline=False):
  assert len(h.encode())<960000 and len((h+essay).encode())<4000000
  assert h.count("<!--GEE_PAGE-->")==4 and h.count('GEE_NONCE')==2 and h.count('VISITORS')==1
  assert all(x not in script for x in ('/admin','/live-answers','/site-logs','/site-totals','localStorage','sessionStorage','document.cookie'))
- assert len(essay.encode())<4000000
- return h+'<!--GEE_ESSAY-->'+essay
+ output=h+'<!--GEE_ESSAY-->'+essay
+ if len(output.encode())>=4000000:raise ValueError('Website package exceeds the size limit')
+ return output
 if __name__=='__main__':
  data=build(offline='--offline' in sys.argv)
  dest=Path(sys.argv[1])

@@ -221,61 +221,7 @@
 <div class="topics"><button data-topic="0">I don’t know why I’m here.</button><button data-topic="1">I feel like no one is listening.</button><button data-topic="2">I want to ask for a review.</button><button data-topic="3">I’m scared and I feel alone.</button></div>
 <div class="response" aria-live="polite"></div>
 </article>
-<article id="how-it-works"><h2>How Gee works</h2>
-<nav class="how-nav" aria-label="How Gee works">
-<a href="/rights/how-it-works">Overview</a>
-<a href="/rights/how-it-works#checks">Answer checks</a>
-<a href="/rights/how-it-works#testing">Testing</a>
-<a href="/rights/privacy">Privacy</a>
-<a href="/rights/data-sources">Data Sources (KB)</a>
-</nav>
-<section data-view="" data-title="How Gee works">
-<p class="how-lead">It can be hard to find the right words in hospital. Start with one question about your rights in B.C. You don’t need an account or a personal story.</p>
-<div class="how-actions"><a href="/#gee">Chat with Gee →</a><a href="/rights">Read the guide</a></div>
-<h2>Follow a question</h2>
-<blockquote>“Can I get an interpreter at my review hearing?”</blockquote>
-<ol class="how-steps">
-<li><strong>Your words stay on this device</strong><p>Gee looks for a topic here, like an interpreter for a hearing. Leave out names, health numbers and medical details.</p></li>
-<li><strong>You decide how to send it</strong><p><strong>Send</strong> can ask AI right away. Gee sends codes for the topic, question type and answer style. Even a topic can be personal.</p>
-<details><summary>How can I review the topic first?</summary><p>Open <strong>How Gee answers</strong> and select <strong>Customize topics and answer style before sending</strong>. Press Send, check the general question and remove anything that doesn’t fit. Choose <strong>Send this question to AI</strong> only if you want to continue.</p></details></li>
-<li><strong>Check the source together</strong><p>Gee drafts a reply from public sources and checks it before showing it. Open <strong>Sources and checks</strong> under the answer. Does it cover your hearing? You can show it to a rights advisor.</p></li>
-</ol>
-<p>Gee can’t arrange an interpreter, send a form or contact your care team. <a href="/rights?topic=hearing">Read about review hearings</a>.</p>
-<p class="how-safety"><strong>Need help now?</strong> No one monitors this chat. Use the call button in hospital or tell someone nearby.</p>
-<a class="how-next" href="/rights/how-it-works#checks">How Gee checks an answer →</a>
-</section>
-<section data-view="checks" data-title="Answer checks">
-<p class="how-lead">An answer can sound convincing and still be wrong. Here’s how to check what Gee tells you.</p>
-<h2>Look under the answer</h2>
-<p>Open <strong>Sources and checks</strong>, then <strong>Oracle confidence</strong> to see how closely the answer matches the cited material. A high rating can’t tell you if it applies to you.</p>
-<p>For the interpreter question, open the citation. Check who it covers, what you need to ask for and when. If it describes another kind of hearing, <a href="/get-help">ask an advocate</a> before relying on it.</p>
-<h2>What happens before you see it?</h2>
-<ol class="how-steps">
-<li><strong>Find the evidence</strong><p>Gee turns the codes into a general question and selects passages from public laws, forms and guides.</p></li>
-<li><strong>Write and check</strong><p>Amazon Nova 2 Lite writes a draft through Amazon Bedrock. Oracle asks the same model in a second call to compare each claim with its source. Both calls can make the same mistake.</p></li>
-<li><strong>Show it or hold it back</strong><p>Gee also checks the source references. If it can’t verify the draft, you’ll see a message explaining the problem. Try one short question or <a href="/rights">open the guide</a> yourself.</p></li>
-</ol>
-<details><summary>What about prepared answers?</summary><p>Some questions match wording already on your device. Gee checks the wording and link. A prepared guide can be read separately when AI is unavailable.</p></details>
-<p>Gee can’t give you legal or medical advice. Check important decisions with a qualified professional.</p>
-<a class="how-next" href="/rights/how-it-works#testing">See how we test Gee →</a>
-</section>
-<section data-view="testing" data-title="Testing Gee">
-<p class="how-lead">We use made-up questions to see when Gee should answer and when it should stop.</p>
-<h2>What we check</h2>
-<dl class="how-list">
-<dt>A private detail</dt><dd>When a test question contains a made-up health number, Gee should keep it away from AI and ask for a general question.</dd>
-<dt>A missing source</dt><dd>When a claim loses its supporting passage, Gee should withhold the draft.</dd>
-<dt>A late reply</dt><dd>If you clear a chat while a reply is on its way, the conversation should stay empty.</dd>
-</dl>
-<h2>One minute on AWS</h2>
-<p>On 31 December 2026, six sessions repeated ten sample questions for one minute. All 210 responses included citations.</p>
-<dl class="how-times"><div><dt>Median time</dt><dd>1.65 s</dd></div><div><dt>95% within</dt><dd>2.23 s</dd></div></dl>
-<p>This test measured response times and checked for citations. It can’t establish legal accuracy or the most questions Gee can handle.</p>
-<details><summary>Which version did we test?</summary><p>AWS CodeBuild run 296 in Canada Central tested version <code>badefd54502834ec</code> at 14:32 UTC. Results can change with the question, the version and demand.</p></details>
-<a class="how-next" href="/rights/privacy">What Gee counts and keeps →</a>
-</section>
-<a class="how-source" href="https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme" rel="noreferrer">Source code and technical documentation on GitHub</a>
-</article>
+<!--GEE_HOW_IT_WORKS-->
 <article id="privacy"><h2>Privacy and page counts</h2>
 <p class="how-lead">You can <a href="/rights">read the guide</a> without using AI or giving your name. If you chat, leave out names, health numbers and medical details.</p>
 <h2>What leaves my device?</h2>
