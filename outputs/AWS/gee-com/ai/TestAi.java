@@ -187,7 +187,7 @@ public final class TestAi {
             eq(schema.get("additionalProperties"), false);
             eq(new HashSet<>(list(schema.get("required"))), props.keySet());
             eq(at(input, "inferenceConfig", "maxTokens"), props.containsKey("claim1") && name.equals(DRAFT) ? 384 : 192);
-            if (profile.equals(NOVA)) eq(at(input, "inferenceConfig", "temperature"), 0.0);
+            if (profile.equals(NOVA)) eq(at(input, "inferenceConfig", "temperature"), props.containsKey("message") ? 0.55 : 0.0);
             else check(!map(input.get("inferenceConfig")).containsKey("temperature"), "Sonnet temperature");
             if (name.equals("submit_body")) {
                 return with(raw("Two lines.\nDo not normalize. "), "usage", obj("outputTokens", 9),
