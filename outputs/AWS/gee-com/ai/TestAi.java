@@ -449,7 +449,7 @@ public final class TestAi {
             eq(aws.routes, List.of(FIND, CHECK));
             eq(aws.calls.size(), 2);
             eq(aws.message(0).get("topic"), "an interpreter at a review hearing");
-            check(aws.message(0).containsKey("style"), "communication draft missing style");
+            check(aws.message(0).get("style") instanceof String style && !style.isBlank() && style.length() <= 128, "invalid draft style");
             check(!aws.message(1).containsKey("style"), "style leaked to reviewer");
             eq(aws.message(1).get("sentences"), obj("s1", draft.get("message")));
             if (grade.equals("X")) {
@@ -467,7 +467,11 @@ public final class TestAi {
                 obj("s1", "X", "safe", true, "relevant", true));
         eq(request(200, follow + "sd").get("answer"), update);
         eq(aws.message(1).get("sentences"), obj("s1", update));
-        check(aws.message(0).get("task").toString().contains("progress"), "lost check-in intent");
+        aws.structured(obj("message", "Would you like an update on your interpreter request?",
+                "alternative", "Can you help me say I need an interpreter?"), obj());
+        check(!request(200, follow + "sd").containsKey("answer"), "wrong speaker or indirect draft");
+        eq(aws.routes, List.of(FIND));
+        check(aws.message(0).get("task").toString().contains("earlier request") && aws.message(0).get("task").toString().contains("update"), "lost check-in intent");
         for (var example : List.of(
                 List.of("You can see your records without paying.", "P5", "You may ask to see your records."),
                 List.of("Ask the hospital for a written copy using a FOI request.", "P5",
