@@ -940,7 +940,7 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
  min-height:54px;padding:.65em .85em;line-height:1.35;font-weight:550;border-color:#d5e6e0;
  box-shadow:0 2px 6px #113f4106;border-radius:6px;color:#11464c
 }
-[data-panel=gee] .chat-prompts button:after{content:'↗';margin-left:auto;flex:none;color:#22796c;font-size:1.1em}
+[data-panel=gee] .chat-prompts button > svg.gee-external{margin-inline-start:auto;color:#22796c;font-size:1.1em}
 [data-panel=gee] .chat-prompts button:active{background:#dff1eb}
 /* A quieter question, then the reply, its limits and optional supporting material. */
 [data-panel=gee] .chat-question{

@@ -6,22 +6,36 @@
  const template=document.createElement('template')
  template.innerHTML='<svg class="gee-external" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens in a new tab" focusable="false"><path d="M13 9.01172V3.01172H7"/><path d="M13.02 3L7 9.01"/><path d="M3 5.01172V13.0117H9H11.01"/></svg>'
  // data-new-tab marks the label of a control that calls window.open.
- const selector='a[target="_blank" i][href],[data-new-tab]'
+ const newTab='a[target="_blank" i][href],[data-new-tab]'
+ const selector=newTab+',[data-panel=gee] .chat-prompts button'
+ const labels='a,button,[data-new-tab]'
  function sync(label){
   const icon=label.querySelector(':scope > svg.gee-external')
   if(!label.matches(selector)||label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
    icon?.remove()
-  }else if(!icon)label.append(template.content.firstElementChild.cloneNode(true))
+   return
+  }
+  // Suggestions stay in the chat. Only new tabs get a spoken label.
+  const decorative=!label.matches(newTab)
+  if(icon&&icon.hasAttribute('aria-hidden')===decorative)return
+  const svg=template.content.firstElementChild.cloneNode(true)
+  if(decorative){
+   svg.removeAttribute('role')
+   svg.removeAttribute('aria-label')
+   svg.setAttribute('aria-hidden','true')
+  }
+  if(icon)icon.replaceWith(svg)
+  else label.append(svg)
  }
  function scan(root){
-  if(root.matches('a,[data-new-tab]'))sync(root)
+  if(root.matches(labels))sync(root)
   if(root.childElementCount)root.querySelectorAll(selector).forEach(sync)
  }
  scan(document.body)
  // Chat replies, source search and the reader add or move links after page load.
  new MutationObserver(changes=>{
   for(const change of changes){
-   if(change.type==='attributes'||(change.removedNodes.length&&change.target.matches('a,[data-new-tab]')))sync(change.target)
+   if(change.type==='attributes'||(change.removedNodes.length&&change.target.matches(labels)))sync(change.target)
    for(const node of change.addedNodes)if(node.nodeType===1&&!node.matches('svg'))scan(node)
   }
  }).observe(document.body,{subtree:true,childList:true,attributeFilter:['href','target','data-new-tab']})

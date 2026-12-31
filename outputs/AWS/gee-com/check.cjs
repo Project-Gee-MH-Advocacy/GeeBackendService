@@ -1,4 +1,12 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
+async function checkSuggestionIcons(panel){
+ const valid=await panel.locator('.chat-prompts button').evaluateAll(buttons=>buttons.every(button=>{
+   const icons=button.querySelectorAll(':scope > svg.gee-external')
+   return icons.length===1&&icons[0].matches('[aria-hidden="true"]:not([aria-label])')&&
+     !getComputedStyle(button,'::after').content.includes('↗')
+ }))
+ assert(valid,'Use one decorative Cloudscape icon for each same-tab suggestion')
+}
 async function checkNewTabIcons(page){
  const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
    const external=link.target.toLowerCase()==='_blank'&&!link.closest('header,footer,[role="banner"],[role="contentinfo"]')
@@ -282,6 +290,7 @@ async function checkNewTabIcons(page){
        assert.doesNotMatch(await chatPanel.innerText(),/preview/i)
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
+       await checkSuggestionIcons(chatPanel)
        assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
@@ -364,6 +373,7 @@ async function checkNewTabIcons(page){
        assert.equal(counts.length,0)
        await input.fill('')
        await showReply(()=>question.click())
+       await checkSuggestionIcons(chatPanel)
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
