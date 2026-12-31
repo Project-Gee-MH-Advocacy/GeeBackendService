@@ -81,6 +81,8 @@ def build(*,offline=False):
    if text.count(anchor)!=1:raise ValueError('Unexpected source styles')
    # Catalogue styles travel only with the catalogue, inside the same compressed data block.
    text=text.replace(anchor,'\n'+anchor)
+   # Keep the source comments for maintainers and omit standalone comment lines from the inline stylesheet.
+   text='\n'.join(line for line in text.split('\n') if not (line.strip().startswith('/*') and line.strip().endswith('*/') and line.count('*/')==1 and not line.strip().startswith('/*!')))
   if key=='SCRIPTS':
    if text.count('/* INSERT_SHARED_KB */')!=1:raise ValueError('Unexpected KB script')
    text=text.replace('/* INSERT_SHARED_KB */',js)

@@ -340,15 +340,15 @@ function publicAnswers(page, node, countAnswer, activity){
     if(reply.cite.includes('Q4')||reply.cite.includes('Q7')){limits.push('Section 4 sets out exceptions. If another organization should handle the complaint, the office may need your consent to refer it. It may be unable to proceed.');conditions.push(...[["Q4","unless the care quality complaint is an external complaint"],["Q4","if the complainant consents, refer"],["Q4","does not consent to a referral"]])}
     }else{
      const topic=catalog.terms[ids[0]][0]
-     const limit=topic.includes('outgoing letters')?'I can’t confirm whether staff can read your letters.':
+     const limit=topic.includes('outgoing letters')?'I can explain the rules but can’t determine what happened to your letter.':
       topic.includes('restraints')?'You could ask staff directly. I can’t tell why restraint was used in a specific case.':
       topic.includes('lawyer privately')?'I can’t confirm which private phone arrangements are available.':
-      topic.includes('signing the rights notice and')?'I can’t establish that declining to sign ends detention.':
+      topic.includes('signing the rights notice and')?'I can’t determine your individual detention status.':
       
       topic.includes('leave conditions')?'I can’t confirm a right to an advance copy of all conditions.':
       topic.includes('checks at admission')?'I can’t determine whether a specific search is lawful.':
       topic.includes('deemed consent')?'I can’t determine current treatment authority for you.':
-      topic.includes('during a review hearing')?'I can’t confirm this for every type of transfer.':''
+      topic.includes('during a review hearing')?'Check which transfer provision applies to your move.':''
      if(limit)heading.after(node('p',limit,'ai-scope'))
     }
     if(conditions.length+reply.proof.length>12)throw Error()

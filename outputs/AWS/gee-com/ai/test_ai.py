@@ -381,3 +381,8 @@ for label,keys in {'signing the rights notice and detention': ['signing', 'signN
     try:guided(label,remove=True)
     except ns['IncompleteCheck']:pass
     else:raise AssertionError('missing evidence accepted')
+
+# Preserve conditions that can be lost when paraphrasing an abbreviated legal question.
+for title,phrase in [('renewing detention','successive periods'),('authorization for recall','conditions of leave'),('fees for access','enough detail'),('notice after a record correction','before the correction request'),('the written reasons','ask to see')]:
+    assert any(phrase in q for n,k,q in guided(title)['proof'])
+    guided(title,'L')
