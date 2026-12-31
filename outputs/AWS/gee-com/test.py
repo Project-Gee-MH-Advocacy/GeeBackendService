@@ -1,4 +1,5 @@
-import os, hashlib, textwrap, io, re
+import os, hashlib, textwrap, io, re, json
+from xml.etree import ElementTree
 from unittest.mock import patch,MagicMock
 from build import base,build
 page=build().encode()
@@ -30,6 +31,23 @@ for host in ['projectgee.com','www.projectgee.com']:
  assert len(nonces)==3 and len(set(nonces))==1 and nonces[0] in a['headers']['content-security-policy']
  assert a['body'].index("let failure='resource'")<a['body'].index('<link rel="icon"')
  assert 'href="/apple-touch-icon.png"' in a['body'] and 'href="/favicon.ico"' in a['body']
+ assert '<meta name="apple-mobile-web-app-capable" content="yes">' in a['body']
+ assert a['body'].count('<link rel="manifest" href="/manifest.webmanifest">')==1
+ assert "manifest-src 'self'" in a['headers']['content-security-policy']
+ manifest=request('/manifest.webmanifest',host=host)
+ assert manifest['headers']['content-type'].startswith('application/manifest+json')
+ app=json.loads(manifest['body'])
+ assert app['display']=='fullscreen' and app['start_url']==app['scope']==app['id']=='/'
+ assert app['shortcuts'][0]['url']=='/#gee'
+ icon=request(app['icons'][0]['src'],host=host)
+ assert icon['headers']['content-type'].startswith('image/svg+xml')
+ svg=ElementTree.fromstring(icon['body'])
+ assert svg.tag=='{http://www.w3.org/2000/svg}svg' and svg.get('width')==svg.get('height')=='512'
+ for path in ['/manifest.webmanifest',*[item['src'] for item in app['icons']]]:
+  assert request(path,method='HEAD',host=host)['body']==''
+  assert request(path,method='POST',host=host)['statusCode']==405
+  assert request(path,host='not-allowed.test')['statusCode']==404
+ assert db.update_item.call_count==2
  preview=request(host=host,**{'sec-purpose':'prefetch'})['body']
  assert 'let retried=false' in preview and '/statistics/health' not in preview
  assert db.update_item.call_count==2

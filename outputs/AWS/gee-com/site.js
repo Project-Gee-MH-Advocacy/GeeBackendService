@@ -61,9 +61,30 @@ for(const btn of all('[data-size]'))btn.onclick=()=>{
 }
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!sizes.hidden){e.preventDefault();menus();zoom.focus()}})
 let prev,opener,expiry
+// A normal tab can only request full screen during a real user action.
+// Installed copies already have a display mode. Never take over a desktop or an existing session.
+const touchBrowser=matchMedia('(pointer:coarse) and (hover:none) and (display-mode:browser) and (max-width:1024px)')
+let chatFullscreen=false
+async function expandChat(){
+ if(!touchBrowser.matches||!document.fullscreenEnabled||document.fullscreenElement||!html.requestFullscreen)return
+ try{
+  await html.requestFullscreen({navigationUI:'hide'})
+  chatFullscreen=document.fullscreenElement===html
+  if(prev!=='gee')leaveFullscreen()
+ }catch{} // The browser may decline. The same chat still fits the visible area.
+}
+function leaveFullscreen(){
+ if(chatFullscreen&&document.fullscreenElement===html)document.exitFullscreen().catch(()=>{})
+ chatFullscreen=false
+}
+document.addEventListener('fullscreenchange',()=>{
+ if(document.fullscreenElement!==html)chatFullscreen=false
+ fitKeyboard()
+})
 function fitKeyboard(){
  if(!window.visualViewport||!box.querySelector('[data-panel=gee]'))return
  const v=window.visualViewport
+ if(!v.height||v.scale!==1)return
  box.toggleAttribute('data-short',v.height<340)
  box.style.setProperty('--visible-height',v.height+'px')
  box.style.setProperty('--visible-top',v.offsetTop+'px')
@@ -71,6 +92,7 @@ function fitKeyboard(){
 window.visualViewport?.addEventListener('resize',fitKeyboard)
 window.visualViewport?.addEventListener('scroll',fitKeyboard)
 function wipeDraft(){
+ if(prev==='gee')leaveFullscreen()
  panel.querySelector('[data-panel=gee]')?.dispatchEvent(new Event('gee-close'))
  const field=panel.querySelector("textarea");if(field)field.value=""}
 function clear(){wipeDraft();clearTimeout(expiry);panel.replaceChildren();prev=null}
@@ -114,6 +136,7 @@ document.addEventListener('click',e=>{
  const a=e.target.closest('[data-open]')
  if(!a)return
  e.preventDefault();if(!box.open)opener=a;display(a.dataset.open);if(a.dataset.law)panel.querySelector('[data-help=law]').click()
+ if(e.isTrusted&&a.dataset.open==='gee'&&prev==='gee')expandChat()
  if(a.dataset.opinion){
   const field=panel.querySelector('textarea')
   field.value='Can I get a second opinion?';field.dataset.suggested=field.value

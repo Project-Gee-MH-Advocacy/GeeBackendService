@@ -75,6 +75,7 @@ class Element {
     return this.parent?.closest(selector) ?? null
   }
   get childNodes() { return this.children }
+  get parentElement() { return this.parent }
   get isConnected() { return this.tag === 'body' || Boolean(this.parent?.isConnected) }
   get textContent() { return this.children.map(child => child.textContent).join('') + this.text }
   set textContent(value) { this.replaceChildren(); this.text = value }
@@ -82,6 +83,7 @@ class Element {
   getAttribute(key) { return this[key] }
   addEventListener() {}
   focus() {}
+  blur() { this.blurred = true }
   scrollIntoView() {}
   getBoundingClientRect() { return { top: 0 } }
   remove() {
@@ -143,6 +145,54 @@ const env = {
 const script = sites.patient.get('/').match(/<script>(.*?)<\/script>/s)[1]
 const boot = script.indexOf('(()=>{\nconst $=s=>document.querySelector(s)')
 assert(boot > 0, 'Review the changed browser bootstrap')
+// Exercise the shipped phone handler without actually taking over a browser.
+const phoneStart = script.indexOf('const touchBrowser=', boot)
+const phoneEnd = script.indexOf('function fitKeyboard()', phoneStart)
+assert(phoneStart > boot && phoneEnd > phoneStart)
+{
+  let requests = 0, exits = 0, change
+  const media = { matches: true }
+  const document = {
+    fullscreenEnabled: true, fullscreenElement: null,
+    addEventListener(name, callback) { assert.equal(name, 'fullscreenchange'); change = callback },
+    async exitFullscreen() { exits++; this.fullscreenElement = null; change() }
+  }
+  const html = {
+    async requestFullscreen({ navigationUI }) {
+      assert.equal(navigationUI, 'hide')
+      requests++
+      document.fullscreenElement = html
+      change()
+    }
+  }
+  const phone = { document, html, matchMedia: () => media, fitKeyboard() {}, prev: 'gee' }
+  runInNewContext(script.slice(phoneStart, phoneEnd), phone, { timeout: 1000 })
+  assert.equal(requests, 0)
+  await phone.expandChat()
+  assert.equal(document.fullscreenElement, html)
+  phone.leaveFullscreen()
+  assert.equal(exits, 1)
+  document.fullscreenElement = html
+  await phone.expandChat()
+  phone.leaveFullscreen()
+  assert.equal(exits, 1, 'Keep an existing full-screen session')
+  document.fullscreenElement = null
+  media.matches = false
+  await phone.expandChat()
+  media.matches = true
+  document.fullscreenEnabled = false
+  await phone.expandChat()
+  assert.equal(requests, 1, 'Skip installed, desktop and unsupported browsers')
+  document.fullscreenEnabled = true
+  const pending = phone.expandChat()
+  phone.prev = 'support'
+  await pending
+  assert.equal(exits, 2, 'Close even if the browser responds after navigation')
+  phone.prev = 'gee'
+  html.requestFullscreen = async () => { throw new Error('Declined') }
+  await phone.expandChat()
+  assert.equal(document.fullscreenElement, null)
+}
 runInNewContext(script.slice(0, boot), env, { timeout: 5000 })
 env.startQuestions(page, () => {}, () => {})
 await new Promise(resolve => setImmediate(resolve))
@@ -152,6 +202,7 @@ const q = selector => page.querySelector(selector)
 field.value = 'How do I ask for a review hearing in BC?'
 field.oninput()
 q('.send-question').onclick()
+assert(field.blurred, 'Release the mobile keyboard after Send')
 await new Promise(resolve => setImmediate(resolve))
 assert.deepEqual(calls, [['/gee-answer', 'status'], ['/gee-answer', 'ask/7/294/next/0']])
 assert(!q('.ai-answer'))

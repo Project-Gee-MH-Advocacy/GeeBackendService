@@ -69,7 +69,7 @@ Resources:
         Variables: {BUCKET: !Ref Website, PAGE: !Ref PageKey, COUNTS: !Ref Daily, VISITORS: !Ref Visitors}
       Code:
         ZipFile: |
-          import boto3,os,secrets,time,hashlib,re,json
+          import base64,boto3,os,secrets,time,hashlib,re,json
           from botocore.config import Config
           s3=boto3.client('s3')
           db=boto3.client('dynamodb',config=Config(retries={'total_max_attempts':1},connect_timeout=1,read_timeout=1))
@@ -535,6 +535,14 @@ Resources:
           icons={'/favicon.ico':('image/x-icon',favicon),'/apple-touch-icon.png':('image/png',touch_icon),
                  '/apple-touch-icon-precomposed.png':('image/png',touch_icon)}
           icon_links='<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">'
+          icon_links+='<link rel="manifest" href="/manifest.webmanifest">'
+          manifest=json.dumps({
+              'name':'Project Gee','short_name':'Project Gee','id':'/','start_url':'/','scope':'/',
+              'display':'fullscreen','theme_color':'#0d3045','background_color':'#fffefa',
+              'icons':[{'src':'/app-icon.svg','sizes':'any','type':'image/svg+xml'},
+                       {'src':'/apple-touch-icon.png','sizes':'180x180','type':'image/png'}],
+              'shortcuts':[{'name':'Chat with Gee AI','url':'/#gee'}]
+          })
           def content():
               global page
               if page is None:
@@ -764,7 +772,7 @@ Resources:
                       'strict-transport-security':'max-age=31536000','x-frame-options':'DENY',
                       'x-content-type-options':'nosniff','referrer-policy':'no-referrer',
                       'permissions-policy':'camera=(), microphone=(), geolocation=()',
-                      'content-security-policy':f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
+                      'content-security-policy':f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
                   return {'statusCode':status,'headers':headers,'body':'' if method=='HEAD' else body}
               if host not in ('projectgee.com','www.projectgee.com'):return reply(404)
               if path=='/statistics/restore' and method=='POST':
@@ -776,6 +784,18 @@ Resources:
                   values['PageLoads']=1
                   return reply(200,total(values,kind,True))
               if method not in ('GET','HEAD'):return reply(405)
+              if path=='/manifest.webmanifest':
+                  values['operation']='asset'
+                  return reply(200,manifest,'application/manifest+json')
+              if path=='/app-icon.svg':
+                  values['operation']='asset'
+                  # Reuse the shield in the checksum-verified document at a square launcher size.
+                  try:
+                      shield=re.search(r'<img src="data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)"',content())
+                      svg=base64.b64decode(shield[1],validate=True).decode()
+                  except Exception:
+                      return reply(503)
+                  return reply(200,svg.replace('<svg ','<svg width="512" height="512" ',1),'image/svg+xml')
               if path in icons:
                   mime,encoded=icons[path]
                   values['operation']='asset'
