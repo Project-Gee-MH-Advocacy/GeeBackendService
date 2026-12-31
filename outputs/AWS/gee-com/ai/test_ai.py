@@ -353,8 +353,11 @@ print('PASS',len(PUBLIC['terms']),'search entries,',len(LAWS),'sources, consent,
 
 # Check the nomination instrument, the exact prescribed form and the notice trigger separately.
 notice=guided('choosing a near relative')
-assert [k for _,k,_ in notice['proof']]==['nomination','R11','A34.2']
-assert 'Form 15' in notice['proof'][1][2]
+assert [k for _,k,_ in notice['proof']]==['nomination','nomination','R11','A34.2']
+assert 'Form 15' in notice['proof'][2][2]
+assert 'select a near relative' in notice['proof'][1][2] and 'no information' in notice['proof'][1][2]
+assert '31(2)' in guided('the former deemed consent provision')['proof'][2][2]
+assert 'must discharge' in guided('what a review panel decides')['proof'][1][2]
 guided('choosing a near relative','U')
 
 hearing_language=guided('an interpreter at a review hearing')

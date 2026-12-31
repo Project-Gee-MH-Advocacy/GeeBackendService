@@ -54,7 +54,7 @@ assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(
 CONFIG['focus']=FOCUS
 # Closed, public concepts. Keep all legal conditions and the matching quotations together.
 graw=(ROOT/'guide.json').read_bytes()
-assert hashlib.sha256(graw).hexdigest()=='c9c277058859e0458b5380c4c4170b5167d304cc48b19a4dcb88bd315bcd4edb'
+assert hashlib.sha256(graw).hexdigest()=='e59ae38e40d6e598bcd4fbec15bcd972d6b09d03ec279d7215d2c0338dab2b57'
 guide=json.loads(graw)
 assert not LAWS.keys() & guide['sources'].keys()
 LAWS.update(guide['sources'])
