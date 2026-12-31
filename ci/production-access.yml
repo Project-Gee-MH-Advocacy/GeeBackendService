@@ -159,7 +159,7 @@ Resources:
           import boto3
 
           # SHA-256 of outputs/AWS/gee-com/Site.yml as deployed, including newlines.
-          TEMPLATE_SHA = "411517bb648dd4c34b642ce1fab2ba0299515ebda502041943d2227ad3d7d1f7"
+          TEMPLATE_SHA = "16eabd48462cbdf3a6f0229c4a58177f59766db9aea94ec861e85d833f238c72"
           PARAMETERS = {"Website", "KeyArn", "PageKey", "AnswerGatewayArn", "Daily", "Visitors"}
           STACK = os.environ["PATIENT_STACK"]
           BUCKET = os.environ["BUCKET"]
@@ -215,7 +215,7 @@ Resources:
               return {"accepted": True, "stack_id": STACK, "token": token}
 
   # Change the version logical ID when broker code or environment changes.
-  SwitchVersion1:
+  SwitchVersion2:
     Type: AWS::Lambda::Version
     Properties:
       FunctionName: !Ref Switch
@@ -257,7 +257,7 @@ Resources:
                 Resource: !Ref PatientStackId
               - Effect: Allow
                 Action: lambda:InvokeFunction
-                Resource: !Ref SwitchVersion1
+                Resource: !Ref SwitchVersion2
               - Effect: Allow
                 Action: [s3:GetBucketPublicAccessBlock, s3:GetBucketVersioning]
                 Resource: [!Sub 'arn:aws:s3:::${PatientBucket}', !Sub 'arn:aws:s3:::${FounderBucket}']
@@ -319,4 +319,4 @@ Outputs:
   RoleArn:
     Value: !GetAtt ReleaseRole.Arn
   SwitchFunctionArn:
-    Value: !Ref SwitchVersion1
+    Value: !Ref SwitchVersion2

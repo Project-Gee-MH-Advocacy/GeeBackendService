@@ -1,4 +1,4 @@
-import os, hashlib, textwrap, io, re
+import os, hashlib, textwrap, io, re, json
 from unittest.mock import patch,MagicMock
 from build import base,build
 page=build().encode()
@@ -74,6 +74,17 @@ for host in ['projectgee.com','www.projectgee.com']:
  assert db.update_item.call_count==5
  assert request('/statistics/restore','POST',host,origin='https://'+host)['body']=='1,000'
  assert db.update_item.call_count==7 and 'gee_restores' in db.update_item.call_args_list[-2].kwargs['UpdateExpression']
+db.reset_mock()
+db.get_item.side_effect=RuntimeError()
+with patch('builtins.print') as log:
+ unavailable=request('/visitor-count')
+ assert unavailable['statusCode']==204 and not unavailable['body']
+ assert unavailable['headers']['cache-control']=='no-store'
+ metrics=json.loads(log.call_args.args[0])
+ assert metrics['CounterReads']==0 and metrics['CounterFailures']==1
+db.update_item.assert_not_called()
+db.get_item.side_effect=None
+assert request('/visitor-count')['body']=='999'
 db.update_item.side_effect=RuntimeError()
 assert 'You deserve' in request()['body']
 ns['page']=None

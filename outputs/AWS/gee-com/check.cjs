@@ -10,6 +10,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    p.on('pageerror',e=>errors.push(e.message))
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
    const counts=[]
+   let visitorValue='1,235'
    await p.route('**/*',async r=>{
      const u=new URL(r.request().url())
      if(u.href==='https://projectgee.com/gee-answer'){
@@ -29,7 +30,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      let header=title?before.replaceAll('Project Gee | Help for involuntary patients in B.C.',title+' | Project Gee'):before
      if(u.pathname==='/rights')header=header.replaceAll('href="/rights"','href="/rights" aria-current="page"')
      if(u.origin==='https://projectgee.com'&&page)return r.fulfill({contentType:'text/html',body:page===essay?essay:header+page+after,headers:{'content-security-policy':"default-src 'none'; script-src 'nonce-ZmFrZV90ZXN0'; style-src 'nonce-ZmFrZV90ZXN0'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}})
-     if(u.href==='https://projectgee.com/visitor-count')return r.fulfill({body:'1,235'})
+     if(u.href==='https://projectgee.com/visitor-count'){
+       assert.equal(r.request().method(),'GET')
+       assert.equal((await r.request().allHeaders()).referer,undefined)
+       return r.fulfill({contentType:'text/plain',body:visitorValue})
+     }
      errors.push(u.href.slice(0,80));return r.abort()
    })
    await p.goto('https://projectgee.com/my-story')
@@ -352,7 +357,20 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      range.selectNodeContents(label)
      return range.getClientRects().length===1 && label.scrollWidth<=label.clientWidth+1
    })),'Each percentage must stay on one line')
-   assert.match(await p.locator('#gs-visits').innerText(),/^1,23[45]$/)
+   // Require a real refresh from 1,234. A static first paint used to pass here.
+   const waitVisits=value=>p.waitForFunction(v=>document.querySelector('#gs-visits').textContent===v,value,{timeout:12000})
+   await waitVisits('1,235')
+   assert.match(await p.locator('#gs-status').innerText(),/^Checked at /)
+   if(width===390){
+     for(const value of ['', '1,235', '1,234', '1,236']){
+       visitorValue=value
+       await p.evaluate(()=>window.dispatchEvent(new Event('online')))
+       const unavailable=!value||value==='1,234'
+       await waitVisits(unavailable?'—':value)
+       if(unavailable)assert.equal(await p.locator('#gs-status').innerText(),'Count unavailable')
+       else assert.match(await p.locator('#gs-status').innerText(),/^Checked at /)
+     }
+   }
    await p.locator('.gs-expand').click()
    for(const [i,n] of [84,98,99,98,100].entries()){
      await p.locator('[data-test="'+i+'"]').press('Enter')
