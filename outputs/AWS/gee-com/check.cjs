@@ -117,7 +117,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
    const inline=p.locator('header nav > a')
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How the Agent works'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How Gee works'])
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
    assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,7)
    assert(await inline.evaluateAll((links,w)=>{
@@ -274,33 +274,37 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      assert(await p.locator('main .service-page h1').isVisible())
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
      if(path==='/rights/how-it-works'){
-       assert.equal(await p.locator('main h1').innerText(),'How the Agent works')
-const how=p.locator('.service-page .how-guide')
-       assert.equal(await how.locator('.how-path li').count(),3)
-       assert.match(await how.locator('.how-reply').innerText(),/Form 7/)
-       assert.equal(await how.locator('.how-example a').getAttribute('href'),'/rights?topic=hearing')
-       assert.deepEqual(await how.locator('.how-links a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
-         ['/#gee','/get-help','/rights/data-sources','/rights/privacy'])
-       assert.deepEqual(await how.locator('.how-topics summary').allTextContents(),[
-         'Can I change what Gee understood?', 'Who sees my question?', 'How can I check an answer?',
-         'What if Gee gets it wrong or can’t answer?', 'How do I clear a chat?', 'How do you test Gee?', 'What does Gee count?'
-       ])
-       const send=await how.locator('.how-path li').nth(1).innerText()
-       assert.match(send,/Send uses it right away/)
-       for(const el of await how.locator('.how-topics summary').all()){
+       assert.equal(await p.locator('article#how-it-works').count(),1)
+       const main=p.locator('main .service-page')
+       assert.equal(await main.locator('h1').innerText(),'How Gee works')
+       assert.equal(await p.title(),'How Gee works | Project Gee')
+       assert.equal(await p.locator('header nav [aria-current="page"]').textContent(),'How Gee works')
+       assert.equal(await main.locator('a').count(),1)
+       const source=main.locator('a.how-source:first-child')
+       assert.equal(await source.getAttribute('href'),'https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme')
+       assert.equal(await source.locator('strong').innerText(),'Source code')
+       assert.deepEqual(await main.locator('section > .how-label').allTextContents(),
+         ['01 Architecture','02 Request flow','03 Testing','04 Telemetry'])
+       assert.equal(await main.locator('section a').count(),0)
+       assert.equal(await main.locator('.how-path li').count(),3)
+       assert.match(await main.locator('.how-chat').innerText(),/Form 7[\s\S]*Mental Health Review Board/)
+       assert.match(await main.innerText(),/Send can ask AI right away/)
+       assert.equal(await main.locator('summary').count(),4)
+       for(const el of await main.locator('summary').all()){
          await el.focus()
          await el.press('Enter')
          assert(await el.evaluate(s=>s.parentElement.open))
          await fit()
        }
-       assert.match(await how.innerText(),/15 minutes/)
-       assert.match(await how.innerText(),/Canada or the United States/)
-       await p.click('.service-page .how-links a[href="/rights/privacy"]')
-       await p.waitForURL('https://projectgee.com/rights/privacy')
+       assert.match(await main.innerText(),/15 minutes/)
+       assert.match(await main.innerText(),/Canada or the United States/)
+       assert.match(await main.innerText(),/Oracle confidence/)
+       await p.goto('https://projectgee.com/rights/privacy')
        assert.equal(await p.locator('main h1').innerText(),'Privacy and page counts')
+       assert.equal(await p.locator('main .back').innerText(),'← How Gee works')
        await p.click('main .back')
-       await p.click('.service-page .how-links a[href="/rights/data-sources"]')
-       await p.waitForURL('https://projectgee.com/rights/data-sources')
+       await p.waitForURL('https://projectgee.com/rights/how-it-works')
+       await p.goto('https://projectgee.com/rights/data-sources')
        assert(await p.locator('#search').isVisible())
      }
      if(path==='/rights/why-gee'){

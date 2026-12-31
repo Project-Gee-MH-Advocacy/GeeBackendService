@@ -311,7 +311,7 @@ if(entry||single){
  const back=document.createElement('a')
  back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All six questions':'← Back to Project Gee'
  const title=document.createElement('h1')
- if(entry==='privacy'){back.href='/rights/how-it-works';back.textContent='← How the Agent works'}
+ if(entry==='privacy'){back.href='/rights/how-it-works';back.textContent='← How Gee works'}
  if(single){
   const hearing=topic==='hearing'
   const step=$('.qa > details:nth-child('+(hearing?3:6)+')')
@@ -327,7 +327,8 @@ if(entry||single){
   page.append(...source.childNodes)
   if(entry==='support')showSupport(page)
  }
- page.prepend(back,title)
+ if(entry==='how-it-works')page.querySelector('.how-source').after(title)
+ else page.prepend(back,title)
  $('main').replaceChildren(page)
  document.title=title.textContent+' | Project Gee'
 }

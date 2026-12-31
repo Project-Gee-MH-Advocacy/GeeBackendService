@@ -143,7 +143,7 @@ if __name__=='__main__':
    '/':(dest.name,home,''), '/my-story':('Project-Gee-Story.html',essay,None),
    '/rights':('Project-Gee-Rights.html',guide,'Know your rights'),
    '/rights/data-sources':('Project-Gee-Sources.html',kb,'Data Sources (KB)'),
-   '/rights/how-it-works':('How-the-Agent-works.html',home,'How the Agent works'),
+   '/rights/how-it-works':('How-Gee-works.html',home,'How Gee works'),
    '/rights/privacy':('Privacy.html',home,'Privacy'), '/rights/why-gee':('Why-G.html',home,'Why "G"?'),
    '/get-help':('Find-an-advocate.html',home,'Find an advocate')}
   for route,(name,body,title) in pages.items():
@@ -154,6 +154,6 @@ if __name__=='__main__':
      page=page.replace('href="'+old+suffix,'href="'+new+suffix)
    page=page.replace("rightsURL='/rights'","rightsURL='Project-Gee-Rights.html'")
    page=page.replace("const servicePath=location.pathname", "const servicePath="+repr(route))
-   page=page.replace("back.href='/rights/how-it-works'", "back.href='How-the-Agent-works.html'").replace("single?rightsURL:'/'","single?rightsURL:"+repr(dest.name))
+   page=page.replace("back.href='/rights/how-it-works'", "back.href='How-Gee-works.html'").replace("single?rightsURL:'/'","single?rightsURL:"+repr(dest.name))
    (dest.parent/name).write_text(page)
  else:dest.write_text(data)
