@@ -34,6 +34,26 @@
           "aws:CalledViaLast": "cloudformation.amazonaws.com"
         }
       }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:GetRole",
+      "Resource": "arn:aws:iam::436001847949:role/project-g-dev-Runtime-QZ5HYwbbY2LH",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:ca-central-1:436001847949:key/b4bda686-41fe-4a87-a475-5b9301ba9a00",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
     }
   ]
 }
