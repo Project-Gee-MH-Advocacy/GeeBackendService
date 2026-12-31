@@ -41,7 +41,7 @@ main article.gee-story .story-source .dec22 .mine:has(+ .reply-run) span{border-
 /* The sent message has its own header. All field values scale with the reader. */
 main article.gee-story .letter-paper{
  max-width:44rem;margin:1.25em auto 1.8em;padding:clamp(18px,5cqi,38px);
- border:1px solid #d8e3e1;border-radius:16px;background:white;box-shadow:0 6px 26px #16384b08
+ border:1px solid #d8e3e1;border-radius:6px;background:white;box-shadow:0 6px 26px #16384b08
 }
 main article.gee-story .letter-subject{font:400 1rem/1.48 system-ui;color:#16384a;margin:0 0 1.4em}
 main article.gee-story .mail-folder{
