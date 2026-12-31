@@ -295,6 +295,15 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.equal(await p.locator('.gs [data-measure]').count(),35)
    assert.equal(await p.locator('.gs-dots i').count(),100)
    assert.equal(await p.locator('.gs-score .gs-number').textContent(),'100 / 100')
+   assert(await p.locator('.gs-score').evaluate(el=>{
+     const style=getComputedStyle(el)
+     return style.backgroundImage.includes('gradient') && style.backgroundColor==='rgb(16, 57, 74)'
+   }),'The headline needs a dark background')
+   assert(await p.locator('.gs-history strong').evaluateAll(labels=>labels.every(label=>{
+     const range=document.createRange()
+     range.selectNodeContents(label)
+     return range.getClientRects().length===1 && label.scrollWidth<=label.clientWidth+1
+   })),'Each percentage must stay on one line')
    assert.match(await p.locator('#gs-visits').innerText(),/^1,23[45]$/)
    await p.locator('.gs-expand').click()
    for(const [i,n] of [84,98,99,98,100].entries()){
