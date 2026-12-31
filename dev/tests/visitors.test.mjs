@@ -42,7 +42,7 @@ function page(initial, pathname = '/rights/how-it-works', reply = '1,235') {
 
 test('Stats refreshes, hides failed or regressed reads and recovers on the same total', async () => {
   const p = page('1,234');
-  assert.equal(p.display()[0], '1,234');
+  assert.deepEqual(p.display(), ['1,234', 'At page load']);
   await p.tick('1,235');
   assert.equal(p.display()[0], '1,235');
   assert.match(p.display()[1], /^Checked at /);

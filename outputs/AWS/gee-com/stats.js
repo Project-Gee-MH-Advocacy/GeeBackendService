@@ -90,7 +90,7 @@
     <div class="gs-title"><h2 id="gs-web">Website and sources</h2></div>
     <div class="gs-web">
      <div><h3>Entry page loads</h3><b id="gs-visits">—</b><small id="gs-status"></small>
-      <p>This counts entry page loads on Project Gee and the founder’s site, including reloads. We check the total every five seconds while this page is open and visible. Checking adds no visits.</p></div>
+      <p>This total includes reloads. We check it every five seconds while this page is visible. These checks don’t add visits.</p></div>
      <div><h3>Source library</h3><div class="gs-library">
       <div><b>${library.entries}</b>entries</div><div><b>${library.assets}</b>source IDs</div><div><b>${library.links}</b>links</div></div>
       <p>Each entry covers part of a source. We count each ID and web address once. Some entries share a source and some have no ID.</p>
@@ -108,7 +108,7 @@
   const n=count&&!count.parentNode.hidden?count.textContent:''
   const checked=count?.dataset.checked
   find('#gs-visits').textContent=n||'—'
-  find('#gs-status').textContent=n?(checked?'Checked at '+checked:'Both sites · at page load'):
+  find('#gs-status').textContent=n?(checked?'Checked at '+checked:'At page load'):
    location.protocol==='file:'?'Available on the live site':'Count unavailable'
  }
  visits()
