@@ -1,0 +1,20 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "Project Gee personal development simulator. Synthetic examples only.",
+  "Resources": {
+    "GeeSimulator": {
+      "Type": "AWS::Serverless::Function",
+      "Properties": {
+        "CodeUri": "simulator/",
+        "Handler": "index.handler",
+        "Runtime": "nodejs24.x",
+        "Timeout": 5,
+        "MemorySize": 128
+      }
+    }
+  },
+  "Outputs": {
+    "FunctionArn": { "Value": { "Fn::GetAtt": ["GeeSimulator", "Arn"] } }
+  }
+}

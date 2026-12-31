@@ -1,0 +1,149 @@
+# GeePrivateBackend
+
+**Project Gee · Private repository**
+
+This repository contains the development launcher, synthetic test service and AWS SAM template.
+The original website and records application stay in your authorized source checkout.
+
+## Local development
+
+Run the web client against a predictable test service. Use the same commands on a Mac or Linux.
+The default run needs Node.js 24 and Bash. It starts on loopback, costs nothing and requires no AWS login.
+Use fictional examples only.
+
+## Start a contributor preview
+
+Clone once with an account that has access to this repository. The bundled [web fixtures](dev/snapshot/web/)
+match [GeeTestingPlatform at 033fbad5](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/033fbad5d9b549ff981143fe8c95f69d706fddfc/web).
+An adjacent GeeTestingPlatform checkout takes precedence when available.
+
+```bash
+git clone https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend.git
+cd GeePrivateBackend
+./gee check
+./gee local
+```
+
+Open [the preview](http://127.0.0.1:4173/) once the URL appears in the terminal. Try **How do I ask for a review hearing?**
+and expand **Review simulated request**. The first request checks availability. Clicking **Send to simulator** returns
+the fixed A25 example from the contributor consent tests. Try another topic to see the unavailable-answer flow.
+Clear the chat and check [source search](http://127.0.0.1:4173/rights/data-sources) with “Form 7 and section 25”.
+
+A developer changing a fixture can restart with Control-C and the same command. To use your own clone, set
+`GEE_TESTING_PLATFORM` to its path. For the optional full testing checkout, run the following from the directory containing
+this project. The revision is the public version used in the development workflow.
+
+```bash
+git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
+git -C GeeTestingPlatform switch --detach 033fbad5d9b549ff981143fe8c95f69d706fddfc
+cd GeePrivateBackend
+./gee local --smoke
+```
+
+## Run both websites and test records
+
+Maintainers with the original checkout can use its existing public builders and records application.
+Set `GEE_SOURCE` to the directory containing `server.mjs`, `AWS/` and `tests/`. Use a trusted checkout. On macOS the [launcher](Start-Project-Gee-Dev.command) also detects an outputs directory at this repository’s root. Run it with GEE_SOURCE set when the source lives elsewhere.
+The builders require Python 3 and unzip. They are called as separate commands. The development launcher
+never launches the original database or changes its files.
+
+```bash
+export GEE_SOURCE="/absolute/path/to/outputs"
+./gee check
+./gee local
+```
+
+| Local address | What to try |
+| --- | --- |
+| [Patient site](http://127.0.0.1:4173/) | Direct navigation, search, story and Chat with Gee |
+| [Founder site](http://127.0.0.1:4174/landing) | Entry choices, fictional guest waiver, guide and sign-out |
+| [Records](http://127.0.0.1:4175/admin) | Use the temporary admin login printed in the terminal. Try a file from the checkout’s tests/fictional directory. |
+
+The records process uses a new in-memory SQLite database, a separate cookie and a temporary copy of allowed files.
+It excludes private databases, cloud connectors, report readers, receipt files and queued work. Every restart clears
+the records, invitations and sessions. A guest session on the founder site expires after 15 minutes. Local browser
+preferences can survive a restart. External articles, email and phone links in the two original websites are real.
+The contributor preview uses example destinations.
+
+The two public pages are assembled from the checkout at startup. Local changes include a development notice,
+disabled live analytics, separate controls for the reflection and story, and a simulator for optional replies.
+The synthetic browser API and development Lambda are test tools. The live private service, Bedrock, production
+identity providers, email delivery, visitor totals, speech services and real uploads remain disconnected.
+
+## Select the answer service
+
+| Command | Runtime | Requirements |
+| --- | --- | --- |
+| `./gee local` | In-process handler | Node 24 and Bash |
+| `./gee sam` | Same handler in a local Lambda container | AWS SAM CLI and a running local Docker engine |
+| `./gee aws` | Same handler in your own AWS account | AWS CLI v2, personal profile and a deployed sandbox |
+
+The site and records listeners stay on 127.0.0.1 in every mode. The gateway rejects unknown request shapes and
+converts selections into three fixed scenarios, `ready`, `review` or `withhold`. Only the scenario goes to Lambda.
+The gateway checks the reply against the local fixture before serving it. A mismatch shows the fallback.
+The gateway limits requests to four at once and 60 per minute per site. These local limits do not cap account charges.
+
+To test a running mode and exit, add `--smoke`. Startup checks the pages, rejection of raw text, answered
+and withheld cases, and the guest cycle where available. The SAM command starts and stops
+[sam local start-lambda](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-start-lambda.html)
+on port 3011. Its first run may download the Node 24 Lambda image. It clears inherited AWS credentials and ignores
+the default AWS configuration. Use `GEE_PORT=5173 ./gee local` to move the three web ports together.
+
+## Optional personal AWS sandbox
+
+Use a separate personal account and a dedicated, short-lived CLI profile. The example account is fictional.
+Replace it with the expected ID from your own account before running the commands. The supplied profile name
+must start with `personal-`. Shared, production and default profiles are rejected. You may set
+`GEE_BLOCKED_ACCOUNTS` to a comma-separated list of shared account IDs. A profile name alone cannot prove
+the account is personal. The harness checks the actual account against your expected ID.
+
+```bash
+export GEE_AWS_PROFILE=personal-alex
+export GEE_AWS_ACCOUNT=123456789012
+export GEE_SANDBOX=alex
+./gee plan
+./gee deploy
+./gee aws --smoke
+./gee aws
+```
+
+**Costs and cleanup.** The plan reads identity and stack metadata. It summarizes create or update intent without
+creating a change set. Deploying creates or updates `gee-personal-alex` in Canada Central. It packages only the
+simulator module as inline code and creates a Lambda execution role with no attached permissions.
+There is no public URL, S3 bundle bucket, API Gateway, Bedrock grant or database. Your CLI identity needs
+CloudFormation read and deployment permissions, permission to manage and pass the new execution role, and
+permission to manage and invoke this Lambda. Use permissions limited to the sandbox. AWS usage can incur charges.
+Control-C stops the local processes. It leaves the sandbox available for the next run.
+
+Remove the dedicated stack with the same profile, account and sandbox. Change the confirmation to match your slug.
+
+```bash
+GEE_CONFIRM_DESTROY=gee-personal-alex ./gee destroy
+```
+
+The launcher checks stack ownership, tags and resource types before reuse or deletion. A failed ownership or
+resource check stops the operation. Investigate it in your personal account before retrying.
+[CloudFormation deploy reference](https://docs.aws.amazon.com/cli/latest/reference/cloudformation/deploy.html) ·
+[Lambda invoke reference](https://docs.aws.amazon.com/cli/latest/reference/lambda/invoke.html)
+
+## Run checks
+
+| Command | Scope |
+| --- | --- |
+| `./gee check` | Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected |
+| `./gee local --smoke` | Starts actual HTTP listeners, verifies responses and exits |
+| `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
+| `./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
+| `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
+| `./gee test` | Offline checks followed by the complete sibling GeeTestingPlatform runner |
+
+For browser and full contributor tests use the complete GeeTestingPlatform checkout. Follow its README for
+the dependencies, including Python 3.12, `npm ci --ignore-scripts` and `npx playwright install chromium` in that checkout.
+Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the original service tests install the
+checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
+The bundled snapshot is sufficient for `check` and all three runtime modes.
+
+The included [GitHub Actions workflow](.github/workflows/local-development.yml) checks the contributor preview,
+browser and local SAM. It has read-only repository permissions and receives no deployment secrets.
+The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
+development simulator. The deployment script validates and packages that template separately from application releases.

@@ -14,3 +14,6 @@ cdk.out/
 .venv/
 __pycache__/
 reports/
+
+# Local source checkout and generated application data
+/outputs/

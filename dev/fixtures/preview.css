@@ -1,0 +1,85 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  --ink: #163354;
+  --muted: #496076;
+  --teal: #00665e;
+  --rule: #d0dee5;
+  --mint: #e3f5ef;
+  color: var(--ink);
+  background: #f5f8f9;
+  font: 106.25%/1.55 system-ui, sans-serif;
+}
+body, h1, h2, h3, h4, ul, .chat-hello p { margin: 0 }
+a { color: var(--teal); text-underline-offset: .25em }
+:focus-visible { outline: 3px solid #d67400; outline-offset: 3px }
+.skip { position: absolute; top: -8rem; padding: .6rem; background: white }
+.skip:focus { top: 0 }
+header { color: white; background: var(--ink) }
+.bar, main { width: min(46rem, 92%); margin: auto }
+.bar, nav, .controls, .filters, .phrase-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem }
+header a { color: inherit; text-decoration: none; font-weight: 650 }
+.brand { font-size: 1.25rem; letter-spacing: -.03em }
+.badge { color: #9fe7d9; font-size: .78rem; letter-spacing: .03em; font-weight: 600 }
+nav { margin-left: auto; gap: 1.4rem }
+nav a { padding: 1.15rem .1rem .95rem; border-bottom: 4px solid transparent }
+nav a[aria-current] { color: #acf2de; border-color: #70d4bb }
+main { padding: clamp(1rem, 4vw, 2rem) 0 4rem; overflow-wrap: anywhere }
+.notice { margin: 0; color: var(--muted); font-size: .9rem }
+.notice strong { color: var(--teal) }
+h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); margin: 1rem 0; line-height: 1.15; letter-spacing: -.04em }
+article, .knowledge, dialog { padding: clamp(.9rem, 4vw, 1.6rem); border: 1px solid var(--rule); border-radius: 1rem; background: white; color: inherit }
+button, input, textarea, select {
+  min-height: 2.75rem;
+  padding: .55rem .8rem;
+  font: inherit;
+  line-height: 1.35;
+  color: inherit;
+  border-radius: .55rem;
+  border: 1px solid #839aac;
+  background: white;
+  min-width: 0;
+  max-width: 100%;
+}
+button, summary { cursor: pointer; font-weight: 650; color: var(--teal) }
+button:disabled { cursor: default; opacity: .6 }
+button:hover:enabled, summary:hover { background: var(--mint) }
+.send-question:enabled, .ask-ai:enabled, .filters [aria-pressed="true"], dialog button {
+  background: var(--teal); border-color: var(--teal); color: white;
+}
+button:is(.send-question, .ask-ai, [aria-pressed="true"]):hover:enabled, dialog button:hover:enabled { background: #004f49 }
+input { flex: 1 1 15rem }
+textarea, select { display: block; width: 100%; resize: vertical; margin: .45rem 0 .85rem }
+textarea { min-height: 4.3rem }
+label { display: block; font-weight: 650; margin-bottom: .4rem }
+.chat-prompts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .7rem; margin-top: 1rem }
+.chat-prompts button { border-color: #accfc9; padding: .85rem; text-align: left }
+.chat-prompts:not(.followup) button:nth-child(3) { background: var(--mint); border-color: var(--teal) }
+.composer, details, .ai-answer { border-top: 1px solid var(--rule); margin-top: 1rem }
+.composer, .ai-answer { padding-top: 1rem }
+summary { min-height: 2.7rem; padding: .65rem .1rem }
+.ask-hint, .chat-about p, .ai-note, .review-note, .reference-id, .reference-edition, .claim-proof p {
+  color: var(--muted); font-size: .9rem; margin: .6rem 0 0;
+}
+.draft-status:empty { display: none }
+h3, h4 { font-size: 1.25rem; margin-top: .9rem }
+blockquote { padding: .75rem 1rem; margin: 1rem 0; border-left: .22rem solid var(--teal); background: var(--mint) }
+article a, .claim-proof strong { display: block; padding-top: 1rem }
+.ai-request { padding: .2rem 1rem; background: #edf5fa; border: 1px solid #bed3e0; border-radius: .65rem }
+.ai-edit, .ask-ai, .ai-edit button { margin: .6rem 0 .8rem }
+dialog { width: min(32rem, 90%) }
+dialog p { font-size: 1.5rem; margin-top: .5rem }
+dialog::backdrop { background: #10243cc4 }
+.filters { margin-top: 1rem; gap: .4rem }
+.filters button { font-size: .9rem; border-radius: 2rem }
+.source-count { font-weight: 650; color: var(--muted) }
+ul { list-style: none; padding: 0 }
+li { padding: .85rem 0; border-top: 1px solid var(--rule) }
+li span { color: var(--teal); font-size: .86rem; font-weight: 650 }
+li h2 { font-size: 1.05rem; font-weight: 620 }
+@media (max-width: 34rem) {
+  .bar { padding-top: .9rem; gap: .3rem .7rem }
+  nav { width: 100%; gap: 1rem }
+  nav a { padding: .5rem 0 }
+  .filters button { padding-inline: .55rem }
+}

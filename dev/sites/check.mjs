@@ -1,0 +1,148 @@
+// Run against an explicitly selected, trusted source tree. No socket, account or browser required.
+import assert from 'node:assert/strict'
+import { Script, runInNewContext } from 'node:vm'
+import { buildSites } from './build.mjs'
+import { makeGateway } from '../gateway.mjs'
+import { transport } from '../transport.mjs'
+
+if (process.argv.length !== 3) throw Error('Usage: node dev/sites/check.mjs PATH_TO_PROJECT_GEE_SOURCE')
+const ports = { patient: 4173, founder: 4174 }
+const sites = buildSites(process.argv[2], ports)
+const gateway = site => makeGateway({
+  site, pages: sites[site], port: ports[site], mode: 'local', invoke: transport('local')
+})
+
+for (const [site, pages] of Object.entries(sites)) {
+  assert(!pages.has('/admin'))
+  for (const [route, html] of pages) {
+    if (route.endsWith('.css') || route.endsWith('.svg')) continue
+    assert(html.includes('Local development'), site + route)
+    assert(!/class="mac-admin"|127\.0\.0\.1:46921|Send this question to AI|_NONCE"/.test(html))
+    for (const [, script] of html.matchAll(/<script>(.*?)<\/script>/gs)) new Script(script)
+    for (const [, href] of html.split('<script>')[0].matchAll(/(?:href|src|action)="(\/[^"]*)"/g)) {
+      assert(pages.has(href.split(/[?#]/)[0]), 'Missing local destination on ' + site + ' ' + route)
+    }
+  }
+}
+
+for (const [route, html] of sites.founder) {
+  assert.equal(html.includes('<article class="reflection"'), route === '/reflection')
+  assert.equal(html.includes('id="reflection-title"'), route === '/reflection')
+}
+assert(!sites.founder.get('/my-story').includes('The Things We Remember'))
+const founder = gateway('founder')
+const host = '127.0.0.1:' + ports.founder
+const request = (method, body = '', cookie = '') => founder({
+  method, url: '/rights', body, headers: {
+    host, origin: 'http://' + host, 'content-type': 'application/x-www-form-urlencoded', cookie
+  }
+})
+const form = 'role=3&nickname=Guest&rights=yes&waiver=2026-12-30.1'
+for (const route of ['/landing', '/get-help']) {
+  const page = sites.founder.get(route)
+  assert(page.includes('<form id="auth" method="post" action="/rights"'))
+  for (const [key, value] of new URLSearchParams(form)) {
+    assert(page.includes('name="' + key + '" value="' + value + '"'), key)
+  }
+}
+assert.equal((await request('POST', form + '&role=0')).status, 400)
+const signed = await request('POST', form)
+assert.equal(signed.status, 303)
+const cookie = signed.headers['Set-Cookie'].split(';')[0]
+const guide = (await request('GET', '', cookie)).body
+assert(guide.includes('id=logout name=action value=logout'))
+assert(guide.includes('class="rights-warning"'))
+const citations = html => (html.match(/<a data-source=/g) || []).length
+assert(citations(guide) > 0)
+assert.equal(citations(sites.founder.get('/rights/data-sources')), citations(guide))
+assert.equal((await request('POST', 'action=logout', cookie)).status, 303)
+assert(!(await request('GET', '', cookie)).body.includes('class="rights-warning"'))
+
+// Minimal DOM for the actual patient router, evidence checks and click handlers.
+// This exercises interaction logic, not rendering, layout or browser permissions.
+class Element {
+  constructor(tag, className = '') {
+    Object.assign(this, { tag, className, children: [], text: '', value: '', checked: false,
+      dataset: {}, classList: { add() {}, remove() {} } })
+  }
+  get isConnected() { return this.tag === 'body' || Boolean(this.parent?.isConnected) }
+  get textContent() { return this.children.map(child => child.textContent).join('') + this.text }
+  set textContent(value) { this.replaceChildren(); this.text = value }
+  setAttribute(key, val) { this[key] = val }
+  getAttribute(key) { return this[key] }
+  addEventListener() {}
+  focus() {}
+  scrollIntoView() {}
+  getBoundingClientRect() { return { top: 0 } }
+  remove() {
+    if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1)
+    this.parent = null
+  }
+  insertAt(i, child) { child.remove(); this.children.splice(i, 0, child); child.parent = this }
+  append(...nodes) { for (const node of nodes) this.insertAt(this.children.length, node) }
+  prepend(node) { this.insertAt(0, node) }
+  after(node) { this.parent.insertAt(this.parent.children.indexOf(this) + 1, node) }
+  insertBefore(node, next) { this.insertAt(this.children.indexOf(next), node) }
+  replaceWith(node) { this.after(node); this.remove() }
+  replaceChildren(...nodes) {
+    for (const child of [...this.children]) child.remove()
+    this.text = ''
+    this.append(...nodes)
+  }
+  querySelectorAll(selector) {
+    if (selector === '.source-details p:not(.reference-edition)') {
+      return this.querySelectorAll('.source-details').flatMap(element =>
+        element.children.filter(n => n.tag === 'p' && n.className !== 'reference-edition'))
+    }
+    return this.children.flatMap(child => {
+      const hit = child.tag === selector || child.className.split(' ').some(c => '.' + c === selector)
+      return [...(hit ? [child] : []), ...child.querySelectorAll(selector)]
+    })
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] }
+}
+
+const patient = gateway('patient'), calls = []
+const location = new URL('http://127.0.0.1:' + ports.patient + '/#gee')
+const body = new Element('body')
+const page = new Element('article')
+body.append(page)
+for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
+  'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat']) {
+  page.append(new Element('div', name))
+}
+const field = new Element('textarea')
+page.append(field)
+const env = {
+  document: { body, createElement: tag => new Element(tag) },
+  location, performance, AbortController, setTimeout, clearTimeout,
+  async fetch(url, { body, method, headers }) {
+    calls.push([url, body])
+    const input = new Headers(headers)
+    input.set('host', location.host)
+    input.set('origin', location.origin)
+    input.set('content-type', 'text/plain;charset=UTF-8')
+    const response = await patient({ method, url, body, headers: Object.fromEntries(input) })
+    return new Response(response.body, response)
+  }
+}
+const script = sites.patient.get('/').match(/<script>(.*?)<\/script>/s)[1]
+const boot = script.indexOf('(()=>{\nconst $=s=>document.querySelector(s)')
+assert(boot > 0, 'Review the changed browser bootstrap')
+runInNewContext(script.slice(0, boot), env, { timeout: 5000 })
+env.startQuestions(page, () => {}, () => {})
+await new Promise(resolve => setImmediate(resolve))
+const q = selector => page.querySelector(selector)
+field.value = 'How do I ask for a review hearing in BC?'
+field.oninput()
+q('.send-question').onclick()
+assert.equal(field.value, '')
+assert.deepEqual(calls, [['/gee-answer', 'status']])
+assert.equal(q('.ask-ai').textContent, 'Send to simulator')
+await q('.ask-ai').onclick()
+assert.deepEqual(calls, [['/gee-answer', 'status'], ['/gee-answer', 'ask/7/18/next/0']])
+assert(q('.ai-answer').textContent.includes('Simulated reply'))
+assert(q('.ai-answer').querySelector('a').href.endsWith('#section25'))
+q('.erase').onclick()
+assert(!q('.ai-answer'))
+console.log('Verified both site bundles, local links, guest sign-in and sign-out, source index, chat preview, simulated reply, citation and clear.')

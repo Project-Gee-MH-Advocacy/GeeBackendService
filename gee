@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+fail() { printf '%s\n' "$1" >&2; exit 2; }
+
+usage() {
+  cat <<'HELP'
+Usage   ./gee [local|sam|aws] [--smoke]
+        ./gee check|test|browser|services|plan|deploy|destroy
+
+local   Run everything on loopback with in-process synthetic answers (default)
+sam     Run the same answer handler in local SAM with Docker
+aws     Invoke your already-deployed personal simulator using AWS CLI v2
+--smoke Verify the running HTTP services and exit
+
+check   Run offline checks without Docker, credentials or open sockets
+test    Run checks plus the complete sibling GeeTestingPlatform test suite
+services Run the existing checkout tests with simulated AWS services
+browser Run the Playwright check against the synthetic contributor preview
+plan    Check personal identity, stack and expected resources, read only
+deploy  Create or update the dedicated personal simulator in ca-central-1
+destroy Remove that simulator with explicit stack-name confirmation
+
+Choose your source with GEE_SOURCE for both sites and disposable records.
+With no external checkout the preview uses the bundled synthetic fixtures.
+HELP
+}
+
+mode=${1:-local}
+if [[ $# -gt 0 ]]; then shift; fi
+case "$mode" in
+  -h|--help|help) usage; exit 0 ;;
+  local|sam|aws) [[ $# == 0 || ( $# == 1 && $1 == --smoke ) ]] || fail 'Only --smoke is supported.' ;;
+  check|test|browser|services|plan|deploy|destroy) [[ $# == 0 ]] || fail 'Unexpected arguments.' ;;
+  *) usage >&2; exit 2 ;;
+esac
+
+here=$(cd "$(dirname "$0")" && pwd -P)
+if ! command -v node >/dev/null && [[ -x /Applications/ChatGPT.app/Contents/Resources/node ]]; then
+  export PATH="/Applications/ChatGPT.app/Contents/Resources:$PATH"
+fi
+command -v node >/dev/null || fail 'Install Node.js 24.'
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) === 24 ? 0 : 1)' || fail 'Use Node.js 24.'
+case "$mode" in
+  plan|deploy|destroy) exec bash "$here/dev/personal/stack.sh" "$mode" ;;
+esac
+
+if [[ -n ${GEE_SOURCE:-} ]]; then
+  GEE_SOURCE=$(cd "$GEE_SOURCE" && pwd -P) || fail 'Set GEE_SOURCE to a trusted local source checkout.'
+  export GEE_SOURCE
+  [[ -f "$GEE_SOURCE/server.mjs" && -f "$GEE_SOURCE/AWS/gee-com/build.py" ]] || fail 'Missing site builders or records server. Check GEE_SOURCE.'
+  command -v python3 >/dev/null && command -v unzip >/dev/null || fail 'The existing site builders need python3 and unzip.'
+fi
+platform=${GEE_TESTING_PLATFORM:-"$here/../GeeTestingPlatform"}
+if [[ -z ${GEE_TESTING_PLATFORM:-} && ! -d "$platform/web/fixtures" && "$mode" != test && "$mode" != browser ]]; then
+  platform="$here/dev/snapshot"
+fi
+if [[ -d "$platform/web/fixtures" ]]; then
+  GEE_TESTING_PLATFORM=$(cd "$platform" && pwd -P)
+  export GEE_TESTING_PLATFORM
+elif [[ -z ${GEE_SOURCE:-} || "$mode" == test || "$mode" == browser ]]; then
+  fail 'Place GeeTestingPlatform beside this repository, or set GEE_TESTING_PLATFORM. See README.md.'
+else
+  unset GEE_TESTING_PLATFORM
+fi
+cd "$here"
+# shellcheck source=dev/personal/env.sh
+source dev/personal/env.sh
+gee_aws_env
+unset GEE_FUNCTION_ARN
+case "$mode" in
+  aws)
+    GEE_FUNCTION_ARN=$(bash dev/personal/stack.sh resolve)
+    export GEE_FUNCTION_ARN
+    ;;
+  sam)
+    command -v sam >/dev/null || fail 'Install AWS SAM CLI and Docker to use SAM. ./gee local needs neither.'
+    command -v docker >/dev/null && docker info >/dev/null 2>&1 || fail 'Start a local Docker engine for SAM.'
+    ;;
+  services) exec bash dev/services.sh ;;
+  browser) exec node dev/fixtures/smoke.mjs "$GEE_TESTING_PLATFORM" ;;
+  check|test)
+    node --test dev/tests/*.test.mjs
+    bash dev/tests/personal.sh
+    if [[ -n ${GEE_SOURCE:-} ]]; then
+      node dev/sites/check.mjs "$GEE_SOURCE"
+      node --input-type=module -e "import {startRecords} from './dev/records.mjs'; await startRecords(process.env.GEE_SOURCE,4175,true); console.log('Disposable login, intake, report isolation and logout passed.')"
+    fi
+    if [[ "$mode" == test ]]; then
+      [[ -f "$GEE_TESTING_PLATFORM/run.cjs" ]] || fail 'Full tests require a checkout of GeeTestingPlatform.'
+      exec node "$GEE_TESTING_PLATFORM/run.cjs"
+    fi
+    if [[ -n ${GEE_TESTING_PLATFORM:-} ]]; then node "$GEE_TESTING_PLATFORM/web/run.cjs"; fi
+    exit 0
+    ;;
+esac
+exec node dev/main.mjs "$mode" "$@"

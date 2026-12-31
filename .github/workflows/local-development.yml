@@ -1,0 +1,51 @@
+name: Project Gee local development
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: GeePrivateBackend
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
+          ref: 033fbad5d9b549ff981143fe8c95f69d706fddfc
+          path: GeeTestingPlatform
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify simulator, CLI checks and local HTTP
+        working-directory: GeePrivateBackend
+        run: |
+          ./gee check
+          ./gee local --smoke
+      - name: Install pinned browser dependencies
+        working-directory: GeeTestingPlatform
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium
+      - name: Check the contributor preview
+        working-directory: GeePrivateBackend
+        run: ./gee browser
+      - name: Verify the Lambda through local SAM and Docker
+        working-directory: GeePrivateBackend
+        run: |
+          if ! command -v sam >/dev/null; then
+            pipx install aws-sam-cli
+            export PATH="$HOME/.local/bin:$PATH"
+          fi
+          sam --version
+          docker info >/dev/null
+          ./gee sam --smoke
