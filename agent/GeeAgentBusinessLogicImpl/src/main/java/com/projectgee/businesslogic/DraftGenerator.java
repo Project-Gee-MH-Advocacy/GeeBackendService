@@ -1,4 +1,4 @@
-package com.projectgee.backend;
+package com.projectgee.businesslogic;
 
 import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;

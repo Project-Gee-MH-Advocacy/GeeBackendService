@@ -9,9 +9,11 @@ Include your revision, commands and results in the review. Keep Actions disabled
 This repository contains the private application under [outputs](outputs/), a local simulator and the AWS SAM development template.
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) to contribute with fictional data.
 
-**Java agent · DEV** — [Build and trace a request](agent/README.md) through the orchestrator, evidence checks
-and service counters. When enabled, the [Java workflow](.github/workflows/agent.yml) tests the JAR against
-fictional scenarios and synthesizes its AWS template. The website and SAM simulator keep their existing entry points.
+**Java 21 agent · DEV** — [GeeAgentBusinessLogicImpl](agent/GeeAgentBusinessLogicImpl/) owns prompt selection,
+drafting and evidence checks. Run `bash agent/build.sh --logic-only` to test it independently.
+The [backend](agent/README.md) owns Lambda requests, workers, fictional adapters and aggregate counters.
+Run `bash agent/scripts/test-build.sh` for both JARs and the handler contract. The website and SAM
+simulator keep their existing entry points. The [Java workflow](.github/workflows/agent.yml) remains disabled.
 
 ## Release verification
 
@@ -122,7 +124,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
+git -C GeeTestingPlatform switch --detach 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -296,7 +298,7 @@ checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS s
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 When enabled for pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/69f803e2cd0acdbd62d8db94962a4ea71cf59d3d)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/74eadb08a90ef68ea22f0429d26cb19d26e32fd0)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the

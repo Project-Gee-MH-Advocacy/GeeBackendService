@@ -1,4 +1,4 @@
-package com.projectgee.backend;
+package com.projectgee.businesslogic;
 
 import com.projectgee.oracle.FactCheckerOracle;
 import com.projectgee.orchestration.AgentOrchestrator;

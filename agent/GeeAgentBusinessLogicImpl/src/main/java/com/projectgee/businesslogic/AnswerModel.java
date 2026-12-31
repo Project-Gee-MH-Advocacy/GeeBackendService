@@ -1,4 +1,4 @@
-package com.projectgee.backend;
+package com.projectgee.businesslogic;
 
 import com.projectgee.oracle.FactCheckerOracle.Audit;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
@@ -7,10 +7,10 @@ import java.time.Duration;
 import java.util.List;
 
 /** Both operations get the remaining total budget. Implementations must disable automatic retries. */
-final class AnswerModel {
+public final class AnswerModel {
     private AnswerModel() {}
 
-    record Generation(String instruction, String question, String style, List<Passage> sources) {
+    public record Generation(String instruction, String question, String style, List<Passage> sources) {
         public Generation {
             sources = List.copyOf(sources);
         }
@@ -18,7 +18,7 @@ final class AnswerModel {
         @Override public String toString() { return "Generation[redacted]"; }
     }
 
-    record Review(String instruction, String question, Draft candidate, List<Passage> originals) {
+    public record Review(String instruction, String question, Draft candidate, List<Passage> originals) {
         public Review {
             originals = List.copyOf(originals);
         }
@@ -27,12 +27,12 @@ final class AnswerModel {
     }
 
     @FunctionalInterface
-    interface Drafter {
+    public interface Drafter {
         Draft draft(Generation request, Duration remaining) throws Exception;
     }
 
     @FunctionalInterface
-    interface Reviewer {
+    public interface Reviewer {
         Audit review(Review request, Duration remaining) throws Exception;
     }
 }

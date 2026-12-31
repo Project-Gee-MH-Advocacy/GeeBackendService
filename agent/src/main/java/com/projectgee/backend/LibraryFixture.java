@@ -1,8 +1,9 @@
 package com.projectgee.backend;
 
-import com.projectgee.backend.AnswerModel.Generation;
-import com.projectgee.backend.AnswerModel.Review;
 import com.projectgee.backend.DevProtocol.Scenario;
+import com.projectgee.businesslogic.AnswerModel.Generation;
+import com.projectgee.businesslogic.AnswerModel.Review;
+import com.projectgee.businesslogic.GeeAgentBusinessLogicImpl.Sources;
 import com.projectgee.oracle.FactCheckerOracle.Audit;
 import com.projectgee.oracle.FactCheckerOracle.Claim;
 import com.projectgee.orchestration.AgentOrchestrator;
@@ -29,8 +30,8 @@ final class LibraryFixture implements AgentOrchestrator.Catalogue {
         return new Selection(7, List.of(0), "next", EDITION);
     }
 
-    AgentService.Sources sources() {
-        return new AgentService.Sources(this, TOPICS, this::draft, this::review);
+    Sources sources() {
+        return new Sources(this, TOPICS, this::draft, this::review);
     }
 
     @Override

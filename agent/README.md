@@ -1,8 +1,8 @@
 # GeePrivateBackend · Java agent
 
-**Private · Java 17 · Synthetic DEV requests**
+**Private · Java 21 · Synthetic DEV requests**
 
-Run one request through prompt selection, evidence lookup, drafting, independent verification and service counters.
+The handler validates requests and tracks outcomes. [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/) selects prompts, drafts and checks evidence.
 The input is a fictional library scenario. The [website and SAM simulator](../README.md) have separate entry points.
 This handler has no browser route, live model, patient records or network client.
 
@@ -36,7 +36,7 @@ Oracle against the original catalogue. All failures withhold the draft. Metrics 
 
 ## 1. Build and test
 
-From the **repository root**, use Bash, a JDK 17 with `jar --date`, Git, tar, jq, standard Unix utilities and
+From the **repository root**, use Bash, a JDK 21 with `jar --date`, Git, tar, jq, standard Unix utilities and
 `sha256sum` or `shasum`. The first run needs public GitHub access unless local sources are configured.
 
 ```bash
@@ -44,18 +44,20 @@ bash agent/compatibility/check.sh
 bash agent/scripts/test-build.sh
 ```
 
-The first command compares the current website service with the pinned instructions. The second compiles Java
-with warnings treated as errors and runs [PipelineTest](src/test/java/com/projectgee/backend/PipelineTest.java)
+The first command compares the current website service with the pinned instructions. The second builds and tests the business package on its own, then runs [PipelineTest](src/test/java/com/projectgee/backend/PipelineTest.java)
 against the packaged JAR. Expect `Passed 17 DEV requests` and `Identical rebuild and failed-upgrade recovery passed.`
-It rebuilds in a path containing spaces, compares the bytes and proves a bad prompt checksum leaves the prior JAR intact.
+It rebuilds in a path containing spaces, compares both artifacts and proves a bad prompt checksum leaves both prior JARs intact.
 
 To check the dependency list without a JDK or network, run `bash agent/scripts/test-lock.sh`.
 The [inventory check](scripts/check-lock.sh) runs before any dependency fetch in a full build.
 It expects five unique, alphabetically ordered names and complete commit identifiers. A missing module,
 a duplicate, an unreviewed name, an extra field, a branch or an incomplete final line must fail.
 
-For a single build and contract run, use `bash agent/build.sh`. Output goes to `agent/build/agent.jar`.
-Delete that file to clean up. Temporary source archives and classes are removed on exit.
+For a focused check, run `bash agent/build.sh --logic-only`. It builds `agent/build/GeeAgentBusinessLogicImpl.jar`
+using only the orchestrator, Oracle and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
+run without backend classes. Use `bash agent/build.sh` to also build `agent/build/agent.jar` with the handler,
+telemetry and the tested business package. Only the combined JAR is a Lambda artifact.
+Delete the two JARs to clean up. Temporary sources and classes are removed on exit.
 
 **Offline builds.** Put one Git clone per entry in [sources.lock](sources.lock) under a common directory.
 Each clone must contain the pinned commit. Set `GEE_SOURCES` to that directory's absolute path before running
@@ -108,13 +110,14 @@ It must reach 100% to release a draft. It says nothing about the probability tha
 | Input and output  | [DevProtocol](src/main/java/com/projectgee/backend/DevProtocol.java)       | Exact allowlist and outcome-only failures.                     |
 | Request lifecycle | [AgentService](src/main/java/com/projectgee/backend/AgentService.java)     | Shared workers and one request deadline.                       |
 | Fictional data    | [LibraryFixture](src/main/java/com/projectgee/backend/LibraryFixture.java) | Keep all synthetic behaviour outside the coordinator.          |
-| Instructions      | [PromptLibrary](src/main/java/com/projectgee/backend/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
-| Model contracts   | [AnswerModel](src/main/java/com/projectgee/backend/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
-| Generation        | [DraftGenerator](src/main/java/com/projectgee/backend/DraftGenerator.java) | A single topic requires exactly one citation.                  |
-| Verification      | [VerifiedAnswer](src/main/java/com/projectgee/backend/VerifiedAnswer.java) | Review cited originals and check the full edition with Oracle. |
+| Decision pipeline | [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java) | Bind the catalogue and separate model callbacks for each request. |
+| Instructions      | [PromptLibrary](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
+| Model contracts   | [AnswerModel](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
+| Generation        | [DraftGenerator](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/DraftGenerator.java) | A single topic requires exactly one citation.                  |
+| Verification      | [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with Oracle. |
 | Aggregate export  | [ServiceTotals](src/main/java/com/projectgee/backend/ServiceTotals.java)   | Bounded queue and no request content.                          |
 
-The package-private adapters take typed inputs. A replacement reviewer needs only the review interface.
+The backend implements the typed model interfaces. Prompt and evidence adapters stay internal to the business package. A replacement reviewer needs only the review interface.
 The service passes no draft capability to the checker. To exercise a new failure, change the fictional fixture
 and add an expectation in the public [agent contract](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/main/agent)
 before updating the corresponding pin. Keep private wiring tests here.

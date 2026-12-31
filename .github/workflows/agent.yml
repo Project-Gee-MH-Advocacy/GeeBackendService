@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK
-          ref: 3f49e2e97f91d55f9aaea3175b0a199a8edb46ab
+          ref: b2bfc4af54ef8cf46a182b6965a9c57f630a4e05
           path: GeeAwsInfrastructureCDK
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -27,10 +27,10 @@ jobs:
       - name: Verify shared instructions and private service rules
         working-directory: GeePrivateBackend
         run: bash agent/compatibility/check.sh
-      - name: Compile JDK 17 service, test pinned dependencies and verify recovery
+      - name: Compile JDK 21 service, test pinned dependencies and verify recovery
         working-directory: GeePrivateBackend
         run: |
-          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash agent/scripts/test-build.sh
       - name: Synthesize a private DEV template with the tested JAR
