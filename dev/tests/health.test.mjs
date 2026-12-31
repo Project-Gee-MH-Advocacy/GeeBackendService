@@ -7,37 +7,42 @@ import stack from '../../monitoring/stack.cjs';
 
 const origin = 'https://projectgee.com';
 const version = 'f00df00df00df00d';
-const home = '<section class="hero"><article id="gee"><textarea>\n' +
+const home = '<section class="hero"><article id="gee"><textarea></textarea><b id="visitorCount">1,234</b>\n' +
   'const catalog=' + JSON.stringify({ terms: [['topic']], version }) + '\n';
 const guide = '<div class="reader guide"><article id="gee"><textarea>';
 const packedHome = data => home.split('const catalog=')[0] + 'const catalog=' +
   JSON.stringify({ version, packed: deflateSync(JSON.stringify(data)).toString('base64') }) + '\n';
 const html = body => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 const ready = () => Response.json({ state: 'ready' });
-const defaults = { '/': () => html(home), '/rights': () => html(guide), '/gee-answer': ready };
+const hosts = ['projectgee.com','www.projectgee.com','gabrielisntcrazy.com','www.gabrielisntcrazy.com'];
+const counter = (value = '1,234', policy = 'no-store') =>
+  new Response(value, { headers: { 'Cache-Control': policy, 'Content-Type': 'text/plain; charset=utf-8' } });
+const defaults = { '/': () => html(home), '/rights': () => html(guide), '/gee-answer': ready, '/visitor-count': counter };
 
 async function run(t, overrides = {}, ok = false) {
   const calls = [], logs = [];
   t.mock.method(global, 'fetch', async (url, options) => {
     calls.push({ url, options });
     const path = new URL(url).pathname;
-    return (overrides[path] ?? defaults[path])();
+    return (overrides[url] ?? overrides[path] ?? defaults[path])();
   });
   t.mock.method(console, 'log', entry => logs.push(entry));
   const pending = handler({ tick: '2026-12-31T12:01:00Z', url: 'https://example.invalid', body: 'secret' });
   if (ok) assert.deepEqual(await pending, { ok: true });
   else await assert.rejects(pending, { message: 'Project Gee health check failed' });
   assert.equal(logs.length, 1);
-  assert.doesNotMatch(logs[0], /secret|f00d|<article|textarea/i);
+  assert.doesNotMatch(logs[0], /secret|f00d|<article|textarea|1,234|1,235/i);
   const report = JSON.parse(logs[0].split('gee-health ')[1]);
   assert.equal(report.tick, Date.UTC(2026, 11, 31, 12, 1));
   assert.equal(report.ok, ok);
   return { calls, checks: report.checks };
 }
 
-test('two previews and exactly one readiness check use the live catalogue', async t => {
+test('two previews, one readiness check and four read-only visitor totals', async t => {
   const { calls, checks } = await run(t, {}, true);
-  assert.deepEqual(calls.map(x => x.url), ['/', '/rights', '/gee-answer'].map(p => origin+p));
+  assert.deepEqual(calls.map(x => x.url), [
+    origin+'/', origin+'/rights', origin+'/gee-answer', ...hosts.map(h => 'https://'+h+'/visitor-count')
+  ]);
   for (const { options: o } of calls) {
     assert.equal(o.credentials, 'omit');
     assert.equal(o.redirect, 'error');
@@ -58,6 +63,10 @@ test('two previews and exactly one readiness check use the live catalogue', asyn
     }
   }
   assert.equal(calls[2].options.method, 'POST');
+  for (const {options} of calls.slice(3)) {
+    assert.equal(options.method, 'GET');
+    assert.equal(options.headers.Accept, 'text/plain');
+  }
   assert.ok(Object.values(checks).every(c => c.result === 'ok' && c.ms >= 0));
 });
 
@@ -89,8 +98,40 @@ for (const [label, path, response, reason] of [
 ]) test(label, async t => {
   const { calls, checks } = await run(t, { [path]: response });
   assert.equal(checks[{'/':'home','/rights':'rights','/gee-answer':'answer'}[path]].result, reason);
-  assert.equal(calls.length, path === '/' ? 2 : 3);
+  assert.equal(calls.length, path === '/' ? 6 : 7);
   if (path === '/') assert.equal(checks.answer.result, 'skipped');
+});
+
+test('accepts traffic arriving between the page and the four parallel reads', async t => {
+  await run(t, { ['https://'+hosts[2]+'/visitor-count']: () => counter('1,235') }, true);
+});
+
+test('accepts an empty site with zero recorded entries', async t => {
+  await run(t, { '/': () => html(home.replace('1,234','0')), '/visitor-count': () => counter('0') }, true);
+});
+
+for (const [label, response, reason] of [
+  ['silent storage error', () => counter(''), 'count'],
+  ['unavailable', () => new Response(null, {status:204}), 'http-204'],
+  ['cached', () => counter('1,235','public, max-age=300'), 'cache'],
+  ['bad separators', () => counter('1,23'), 'count'],
+  ['leading zeros', () => counter('01,234'), 'count'],
+  ['markup', () => html('secret'), 'mime'],
+  ['oversize', () => counter('1'.repeat(65)), 'oversize'],
+  ['lower than the homepage', () => counter('999'), 'regressed']
+]) test('one broken counter fails the check: ' + label, async t => {
+  const { checks } = await run(t, { 'https://www.gabrielisntcrazy.com/visitor-count': response });
+  assert.equal(checks.founderWWW.result, reason);
+  assert.equal(checks.visitors.result, 'ok');
+  assert.equal(checks.answer.result, 'ok');
+});
+
+test('a failed homepage counter still checks AI readiness and the public endpoints', async t => {
+  const { calls, checks } = await run(t, { '/': () => html(home.replace('1,234','')) });
+  assert.equal(checks.badge.result, 'count');
+  assert.equal(checks.visitors.result, 'ok');
+  assert.equal(checks.answer.result, 'ok');
+  assert.equal(calls.length, 7);
 });
 
 test('the packaged handler is scheduled every five minutes with no deferred retries', () => {
@@ -116,6 +157,10 @@ test('the packaged handler is scheduled every five minutes with no deferred retr
   assert.equal(alarm.DatapointsToAlarm, 2);
   assert.equal(alarm.EvaluationPeriods, 2);
   assert.deepEqual(alarm.Metrics.slice(0,2).map(m => m.MetricStat.Period), [300,300]);
-  assert.match(alarm.Metrics[2].Expression, /FILL\(runs, 0\).*FILL\(errors, 0\), 1/);
+  assert.deepEqual(alarm.Metrics.slice(2,4).map(m => m.MetricStat), ['ProjectGee','Founder'].map(site => ({
+    Period: 300, Stat: 'Sum', Metric: { Namespace: 'ProjectGee/PublicWeb', MetricName: 'CounterFailures',
+      Dimensions: [{Name:'Site',Value:site}] }
+  })));
+  assert.equal(alarm.Metrics[4].Expression, 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1) + FILL(gee, 0) + FILL(founder, 0)');
   assert.equal(stack.Parameters.AlarmTopic.Default, '');
 });

@@ -25,6 +25,17 @@ const metric = (Id, MetricName) => ({
     }
   }
 });
+// The public GET can still succeed when a real page load failed to increment.
+const counterFailures = (Id, site) => ({
+  Id, ReturnData: false,
+  MetricStat: {
+    Period: 300, Stat: 'Sum',
+    Metric: {
+      Namespace: 'ProjectGee/PublicWeb', MetricName: 'CounterFailures',
+      Dimensions: [{ Name: 'Site', Value: site }]
+    }
+  }
+});
 const actions = { 'Fn::If': ['Notify', [ref('AlarmTopic')], ref('AWS::NoValue')] };
 
 const template = {
@@ -73,10 +84,11 @@ const template = {
     },
     HealthAlarm: resource('AWS::CloudWatch::Alarm', {
       AlarmName: ref('AWS::StackName'),
-      AlarmDescription: 'Two failed or missing checks. Inspect the Project Gee health log and scheduler.',
+      AlarmDescription: 'Two consecutive periods with failed or missing probes or visitor counter errors. Check the health log, scheduler and PublicWeb CounterFailures by Site.',
       Metrics: [
         metric('runs', 'Invocations'), metric('errors', 'Errors'),
-        { Id: 'unhealthy', Expression: 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1)', ReturnData: true }
+        counterFailures('gee', 'ProjectGee'), counterFailures('founder', 'Founder'),
+        { Id: 'unhealthy', Expression: 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1) + FILL(gee, 0) + FILL(founder, 0)', ReturnData: true }
       ],
       ComparisonOperator: 'GreaterThanOrEqualToThreshold', Threshold: 1,
       EvaluationPeriods: 2, DatapointsToAlarm: 2, TreatMissingData: 'breaching',
