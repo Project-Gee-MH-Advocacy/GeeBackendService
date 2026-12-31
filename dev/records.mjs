@@ -112,7 +112,7 @@ export async function startRecords(root, port, check = false) {
   const stop = () => { if (child.exitCode === null && !child.killed) child.kill(); return exited }
   try {
     const result = await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(Error('Records startup timed out.')), 12_000)
+      const timeout = setTimeout(() => reject(Error('Records startup timed out.')), check ? 90_000 : 60_000)
       child.once('error', reject)
       child.once('message', msg => { clearTimeout(timeout); resolve(msg) })
       child.once('exit', () => { clearTimeout(timeout); reject(Error('Records process exited during startup.')) })
