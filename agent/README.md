@@ -141,7 +141,8 @@ caller rechecks interruption, cancellation and expiry before classifying an ordi
 4. Review the [compatibility check](compatibility/check.sh) separately. The older service uses preview generation
    wording and a stricter relevance rule. The [comparison](compatibility/project.jq) checks that difference,
    citation modes, the form rule, questions and 13 shared focus entries. A [private digest](compatibility/private.sha256)
-   covers 19 additional entries, channel instructions and both grounded-answer instructions.
+   covers 19 additional entries, channel instructions, the procedure tone and the drafting and review
+   instructions for grounded answers and follow-ups. The checker scopes each pair to its own function.
    The check reads the original files as text. It never evaluates, rewrites or packages them.
 
 A formatting change to an older literal can trigger review. Inspect the exact source diff before changing an anchor

@@ -45,10 +45,16 @@ def private_focus($rules):
 
 check_instructions($version[0]; $preview[0])
 | check_questions($question[0])
+# Each path calls complete twice. Match whole assignment lines within the owning
+# function so the nested procedure tone and the follow-up draft cannot collide.
+| ($answer | section("\ndef grounded("; "\ndef generate(")) as $grounded
+| ($answer | section("\ndef continue_chat("; "\ndef item(")) as $followup
 | {
     focus: private_focus($version[0]),
     channel: ($stack | section("rules['public_channel']=("; "\nprobe=")),
-    tone: ($answer | section("    tone=("; "\n    draft=complete(profile,")),
-    generation: ($answer | section("    draft=complete(profile,"; "\n        dict(question=")),
-    verification: ($answer | section("    check=complete(profile,"; "\n        dict(question="))
+    tone: ($grounded | section("\n    tone=("; "\n    draft=complete(profile,")),
+    generation: ($grounded | section("\n    draft=complete(profile,"; "\n        dict(question=")),
+    verification: ($grounded | section("\n    check=complete(profile,"; "\n        dict(question=")),
+    followup_generation: ($followup | section("\n    instruction=("; "\n    material=packet.get(")),
+    followup_verification: ($followup | section("\n    grading=("; "\n        dict(topic="))
   }
