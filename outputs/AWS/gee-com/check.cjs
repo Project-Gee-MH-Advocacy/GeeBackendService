@@ -60,6 +60,8 @@ async function checkNewTabIcons(page){
    assert.match(await p.locator('main .gee-story').innerText(),/almost all sense of agency, almost all sovereignty over my own life/)
    assert.equal(await p.locator('.story-contact a').getAttribute('href'),'mailto:icareaboutyou@projectgee.com')
    assert.equal(await p.locator('main .gee-story .form-pair figure img').count(),2)
+   const signedCaption=p.locator('main .gee-story .form-pair figcaption').first()
+   assert.match(await signedCaption.innerText(),/Form 4\.2 signed by attending psychiatrist,\nDr\. J$/)
    assert.equal(await p.locator('main .gee-story .form-pair button, main .gee-story #excerptDialog').count(),0)
    assert(await p.locator('main .gee-story').evaluate(article=>{
     const lines=[...article.querySelectorAll('.story-question em')].filter(el=>['Dee.','G became Gee.'].includes(el.textContent))
@@ -104,6 +106,11 @@ async function checkNewTabIcons(page){
    assert.doesNotMatch(await reader.innerText(),/least of your concerns/i)
    for(const [origin,record] of [['december-22-messages','original-messages'],['christmas-eve','original-email']]){
     const link=reader.locator('#'+origin+' .source-link')
+    assert(await link.evaluate(el=>{
+     const box=el.getBoundingClientRect(),style=getComputedStyle(el)
+     return box.height>=48 && box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
+      && style.backgroundImage.includes('linear-gradient') && parseFloat(style.borderRadius)===6
+    }),'Keep the full story link visible inside its button at '+width+'px')
     const section=reader.locator('#'+record)
     await link.click()
     await section.waitFor()
