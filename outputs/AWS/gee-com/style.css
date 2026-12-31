@@ -519,22 +519,32 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  border-radius:13px;box-shadow:0 3px 8px #073c4717;text-align:center;text-decoration:none
 }
 .hero .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}
-.hero .actions .primary{background:#00665d;color:white}
-.hero .actions .primary:hover{background:#004d48}
-.hero .actions .story-action{background:#fffdf6f5;color:#114948;border:1px solid #63968c}
-.hero .actions .story-action:hover{background:#e1f5ec;border-color:#00665d}
-.hero .story-action svg{width:18px;height:18px;flex:none}
-.hero .actions .secondary{
- background:radial-gradient(ellipse at right top,#0c817c,transparent 76%),linear-gradient(115deg,#082c49,#065459);
- color:white;border:1px solid #004c55;box-shadow:inset 0 1px 0 #ffffff36,0 4px 12px #083e4933
+/* Sea glass, evergreen and deep inlet */
+.hero .actions .primary,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:first-child{--fill:#c3ebde;--tones:#e2f8ed,#c3ebde 52%,#9edccc;--ink:#004d45;--edge:#84c4b2}
+.hero .actions .story-action,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:nth-child(2){--fill:#007568;--tones:#008274,#007568 50%,#00594f;--ink:white;--edge:#006e62}
+.hero .actions .secondary,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:last-child{--fill:#0b3548;--tones:#125763,#0b3d50 50%,#08263d;--ink:white;--edge:#092f41}
+.hero .actions a,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button{
+ background:linear-gradient(135deg,var(--tones)) var(--fill);
+ color:var(--ink);border:1px solid var(--edge);
+ box-shadow:inset 0 1px #ffffff38,0 2px 4px #092e400d,0 5px 12px #10373512
 }
-.hero .actions .secondary svg{width:28px;height:28px;flex:none;color:#95f4dc}
+.hero .actions a:hover,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:hover{
+ background-image:linear-gradient(#002b3314,#002b3314),linear-gradient(135deg,var(--tones));
+ box-shadow:inset 0 1px #ffffff38,0 3px 6px #092e4012,0 8px 16px #1037351a
+}
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:focus-visible{outline:3px solid #0e5069;outline-offset:3px}
+.hero .story-action svg{width:18px;height:18px;flex:none}
+.hero .actions .secondary svg{width:28px;height:28px;flex:none;color:#a2ead9}
 .hero .actions .secondary span{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:center}
 .hero .actions .secondary small{
  border-radius:20px;padding:4px 8px;background:#ccf6e9;color:#064c47;
  font:700 .7rem/1.15 system-ui;letter-spacing:.015em
 }
-.hero .actions .secondary:hover{background:linear-gradient(115deg,#104467,#007c72);box-shadow:0 6px 16px #043c4840}
 @media(prefers-reduced-motion:no-preference){
  .hero .actions a{transition:transform .16s ease,box-shadow .16s ease}
  .hero .actions a:hover{transform:translateY(-2px)}
