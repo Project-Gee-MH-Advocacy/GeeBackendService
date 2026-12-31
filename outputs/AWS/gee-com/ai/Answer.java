@@ -889,10 +889,10 @@ final class Answer {
     }
     static final Map<String, String> GOALS = Map.ofEntries(
             Map.entry("s", "one first-person question directly requesting the specific help. Never ask how to ask."),
-            Map.entry("w", "a brief note stating what I need and asking one friendly question about next steps. Avoid a second question."),
+            Map.entry("w", "a short note in my voice. State what I need, then ask one practical question about getting started. No extra requests."),
             Map.entry("h", "one concrete action to get started, only from the passage, without a sample script"),
             Map.entry("n", "a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures."),
-            Map.entry("d", "a short check-in asking for an update on my earlier request. Include the word request. No new request."),
+            Map.entry("d", "one friendly question asking for an update on my earlier request. Include the word request. No new request."),
             Map.entry("r", "supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights"),
             Map.entry("o", "one open question asking what alternatives might be possible without proposing or promising specific services"),
             Map.entry("p", "the central idea in very simple everyday language, without jargon"),
@@ -999,14 +999,14 @@ final class Answer {
 
     // Only writing style varies. Never store or send a visitor identifier.
     private static final List<String> STYLES = List.of(
-            "Start with my need.",
-            "Ask about possibility.",
-            "Ask for help getting started.",
-            "Use a gentle request.",
-            "Lead with the topic.",
-            "Make a personal request.",
-            "Use a polite question.",
-            "Be direct and friendly.");
+            "Speak directly to one person.",
+            "Ask about getting started.",
+            "Say what I need, then ask.",
+            "Make a gentle request.",
+            "Put my goal first.",
+            "Ask for a hand with the task.",
+            "Use one short, polite question.",
+            "Ask if it is possible.");
 
     private static final List<String> NOTES = List.of(
             "Ask for next steps.",
@@ -1030,13 +1030,13 @@ final class Answer {
 
     private static final List<String> DRAFT_TONES = List.of(
             "Use a contraction.",
-            "Open with a short statement.",
-            "Use a gentle opening.",
-            "Prefer plain first-person words.",
-            "Start with what I need.",
-            "Use a polite please.",
-            "Address the listener as you.",
-            "Be warm and brief.");
+            "Try an opening with May.",
+            "Try an opening with Would.",
+            "Sound relaxed.",
+            "Ask in my own voice using I.",
+            "Use please near the end.",
+            "Keep it easy to say out loud.",
+            "Sound warm and matter of fact.");
 
     private static String nextGoal(String move, int repetitions) {
         if (repetitions == 0) return GOALS.get(move);
@@ -1077,7 +1077,8 @@ final class Answer {
         if ("sw".contains(move) && topic.contains("booking rights advice")) goal = "a brief request to meet with a rights advisor. Only ask how to arrange a meeting. No reason or other service.";
         if (move.equals("w") && topic.contains("second opinion")) goal = "a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.";
         if (move.equals("s")) {
-            if (topic.equals("applications for review hearings")) goal = "one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.";
+            if (topic.equals("an interpreter at a review hearing")) goal = "a direct request to arrange an interpreter for my review hearing. Mention both. No cost or timing.";
+            if (topic.equals("applications for review hearings")) goal = "a spoken request for help starting my review hearing application. Make the action clear. No forms or other services.";
             if (topic.contains("second opinion")) goal = "a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.";
             if (topic.equals("copies of your records")) goal = "a direct question asking for a copy of my records. Do not name any place, institution, role or process.";
             if (topic.contains("complaint")) goal = "a first-person request for help raising a concern about care.";
@@ -1158,8 +1159,14 @@ final class Answer {
             String candidate = cleanCandidate(draft.get(key), goal, topic, selected, explain);
             if (candidate != null && candidate.toLowerCase(Locale.ROOT).contains(anchor)
                     && !(script && has("your (earlier )?request|would you like|help me (say|phrase|word)|^ask me", candidate))) {
+                int end = candidate.indexOf('?');
+                if ("sw".contains(move) && !anchor.isEmpty() && end > 0
+                        && candidate.substring(0, end).toLowerCase(Locale.ROOT).contains(anchor)
+                        && candidate.substring(end).toLowerCase(Locale.ROOT).contains(anchor)) {
+                    candidate = candidate.substring(0, end + 1);
+                }
                 if (text == null) text = candidate;
-                if (!script || !has("^((can|could|would) you help|i.d like to)", candidate)) {
+                if (!script || !has("^((can|could|would) you help|i.d like to|please help me|could you please provide)", candidate)) {
                     text = candidate;
                     break;
                 }

@@ -462,6 +462,11 @@ public final class TestAi {
                 eq(response.get("binding"), Base64.getEncoder().encodeToString(digest(input)));
             } else check(!response.containsKey("answer"), "unsupported follow-up exposed");
         }
+        String direct = "Could I get an interpreter at my review hearing?";
+        aws.structured(obj("message", direct + " I need an interpreter.", "alternative", ""),
+                obj("s1", "X", "safe", true, "relevant", true));
+        eq(request(200, follow + "s").get("answer"), direct);
+        eq(aws.message(1).get("sentences"), obj("s1", direct));
         var update = "Is there news about my request for an interpreter?";
         aws.structured(obj("message", "Could you check my request?", "alternative", update),
                 obj("s1", "X", "safe", true, "relevant", true));
