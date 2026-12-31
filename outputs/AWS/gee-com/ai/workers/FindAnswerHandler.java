@@ -16,6 +16,9 @@ public final class FindAnswerHandler {
     private static void validate(String tool, Map<String,Object> payload, Set<String> fields) {
         if ("submit_body".equals(tool) && fields.equals(Set.of("body")) && payload.containsKey("message")) return;
         if (!"answer_rights".equals(tool)) throw new IllegalArgumentException();
+        if (payload.keySet().equals(Set.of("topic", "task", "already_discussed", "style"))
+                && fields.equals(Set.of("message", "alternative"))
+                && payload.get("style") instanceof String style && !style.isBlank() && style.length() <= 128) return;
         if (payload.keySet().equals(Set.of("topic", "task", "already_discussed"))
                 || payload.keySet().equals(Set.of("topic", "task", "already_discussed", "evidence"))) {
             if (fields.size() == 2 && fields.contains("alternative")

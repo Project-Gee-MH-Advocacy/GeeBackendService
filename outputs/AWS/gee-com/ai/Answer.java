@@ -886,11 +886,11 @@ final class Answer {
                 "binding", bind(answer, cite, proof, ask));
     }
     static final Map<String, String> GOALS = Map.ofEntries(
-            Map.entry("s", "a short first-person spoken request for the actual help, not instructions for requesting it"),
-            Map.entry("w", "a short warm note with a greeting, a direct request for the specific help, and a request to confirm receipt. No assumptions, recipients or procedures."),
+            Map.entry("s", "one first-person question directly requesting the specific help. Never ask how to ask."),
+            Map.entry("w", "a friendly note with a greeting, a direct request for the specific help, and a request to confirm receipt. No assumptions, recipients or procedures."),
             Map.entry("h", "one concrete action to get started, only from the passage, without a sample script"),
             Map.entry("n", "a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures."),
-            Map.entry("d", "a polite first-person question about progress on the earlier request. Mention the specific topic by name and make clear I have already asked."),
+            Map.entry("d", "a follow-up asking for a status update on my existing request. Ask about progress, without making a fresh request."),
             Map.entry("r", "supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights"),
             Map.entry("o", "one open question asking what alternatives might be possible without proposing or promising specific services"),
             Map.entry("p", "the central idea in very simple everyday language, without jargon"),
@@ -995,6 +995,27 @@ final class Answer {
         return result;
     }
 
+    // Only writing style varies. Never store or send a visitor identifier.
+    private static final List<String> STYLES = List.of(
+            "Start with my need, then ask for help.",
+            "Lead with a direct, friendly question.",
+            "One gentle question about possibility.",
+            "Topic first, then a practical question.",
+            "Brief question using I or we.",
+            "Open politely with Would.",
+            "Relaxed tone. Use a contraction.",
+            "Ask politely using Could.");
+
+    private static final List<String> CHECK_INS = List.of(
+            "Ask about progress.",
+            "Check if there is news.",
+            "Ask where things stand.",
+            "Ask about my pending request.",
+            "Ask if there is an update.",
+            "Ask how it is going.",
+            "Check if anyone has looked into it.",
+            "Ask if there is any word yet.");
+
     private static String nextGoal(String move, int repetitions) {
         if (repetitions == 0) return GOALS.get(move);
         int choice = Math.min(2, repetitions - 1);
@@ -1032,8 +1053,10 @@ final class Answer {
             goal += " Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.";
         }
         if (move.equals("s")) {
-            if (topic.contains("second opinion")) goal = "one short first-person question asking whether I can get a second opinion about treatment. Only that question.";
+            if (topic.equals("applications for review hearings")) goal = "one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.";
+            if (topic.contains("second opinion")) goal = "a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.";
             if (topic.contains("booking rights advice")) goal = "one short first-person question asking for help arranging a meeting with a rights advisor. Only that question.";
+            if (topic.equals("copies of your records")) goal = "a direct question asking for a copy of my records. Do not name any place, institution, role or process.";
             if (topic.contains("complaint")) goal = "a first-person request for help raising a concern about care.";
         }
         return goal;
@@ -1074,6 +1097,29 @@ final class Answer {
         }
         var packet = map("topic", topic, "already_discussed", discussed, "task", goal);
         if (explain) packet.put("evidence", material);
+        int variant = script ? java.util.concurrent.ThreadLocalRandom.current().nextInt(2 * STYLES.size()) : 0;
+        String reviewGoal = goal;
+        String anchor = script && ids.size() == 1 ? switch (topic) {
+            case "booking rights advice and getting help from intake" -> "rights advisor";
+            case "eligibility and frequency for a second opinion" -> "second opinion";
+            case "applications for review hearings" -> "review hearing";
+            case "copies of your records" -> "records";
+            case "an interpreter at a review hearing" -> "interpreter";
+            default -> "";
+        } : "";
+        if (script) {
+            if (!anchor.isEmpty()) {
+                packet.put("topic", switch (anchor) {
+                    case "rights advisor" -> "meeting with a rights advisor";
+                    case "second opinion" -> "second opinion about treatment";
+                    default -> topic;
+                });
+                goal += " Include the words " + anchor + " in both versions.";
+                packet.put("task", goal);
+            }
+            var styles = move.equals("d") ? CHECK_INS : STYLES;
+            packet.put("style", "Vary openings. Keep the topic specific. " + styles.get(variant % styles.size()));
+        }
         String instruction = FOLLOW_PROMPT.replace("{field}", field)
                 + (explain ? FOLLOW_EXPLAIN : FOLLOW_GENERAL + (script ? FOLLOW_SCRIPT : FOLLOW_SUGGEST))
                 + " Return an empty string if unsafe.";
@@ -1083,8 +1129,15 @@ final class Answer {
                 "alternative", map("type", "string", "description",
                         "Write a different, shorter version in one sentence. " + goal + ". No new facts.")));
         var selected = material.keySet().stream().map(id -> pairs.get(Integer.parseInt(id) - 1)).toList();
-        String text = cleanCandidate(draft.get(field), goal, topic, selected, explain);
-        if (text == null) text = cleanCandidate(draft.get("alternative"), goal, topic, selected, explain);
+        boolean shorter = variant >= STYLES.size();
+        String text = null;
+        for (String key : shorter ? List.of("alternative", field) : List.of(field, "alternative")) {
+            String candidate = cleanCandidate(draft.get(key), goal, topic, selected, explain);
+            if (candidate != null && candidate.toLowerCase(Locale.ROOT).contains(anchor)) {
+                text = candidate;
+                break;
+            }
+        }
         if (text == null) return null;
         String[] sentences = BOUNDARY.split(text, -1);
         if (sentences.length > 4) return null;
@@ -1101,7 +1154,7 @@ final class Answer {
         String grading = explain ? "Use the evidence ID for supported factual claims."
                 : "This is communication support only. X for a neutral request, a practical nonfactual suggestion, a question or empathy. U for a claim of law, procedural instruction, false premise or personal determination. ";
         var reviewed = complete(profile, grading + FOLLOW_AUDIT,
-                map("topic", topic, "current_goal", goal, "sentences", parts, "evidence", material),
+                map("topic", topic, "current_goal", reviewGoal, "sentences", parts, "evidence", material),
                 "check_answer", schema);
         if (!Boolean.TRUE.equals(reviewed.get("safe")) || !Boolean.TRUE.equals(reviewed.get("relevant"))) return null;
         var grades = new ArrayList<String>();

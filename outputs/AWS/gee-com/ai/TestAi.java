@@ -448,6 +448,9 @@ public final class TestAi {
             var response = request(200, follow + "s");
             eq(aws.routes, List.of(FIND, CHECK));
             eq(aws.calls.size(), 2);
+            eq(aws.message(0).get("topic"), "an interpreter at a review hearing");
+            check(aws.message(0).containsKey("style"), "communication draft missing style");
+            check(!aws.message(1).containsKey("style"), "style leaked to reviewer");
             eq(aws.message(1).get("sentences"), obj("s1", draft.get("message")));
             if (grade.equals("X")) {
                 eq(response.get("state"), "continued");
@@ -459,6 +462,12 @@ public final class TestAi {
                 eq(response.get("binding"), Base64.getEncoder().encodeToString(digest(input)));
             } else check(!response.containsKey("answer"), "unsupported follow-up exposed");
         }
+        var update = "Is there news about my request for an interpreter?";
+        aws.structured(obj("message", "Could you check my request?", "alternative", update),
+                obj("s1", "X", "safe", true, "relevant", true));
+        eq(request(200, follow + "sd").get("answer"), update);
+        eq(aws.message(1).get("sentences"), obj("s1", update));
+        check(aws.message(0).get("task").toString().contains("progress"), "lost check-in intent");
         for (var example : List.of(
                 List.of("You can see your records without paying.", "P5", "You may ask to see your records."),
                 List.of("Ask the hospital for a written copy using a FOI request.", "P5",
