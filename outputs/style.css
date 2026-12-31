@@ -804,12 +804,22 @@ main article.gee-story .source-origin{scroll-margin-top:72px;outline:none}
 main article.gee-story .source-link,main article.gee-story .source-back{
  display:flex;justify-content:center;align-items:center;gap:.65em;min-height:46px;box-sizing:border-box;overflow-wrap:anywhere;min-width:0;padding:6px 3px;
  color:#075f56;font:600 16px/1.45 system-ui;letter-spacing:-.012em;width:fit-content;max-width:100%;margin:1em auto 0;
- text-decoration:underline;text-decoration-color:#90bcb4;text-underline-offset:.25em;text-decoration-thickness:1px
 }
-main article.gee-story .source-back{margin:0;text-align:left;justify-content:flex-start}
+main article.gee-story .source-link{
+ width:min(100%,20rem);min-height:54px;gap:8px;padding:12px 8px;border:1px solid #006e62;border-radius:6px;
+ background:linear-gradient(135deg,#008274,#007568 50%,#00594f) #007568;color:white;
+ box-shadow:inset 0 1px #ffffff38,0 2px 4px #092e400d,0 5px 12px #10373512;
+ text-align:center;text-wrap:balance;text-decoration:none;font-weight:650
+}
+main article.gee-story .dec22 .source-link{max-width:calc(100% - .8em)}
+main article.gee-story .letter-excerpt .source-link{background:linear-gradient(135deg,#125763,#0b3d50 50%,#08263d) #0b3548;border-color:#092f41}
+main article.gee-story .source-link:hover{filter:brightness(.92);text-decoration:none}
+main article.gee-story .source-back{
+ margin:0;text-align:left;justify-content:flex-start;text-decoration:underline;text-decoration-color:#90bcb4;text-underline-offset:.25em;text-decoration-thickness:1px
+}
 main article.gee-story :is(.source-link,.source-back) svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none}
-main article.gee-story :is(.source-link,.source-back):is(:hover,:focus-visible){color:#044841;text-decoration-color:currentColor}
-main article.gee-story :is(.source-link,.source-back):focus-visible{outline:2px solid #00766b;outline-offset:3px;border-radius:4px}
+main article.gee-story .source-back:is(:hover,:focus-visible){color:#044841;text-decoration-color:currentColor}
+main article.gee-story :is(.source-link,.source-back):focus-visible{outline:3px solid #0e5069;outline-offset:4px}
 main article.gee-story .dec22 figcaption small{display:block}
 main article.gee-story .dec22 b{letter-spacing:.01em}
 main article.gee-story .dec22 p span{max-width:88%;padding:.6em .94em}
