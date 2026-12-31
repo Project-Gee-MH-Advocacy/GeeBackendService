@@ -459,7 +459,7 @@ GOALS={
     'w':'a short note in my voice. State what I need, then ask one practical question about getting started. No extra requests.',
     'h':'one concrete action to get started, only from the passage, without a sample script',
     'n':'a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures.',
-    'd':'one friendly question asking for an update on my earlier request. Include the word request. No new request.',
+    'd':'one short question asking for an update on my earlier request. Ask about progress only.',
     'r':'supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights',
     'o':'one open question asking what alternatives might be possible without proposing or promising specific services',
     'p':'the central idea in very simple everyday language, without jargon',
@@ -553,11 +553,11 @@ def continue_chat(i,ids,turns,profile):
             packet['task']=goal
     else:
         if move in 'sw' and 'delivering a review hearing request' in topic:goal+=' Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.'
-        if move=='s' and topic=='an interpreter at a review hearing':goal='a direct request to arrange an interpreter for my review hearing. Mention both. No cost or timing.'
+        if move=='s' and topic=='an interpreter at a review hearing':goal='one question requesting an interpreter at my review hearing only. No other tasks.'
         if move=='s' and topic=='applications for review hearings':goal='a spoken request for help starting my review hearing application. Make the action clear. No forms or other services.'
         if move=='w' and 'second opinion' in topic:goal='a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.'
         if move=='s' and 'second opinion' in topic:goal='a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.'
-        if move in 'sw' and 'booking rights advice' in topic:goal='a brief request to meet with a rights advisor. Only ask how to arrange a meeting. No reason or other service.'
+        if move in 'sw' and 'booking rights advice' in topic:goal='a short note asking for a meeting with a rights advisor and a reply.' if move=='w' else 'a direct request to meet a rights advisor. No other service.'
         if move=='s' and topic=='copies of your records':goal='a direct question asking for a copy of my records. Do not name any place, institution, role or process.'
         if move=='s' and 'complaint' in topic:goal='a first-person request for help raising a concern about care.'
         packet['task']=goal
@@ -597,7 +597,7 @@ def continue_chat(i,ids,turns,profile):
     text=None
     for k in (('alternative',field) if variant & 8 else (field,'alternative')):
         t=clean_candidate(draft[k],goal,topic,selected_pairs,explain)
-        if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)|^ask me',t,re.I):continue
+        if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)|^ask me|hearing and the hearing|interpreter.*documents',t,re.I):continue
         # Drop only a redundant restatement after a complete question, before review.
         if move in 'sw' and anchor and '?' in t and all(anchor in x for x in t.lower().split('?',1)):t=t[:t.index('?')+1]
         if not text:text=t

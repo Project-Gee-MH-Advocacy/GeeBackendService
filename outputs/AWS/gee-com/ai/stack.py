@@ -237,6 +237,13 @@ for f in reversed(ast.parse(channel).body):
                 key='c'+str(node.lineno)
                 rules[key]=node.value
                 channel=channel.replace(literal,'RULES['+repr(key)+']')
+# Preserve the two fixed responses verbatim in the same data bundle.
+for node in ast.parse(channel).body:
+    if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in ('URGENT','PRIVATE'):
+        key=node.targets[0].id
+        assert key not in rules
+        rules[key]=ast.literal_eval(node.value)
+        channel=channel.replace(ast.get_source_segment(channel,node),key+"=RULES["+repr(key)+"]")
 # Keep follow-up instructions as data in the same static bundle. Replace
 # literals from the end so earlier AST offsets stay valid.
 tree=ast.parse(src)

@@ -165,7 +165,7 @@ for move in ('s','sw'):
             assert ns['continue_chat'](0,[topic],move,nova) is None
         styles.add(calls.call_args.args[2]['style'])
     assert len(styles)==64 and max(map(len,styles))<=128
-for bad in ('Ask me what I need for the interpreter.', 'Would you like an update on your interpreter request?', 'Can you help me say I need an interpreter?'):
+for bad in ('Please set up an interpreter for the review hearing and the hearing.', 'Could I get an interpreter for the hearing and any documents?', 'Ask me what I need for the interpreter.', 'Would you like an update on your interpreter request?', 'Can you help me say I need an interpreter?'):
     calls=MagicMock(side_effect=[dict(message=bad,alternative=update),dict(s1='X',safe=True,relevant=True)])
     with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([0])):
         assert ns['continue_chat'](0,[topic],'sd',nova)['answer']==update
