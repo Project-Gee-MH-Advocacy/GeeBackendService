@@ -24,8 +24,10 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      }
      const [before,home,guide,kb,after]=static.split('<!--GEE_PAGE-->')
      const page={'/my-story':essay,'/':home,'/get-help':home,'/rights/how-it-works':home,'/rights/privacy':home,'/rights/why-gee':home,'/rights':guide,'/rights/data-sources':kb}[u.pathname]
-     // Mirror Site.yml's active-page rewrite, including inline CSS in the header.
-     const header=u.pathname==='/rights'?before.replaceAll('href="/rights"','href="/rights" aria-current="page"'):before
+     // Mirror the document titles and active-page markers set by Site.yml.
+     const title={'/rights':'Know your rights','/rights/data-sources':'Data Sources (KB)'}[u.pathname]
+     let header=title?before.replaceAll('Project Gee | Help for involuntary patients in B.C.',title+' | Project Gee'):before
+     if(u.pathname==='/rights')header=header.replaceAll('href="/rights"','href="/rights" aria-current="page"')
      if(u.origin==='https://projectgee.com'&&page)return r.fulfill({contentType:'text/html',body:page===essay?essay:header+page+after,headers:{'content-security-policy':"default-src 'none'; script-src 'nonce-ZmFrZV90ZXN0'; style-src 'nonce-ZmFrZV90ZXN0'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}})
      if(u.href==='https://projectgee.com/visitor-count')return r.fulfill({body:'1,235'})
      errors.push(u.href.slice(0,80));return r.abort()
@@ -46,7 +48,39 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
     const lines=[...article.querySelectorAll('.story-question em')].filter(el=>['Dee.','G became Gee.'].includes(el.textContent))
     return lines.length===2 && getComputedStyle(lines[0]).fontSize===getComputedStyle(lines[1]).fontSize
    }),'Dee and Gee should have the same emphasis')
+   const mug=p.locator('main .signature + .story-postscript')
+   assert.match(await mug.innerText(),/Wifey for Lifey/)
+   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where Grace used to sit.')
+   assert(await mug.evaluate(el=>{
+    const blocks=[...el.querySelectorAll('h3,figure,p')].map(n=>n.getBoundingClientRect())
+    return blocks.length===6 && blocks.every((box,i)=>!i || box.top>=blocks[i-1].bottom-1)
+   }),'Keep the heading and paragraphs stacked at '+width+'px')
+   assert(await mug.locator('img').evaluate(async img=>{
+    await img.decode()
+    const box=img.getBoundingClientRect()
+    return img.naturalWidth===960 && img.naturalHeight===720 && box.width>0 && box.left>=0 && box.right<=innerWidth
+   }),'Show the mug in the postscript at '+width+'px')
    assert.equal(await p.locator('main .gee-story .story-photo').count(),4)
+   const flight=p.locator('main .gee-story .flight-pair')
+   assert.equal(await flight.locator('figure').count(),2)
+   assert(await flight.evaluate(async pair=>{
+    const photos=Array.from(pair.querySelectorAll('figure img'))
+    for(const photo of photos){
+     photo.loading='eager'
+     await photo.decode()
+     const box=photo.getBoundingClientRect()
+     if(!photo.naturalWidth||!photo.alt.trim()||box.width<=0||box.left< -1||box.right>innerWidth+1)return false
+    }
+    return photos.length===2
+   }),'Show both flight photographs at '+width+'px')
+   const passage=p.locator('main .gee-story p').filter({hasText:'A year later, Erissa'})
+   assert.equal(await passage.count(),1)
+   assert.equal(await passage.locator('a').innerText(),'passed away')
+   assert.match(await passage.locator('a').getAttribute('href'),/^https:\/\/www\.cbc\.ca\/news\/[^?#]+-1\.5665679$/)
+   assert(await passage.evaluate(el=>el.previousElementSibling?.textContent.includes('Erissa Yong-Wilson')
+     &&el.textContent.includes('those same mountains, as treacherous as they were beautiful.')
+     &&el.nextElementSibling?.textContent.includes('Sometimes I wish that photograph')),
+     'Keep the flight remembrance between the introduction and the wish')
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
@@ -120,6 +154,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.equal(await toggle.isVisible(),width<=680)
    if(width<=680){
      assert(!await inline.first().isVisible())
+     assert(await p.locator('.actions .primary,.actions .story-action').evaluateAll(items=>items.length===2&&items.every(a=>{
+       const label=document.createRange()
+       label.selectNodeContents(a)
+       return label.getClientRects().length===1&&a.scrollWidth<=a.clientWidth+1
+     })))
      await toggle.click()
      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
    }
@@ -205,19 +244,43 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        }
        const check=async (q,expected)=>{await draft(q);assert.match(await last.innerText(),expected,q);await fit()}
        assert(await input.isVisible());assert(await send.isDisabled())
-       const reportButton=p.locator('.chat-tools .gp-report')
+       const options=chatPanel.locator('.chat-more')
+       const menu=options.locator('summary')
+       const reportButton=options.locator('.gp-report')
+       const clearChat=async()=>{
+         await menu.click()
+         await options.locator('.erase').click()
+         assert(!await options.evaluate(d=>d.open))
+         assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
+       }
+       assert.equal(await menu.getAttribute('aria-label'),'Chat options')
+       assert.equal(await send.getAttribute('aria-label'),'Send')
+       assert.equal(await chatPanel.locator('#heading').textContent(),'Chat with Gee AI')
+       assert(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
        assert(await p.locator('body>dialog[open]').evaluate(dialog=>{
          const banner=dialog.querySelector('.chat-tools'),r=banner.getBoundingClientRect()
-         const controls=['.chat-identity span','#heading','.gp-report','.erase','#close']
+         const controls=['#heading','.chat-more summary','#close']
          return Math.abs(r.top-dialog.getBoundingClientRect().top)<1 && r.height<=(innerWidth>700?80:120) &&
            getComputedStyle(banner).backgroundImage.includes('gradient') &&
            controls.every(selector=>{
              const el=banner.querySelector(selector)||dialog.querySelector(selector),b=el.getBoundingClientRect()
              return b.width>0 && b.height>0 && b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom &&
-               (!el.matches('button') || (b.height>=44 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))))
+               (!el.matches('button,summary') || (b.height>=44 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))))
            })
        }),'Chat identity, title and controls must fit together in one banner')
+       assert(!await reportButton.isVisible())
+       await menu.press('Enter')
        assert(await reportButton.isVisible())
+       await p.keyboard.press('Escape')
+       assert(await chatPanel.isVisible())
+       assert(!await options.evaluate(d=>d.open))
+       assert(await menu.evaluate(el=>el===document.activeElement))
+       await menu.click()
+       assert(await options.locator('button').evaluateAll(items=>items.length===2&&items.every(el=>{
+         const r=el.getBoundingClientRect()
+         return r.left>=0&&r.right<=innerWidth+1&&r.height>=44&&r.bottom<=innerHeight&&
+           el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+       })),'Both menu actions must be reachable')
        await reportButton.click()
        assert.equal(await p.locator(':modal').count(),0)
        assert(await p.locator('dialog.gp-issue').isVisible())
@@ -229,8 +292,22 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        if(width===320)await p.setViewportSize({width,height:568})
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-start-'+width+'.png'})
        const question=p.locator('dialog .chat-prompts button').first()
-       await question.click();assert.equal(await input.inputValue(),'Why can’t I leave?')
+       assert.equal(await question.innerText(),'Why can’t I leave?')
+       await input.fill('Keep this fictional draft')
+       await question.click()
+       assert.equal(await input.inputValue(),'Keep this fictional draft')
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
        assert.equal(counts.length,0)
+       await input.fill('')
+       await question.click()
+       assert.equal(await input.inputValue(),'')
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
+       assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
+       await openGuide()
+       await last.locator('.gp-vote button').first().waitFor()
+       assert.equal(counts.length,1)
+       await clearChat()
+       counts.length=0
        await input.fill('Can I ask for a review hearing?')
        await input.press('End');await input.press('Enter')
        assert.equal(counts.length,0)
@@ -255,7 +332,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        assert.equal(counts.length,8)
        assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
        assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
-       await p.click('.erase');assert.equal(await p.locator('.gee-turn').count(),0)
+       await clearChat();assert.equal(await p.locator('.gee-turn').count(),0)
        await input.fill('draft to clear')
        await p.keyboard.press('Escape')
        await p.click('.actions .secondary')
@@ -340,38 +417,41 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      assert(await p.locator('main .service-page h1').isVisible())
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
      if(path==='/rights/how-it-works'){
-       assert.equal(await p.locator('article#how-it-works').count(),1)
-       const main=p.locator('main .service-page')
-       assert.equal(await main.locator('h1').innerText(),'How Gee works')
-       assert.equal(await p.title(),'How Gee works | Project Gee')
-       assert.equal(await p.locator('header nav [aria-current="page"]').textContent(),'How Gee works')
-       assert.equal(await main.locator('a').count(),1)
-       const source=main.locator('a.how-source:first-child')
-       assert.equal(await source.getAttribute('href'),'https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme')
-       assert.equal(await source.locator('strong').innerText(),'Source code')
-       assert.deepEqual(await main.locator('section > .how-label').allTextContents(),
-         ['01 Architecture','02 Request flow','03 Testing','04 Telemetry'])
-       assert.equal(await main.locator('section a').count(),0)
-       assert.equal(await main.locator('.how-path li').count(),3)
-       assert.match(await main.locator('.how-chat').innerText(),/Form 7[\s\S]*Mental Health Review Board/)
-       assert.match(await main.innerText(),/Send can ask AI right away/)
-       assert.equal(await main.locator('summary').count(),4)
-       for(const el of await main.locator('summary').all()){
-         await el.focus()
-         await el.press('Enter')
-         assert(await el.evaluate(s=>s.parentElement.open))
+       const guideBar=p.locator('main .how-nav')
+       const verifyGuide=async (label,title)=>{
+         await guideBar.locator('a[aria-current=page]').filter({hasText:label}).waitFor()
+         assert.deepEqual(await guideBar.locator('a').allTextContents(),['Overview','Answer checks','Testing','Privacy','Data Sources (KB)'])
+         assert.equal(await guideBar.locator('[aria-current=page]').innerText(),label)
+         assert.equal(await p.locator('main h1').innerText(),title)
+         assert.equal(await inline.count(),8)
+         assert.equal(await p.title(),title+' | Project Gee')
+         assert.equal(await p.locator('header nav [aria-current]').textContent(),'How Gee works')
+         assert.equal(await p.locator('dialog[open]').count(),0)
          await fit()
        }
-       assert.match(await main.innerText(),/15 minutes/)
-       assert.match(await main.innerText(),/Canada or the United States/)
-       assert.match(await main.innerText(),/Oracle confidence/)
-       await p.goto('https://projectgee.com/rights/privacy')
-       assert.equal(await p.locator('main h1').innerText(),'Privacy and page counts')
-       assert.equal(await p.locator('main .back').innerText(),'← How Gee works')
-       await p.click('main .back')
-       await p.waitForURL('https://projectgee.com/rights/how-it-works')
-       await p.goto('https://projectgee.com/rights/data-sources')
-       assert(await p.locator('#search').isVisible())
+       await verifyGuide('Overview','How Gee works')
+       const how=p.locator('main .how-guide')
+       assert.equal(await how.locator('[data-view]:visible .how-steps li').count(),3)
+       assert.match(await how.innerText(),/interpreter/)
+       const reveal=how.locator('summary:visible').first()
+       await reveal.focus()
+       await reveal.press('Enter')
+       assert.match(await how.innerText(),/Send this question to AI/)
+       await guideBar.getByText('Answer checks').click()
+       await verifyGuide('Answer checks','Answer checks')
+       assert.match(await how.innerText(),/same model/)
+       await how.locator('.how-next:visible').click()
+       await verifyGuide('Testing','Testing Gee')
+       assert.match(await how.innerText(),/210 responses/)
+       await p.goBack()
+       await verifyGuide('Answer checks','Answer checks')
+       await guideBar.getByText('Privacy').click()
+       await verifyGuide('Privacy','Privacy and page counts')
+       assert.match(await how.innerText(),/15 minutes/)
+       assert.match(await how.innerText(),/Canada or the United States/)
+       await guideBar.getByText('Data Sources (KB)').click()
+       await verifyGuide('Data Sources (KB)','Data Sources (KB)')
+       await p.locator('#search').waitFor()
      }
      if(path==='/rights/why-gee'){
        assert.equal(await p.locator('main h1').innerText(),'Why "G"?')

@@ -84,6 +84,7 @@ class Element {
   addEventListener() {}
   focus() {}
   blur() { this.blurred = true }
+  get parentNode() { return this.parent }
   scrollIntoView() {}
   getBoundingClientRect() { return { top: 0 } }
   remove() {
@@ -131,6 +132,7 @@ const env = {
     constructor(text, value) { super('option'); this.textContent = text; this.value = value }
   },
   document: { body, createElement: tag => new Element(tag) },
+  atob, Blob, DecompressionStream, TextDecoder,
   location, performance, AbortController, setTimeout, clearTimeout,
   async fetch(url, { body, method, headers }) {
     calls.push([url, body])
@@ -195,8 +197,13 @@ assert(phoneStart > boot && phoneEnd > phoneStart)
 }
 runInNewContext(script.slice(0, boot), env, { timeout: 5000 })
 env.startQuestions(page, () => {}, () => {})
-await new Promise(resolve => setImmediate(resolve))
 const q = selector => page.querySelector(selector)
+// The browser unpacks the catalogue asynchronously before checking the local gateway.
+const readyUntil = performance.now() + 3000
+while (!q('.about-chat').textContent.includes('This development build') && performance.now() < readyUntil) {
+  await new Promise(resolve => setTimeout(resolve, 5))
+}
+assert.match(q('.about-chat').textContent, /This development build uses prepared replies/)
 // Default Send routes the application to the guided catalogue. The simulator
 // has no bound evidence for that topic and must withhold the answer.
 field.value = 'How do I ask for a review hearing in BC?'

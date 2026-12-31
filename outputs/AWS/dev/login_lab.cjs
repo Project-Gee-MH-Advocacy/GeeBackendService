@@ -7,7 +7,7 @@ module.exports=async function lab(inbox,run,broker=path.join(__dirname,'identity
  let child
  try{
   for(const f of ['server.mjs','app.js','style.css','Project-G.svg','AWS/dev/private.mjs','AWS/dev/fixtures.json','tests/fictional','tests/Fictional-Record.pdf','rights-advisor.jpg','rights-scenes.jpg','rights-phone.jpg','rights-forms.jpg',
-    'story-home.jpg','story-wedding.jpg','story-first-night.jpg','story-harbour.jpg','story-flight.jpg','form-signed.png','form-admission.png'])
+    'story-home.jpg','story-wedding.jpg','story-first-night.jpg','story-harbour.jpg','story-flight.jpg','story-mug.jpg','form-signed.png','form-admission.png'])
    fs.cpSync(path.join(root,f),path.join(dir,f),{recursive:true})
   fs.copyFileSync(path.join(__dirname,'entry.js'),dir+'/entry.js')
   fs.copyFileSync(root+'/AWS/prod/private_form.js',dir+'/private_form.js')

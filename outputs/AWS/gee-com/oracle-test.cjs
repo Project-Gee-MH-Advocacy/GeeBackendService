@@ -7,6 +7,9 @@ class El {
   Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){}}})
  }
  get childNodes(){return this.children}
+ get parentNode(){return this.parent}
+ get parentElement(){return this.parent}
+ blur(){}
  contains(el){return this===el||this.children.some(n=>n.contains(el))}
  get isConnected(){return this.tag==='body'||!!this.parent?.isConnected}
  get textContent(){return this.children.map(x=>x.textContent).join('')+this.text}
@@ -50,7 +53,7 @@ async function main(){
  const q=s=>page.querySelector(s),log=q('.chat-log')
  const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']],confidence:'high'}
  let payload=pass,delay,release
- const ctx={btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
+ const ctx={atob,Blob,DecompressionStream,TextDecoder,btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
   assert.equal(url,'/gee-answer')
   assert.match(opts.body,/^(status|ask\/\d\/[0-9.]+\/next\/0)$/)
   if(delay)await new Promise(resolve=>{release=resolve})
@@ -59,10 +62,17 @@ async function main(){
  ctx.window=ctx
  vm.runInNewContext(script,ctx)
  ctx.startQuestions(page,()=>{},()=>{})
- await new Promise(setImmediate)
+ // The public catalogue must finish streaming and decompressing before a question can be sent.
+ const mode=q('.about-chat'),readyUntil=performance.now()+3000
+ while(!mode.textContent.includes('AI can make mistakes.')&&performance.now()<readyUntil){
+  await new Promise(resolve=>setTimeout(resolve,5))
+ }
+ assert.match(mode.textContent,/AI can make mistakes.*No one monitors this chat/)
  function ask(s='How do I challenge my detention?'){
   field.value=s;field.oninput();q('.send-question').onclick()
-  return log.lastElementChild
+  const exchange=log.lastElementChild
+  assert.equal(exchange.className,'chat-exchange')
+  return exchange.querySelector('.gee-turn')
  }
  const rating=n=>n.querySelector('.oracle-grade').textContent
  assert.equal(rating(ask('I feel alone.')),'Not scored')
@@ -105,6 +115,10 @@ async function main(){
  assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'3')
  assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
  assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
+ const answer=turn.querySelector('.ai-answer')
+ assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Check the sources')
+ assert.equal(answer.querySelector('.answer-sources').querySelectorAll('.direct-source').length,pass.cite.length)
+ assert.match(answer.querySelector('.claim-proof').querySelector('summary').textContent,/Evidence for 1 claim/)
  for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
   payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))

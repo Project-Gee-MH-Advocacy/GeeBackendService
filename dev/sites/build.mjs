@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { inflateSync } from 'node:zlib'
 
 function bundles(root) {
   const dir = mkdtempSync(join(tmpdir(), 'gee-public-'))
@@ -60,12 +61,32 @@ function preview(html, other) {
   return out
 }
 
+// Inspect the data without rewriting the public bridge's compressed JSON or executing it.
+function readCatalog(html) {
+  const raw = html.match(/const catalog=(\{.*\})\r?\n/)?.[1]
+  if (!raw) throw new Error('Missing public question catalogue')
+  const { version, ...data } = JSON.parse(raw)
+  if (!/^[a-f0-9]{16}$/.test(version)) throw new Error('Invalid question catalogue version')
+  let catalog = data
+  if (Object.hasOwn(data, 'packed')) {
+    if (Object.keys(data).length !== 1 || typeof data.packed !== 'string' || data.packed.length > 900000) {
+      throw new Error('Unexpected packed question catalogue')
+    }
+    const bytes = Buffer.from(data.packed, 'base64')
+    if (bytes.toString('base64') !== data.packed) throw new Error('Invalid question catalogue encoding')
+    const json = inflateSync(bytes, { maxOutputLength: 500000 })
+    catalog = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(json))
+  }
+  if (!Array.isArray(catalog?.terms) || Object.hasOwn(catalog, 'version')) {
+    throw new Error('Invalid public question catalogue')
+  }
+  return { raw, version, catalog }
+}
+
 function adaptChat(html, port) {
   // Intent 7 + topic 18 must still denote a review-hearing request backed by A25.
   // Only this scenario returns content. Other topics may be added independently.
-  const raw = html.match(/const catalog=(\{.*\})\r?\n/)?.[1]
-  if (!raw) throw new Error('Missing public question catalogue')
-  const { version, ...catalog } = JSON.parse(raw)
+  const { raw, version, catalog } = readCatalog(html)
   if (catalog.terms[18]?.[0] !== 'review hearings' || !catalog.terms[18][2].includes('A25') ||
       catalog.intents[7] !== 'How can someone ask for' ||
       catalog.sources.A25?.[1] !== 'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25' ||
@@ -89,7 +110,7 @@ function adaptChat(html, port) {
     .replace('Ask Gee AI about your rights', 'Review your test question')
     .replace(/Only this general question, your choice and public sources go to Amazon Bedrock[^']+/, info)
     .replace(/<p>(?:Opening the chat checks whether AI is available|Your device turns supported questions into general topics)\.[^<]*<\/p>/g, '<p>' + info + '</p>')
-    .replace('I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes.', info)
+    .replace('AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.', info)
     .replaceAll('Send this question to AI', 'Send to simulator')
     .replace('Gee AI · Your rights in B.C.', 'Simulated reply · Development only')
     .replace('General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.', 'This fixed answer tests the simulator. Do not use it as advice.')
@@ -103,6 +124,9 @@ function adaptChat(html, port) {
 
 function patientPages(html, ports) {
   const other = { url: 'http://127.0.0.1:' + ports.founder + '/landing', label: 'Founder site' }
+  // The production handler serves /favicon.ico. Use the same public shield already in the header.
+  const shield = html.match(/<a class="brand"[^>]*><img src="(data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+)"/)?.[1]
+  if (shield) html = html.replaceAll('href="/favicon.ico"', 'href="' + shield + '"')
   const [frame, essay] = html.split('<!--GEE_ESSAY-->')
   const [before, home, guide, sources, after] = frame.split('<!--GEE_PAGE-->')
   if (!essay || !home || !guide || !sources || !after) throw new Error('Unrecognized patient site bundle')
@@ -116,7 +140,7 @@ function patientPages(html, ports) {
     ['/rights', page(guide, 'Know your rights')], ['/rights/data-sources', page(sources, 'Data Sources (KB)')],
     ['/my-story', preview(adaptChat(essay, ports.patient), other)]
   ])
-  pages.topicCount = JSON.parse(landing.match(/const catalog=(\{.*\})\r?\n/)[1]).terms.length
+  pages.topicCount = readCatalog(landing).catalog.terms.length
   return pages
 }
 

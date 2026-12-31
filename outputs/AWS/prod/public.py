@@ -17,9 +17,9 @@ class Check(HTMLParser):
         for k,v in attrs:
             if tag=='a' and k=='href' and v in ('https://www.psychiatry.org/getmedia/fd3dfaad-d409-4e94-8605-0350adec5b91/APA-DSM5TR-PersistentDepressive.pdf','https://www.pilotmd.ca/wp-content/uploads/2023/07/DEPRESSION-AND-ANTIDEPRESSANT-MEDICATIONS.pdf#page=5','https://www.cbc.ca/news/canada/british-columbia/plane-crash-mission-bc-1.5665679','https://tc.canada.ca/en/aviation/medical-fitness-aviation/apply-manage-aviation-medical-certificate/medical-certificate-categories'):continue
             if tag=='a' and k=='href' and v in ('https://988.ca/?oai_link_source=model_response_hotline','tel:988?oai_link_source=model_response_hotline','sms:988?oai_link_source=model_response_hotline'):continue
-            if tag=='a' and k=='href' and v in ('mailto:icareaboutyou@gabrielisntcrazy.com','mailto:icareaboutyou@projectgee.com'):continue
+            if tag=='a' and k=='href' and v=='mailto:icareaboutyou@projectgee.com':continue
             if tag=='a' and k=='href' and v=='https://github.com/Project-Gee-MH-Advocacy':continue
-            if k.startswith('on') or (k in ('href','src') and v not in ['#shape','/story-home.jpg','/story-wedding.jpg','/story-first-night.jpg','/story-harbour.jpg','/story-flight.jpg','/form-signed.png','/form-admission.png','/my-story','/rights/why-gee','/rights/operating-contract','/rights/data-sources','/rights/privacy','/landing','/style.css','/Project-G.svg','https://aws.amazon.com/bedrock/',guide]): raise ValueError(k)
+            if k.startswith('on') or (k in ('href','src') and v not in ['#shape','/story-home.jpg','/story-wedding.jpg','/story-first-night.jpg','/story-harbour.jpg','/story-flight.jpg','/story-mug.jpg','/form-signed.png','/form-admission.png','/my-story','/rights/why-gee','/rights/operating-contract','/rights/data-sources','/rights/privacy','/landing','/style.css','/Project-G.svg','https://aws.amazon.com/bedrock/',guide]): raise ValueError(k)
 
 class BookCheck(Check):
     def handle_starttag(self,tag,attrs):
@@ -82,7 +82,6 @@ def guest_book(app,notice):
     book,count=re.subn(r'<div class="personal-account">.*?</div>','',book,flags=re.S)
     warning=app.split('const rightsWarning=`',1)[1].split('`',1)[0]
     origin=app.split('function geeOrigin(){',1)[1].split('`',2)[1]
-    origin=origin.replace('gabriel.xu.henderson@proton.me','icareaboutyou@gabrielisntcrazy.com')
     book=book.replace('${geeOrigin()}',origin)
     book=book.replace('${notice}',notice).replace('${rightsWarning}',warning)
     if count!=1 or '${' in book or 'Gabriel says' in book or book.count('class="rights-warning"')!=9:
@@ -111,7 +110,7 @@ def guest_book(app,notice):
 def public_story():
     story=(root/'index.html').read_text().split('<template id="myStory">',1)[1].split('</template>',1)[0]
     Check().feed(story)
-    for filename in ('story-home.jpg','story-wedding.jpg','story-first-night.jpg','story-harbour.jpg','story-flight.jpg','form-signed.png','form-admission.png'):
+    for filename in ('story-home.jpg','story-wedding.jpg','story-first-night.jpg','story-harbour.jpg','story-flight.jpg','story-mug.jpg','form-signed.png','form-admission.png'):
         mime,magic=('image/png',bytes.fromhex('89504e470d0a1a0a')) if filename.endswith('.png') else ('image/jpeg',bytes.fromhex('ffd8ff'))
         photo=(root/filename).read_bytes()
         src=f'src="/{filename}"'

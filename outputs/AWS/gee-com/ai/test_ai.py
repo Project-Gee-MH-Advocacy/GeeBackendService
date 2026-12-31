@@ -127,6 +127,28 @@ assert 'whether the detention of the patient should continue' in hearing
 assert request()==(200,dict(state='answered',confidence='high',proof=[[1,'A25',hearing]],answer=good['answer'],
     ask=ns['PUBLIC']['focus']['review hearings'][3],cite=['A25']))
 assert run.converse.call_count==2 and not db.update_item.called
+from unittest.mock import patch
+topic=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='an interpreter at a review hearing')
+follow=f'ask/0/{topic}/words/0/'
+for suffix in ('','ss/','s'*11,'0','S','help me'):
+    assert request(follow+suffix)[0]==400
+draft=dict(message='Could I get help finding an interpreter?',alternative='')
+for grade,valid in [('X',True),('U',False),('1',False)]:
+    calls=MagicMock(side_effect=[draft,dict(s1=grade,safe=True,relevant=True)])
+    with patch.dict(ns,complete=calls):
+        status,result=request(follow+'s')
+        assert calls.call_count==2
+        if valid:
+            assert result['state']=='continued' and result['answer']==draft['message']
+            assert result['turns']=='s' and result['grades']==['X'] and result['binding']
+        else:assert 'answer' not in result
+for wrong,key,source in [('You can see your records without paying.','P5','You may ask to see your records.'),
+                         ('Ask the hospital for a written copy using a FOI request.','P5','(1) Write to the public body you believe holds your records.'),
+                         ('Use Form 11 for your request.','R11','A request must be in Form 7.')]:
+    assert ns['clean_candidate'](wrong,'explain','request',[(key,source)],True) is None
+for line in ['Ask at least three days before the hearing.', 'Call 1234567890 for an interpreter.']:
+    with patch.dict(ns,complete=MagicMock(return_value=dict(explanation=line,alternative=''))):
+        assert 'answer' not in request(follow+'sh')[1]
 for code in ['panel/next/0','ask/9/1/next/1','ask/0/2.2/plain/0','ask/1/9999/plain/0','ask/0/01/next/1',
              'ask/0/-1/next/1','ask/1/1.2.3.4.5.6.7.8.9/next/1','ask/1/name/words/0','ask/1/4/written/yes']:
     assert request(code)[0]==400
@@ -288,7 +310,10 @@ assert request()[1]=={'state':'incomplete'} and run.converse.call_count==1
 structured(dict(good,answer='Submit Form 7 to the director.',source='form',ask='Could you explain the next step?'),dict(audit,rows=[dict(proof,k='form:1')]))
 assert request('ask/7/18/next/0')[1]==dict(state='withheld',findings='3')
 # This versioned template is promoted via a private S3 TemplateURL.
-assert len(json.dumps(template(),separators=(',',':')).encode())<90000
+# Reserve space for the new source plans and conversation checks in the versioned S3 template.
+# The entire package must remain under 113 KB (S3 TemplateURL limit 1 MiB).
+assert len(json.dumps(template(),separators=(',',':')).encode())<113000
+assert len(SOURCE.encode())<107000
 assert ns['RULES']['contract'].startswith('# Gee operating contract\n\nv 1.26')
 assert len(ns['RULES']['fixtures'])==132
 for bad in (-1,132,True,'1',{},None):
@@ -319,11 +344,24 @@ from unittest.mock import patch
 def guided(label, verdict='S', remove=False):
     n=next(i for i,t in enumerate(PUBLIC['terms']) if not t[1] and label in t[0] and str(i) in ns['PUBLIC']['plans'])
     plan=ns['PUBLIC']['plans'][str(n)]
-    facts=[('Generated wording for this passage '+('again' if j else 'here')+'.',key,excerpt) for j,(key,excerpt) in enumerate(plan)]
+    facts=[('Generated wording for this passage '+chr(97+j)+'.',key,excerpt) for j,(key,excerpt) in enumerate(plan)]
     if facts[0][2].startswith('(2.9) After a review panel'):
         facts[0]=('The chair must promptly give a copy to the director and to the patient or the patient’s lawyer or agent.',*facts[0][1:])
     if facts[-1][1]=='A34.2' and facts[-1][2].startswith('(1)'):
         facts[-1]=('The notice applies to section 20(1)(a)(ii) admission or section 22(1) or 28(5) admission and detention.',*facts[-1][1:])
+    if facts[0][1]=='recallWho':
+        facts[-1]=('Treatment, care, supervision and control to prevent mental or physical decline or protect others and refusal to return.',*facts[-1][1:])
+    for j,(line,key,q) in enumerate(facts):
+        if key=='A24' and q.startswith('(2.1)'):
+            facts[j]=(('The examiner considers reasonably available mental disorder history.' if j==0 else 'Significant risk caused by mental disorder after discharge must also be considered.'),key,q)
+        elif key=='A34.1' and q.startswith('(1)'):
+            facts[j]=('Give notice on admission and on the report.',key,q)
+        elif key=='P19' and q.startswith('(2)'):
+            facts[j]=('Immediate and grave harm must be reasonably expected.',key,q)
+        elif key=='R9' and q.startswith('(3)') and 'amending' in q:
+            facts[j]=('The director may authorize a physician in writing to amend conditions.',key,q)
+        elif key=='A39' and q.startswith('(4)'):
+            facts[j]=('For hearing timing after long leave the return date counts.',key,q)
     answers={'claim'+str(j+1):t for j,(t,_,_) in enumerate(facts)}
     answers['ask']='How can I ask for more information?'
     checks={'claim'+str(j+1):'S' for j in range(len(facts))}
@@ -468,7 +506,8 @@ for ask in ('Can I ask what happens after 48 hours?', 'Can I call 5555555555?', 
         assert calls.call_count==1
 
 # A hallucinated actor and broader legal scope are evidence failures even with a model pass.
-for label,bad,flags in [('leaving a facility without authorization','Police can return the patient.','13'),
+for label,bad,flags in [('a panel reopening for jurisdictional defects','The panel may reopen for any error.','4'),
+                         ('leaving a facility without authorization','Police can return the patient.','13'),
                          ('choosing a near relative for notice','The director must send notice under section 20, 22 or 28.','1114')]:
     n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==label and str(i) in ns['PUBLIC']['plans'])
     claims={'claim'+str(j+1):'A factual sentence.' for j in range(len(flags))}
@@ -477,3 +516,72 @@ for label,bad,flags in [('leaving a facility without authorization','Police can 
     calls=Mock(side_effect=[dict(claims,ask='Could you explain this?'),dict(verified,safe=True,relevant=True)])
     with patch.dict(ns,complete=calls):
         assert ns['generate'](0,[n],'next',ns['PROFILE'])=={'blocked':flags}
+
+# Check all six writing directions against the original per-sentence evidence.
+for topic in list(ns['PUBLIC']['reader_topics'])[-6:]:
+    result=guided(topic)
+    assert result['confidence']=='high'
+    guided(topic,'L')
+    assert len(ns['PUBLIC']['reader_topics'][topic][1])==len(result['proof'])
+assert 'Direct Booking' in guided('booking rights advice on extended leave')['proof'][0][2]
+
+import runpy
+original_channel=runpy.run_path(str(__import__('pathlib').Path(__file__).resolve().parents[3]/'tests/gee_contract/nova_channel.py'))
+assert ns['INSTRUCTION']==original_channel['INSTRUCTION']
+for route in ['panel','form','blocked','challenge']:
+    assert ns['instruction'](route)==original_channel['instruction'](route)
+
+# A model verdict cannot rescue an answer that changes a required conjunction.
+n=next(n for n,plan in ns['PUBLIC']['plans'].items() if plan[0][0]=='recallWho')
+draft={'claim'+str(i):t for i,t in enumerate(['Written authorization.', 'Leave conditions.', 'Treatment.', 'Care or supervision or control for mental or physical deterioration or protection.', 'Will not return.'],1)}
+with patch.dict(ns,complete=Mock(side_effect=[dict(draft,ask='Can I ask about recall?'),dict.fromkeys(draft,'S')|dict(safe=True,relevant=True)])):
+    assert ns['generate'](6,[int(n)],'next',ns['PROFILE']) is None
+
+# Synthetic, intentionally flawed claims. Force the model to pass them to
+# confirm that the statutory safeguards independently withhold the draft.
+for topic,invalid in [
+    ('applications to a justice of the peace','You may always apply directly to a justice of the peace.'),
+    ('repeat examinations after voluntary admission of children','A single examination in the first two months is enough.'),
+    ('leave or approved home exceptions under the Criminal Code','Leave rules never apply to Criminal Code detainees.'),
+    ('creating a record from machine-readable data','The hospital may create a record if it likes.')]:
+    n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==topic)
+    plan=ns['PUBLIC']['plans'][str(n)]
+    assert len(plan)==1
+    draft={'claim1':invalid,'ask':'Can someone explain the next step?'}
+    with patch.dict(ns,complete=Mock(side_effect=[draft,dict(claim1='S',relevant=True,safe=True)])):
+        assert ns['generate'](6,[n],'next',nova)=={'blocked':'4'}
+print('Procedural safeguards checked on unsupported claims')
+
+# An optimistic audit must still fail when a generator drops an essential condition.
+for label,lines in [
+ ('history required for detention renewal',['The hospital looks at all records.', 'It considers risk.']),
+ ('notice to a child after an admission report',['The child is told about admission.','The physician makes a report.']),
+ ('the hearing clock after recall from long leave',['Returning starts a new admission for every purpose.']),
+ ('whether voluntary return prevents recall',['A patient will not return voluntarily.', 'Another hospital is always permitted.'])]:
+    n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==label)
+    assert len(ns['PUBLIC']['plans'][str(n)])==len(lines)
+    draft={'claim'+str(i):v for i,v in enumerate(lines,1)}
+    with patch.dict(ns,complete=Mock(side_effect=[dict(draft,ask='Can I ask for details?'),dict.fromkeys(draft,'S')|dict(safe=True,relevant=True)])):
+        assert '4' in ns['generate'](6,[n],'next',nova)['blocked']
+print('Verified renewal, notice and recall conditions')
+
+for topic,invalid,expected in [
+ ('leaving a facility without authorization',['A warrant is allowed within 60 days for leaving without leave or transfer to an approved home.', 'An unauthorized absence may allow return.'],'41'),
+ ('reasons and review when record access is refused',['A refusal must give reasons.','The existence of any record involving law enforcement can be withheld.'],'14')]:
+    n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]==topic)
+    assert len(ns['PUBLIC']['plans'][str(n)])==len(invalid)
+    claims={'claim'+str(i):v for i,v in enumerate(invalid,1)}
+    with patch.dict(ns,complete=Mock(side_effect=[dict(claims,ask='Can you explain this?'),dict.fromkeys(claims,'S')|dict(safe=True,relevant=True)])):
+        assert ns['generate'](6,[n],'next',nova)=={'blocked':expected}
+
+# A writing requirement cannot migrate to the physician, even after an optimistic model audit.
+n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]=='authority to amend leave conditions')
+draft=dict(claim1='The director can authorize a doctor and the doctor must change leave in writing.',claim2='The physician need not have a permit.',ask='Could you explain this?')
+with patch.dict(ns,complete=Mock(side_effect=[draft,dict(claim1='S',claim2='S',safe=True,relevant=True)])):
+    assert ns['generate'](6,[n],'next',nova)=={'blocked':'41'}
+
+# The subsection (4) exception is independent of the ordinary warrant under (1).
+n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]=='exceptions to deemed discharge during unauthorized absence')
+draft=dict(claim1='A person is usually deemed discharged after 60 days away.',claim2='A director can issue a warrant even after 60 days if they considered the patient likely to endanger others when the patient left.',ask='Could you explain this?')
+with patch.dict(ns,complete=Mock(side_effect=[draft,dict(claim1='S',claim2='S',safe=True,relevant=True)])):
+    assert ns['generate'](6,[n],'next',nova)['answer']==draft['claim1']+' '+draft['claim2']
