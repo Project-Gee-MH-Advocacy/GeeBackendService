@@ -504,13 +504,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     if(links.has('Q7'))links.add('Q4')
     for(const k of links){
      const [title,url,date]=catalog.sources[k]
-     const sourceLink=node('a',title+' ↗','direct-source')
+     const sourceLink=node('a',title,'direct-source')
      sourceLink.href=url;sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.title='Source edition · '+date
      if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
      sources.append(sourceLink)
     }
     if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
-     const help=node('a','Hospital, doctor and nurse complaint routes ↗','direct-source')
+     const help=node('a','Hospital, doctor and nurse complaint routes','direct-source')
      help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'
      result.append(help)
     }

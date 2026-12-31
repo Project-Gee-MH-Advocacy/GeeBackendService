@@ -291,9 +291,10 @@ public final class SiteBuild {
         List<?> entries = array(Json.parse(data));
         check(entries.size() >= 250, "Incomplete public catalogue");
         String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(css, data));
-        page = replace(page, "STYLES", style(offline));
+        String icons = section(styles, "/* Shared new-tab icons */", "/* End new-tab icons */");
+        page = replace(page, "STYLES", style(offline) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");

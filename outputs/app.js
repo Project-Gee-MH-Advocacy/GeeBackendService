@@ -1,3 +1,32 @@
+/* Shared new-tab icons */
+;(()=>{
+ // Cloudscape Icon "external" (link variant), adapted for the native HTML build.
+ // Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved. Apache-2.0.
+ // https://github.com/cloudscape-design/components/blob/main/src/icon/icons/external.svg
+ const template=document.createElement('template')
+ template.innerHTML='<svg class="gee-external" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens in a new tab" focusable="false"><path d="M13 9.01172V3.01172H7"/><path d="M13.02 3L7 9.01"/><path d="M3 5.01172V13.0117H9H11.01"/></svg>'
+ // data-new-tab marks the label of a control that calls window.open.
+ const selector='a[target="_blank" i][href],[data-new-tab]'
+ function sync(label){
+  const icon=label.querySelector(':scope > svg.gee-external')
+  if(!label.matches(selector)||label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
+   icon?.remove()
+  }else if(!icon)label.append(template.content.firstElementChild.cloneNode(true))
+ }
+ function scan(root){
+  if(root.matches('a,[data-new-tab]'))sync(root)
+  if(root.childElementCount)root.querySelectorAll(selector).forEach(sync)
+ }
+ scan(document.body)
+ // Chat replies, source search and the reader add or move links after page load.
+ new MutationObserver(changes=>{
+  for(const change of changes){
+   if(change.type==='attributes'||(change.removedNodes.length&&change.target.matches('a,[data-new-tab]')))sync(change.target)
+   for(const node of change.addedNodes)if(node.nodeType===1&&!node.matches('svg'))scan(node)
+  }
+ }).observe(document.body,{subtree:true,childList:true,attributeFilter:['href','target','data-new-tab']})
+})()
+/* End new-tab icons */
 function prepareStoryShare(article){
  const share=article.querySelector('.story-share')
  if(!share)return
@@ -209,7 +238,7 @@ const advocacyCard=()=>`<div hidden class="advocacy" id=advocacy>
  <fieldset class=rights><legend>Would you like to learn more about your rights?</legend>
  <div><label><input type=radio name=rights value=yes required>Yes</label><label><input type=radio name=rights value=no required>No</label></div>
  </fieldset>
- <p class=official><a href="https://www2.gov.bc.ca/assets/gov/health/managing-your-health/mental-health-substance-use/one_pager_involuntary_patients_all_ages_print_readypdf.pdf" target="_blank" rel="noopener noreferrer">Open the official B.C. rights guide without signing in (PDF) ↗</a></p>
+ <p class=official><a href="https://www2.gov.bc.ca/assets/gov/health/managing-your-health/mental-health-substance-use/one_pager_involuntary_patients_all_ages_print_readypdf.pdf" target="_blank" rel="noopener noreferrer">Open the official B.C. rights guide without signing in (PDF)</a></p>
  ${notice}
  <label class=waiver><input type=checkbox name=waiver required>I have read and agree to the liability waiver above.</label>
  <p class=error role=alert></p><button class="wide primary">Continue</button></form></div>`
@@ -2320,8 +2349,8 @@ async function activity(dashboard='private'){
  popup('Activity',`<div class="audit-switch" role="group" aria-label="Activity dashboard">
  <button data-dashboard="advocacy" aria-pressed="${advocacy}">${icon('M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 0-5-2-9 0ZM12 6v14')} Advocacy</button>
  <button data-dashboard="private" aria-pressed="${!advocacy}">${fileIcon} My Stuff</button></div>
- ${window.projectGeeLogin&&!advocacy?'<p><a href="https://ca-central-1.console.aws.amazon.com/cloudwatch/home?region=ca-central-1#dashboards/dashboard/ProjectGee-DEV" target="_blank" rel="noopener noreferrer">AWS activity and security alerts ↗</a></p><p id=alarmStatus role=status></p>':''}
- ${advocacy?'<p class="public-activity"><a target="_blank" rel="noopener noreferrer" href="https://ca-central-1.console.aws.amazon.com/cloudwatch/home?region=ca-central-1#dashboards/dashboard/ProjectGee-PublicActivity">View public site activity ↗</a><br><small>Both public sites · Last 30 days · AWS sign-in required</small></p>':''}
+ ${window.projectGeeLogin&&!advocacy?'<p><a href="https://ca-central-1.console.aws.amazon.com/cloudwatch/home?region=ca-central-1#dashboards/dashboard/ProjectGee-DEV" target="_blank" rel="noopener noreferrer">AWS activity and security alerts</a></p><p id=alarmStatus role=status></p>':''}
+ ${advocacy?'<p class="public-activity"><a target="_blank" rel="noopener noreferrer" href="https://ca-central-1.console.aws.amazon.com/cloudwatch/home?region=ca-central-1#dashboards/dashboard/ProjectGee-PublicActivity">View public site activity</a><br><small>Both public sites · Last 30 days · AWS sign-in required</small></p>':''}
  <div class="audit-caption"><b>${advocacy?'Local preview · ':''}Last 24 hours</b><span id=integrity></span></div><div class=metrics id=metrics></div>
  <div class="audit-sections" role="group" aria-label="Activity type">${sections.map(([key,label])=>`<button data-section="${key}">${label}</button>`).join('')}</div>
  <p class="sub" id="eventHelp"></p>

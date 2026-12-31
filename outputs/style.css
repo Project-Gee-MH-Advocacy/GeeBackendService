@@ -685,12 +685,17 @@ section.login a.story-link{
  max-width:100%;margin:0;padding:9px 16px;border-radius:24px;background:#eaf6f3;color:#006156;
  font:600 21px/1.25 var(--ui);letter-spacing:-.025em;text-decoration:none
 }
-/* Cloudscape external-link shape. Keep it decorative and inherit the link colour. */
-section.login a.story-link::after{
- content:"";flex:none;width:1.25em;height:1.25em;background:currentColor;
- clip-path:polygon(7% 24%,18% 24%,18% 82%,76% 82%,76% 93%,7% 93%,7% 24%,41% 7%,93% 7%,93% 59%,82% 59%,82% 26%,43% 65%,35% 57%,74% 18%,41% 18%,41% 7%)
+/* Shared new-tab icons */
+svg.gee-external{
+ display:inline-block;flex:none;width:1em;height:1em;min-width:0;vertical-align:-.14em;
+ margin-inline-start:.18em;fill:none;stroke:currentColor;stroke-width:2;
+ stroke-linecap:round;stroke-linejoin:round;pointer-events:none
 }
-@media(forced-colors:active){section.login a.story-link::after{forced-color-adjust:none;background:LinkText}}
+a:is(.story-link,.open-pdf,.primary) > svg.gee-external{margin-inline-start:0}
+a.story-link > svg.gee-external{width:1.25em;height:1.25em}
+a.guide-strip > svg.gee-external{margin-inline-start:auto}
+:is(header,footer,[role="banner"],[role="contentinfo"]) svg.gee-external{display:none}
+/* End new-tab icons */
 section.login a.story-link:hover{background:#d8efe9;text-decoration:none}
 section.login a.story-link:hover>span{text-decoration:underline;text-underline-offset:5px}
 section.login>.story-link+#auth{margin-top:24px;padding-top:20px;border-top:1px solid var(--edge)}
@@ -993,15 +998,15 @@ body.signedout main section.login:has(.entry-info) .entry-sky{margin-bottom:0}
 :is(.book .guide-about,body.signedout .login) .gee-launch:is(:disabled,[type=button]):after{
  background:linear-gradient(100deg,#09283a55,#09283ac9);clip-path:polygon(0 100%,0 75%,6% 90%,16% 87%,30% 99%,48% 96%,57% 81%,59% 83%,65% 60%,68% 72%,70% 69%,75% 89%,84% 78%,88% 85%,100% 53%,100% 100%)
 }
-:is(.book .guide-about,body.signedout .login) .gee-launch svg{width:38px;height:38px;min-width:0;padding:7px;border-radius:50%;background:#90ede51a;border:1px solid #a4efe544;color:#a5f4e3}
+:is(.book .guide-about,body.signedout .login) .gee-launch>svg{width:38px;height:38px;min-width:0;padding:7px;border-radius:50%;background:#90ede51a;border:1px solid #a4efe544;color:#a5f4e3}
 :is(.book .guide-about,body.signedout .login) .gee-subtitle{display:block;font-size:.81em;color:#c2e6e7;margin:1px 0 0}
 :is(.book .guide-about,body.signedout .login) .gee-badge{background:#fff1c8;color:#533d16;font-size:.78em;font-weight:650;text-align:center;padding:.4em .85em}
 @media(max-width:720px){
  :is(.book .guide-about,body.signedout .login) .gee-launch:is(:disabled,[type=button]):before{display:none}
- :is(.book .guide-about,body.signedout .login) .gee-launch svg{width:33px;height:33px;padding:6px}
+ :is(.book .guide-about,body.signedout .login) .gee-launch>svg{width:33px;height:33px;padding:6px}
 }
 body.signedout .login button.gee-launch:is(:disabled,[type=button]){height:auto;align-items:center;width:100%;max-width:100%;margin:0 auto 18px;padding:14px 16px;gap:10px;opacity:1;cursor:default;white-space:normal;overflow-wrap:anywhere;-webkit-text-fill-color:currentColor;font-size:16px}
-body.signedout .login button.gee-launch svg{width:32px;height:32px;padding:5px}
+body.signedout .login button.gee-launch>svg{width:32px;height:32px;padding:5px}
 body.signedout .login .gee-subtitle{font-weight:500}
 body.signedout .login .gee-badge{border-radius:30px;line-height:1.25}
 @media(max-width:600px){
@@ -1837,7 +1842,7 @@ body.entry-large>footer .crisis-help div a[href]{white-space:normal}
 .book.large-type .gee-links{display:flex;flex-direction:column}
 
 .book .gee-launch:is(:disabled,[type=button]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;min-height:172px;margin:0 0 10px;padding:15px 12px;border:1px solid #09545c;border-radius:16px;background:linear-gradient(110deg,#10354f,#006b60);color:white;-webkit-text-fill-color:currentColor;opacity:1;cursor:default;font:750 1.24em/1.22 system-ui;text-align:center;white-space:normal;overflow-wrap:anywhere}
-.book .gee-launch svg{width:34px;height:34px;color:#91efda;flex:none}
+.book .gee-launch>svg{width:34px;height:34px;color:#91efda;flex:none}
 .book .gee-subtitle{display:block;font-size:.82em;font-weight:500;margin-top:4px;color:#d8f7f2}
 .book .gee-badge{background:#d5f8e9;color:#094c44;border-radius:30px;font-size:.68em;padding:.36em .88em;line-height:1.25}
 .book.gee-page .book-line{margin-bottom:1.1em}
@@ -2681,7 +2686,6 @@ main .book.gee-page #geeReferences a {
   line-height: 1.4;
   text-decoration: none;
 }
-main .book.gee-page #geeReferences a::after { content: " ↗"; font-size: .9em }
 main .book.gee-page #geeReferences a:hover { text-decoration: underline }
 #geeReferences .source-domain { grid-column: 1; color: #425e70; font-size: .85em }
 main .book.gee-page #geeReferences .gee-id {
@@ -2865,11 +2869,8 @@ main .book.gee-page #geeReferences .gee-id {
 
 /* Four companion links and the live Gee preview. */
 main .book .guide-about nav.gee-links[aria-label] a{min-height:44px}
-main .book.gee-page .info-menu a[target="_blank"]::after,
-main .book .guide-about nav.gee-links a[target="_blank"]::after{content:"↗" / "opens in a new tab";font:500 1em/1 system-ui;margin-left:.16em;color:#32786f}
 @media(max-width:620px){
  main .book:not(.large-type) .guide-about nav.gee-links[aria-label] a{flex:1 0 auto;gap:1px;font-size:13px;padding-inline:1px;flex-direction:column;text-align:center}
- main .book:not(.large-type) .guide-about nav.gee-links[aria-label] a::after{display:none}
  main .book:not(.large-type) .guide-about nav.gee-links[aria-label] a{white-space:normal}
  main .book .guide-about .gee-launch[type=button] .gee-subtitle{line-height:1.32}
 }
@@ -2961,7 +2962,6 @@ main .book.gee-page #geeSources #kb-browser{font-size:max(1rem, .91em);margin-in
 #kb-browser #results h2.kb-title{color:var(--kb-ink);font:650 1.2em/1.35 system-ui,sans-serif;letter-spacing:-.017em;text-align:left;margin:0 0 .26em;padding:0;border:0;text-wrap:pretty}
 #kb-browser #results a{display:inline-block;color:var(--kb-sea);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#74aca1;text-decoration-thickness:1px;min-width:0;max-width:100%;width:fit-content;padding:0}
 #kb-browser #results a.kb-primary{color:inherit;font-weight:inherit;text-decoration:none}
-#kb-browser #results a::after{content:" ↗";font:500 .91em/1 system-ui;color:var(--kb-sea)}
 #kb-browser #results a:hover{text-decoration:underline;text-decoration-thickness:2px;color:var(--kb-sea)}
 #kb-browser #results .kb-caption{font:400 .94em/1.5 system-ui,sans-serif;color:var(--kb-grey);margin:0;max-width:none;text-align:left}
 #kb-browser #results .kb-related{font-size:.94em;padding:.65em 0;min-height:44px}

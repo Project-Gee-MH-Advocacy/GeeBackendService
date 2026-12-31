@@ -247,7 +247,12 @@ const root=process.argv[2]
   const entryLaunch=page.locator('main.publicHome .login > button.gee-launch')
   assert(await entryLaunch.isVisible())
   assert(await entryLaunch.isEnabled())
-  assert.equal(await entryLaunch.locator('.gee-badge').innerText(),'Gee AI ↗')
+  assert.equal(await entryLaunch.locator('.gee-badge').innerText(),'Gee AI')
+  const icon='svg.gee-external[role="img"][aria-label="Opens in a new tab"]'
+  assert.equal(await entryLaunch.locator('.gee-badge > '+icon).count(),1)
+  assert.equal(await page.locator('header .gee-external,footer .gee-external').count(),0)
+  assert.equal(await page.locator('.guide-strip > '+icon).count(),1)
+  assert.equal(await page.locator('.open-pdf > '+icon).count(),1)
   await page.evaluate(()=>{window.open=(...args)=>{window.liveTarget=args}})
   await entryLaunch.click()
   assert.deepEqual(await page.evaluate(()=>window.liveTarget),['https://projectgee.com/#gee','_blank','noopener,noreferrer'])
@@ -386,12 +391,8 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    assert(storyBox.y+storyBox.height<=positions[0].top)
    assert(positions[3].bottom<=(await page.locator('#nickname').boundingBox()).y)
    assert(await landingStory.isVisible())
-   const linkIcon=await landingStory.evaluate(el=>{
-    const icon=getComputedStyle(el,'::after')
-    return [icon.content,icon.clipPath.startsWith('polygon('),parseFloat(icon.width),el.getBoundingClientRect().height]
-   })
-   assert.equal(linkIcon[0],'""')
-   assert(linkIcon[1] && linkIcon[2]>=20 && linkIcon[3]>=44)
+   const linkIcon=await landingStory.locator(icon).boundingBox()
+   assert(linkIcon && linkIcon.width>=20 && linkIcon.width===linkIcon.height && storyBox.height>=44)
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    if(width>960){
     const fundingLines=await page.locator('footer>span').evaluate(el=>{
@@ -579,6 +580,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
   assert(await letter.isHidden())
   assert.equal(await guide.locator('.gee-note [role=img][aria-label=Gabriel]').count(),1)
   assert.equal(await guide.locator('.book-intro .gee-links a').count(),4)
+  assert.equal(await guide.locator('.book-intro .gee-links a > '+icon).count(),4)
   assert.equal(await guide.locator('.book-pages>details').count(),9)
   assert.equal(await guide.locator('.practical-group > details').count(),18)
   assert.equal(await guide.locator('.practical-group .practical-proof').count(),18)
