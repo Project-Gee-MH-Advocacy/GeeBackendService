@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - .github/workflows/production-preview.yml
-      - ci/production_preview.py
-      - ci/test_production_preview.py
-      - outputs/AWS/dev/gateway.py
-      - outputs/AWS/prod/gateway/monitor.py
+      - ci/production-preview.sh
+      - ci/ProductionPreview.java
+      - ci/TestProductionPreview.java
+      - outputs/AWS/gee-com/ai/Json.java
+      - outputs/AWS/prod/gateway/GatewayMonitor.java
+      - outputs/AWS/prod/gateway/monitor.sh
       - outputs/AWS/prod/gateway/monitor.cjs
   schedule:
     - cron: '17 0,6,12,18 * * *'
@@ -34,16 +36,15 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /ci/production_preview.py
-            /ci/test_production_preview.py
-            /outputs/AWS/dev/gateway.py
-            /outputs/AWS/prod/gateway/monitor.py
+            /ci/production-preview.sh
+            /ci/ProductionPreview.java
+            /ci/TestProductionPreview.java
+            /outputs/AWS/gee-com/ai/Json.java
+            /outputs/AWS/prod/gateway/GatewayMonitor.java
+            /outputs/AWS/prod/gateway/monitor.sh
             /outputs/AWS/prod/gateway/monitor.cjs
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
       - name: Verify fetch and report checks offline
-        run: python -B ci/test_production_preview.py
+        run: bash ci/production-preview.sh --test
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -57,7 +58,7 @@ jobs:
       - name: Retrieve three public files and test the isolated preview
         env:
           NODE_PATH: ${{ runner.temp }}/preview-tools/node_modules
-        run: python -B ci/production_preview.py
+        run: bash ci/production-preview.sh
       - name: Retain only the numeric preview report
         if: '!cancelled()'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

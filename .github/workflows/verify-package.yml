@@ -160,9 +160,8 @@ jobs:
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
           set -euo pipefail
-          python -B outputs/tests/test_gateway.py
-          python -B outputs/tests/gee_contract/test_nova_raw.py
-          python -B outputs/AWS/gee-com/ai/test_ai.py
+          bash outputs/tests/gee_contract/contract.sh unit
+          bash outputs/AWS/gee-com/build.sh test
           node outputs/AWS/gee-com/oracle-test.cjs "$RUNNER_TEMP/deployed/gee-com.html"
           python -B outputs/tests/public_resources.py "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
 
@@ -242,7 +241,7 @@ jobs:
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
           set -euo pipefail
-          python -B outputs/AWS/prod/gateway/monitor.py "$RUNNER_TEMP/deployed"
+          bash outputs/AWS/prod/gateway/monitor.sh "$RUNNER_TEMP/deployed"
           node outputs/AWS/gee-com/ai/browser.cjs "$RUNNER_TEMP/deployed/gee-com.html"
           node outputs/tests/source_checks.cjs "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
 

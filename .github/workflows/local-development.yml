@@ -10,19 +10,19 @@ permissions:
 
 jobs:
   contributor:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@a821c04bfbf0de546ef485b68061773819642f11
     with:
-      tests_sha: 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
 
   modules:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@a821c04bfbf0de546ef485b68061773819642f11
     with:
-      tests_sha: 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
 
   release:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@a821c04bfbf0de546ef485b68061773819642f11
     with:
-      tests_sha: 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+      tests_sha: a821c04bfbf0de546ef485b68061773819642f11
 
   local:
     runs-on: ubuntu-24.04
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+          ref: a821c04bfbf0de546ef485b68061773819642f11
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -45,11 +45,11 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - name: Check release downloads and production preview validation offline
+      - name: Verify the release scripts, test revision and archive checks offline
         working-directory: GeePrivateBackend
         run: |
           python -B -m unittest discover -s ci -p 'test_*.py'
-          python -B outputs/AWS/prod/publish.py --offline
+          bash ci/check-release.sh ../GeeTestingPlatform
       - name: Verify simulator, CLI checks and local HTTP
         working-directory: GeePrivateBackend
         run: |

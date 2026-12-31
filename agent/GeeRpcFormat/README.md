@@ -8,6 +8,25 @@ Use this package to check a decoded message before handing it to another compone
 wire format. The backend authenticates the caller and selects the expected contract. The business
 package and Oracle still decide whether evidence supports an answer.
 
+## From input to decision
+
+```mermaid
+flowchart TD
+    accTitle: Validate one message at a private boundary
+    accDescr: The caller selects a v1 schema and rejects malformed input. Accepted messages still need domain checks.
+    A["Trusted operation"] --> B["Choose expected v1 schema"]
+    C["Size-limited decoded payload"] --> D{"Fields and references valid?"}
+    B --> D
+    D -->|No| E["Return a fixed error"]
+    D -->|Yes| F{"Cross-field rules pass?"}
+    F -->|No| E
+    F -->|Yes| G["Apply business and evidence checks"]
+```
+
+For example, the handler expects a request when it receives a scenario. An otherwise valid response
+is the wrong message at that boundary. A well-formed request still needs a supported scenario and
+a successful evidence check before the handler can return an answer.
+
 ## Run locally
 
 From the repository root with JDK 21, Bash and jq, run
@@ -17,6 +36,9 @@ bash agent/build.sh --rpc-only
 ```
 
 This builds and tests `agent/build/GeeRpcFormat.jar` offline. It needs no other Gee package.
+Expect `GeeRpcFormat passed 519 checks across 20 schemas` and a SHA-256 digest.
+Remove the generated JAR after inspection. On a failure, reproduce with a fictional input and report the
+schema name and package revision in the private backend repository. Keep the original payload out of reports.
 The JAR contains the validator, the version and the JSON Schema 2020-12 files.
 The identifiers under `https://projectgee.com/rpc/v1/` identify bundled schemas. Resolve references
 from the same directory. No schemas are fetched over the network.

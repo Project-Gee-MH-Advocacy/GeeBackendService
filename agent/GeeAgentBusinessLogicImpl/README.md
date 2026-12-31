@@ -31,10 +31,15 @@ flowchart TD
     accTitle: Verify a selected answer
     accDescr: The private backend passes a selection. Current evidence, review and Oracle must all agree before text can return.
     A["Backend selection"] --> B{"Current evidence?"}
-    B -->|Yes| C["Select prompts and draft once"]
+    B -->|Yes| P["Select pinned prompts"]
+    P --> R{"Generation request passes v1?"}
+    R -->|Yes| C["Draft once"]
+    R -->|No| H
     C --> D{"Valid citations?"}
     D -->|Yes| E["Review cited originals"]
-    E --> F{"Oracle accepts and time remains?"}
+    E --> V{"Review and audit pass v1?"}
+    V -->|No| H
+    V -->|Yes| F{"Oracle accepts and time remains?"}
     F -->|Yes| G["Return READY with evidence"]
     B -->|No| H["Return outcome only"]
     D -->|No| H

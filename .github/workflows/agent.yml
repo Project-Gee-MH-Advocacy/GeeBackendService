@@ -11,9 +11,12 @@ jobs:
         with:
           path: GeePrivateBackend
           persist-credentials: false
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            agent
-            outputs/AWS/gee-com/ai
+            /agent/
+            /outputs/AWS/gee-com/ai/
+            /outputs/tests/fictional/results.json
+            /outputs/AWS/evidence.json
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK

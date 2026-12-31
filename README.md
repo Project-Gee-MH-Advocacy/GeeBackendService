@@ -19,7 +19,43 @@ The website candidate uses [Java 21](outputs/AWS/gee-com/ai/LambdaHandler.java) 
 It validates public topic codes, selects sources, asks Bedrock to draft and audit, and checks the evidence.
 The [DEV agent](agent/README.md) has its own handler and simulated model. Deployment of the website candidate is unverified.
 
-Run from the repository root with Bash and JDK 21. Choose new output paths. The tests use fictional requests
+### A request through the website candidate
+
+```mermaid
+sequenceDiagram
+    accTitle: How an answer reaches the browser
+    accDescr: The Java gateway calls two independent private workers. It checks both replies against the active catalogue and withholds the answer when review fails.
+    participant B as Browser
+    participant G as Java gateway
+    participant D as gee-find-answer
+    participant F as gee-fact-check
+    participant M as Bedrock
+    B->>G: POST /gee-answer with topic codes
+    G->>G: Validate selection and retrieve evidence
+    G->>D: Request a draft with selected passages
+    D->>M: Generate
+    M-->>D: Draft and citations
+    D-->>G: Return draft
+    G->>F: Submit draft and evidence for review
+    F->>M: Check claims
+    M-->>F: Review
+    F-->>G: Return findings
+    alt Supported claims and matching revision
+        G-->>B: Answer with proof
+        B->>B: Check active selection and citations
+    else Timeout or failed review
+        G-->>B: Withhold the draft
+        B->>B: Keep the prepared guidance
+    end
+```
+
+Only the gateway accepts browser calls. It selects both [private routes](outputs/AWS/gee-com/ai/README.md)
+and checks the revision on each reply. A status request skips both workers. If the draft fails, the
+gateway stops before review. The two workers have separate permissions and share one versioned JAR.
+
+### Build and test offline
+
+Run from the repository root with Bash, JDK 21 and Node.js 24. Choose new output paths. The tests use fictional requests
 and simulated AWS responses. The builders work offline and never upload the resulting files.
 
 ```bash
@@ -27,10 +63,7 @@ bash outputs/AWS/gee-com/build.sh test
 bash outputs/AWS/gee-com/build.sh answer ../gee-answer
 bash outputs/AWS/gee-com/build.sh sites ../gee-sites
 node outputs/AWS/gee-com/oracle-test.cjs ../gee-sites/gee-com.html
-bash outputs/tests/gee_contract/contract.sh unit
-bash outputs/AWS/prod/gateway/monitor.sh --test
-bash ci/production-preview.sh --test
-bash ci/dispatch.sh --test
+bash ci/check-release.sh
 ```
 
 | Output | Check before release |
@@ -40,9 +73,14 @@ bash ci/dispatch.sh --test
 | `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
 
 Keep both JARs separate from the nine-file website archive. Website promotion checks the deployed service and
-cannot install the gateway or the private workers. Before any future resumption, update the paused workflow commands, path
-filters and contributor pins to use these entry points. The page renderers embedded in AWS templates,
+cannot install the gateway or the private workers. The page renderers embedded in AWS templates,
 account and worker services, and portions of release verification still require Python.
+
+The [offline release checks](ci/check-release.sh) compare the contributor revisions, check workflow file paths
+and run the Java launcher, preview, monitor and gateway tests. Expect `Release checks passed` followed by
+the test revision. If a pin differs, review the new test commit and update the reusable jobs, checkout and
+local setup together. If a file is missing, check the build entry point and preview checkout before retrying.
+The checks use temporary directories and leave the two requested build directories for inspection.
 
 ## Local development
 
@@ -76,7 +114,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 74eadb08a90ef68ea22f0429d26cb19d26e32fd0
+git -C GeeTestingPlatform switch --detach a821c04bfbf0de546ef485b68061773819642f11
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -257,6 +295,7 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
 | `bash outputs/AWS/gee-com/ai/workers/build.sh --gateway` | Tests both [private answer handlers](outputs/AWS/gee-com/ai/README.md) and replays the gateway requests offline with JDK 21 and Bash |
 | `GEE_SOURCE="$PWD/outputs" ./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
+| `bash ci/check-release.sh ../GeeTestingPlatform` | Offline checks plus an exact revision check of the adjacent Git checkout |
 | `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
 | `./gee test` | Offline checks followed by the 13 sibling contributor suites |
 
@@ -271,26 +310,29 @@ offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deploym
 
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
-When enabled for pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/74eadb08a90ef68ea22f0429d26cb19d26e32fd0)
+The paused [GitHub Actions workflow](.github/workflows/local-development.yml)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/a821c04bfbf0de546ef485b68061773819642f11)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
-All jobs have read-only repository access and use no deployment secrets.
+The release job runs the pinned private checkout checks against the same backend revision.
+All four jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.
 
 ## Java agent checks
 
-The [versioned RPC package](agent/GeeRpcFormat/README.md) validates messages, asset metadata and evidence references.
-The [business logic package](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
+[GeeRpcFormat 1.0.0](agent/GeeRpcFormat/README.md) validates messages, asset metadata and evidence references.
+The DEV adapter accepts the original scenario-only input and explicit v1 requests. The public website
+uses topic codes and its own answer contract. Keep those entry points separate.
+[GeeAgentBusinessLogicImpl](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
 
 | What to check | Command | Expected result |
 | --- | --- | --- |
 | Dependency list | `bash agent/scripts/test-lock.sh` | Six invalid source lists rejected, no JDK required |
-| RPC format only | `bash agent/build.sh --rpc-only` | Offline schema checks and a digest for GeeRpcFormat.jar |
+| RPC format only | `bash agent/build.sh --rpc-only` | 519 checks across 20 schemas and a digest for `GeeRpcFormat.jar` |
 | Business logic only | `bash agent/build.sh --logic-only` | Isolated tests and a digest for the business logic JAR |
-| Complete DEV agent | `bash agent/scripts/test-build.sh` | Three JARs, asset fixtures, legacy and v1 requests, failed-upgrade recovery |
+| Complete DEV agent | `bash agent/scripts/test-build.sh` | Three JARs, asset fixtures, 17 legacy requests, 24 v1 cases and failed-upgrade recovery |
 
 The [Java workflow](.github/workflows/agent.yml) remains disabled. These tests use fictional records.
 
@@ -305,12 +347,12 @@ The [canary](monitoring/canary.cjs) checks the public site and the shared visito
 | Home | The homepage contains the chat controls and a valid public catalogue revision. |
 | Rights | The rights guide loads at `/rights` with its own content. |
 | Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
-| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on each of `projectgee.com`, `gabrielisntcrazy.com` and their two www aliases returns HTTP 200, plain text, `no-store` and an equal or higher total. |
+| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on both `projectgee.com` and `www.projectgee.com` returns HTTP 200, plain text, `no-store` and an equal or higher total. |
 
 Entry page loads increment the shared total as they happen. Visible Project Gee tabs refresh the
 display every five seconds. Our Stats shows the time of the last successful check on that device.
 The five-minute checks never increment, reset or backfill the counter. Zero new visits is normal.
-The health log reports `badge`, `visitors`, `visitorsWWW`, `founder` and `founderWWW` separately.
+The health log reports `badge`, `visitors` and `visitorsWWW` separately. Retired founder aliases serve a move notice and are excluded.
 No counts or page contents are logged by the probe.
 
 Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
@@ -330,7 +372,7 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
    A manual smoke check cannot satisfy this verification.
 3. Check the `project-gee-com-health` alarm for two consecutive five-minute periods with a failed or
    missing probe or a counter error. If reads pass but the count looks frozen, check
-   `ProjectGee/PublicWeb` → `CounterFailures` by site (`ProjectGee` and `Founder`). This metric also
+   `ProjectGee/PublicWeb` → `CounterFailures` for site `ProjectGee`. This metric also
    covers failed increments. A successful read alone cannot prove that writes are working.
    Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
    Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
@@ -346,8 +388,9 @@ a simulated model. The [contributor preview](#start-a-contributor-preview) uses 
 A passing result in one path does not exercise the other two.
 
 The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
-Use a clean checkout with fictional fixtures. Run `python3.12 -B -m unittest discover -s ci -p 'test_*.py'`
-and `./gee browser` with the dependencies listed below. To check the complete local site adapters, run
+Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` first, then
+`python3.12 -B -m unittest discover -s ci -p 'test_*.py'` for the remaining archive and promotion checks.
+Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
 The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
@@ -365,11 +408,18 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ## Website promotion
 
+Reconcile release fixes into `main` before selecting a new candidate. The `production` branch records
+release source history. A Git comparison alone cannot confirm the deployed gateway, workers or page.
+Compare the released artifact digests and catalogue revision with the serving versions separately.
+
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
 [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) would start after a successful push run on the current private `main` branch.
 It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
+Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
+It tests the returned patient page with Oracle and resource checks. Gamma runs the Java monitor and browser
+harness against its own readback. The public preview has a separate schedule and retrieves only three assets.
 
 | Order | Destination in ca-central-1 | Gate |
 | --- | --- | --- |

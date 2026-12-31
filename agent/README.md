@@ -17,9 +17,10 @@ flowchart TD
     accTitle: A private DEV invocation
     accDescr: Count every start. Only a supported, current answer can leave the service with text.
     A["IAM invocation"] --> B["Count start"]
-    B --> C{"Known scenario only?"}
+    B --> V["Adapt legacy input or read v1"]
+    V --> C{"Valid RPC request and scenario?"}
     C -->|Yes| D["Read current passages"]
-    D -->|Found| E["Draft once"]
+    D -->|Found| E["Business logic drafts once"]
     P["Pinned prompts"] -.-> E
     P -.-> F
     E --> F["Audit cited passages"]
@@ -31,7 +32,8 @@ flowchart TD
     K["Cancellation or failure"] --> J
     H --> L["Count first outcome"]
     J --> L
-    L -.-> M["Export aggregate counts"]
+    L --> R["Validate the response envelope"]
+    R -.-> M["Schedule aggregate export"]
 ```
 
 The service counts a start before it validates the event. A reviewer can reject a draft. An approval still has to pass
