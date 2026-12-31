@@ -807,18 +807,23 @@ main article.gee-story .source-link,main article.gee-story .source-back{
 }
 @media screen{
  main article.gee-story .source-origin .source-link{
-  min-height:50px;padding:11px 20px;gap:11px;border-radius:6px;margin-inline:auto;
-  background:linear-gradient(155deg,#1b4357,#0d2b3e);color:white;
-  text-decoration:none;font:550 15px/1.4 system-ui;letter-spacing:-.01em;text-align:center;text-wrap:balance
+  position:relative;isolation:isolate;min-height:48px;padding:8px 15px;gap:8px;
+  color:white;text-decoration:none;font:550 14px/1.4 system-ui;letter-spacing:-.01em;text-align:center;text-wrap:balance
  }
- main article.gee-story .source-link::before{content:"";flex:none;width:19px;height:19px;background:#dae9ed;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgNWEyIDIgMCAwIDEgMi0yaDE0YTIgMiAwIDAgMSAyIDJ2MTBhMiAyIDAgMCAxLTIgMkg5bC01IDR2LTRhMiAyIDAgMCAxLTEtMlogTTggOGg4bS04IDRoNSIvPjwvc3ZnPg==) center/contain no-repeat}
+ main article.gee-story .source-link::after{
+  content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:5px;
+  background:linear-gradient(160deg,#23475c,#102c40)
+ }
+ main article.gee-story .source-link::before{content:"";flex:none;width:16px;height:16px;background:currentColor;mask:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgNWEyIDIgMCAwIDEgMi0yaDE0YTIgMiAwIDAgMSAyIDJ2MTBhMiAyIDAgMCAxLTIgMkg5bC01IDR2LTRhMiAyIDAgMCAxLTEtMlogTTggOGg4bS04IDRoNSIvPjwvc3ZnPg==) center/contain no-repeat}
  main article.gee-story .letter-excerpt .source-link::before{mask-image:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHJlY3QgeD0iMiIgeT0iNSIgd2lkdGg9IjIwIiBoZWlnaHQ9IjE0IiByeD0iMiIvPjxwYXRoIGQ9Im0zIDYgOSA3IDktNyIvPjwvc3ZnPg==)}
  main article.gee-story .source-origin .source-link svg{display:none}
- main article.gee-story .source-origin .source-link:is(:hover,:focus-visible){background:#124d55;color:white}
- main article.gee-story .source-link:focus-visible{outline:2px solid #087269;outline-offset:4px}
+ main article.gee-story .source-origin .source-link:is(:hover,:focus-visible)::after{background:#124d55}
+ main article.gee-story .source-origin .source-link:focus-visible{outline:none}
+ main article.gee-story .source-link:focus-visible::after{outline:2px solid #087269;outline-offset:3px}
+ @media(forced-colors:active){main article.gee-story .source-origin .source-link{color:LinkText}main article.gee-story .source-link::after{border:1px solid LinkText}}
  main article.gee-story figure.letter-excerpt{padding-bottom:1.4em}
  @media(max-width:390px){
-  main article.gee-story .source-origin .source-link{padding-inline:12px;font-size:14px;gap:8px}
+  main article.gee-story .source-origin .source-link{padding-inline:12px}
  }
 }
 main article.gee-story .source-back{

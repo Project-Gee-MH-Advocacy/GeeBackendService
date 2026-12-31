@@ -107,9 +107,9 @@ async function checkNewTabIcons(page){
    for(const [origin,record] of [['december-22-messages','original-messages'],['christmas-eve','original-email']]){
     const link=reader.locator('#'+origin+' .source-link')
     assert(await link.evaluate(el=>{
-     const box=el.getBoundingClientRect(),style=getComputedStyle(el)
-     return box.height>=48 && box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
-      && style.backgroundImage.includes('linear-gradient') && parseFloat(style.borderRadius)===6
+     const box=el.getBoundingClientRect(),style=getComputedStyle(el,'::after')
+     return parseFloat(style.top)===5 && parseFloat(style.bottom)===5 && box.height>=48 && box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
+      && style.backgroundImage.includes('linear-gradient') && parseFloat(style.borderRadius)===5
     }),'Keep the full story link visible inside its button at '+width+'px')
     const section=reader.locator('#'+record)
     await link.click()
