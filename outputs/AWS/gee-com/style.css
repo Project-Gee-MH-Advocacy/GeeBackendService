@@ -1011,3 +1011,35 @@ header>#sizes button{width:auto;min-height:44px}
  [data-panel=gee] .ask-area{column-gap:8px}
  [data-panel=gee] .chat-links{font-size:.88em;column-gap:1em}
 }
+
+/* Keep the conversation inside the visible phone viewport, including during keyboard resize. */
+html:has(body>dialog[open] [data-panel=gee]),body:has(>dialog[open] [data-panel=gee]){overflow:hidden}
+body:has(>dialog[open] [data-panel=gee])>:is(header,footer){display:none}
+body>dialog[open]:has([data-panel=gee]){
+ position:fixed;inset:var(--visible-top,0px) 0 auto;margin:0 auto;overflow:hidden;
+ height:var(--visible-height,100dvh);max-height:var(--visible-height,100dvh);z-index:1000
+}
+[data-panel=gee] .chat-tools{position:relative;flex-wrap:nowrap;padding:var(--bar-pad) calc(var(--pad) + 52px) var(--bar-pad) var(--pad)}
+[data-panel=gee] .chat-identity{display:flex;flex:1;min-width:0;padding:0;gap:9px;white-space:normal}
+[data-panel=gee] .chat-identity span{display:none}
+[data-panel=gee] .chat-identity h2{margin:0;padding:0;border:0;font-size:min(1.15rem,22px)}
+[data-panel=gee] .chat-more{position:relative;margin:0;padding:0;border:0;background:none;color:white}
+.chat-more summary{display:grid;place-items:center;cursor:pointer;width:44px;height:44px;border-radius:50%;color:white;letter-spacing:2px}
+.chat-more summary::-webkit-details-marker,.chat-more summary:after{display:none}
+.chat-more summary:hover,.chat-more[open] summary{background:#ffffff20}
+[data-panel=gee] .chat-more button{position:absolute;right:0;top:calc(100% + 6px);background:#123f60;color:white;width:170px;min-height:48px;z-index:5;box-shadow:0 8px 22px #10354225}
+[data-panel=gee] .chat-more button+button{top:calc(100% + 55px)}
+[data-panel=gee] .chat-more button:hover{background:#155777}
+[data-panel=gee] .chat-question{width:fit-content;max-width:90%;margin:0 0 12px auto;padding:.68em 1em;border-radius:19px 19px 4px 19px;background:#00675f;color:white;overflow-wrap:anywhere}
+[data-panel=gee] .chat-exchange .gee-turn{border-radius:5px 20px 20px;margin:0 auto 24px 0;max-width:74ch}
+.chat-question+.gee-turn>h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-panel=gee] .chat-log .ai-answer{background:none;border:0;padding:0;margin:0}
+.chat-stream{overflow-anchor:none}
+@media(max-width:680px){
+ [data-panel=gee] .ask-area{padding:8px 12px max(8px,env(safe-area-inset-bottom));row-gap:5px}
+ [data-panel=gee] .ask-area textarea{height:50px;font-size:max(16px,1rem);padding:.65em}
+ [data-panel=gee] .ask-area .send-question{min-height:50px}
+ [data-panel=gee] .chat-hello{padding:16px}
+ [data-panel=gee] .chat-stream{padding:14px 12px}
+ [data-panel=gee] .chat-prompts button{min-height:48px}
+}
