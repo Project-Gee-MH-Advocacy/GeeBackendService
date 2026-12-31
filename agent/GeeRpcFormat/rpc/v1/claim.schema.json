@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/claim.schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "segment": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "verdict": { "const": "S" },
+        "passageId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}:[1-9][0-9]{0,5}(?![\\s\\S])" }
+      },
+      "required": ["segment", "verdict", "passageId"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "segment": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "verdict": { "enum": ["C", "U", "L", "D", "X"] },
+        "passageId": { "const": "-" }
+      },
+      "required": ["segment", "verdict", "passageId"],
+      "additionalProperties": false
+    }
+  ]
+}

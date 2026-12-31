@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/output.schema.json",
+  "oneOf": [
+    {"$ref": "text.schema.json"},
+    {"$ref": "image.schema.json"},
+    {"$ref": "audio.schema.json"},
+    {"$ref": "video.schema.json"}
+  ]
+}

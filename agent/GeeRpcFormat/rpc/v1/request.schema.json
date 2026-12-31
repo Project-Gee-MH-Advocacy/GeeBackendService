@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/request.schema.json",
+  "type": "object",
+  "properties": {
+    "version": {"const": 1},
+    "scenario": {
+      "enum": ["map", "unsupported", "missing", "stale", "unsafe", "cancel", "timeout", "interrupted"]
+    }
+  },
+  "required": ["version", "scenario"],
+  "additionalProperties": false
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/review.schema.json",
+  "type": "object",
+  "properties": {
+    "instruction": { "type": "string", "pattern": "\\S", "maxLength": 16384 },
+    "question": { "type": "string", "pattern": "\\?(?![\\s\\S])", "maxLength": 16384 },
+    "candidate": { "$ref": "draft.schema.json" },
+    "originals": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "uniqueItems": true,
+      "items": { "$ref": "passage.schema.json" }
+    }
+  },
+  "required": ["instruction", "question", "candidate", "originals"],
+  "additionalProperties": false
+}

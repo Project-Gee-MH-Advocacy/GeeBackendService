@@ -19,7 +19,8 @@ bash agent/build.sh --logic-only
 ```
 
 Expect `GeeAgentBusinessLogicImpl checks passed` and a digest for `agent/build/GeeAgentBusinessLogicImpl.jar`.
-The JAR includes the pinned orchestrator, Oracle, rendered prompts and its three source revisions.
+The JAR includes [GeeRpcFormat](../GeeRpcFormat/README.md), the pinned orchestrator, Oracle, rendered prompts and three public source revisions.
+The RPC schemas check the generation request, review request and returned audit before Oracle checks the evidence.
 It runs without backend or telemetry classes. The build reads those three public dependencies from GitHub
 or from the local clones under `GEE_SOURCES`. Tests use fictional passages and a simulated model.
 
@@ -56,8 +57,8 @@ For a citation change, edit [DraftGenerator](src/main/java/com/projectgee/busine
 and add a synthetic case in [BusinessLogicTest](src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java).
 Check the isolated package, then run `bash agent/scripts/test-build.sh`. The full build compiles the
 backend against the tested JAR and exercises the Lambda contract. It also checks that the package
-builds with the backend sources absent and that both artifacts survive a bad prompt checksum.
+builds with the backend sources absent and that all three artifacts survive a bad prompt checksum.
 
 To recover, restore the reviewed package, [source pins](../sources.lock) and [prompt hashes](../prompts.sha256)
-together. Rebuild both JARs and compare digests before use. Report failures in the private backend repository
+together. Rebuild the JARs and compare digests before use. Report failures in the private backend repository
 with the revision, check name and fictional scenario. Keep GitHub Actions paused.

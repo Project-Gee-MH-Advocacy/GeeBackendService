@@ -1,7 +1,11 @@
 package com.projectgee.backend;
 
+import com.projectgee.rpc.v1.RpcFormat;
 import com.projectgee.telemetry.AttemptMetrics;
 import com.projectgee.telemetry.AttemptMetrics.Snapshot;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.StringJoiner;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -48,9 +52,20 @@ final class ServiceTotals implements AutoCloseable {
     }
 
     static String encode(Snapshot batch) {
-        return "{\"version\":1,\"population\":\"service\",\"started\":" + batch.started()
-                + ",\"ready\":" + batch.ready() + ",\"unavailable\":" + batch.unavailable()
-                + ",\"cancelled\":" + batch.cancelled() + ",\"timed_out\":" + batch.timedOut()
-                + ",\"interrupted\":" + batch.interrupted() + "}";
+        var fields = new LinkedHashMap<String, Object>();
+        fields.put("version", batch.version());
+        fields.put("population", batch.population().name().toLowerCase(Locale.ROOT));
+        fields.put("started", batch.started());
+        fields.put("ready", batch.ready());
+        fields.put("unavailable", batch.unavailable());
+        fields.put("cancelled", batch.cancelled());
+        fields.put("timed_out", batch.timedOut());
+        fields.put("interrupted", batch.interrupted());
+        RpcFormat.require("totals", fields);
+        // Only fixed keys, integer counts and the literal "service" can reach the sink.
+        var json = new StringJoiner(",", "{", "}");
+        fields.forEach((key, value) ->
+                json.add("\"" + key + "\":" + (value instanceof String ? "\"" + value + "\"" : value)));
+        return json.toString();
     }
 }

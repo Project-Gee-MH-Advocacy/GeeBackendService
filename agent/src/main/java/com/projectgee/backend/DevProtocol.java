@@ -2,10 +2,12 @@ package com.projectgee.backend;
 
 import com.projectgee.orchestration.AgentOrchestrator.Event;
 import com.projectgee.orchestration.AgentOrchestrator.Result;
+import com.projectgee.rpc.v1.RpcFormat;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** The only DEV wire format. Invalid requests and withheld drafts expose no input or evidence. */
+/** Adapt the original scenario-only DEV invocation to the current RPC format. */
 final class DevProtocol {
     private DevProtocol() {}
 
@@ -13,33 +15,41 @@ final class DevProtocol {
         MAP, UNSUPPORTED, MISSING, STALE, UNSAFE, CANCEL, TIMEOUT, INTERRUPTED, INVALID;
 
         static Scenario parse(Map<String, Object> event) {
-            if (event == null || event.size() != 1 || !(event.get("scenario") instanceof String key)
-                    || key.length() > 16) return INVALID;
-            return switch (key) {
-                case "map" -> MAP;
-                case "unsupported" -> UNSUPPORTED;
-                case "missing" -> MISSING;
-                case "stale" -> STALE;
-                case "unsafe" -> UNSAFE;
-                case "cancel" -> CANCEL;
-                case "timeout" -> TIMEOUT;
-                case "interrupted" -> INTERRUPTED;
-                default -> INVALID;
-            };
+            if (event == null) return INVALID;
+            Map<String, Object> input = event;
+            if (!event.containsKey("version")) {
+                if (event.size() != 1 || !(event.get("scenario") instanceof String key)) return INVALID;
+                input = Map.of("version", RpcFormat.VERSION, "scenario", key);
+            }
+            if (!RpcFormat.valid("request", input)) return INVALID;
+            return valueOf(((String) input.get("scenario")).toUpperCase(Locale.ROOT));
         }
     }
 
-    static Map<String, Object> response(Result result) {
+    static Map<String, Object> response(Result result, boolean versioned) {
         if (result.outcome() != Event.READY) {
-            return Map.of("outcome", result.outcome().name().toLowerCase(Locale.ROOT));
+            return outcome(result.outcome().name().toLowerCase(Locale.ROOT), versioned);
         }
         var proof = result.verdict();
-        return Map.of("outcome", "ready", "answer", String.join(" ", result.draft().segments()),
-                "ask", result.draft().ask(), "citations", result.draft().citations(),
-                "coveragePercent", 100 * proof.supportedClaims() / proof.totalClaims());
+        if (proof.totalClaims() <= 0 || proof.supportedClaims() != proof.totalClaims()) return unavailable(versioned);
+        return encode(Map.of("version", RpcFormat.VERSION, "outcome", "ready",
+                "answer", String.join(" ", result.draft().segments()), "ask", result.draft().ask(),
+                "citations", result.draft().citations(), "coveragePercent", 100), versioned);
     }
 
-    static Map<String, Object> unavailable() {
-        return Map.of("outcome", "unavailable");
+    static Map<String, Object> unavailable(boolean versioned) {
+        return outcome("unavailable", versioned);
+    }
+
+    private static Map<String, Object> outcome(String code, boolean versioned) {
+        return encode(Map.of("version", RpcFormat.VERSION, "outcome", code), versioned);
+    }
+
+    private static Map<String, Object> encode(Map<String, Object> reply, boolean versioned) {
+        RpcFormat.require("response", reply);
+        if (versioned) return reply;
+        var legacy = new HashMap<>(reply);
+        legacy.remove("version");
+        return Map.copyOf(legacy);
     }
 }

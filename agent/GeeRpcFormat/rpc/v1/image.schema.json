@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://projectgee.com/rpc/v1/image.schema.json",
+  "type": "object",
+  "properties": {
+    "kind": {"const": "image"},
+    "pageCount": {"const": 1},
+    "pageUIDs": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[0-9A-F]{16}(?![\\s\\S])", "maxLength": 16, "minLength": 16},
+      "minItems": 0,
+      "maxItems": 1,
+      "uniqueItems": true
+    },
+    "pages": {"const": []},
+    "needsOCR": {"const": true},
+    "turns": {"const": []}
+  },
+  "required": ["kind", "pageCount", "pageUIDs", "pages", "needsOCR", "turns"],
+  "additionalProperties": false
+}
