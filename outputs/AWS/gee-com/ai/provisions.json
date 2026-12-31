@@ -1,0 +1,1686 @@
+{
+ "topics": [
+  [
+   "requests for interprovincial admission",
+   [
+    "another province|other province|interprovincial",
+    "phone|informal|request\\w*|writ\\w*|relative"
+   ],
+   [
+    [
+     "A42",
+     "(1) If a director receives a written request from an appropriate mental health authority of another province with respect to a person who, because of being a person with a mental disorder, is detained in a hospital or mental health facility in that other province, the director may authorize the taking into custody and transportation of the person to the designated facility and may admit that person.",
+     "Specify who makes the request, required format, prior detention and the director's discretion."
+    ]
+   ]
+  ],
+  [
+   "certificate deadline after interprovincial admission",
+   [
+    "another province|other province|interprovincial",
+    "certificat\\w*|48 hours|deadline"
+   ],
+   [
+    [
+     "A42",
+     "(2) On being admitted under subsection (1), the patient must be discharged at the end of 48 hours detention unless the director receives 2 medical certificates as described in section 22 (3).",
+     "State how many certificates the director must receive and when discharge follows if absent."
+    ]
+   ]
+  ],
+  [
+   "certificates after warrant admission",
+   [
+    "warrant",
+    "admi\\w*|certificates?|48 hours",
+    "certificat\\w*|48 hours|nurse practitioner"
+   ],
+   [
+    [
+     "A28",
+     "(6) On being admitted as described in subsection (5), a patient must be discharged at the end of 48 hours detention unless the director receives 2 medical certificates, as described in section 22 (3), each completed by a physician.",
+     "State the number, who must complete each certificate, delivery and deadline for warrant admission."
+    ]
+   ]
+  ],
+  [
+   "a discharge certificate and its exception",
+   [
+    "discharg\\w*",
+    "certificate of discharge|discharge certificate|signed certificate"
+   ],
+   [
+    [
+     "A36",
+     "(3) If a person is discharged from a designated facility other than by the operation of section 41 (3), the director must, on receiving an application by or on behalf of the person, provide the person with a certificate of discharge, signed by the director, in the prescribed form.",
+     "Who can apply and who supplies the signed discharge certificate, including the exception."
+    ],
+    [
+     "A41",
+     "(3) Except as provided in subsection (4), after the end of 60 days from the date the patient leaves the designated facility under the circumstances set out in subsection (1), the patient is deemed to have been discharged from the designated facility.",
+     "Explain the deemed discharge exception with its qualifications."
+    ]
+   ]
+  ],
+  [
+   "the effect of discharge on prior detention papers",
+   [
+    "discharg\\w*",
+    "old|reuse|prior|again|previous|earlier",
+    "certificate\\w*|papers|detain\\w*|warrant"
+   ],
+   [
+    [
+     "A36",
+     "(2) An application, request, medical certificate or warrant made or issued under this Act before the discharge of the patient with respect to whom it is made or issued is not effective after the discharge for the purposes of this Act.",
+     "State whether previous paperwork stays effective."
+    ]
+   ]
+  ],
+  [
+   "release following a police examination",
+   [
+    "police|constable",
+    "examin\\w*|certificate",
+    "release\\w*|keep|hold\\w*|without|no certificate|doesnt|does not"
+   ],
+   [
+    [
+     "A28",
+     "(2) A person apprehended under subsection (1) must be released if a physician or nurse practitioner does not complete a medical certificate in accordance with section 22 (3) and (4).",
+     "State when release is required after police apprehension."
+    ]
+   ]
+  ],
+  [
+   "applications to a justice of the peace",
+   [
+    "justice of the peace|judge available",
+    "warrant|app\\w*|court"
+   ],
+   [
+    [
+     "A28",
+     "(3) Anyone may apply to a judge of the Provincial Court or, if no judge is available, to a justice of the peace respecting a person if there are reasonable grounds to believe that section 22 (3) (a) (ii) and (c) describes the condition of the person.",
+     "State that a justice of the peace can receive the application ONLY if no Provincial Court judge is available. Include reasonable grounds."
+    ]
+   ]
+  ],
+  [
+   "delay and the test for a mental health warrant",
+   [
+    "warrant",
+    "delay|judge|justice|court",
+    "delay|grounds|criteria"
+   ],
+   [
+    [
+     "A28",
+     "(4) On application under subsection (3), the judge or justice may issue a warrant in the prescribed form if satisfied that (a) the applicant has reasonable grounds to believe that subsection (3) applies to the person respecting whom the application is made, and (b) section 22 cannot be used without unreasonable delay.",
+     "Give both the reasonable grounds test and the unreasonable delay requirement."
+    ]
+   ]
+  ],
+  [
+   "provincial facility admission when accommodation is unavailable",
+   [
+    "provincial",
+    "facility|hospital",
+    "room|place|suitable|accommodation|capacity|space"
+   ],
+   [
+    [
+     "A18",
+     "When persons are not to be admitted 18 Despite anything in this Act, a director or person who has authority to admit persons to a Provincial mental health facility must not admit a person to a Provincial mental health facility if (a) suitable accommodation is not available within the Provincial mental health facility for the care, treatment and maintenance of the patient, or (b) in the opinion of the director or person who has authority to admit persons to the Provincial mental health facility, the person is not a person with a mental disorder or is a person who, because of the nature of the person's mental disorder, could not be cared for or treated appropriately in the facility.",
+     "Explain the bar on admission where suitable accommodation is unavailable."
+    ]
+   ]
+  ],
+  [
+   "the examination date and first certificate validity",
+   [
+    "first certificate|first medical certificate|admission certificate|first form|before admission",
+    "when|date\\w*|days|old|exam\\w*|signed"
+   ],
+   [
+    [
+     "A22",
+     "(4) A medical certificate referred to in subsection (1) is not valid unless both it and the examination it describes are completed not more than 14 days before the date of admission.",
+     "State both events that must fall within the period before admission."
+    ]
+   ]
+  ],
+  [
+   "who may complete the second medical certificate",
+   [
+    "certificat\\w*|form 4.2",
+    "same|different|another|nurse practitioner|two doctors|both|second practitioner",
+    "second|both|two|next|same"
+   ],
+   [
+    [
+     "A22",
+     "(2) On receipt by the director of a second medical certificate completed by a physician in accordance with subsections (3) and (5) respecting the patient admitted under subsection (1), the detention and treatment of that patient may be continued beyond the 48 hour period referred to in subsection (1).",
+     "State the professional qualification for the second certificate."
+    ],
+    [
+     "A22",
+     "(2.1) If the medical certificate received under subsection (1) was completed by a physician, the medical certificate referred to in subsection (2) must be completed by a physician other than the physician who completed the first certificate.",
+     "Explain the different physician rule if the first signer was a physician."
+    ]
+   ]
+  ],
+  [
+   "the second examination and certificate deadline",
+   [
+    "second doctor|second exam\\w*|second medical certificate|second certificate|form 4.2",
+    "hours|late|exam\\w*|finished|deadline"
+   ],
+   [
+    [
+     "A22",
+     "(5) A second medical certificate referred to in subsection (2) is not valid unless both it and the examination it describes are completed within the 48 hour period following the time of admission.",
+     "Both steps, time limit and start event."
+    ]
+   ]
+  ],
+  [
+   "the required reasons and examination dates and contents of medical certificates",
+   [
+    "certificate\\w*|certification",
+    "reasons|opinion|contents|written down|contain|include",
+    "write\\w*|written down|opinion|reasons missing|no reasons|contain|include|contents"
+   ],
+   [
+    [
+     "A22",
+     "(3) Each medical certificate under this section must be completed by a physician or nurse practitioner who has examined the person to be admitted, or the patient admitted, under subsection (1) and must set out (a) a statement by the physician or nurse practitioner that he or she (i) has examined the person or patient on the date or dates set out, and (ii) is of the opinion that the person or patient is a person with a mental disorder, (b) the reasons in summary form for the opinion, and",
+     "Require the examination dates and opinion on mental disorder."
+    ],
+    [
+     "A22",
+     "(3) Each medical certificate under this section must be completed by a physician or nurse practitioner who has examined the person to be admitted, or the patient admitted, under subsection (1) and must set out (a) a statement by the physician or nurse practitioner that he or she (i) has examined the person or patient on the date or dates set out, and (ii) is of the opinion that the person or patient is a person with a mental disorder, (b) the reasons in summary form for the opinion, and",
+     "State that summary reasons for this opinion are mandatory."
+    ],
+    [
+     "A22",
+     "(c) a statement, separate from that under paragraph (a), by the physician or nurse practitioner that he or she is of the opinion that the person to be admitted, or the patient admitted, under subsection (1) (i) requires treatment in or through a designated facility, (ii) requires care, supervision and control in or through a designated facility to prevent the person's or patient's substantial mental or physical deterioration or for the protection of the person or patient or the protection of others, and (iii) cannot suitably be admitted as a voluntary patient.",
+     "Explain the separate required statement, including all conditions and alternatives."
+    ]
+   ]
+  ],
+  [
+   "suitability for voluntary admission and certification",
+   [
+    "voluntary",
+    "certif\\w*|involuntary|treatment",
+    "work|suitab\\w*|enough|just|instead|willing"
+   ],
+   [
+    [
+     "A22",
+     "(c) a statement, separate from that under paragraph (a), by the physician or nurse practitioner that he or she is of the opinion that the person to be admitted, or the patient admitted, under subsection (1) (i) requires treatment in or through a designated facility, (ii) requires care, supervision and control in or through a designated facility to prevent the person's or patient's substantial mental or physical deterioration or for the protection of the person or patient or the protection of others, and (iii) cannot suitably be admitted as a voluntary patient.",
+     "Explain why treatment alone is insufficient. Include unsuitability for voluntary admission."
+    ]
+   ]
+  ],
+  [
+   "the start of the first month of detention",
+   [
+    "month|monthly",
+    "start\\w*|run\\w*|count\\w*|begin\\w*|calculat\\w*",
+    "detention|admission|certificate"
+   ],
+   [
+    [
+     "A23",
+     "Duration of detention 23 A patient admitted under section 22 may be detained for one month after the date of the admission, and the patient must be discharged at the end of that month unless the authority for the detention is renewed in accordance with section 24.",
+     "Identify the event that starts the month."
+    ]
+   ]
+  ],
+  [
+   "the observation unit transfer deadline",
+   [
+    "observation unit|observation ward",
+    "transfer\\w*|move\\w*|days"
+   ],
+   [
+    [
+     "A22",
+     "(7) A patient admitted under subsection (1) to an observation unit must be transferred to a Provincial mental health facility or psychiatric unit within the prescribed period after a second medical certificate is received under subsection (2) by the director of the observation unit unless the patient is (a) discharged, or (b) released on leave or transferred to an approved home under section 37 or 38.",
+     "Explain the trigger, transfer and all exceptions."
+    ],
+    [
+     "R2",
+     "(2) The prescribed period for the purposes of section 22 (7) of the Act is 5 days.",
+     "Give the length of that prescribed period."
+    ]
+   ]
+  ],
+  [
+   "history required for detention renewal",
+   [
+    "renew\\w*|extend\\w*",
+    "history|earlier|before|previous|past",
+    "detention|hospital stays|hospitalization\\w*"
+   ],
+   [
+    [
+     "A24",
+     "(2.1) An examination under subsection (2) must include (a) consideration of all reasonably available evidence concerning the patient's history of mental disorder including (i) hospitalization for treatment, and (ii) compliance with treatment plans following hospitalization, and (b) an assessment of whether there is a significant risk that the patient, if discharged, will as a result of mental disorder fail to follow the treatment plan the director or physician considers necessary to minimize the possibility that the patient will again be detained under section 22.",
+     "History only: all reasonably available evidence of mental disorder including hospitalization and treatment plan compliance after hospitalization."
+    ],
+    [
+     "A24",
+     "(2.1) An examination under subsection (2) must include (a) consideration of all reasonably available evidence concerning the patient's history of mental disorder including (i) hospitalization for treatment, and (ii) compliance with treatment plans following hospitalization, and (b) an assessment of whether there is a significant risk that the patient, if discharged, will as a result of mental disorder fail to follow the treatment plan the director or physician considers necessary to minimize the possibility that the patient will again be detained under section 22.",
+     "Significant risk on discharge from mental disorder of not following the plan considered necessary to reduce the risk of renewed detention."
+    ]
+   ]
+  ],
+  [
+   "the examination and written report for renewing detention",
+   [
+    "renew\\w*|detention period",
+    "examin\\w*|verbal|oral|report|written|final month|last month|halfway"
+   ],
+   [
+    [
+     "A24",
+     "(2) During (a) every one month period referred to in section 23, (b) every further one month period referred to in subsection (1) (a), and (c) the last month of every 3 month or 6 month period referred to in subsection (1) (b) or (c), the director or a physician authorized by the director must examine the patient and either discharge the patient or record a written report of the examination and include in it the reasons of the director or physician for concluding that section 22 (3) (a) (ii) and (c) continues to describe the condition of the patient.",
+     "Give exact examination timing for BOTH one month periods AND last month of each three and six month period."
+    ],
+    [
+     "A24",
+     "(2) During (a) every one month period referred to in section 23, (b) every further one month period referred to in subsection (1) (a), and (c) the last month of every 3 month or 6 month period referred to in subsection (1) (b) or (c), the director or a physician authorized by the director must examine the patient and either discharge the patient or record a written report of the examination and include in it the reasons of the director or physician for concluding that section 22 (3) (a) (ii) and (c) continues to describe the condition of the patient.",
+     "Who must examine, discharge or record a written report with reasons?"
+    ],
+    [
+     "A24",
+     "(3) The written report referred to in subsection (2) is a renewal of the authority for the detention of the patient referred to in that subsection.",
+     "Explain what actually renews detention."
+    ]
+   ]
+  ],
+  [
+   "notice to a child after an admission report",
+   [
+    "teen\\w*|child\\w*|parent\\w*|guardian\\w*|under 16",
+    "notice\\w*",
+    "report\\w*|exam\\w*|admi\\w*"
+   ],
+   [
+    [
+     "A34.1",
+     "(1) The director must give a notice to a patient on (a) the patient's admission to a designated facility under section 20 (1) (a) (ii), or (b) the making of a report under section 20 (4) in respect of the patient's admission under section 20 (1) (a) (ii).",
+     "On admission AND when a report is made. Avoid stating any age or section numbers."
+    ],
+    [
+     "A20",
+     "(4) If the physician who examines a patient under subsection (2) is of the opinion that the patient is a person with a mental disorder, the physician must record a written report of the examination and include in it the reasons for the opinion.",
+     "What the repeat examination report records."
+    ]
+   ]
+  ],
+  [
+   "discharge at a parent or guardian’s request",
+   [
+    "parent\\w*|guardian\\w*",
+    "discharg\\w*|leave|stay",
+    "child\\w*|under 16|minor|year old|teen\\w*"
+   ],
+   [
+    [
+     "A20",
+     "(6) A patient admitted under this section must be discharged by the director (a) if the patient has reached 16 years of age and the director is notified in any manner that the patient desires to be discharged, (b) if the patient is under 16 years of age and the director is notified in any manner that a parent or guardian requests that the patient be discharged, or (c) if the patient is under 16 years of age and the director is notified by a physician, authorized by the director for the purpose of this section, that the patient has been examined by the physician and found not to be a person with a mental disorder.",
+     "For a child under 16 emphasize that the director MUST discharge if notified IN ANY MANNER of the parent or guardian request."
+    ],
+    [
+     "A20",
+     "(7) Subsections (5) and (6) do not apply if the requirements for detention of the patient under section 22 (1) have been fulfilled.",
+     "Include the detention exception."
+    ]
+   ]
+  ],
+  [
+   "discharge after a child’s follow-up examination",
+   [
+    "child\\w*|minor\\w*|under 16",
+    "no longer|doesnt have|no mental|without a mental|not have",
+    "mental disorder|exam\\w*"
+   ],
+   [
+    [
+     "A20",
+     "(3) If the physician who examines a patient under subsection (2) is of the opinion that the patient is not a person with a mental disorder, the director must discharge that patient.",
+     "What follows if the required examination finds no mental disorder."
+    ]
+   ]
+  ],
+  [
+   "repeat examinations after voluntary admission of children",
+   [
+    "parent\\w*|guardian\\w*|under 16|minor\\w*|child\\w*|teen\\w*",
+    "exam\\w*",
+    "how often|repeat|again|when|months|schedule"
+   ],
+   [
+    [
+     "A20",
+     "(2) A patient admitted under this section who is under 16 years of age must, unless discharged from the designated facility, be examined at the following times by a physician authorized for the purpose by the director: (a) within each of the first 2 months following the date the patient was admitted",
+     "State the first two required examinations only. Keep the age, the physician authorized by the director, the discharge exception and the words within each of the first two months."
+    ]
+   ]
+  ],
+  [
+   "capacity at age sixteen to authorize treatment",
+   [
+    "16|sixteen|minor\\w*",
+    "treatment",
+    "authoriz\\w*|consent|permission|agree\\w*"
+   ],
+   [
+    [
+     "A20",
+     "(8) A person who has reached 16 years of age and who has been admitted to a designated facility has, despite any rule of law relating to minors, the capacity to make the request and to make an agreement for payment for maintenance and treatment in the designated facility and to authorize the person's treatment in the designated facility.",
+     "Explain capacity of an admitted person from age sixteen despite minority."
+    ]
+   ]
+  ],
+  [
+   "information that must be posted for patients",
+   [
+    "post\\w*|on display|on the wall|displayed",
+    "act|rights|patient\\w*|ward"
+   ],
+   [
+    [
+     "R5",
+     "Notice to patients 5 The director must ensure that copies of the following are posted in a conspicuous place that is accessible to patients in the designated facility: (a) the Act; (b) sections 1 to 10 of this regulation; (c) Forms 13.1 and 14.1. (d)-(f) Repealed. [B.C. Reg. 157/2025, Sch. 2, s. 1.] [en. B.C. Reg. 157/2025, Sch. 1, s. 1; am. B.C. Reg. 157/2025, Sch. 2, s. 1.]",
+     "List everything the director must post and where."
+    ]
+   ]
+  ],
+  [
+   "notice on transfer and renewal",
+   [
+    "notice\\w*|informed|told|rights",
+    "transfer\\w*",
+    "renew\\w*|section 35"
+   ],
+   [
+    [
+     "A34",
+     "(1) The director must give a notice to a patient on (a) the patient's detention in or through a designated facility under section 22 (1), 28 (5), 29 or 42 (1); (b) the patient's transfer to a designated facility under section 35; (c) a renewal of the patient's detention under section 24.",
+     "Identify both events triggering fresh notice, including transfer and renewal sections."
+    ]
+   ]
+  ],
+  [
+   "the director asking about contact with an advisor",
+   [
+    "rights notice|giving notice|director",
+    "advis\\w*",
+    "ask\\w*|offer\\w*|bring up"
+   ],
+   [
+    [
+     "A34.3",
+     "(2) On giving a notice to a patient under section 34 or 34.1, a director (a) must ask the patient whether the patient desires to be contacted by a rights advisor, and (b) must, if the patient requests to be contacted by a rights advisor, comply with the director's duties under Part 5.",
+     "Who must ask about contact and when."
+    ]
+   ]
+  ],
+  [
+   "oral requests for rights advice",
+   [
+    "rights advis\\w*|rights advice|advis\\w*",
+    "out loud|oral\\w*|verb\\w*|written request|request in writing|say it"
+   ],
+   [
+    [
+     "A34.3",
+     "(2) On giving a notice to a patient under section 34 or 34.1, a director (a) must ask the patient whether the patient desires to be contacted by a rights advisor, and (b) must, if the patient requests to be contacted by a rights advisor, comply with the director's duties under Part 5.",
+     "What the request for advisor contact concerns."
+    ],
+    [
+     "A34.3",
+     "(3) A request under subsection (2) (b) may be made orally or in writing.",
+     "Explain both valid ways to make that request."
+    ]
+   ]
+  ],
+  [
+   "the exception for notice to the rights advice service on leave",
+   [
+    "leave",
+    "right\\w*|advis\\w*",
+    "notify\\w*|notification|notice|leaflet|information sheet"
+   ],
+   [
+    [
+     "R5.1",
+     "(1) Despite section 47 of the Act, a director is authorized not to give a notice of event to a rights advice service with respect to a patient if both of the following conditions are met: (a) the patient is on leave under section 37 of the Act; (b) the director has given to the patient sufficient information to enable the patient to contact a rights advice service.",
+     "Describe both conditions for omitting notice to the service."
+    ],
+    [
+     "R5.1",
+     "(2) For the purposes of subsection (1) (b), the director must do both of the following: (a) give the information in writing or another form appropriate to the patient's skills and abilities; (b) make reasonable efforts to ensure that the patient is able to understand the information given. [en. B.C. Reg. 157/2025, Sch. 1, s. 2.]",
+     "Explain accessible format and efforts to check understanding."
+    ]
+   ]
+  ],
+  [
+   "notification timing for rights advice",
+   [
+    "rights advis\\w*|rights advice|advisor\\w*",
+    "notify\\w*|notification|tell the service|contact the service",
+    "hours|when|how soon|how long|time\\w*|deadline"
+   ],
+   [
+    [
+     "A47",
+     "(1) A director must give a notice of event to a rights advice service as soon as reasonably practicable after (a) a request is made as described in section 34.3 (2) (b), or (b) the occurrence of a prescribed event.",
+     "Give the timing standard after the request, without inventing a fixed deadline."
+    ]
+   ]
+  ],
+  [
+   "written contact with a rights advisor",
+   [
+    "advis\\w*",
+    "in writing|written contact|by mail|other means|face to face|in person",
+    "contact|meet\\w*|communicat\\w*"
+   ],
+   [
+    [
+     "A49",
+     "(3) A rights advisor who contacts a patient may (a) communicate with the patient in person, in writing or by any other means, and (b) permit other persons to be present during oral communication, if any and if the patient agrees to the presence of those persons.",
+     "Explain permitted ways of communicating, including written."
+    ]
+   ]
+  ],
+  [
+   "declining contact for a prescribed event",
+   [
+    "rights advi\\w*|advisor\\w*|prescribed event",
+    "dont want|declin\\w*|no contact|refus\\w*|does not want",
+    "contact\\w*|notice"
+   ],
+   [
+    [
+     "A49",
+     "(1) A rights advice service that receives a notice of event must assign a rights advisor to review the notice.",
+     "What must the service do with a notice of event?"
+    ],
+    [
+     "A49",
+     "(2) The assigned rights advisor must contact the patient as soon as reasonably practicable on being assigned, unless, in the case of a prescribed event, the notice of event states that the patient does not wish to be contacted.",
+     "Explain the precise contact exception."
+    ]
+   ]
+  ],
+  [
+   "accessible communication for rights advice",
+   [
+    "advis\\w*|rights advice",
+    "equipment|accessib\\w*|accommodat\\w*|special needs"
+   ],
+   [
+    [
+     "A48",
+     "(1) A director must make reasonable efforts to provide, in the director's designated facility, a private space and appropriate furnishings and equipment, including communications equipment, for rights advisors to communicate with patients.",
+     "Who must make reasonable efforts to provide communication equipment?"
+    ],
+    [
+     "A48",
+     "(2) A director must make reasonable efforts to facilitate communication between rights advisors and patients, including (a) assisting patients to initiate communication with or to receive communication from rights advisors, (b) accommodating any special needs of patients, and (c) providing to rights advisors any information, including personal information, required for a purpose referred to in section 52.",
+     "Include the duty to accommodate special needs."
+    ]
+   ]
+  ],
+  [
+   "deadlines in rights advice",
+   [
+    "advis\\w*|rights advice",
+    "deadline\\w*|time limits|timelines|list of rights"
+   ],
+   [
+    [
+     "A51",
+     "(1) A rights advisor who contacts a patient in response to a notice of event must make reasonable efforts to explain to and discuss with the patient all the matters described in this section with respect to the event that is the subject of the notice.",
+     "Explain the event and reasonable efforts requirement."
+    ],
+    [
+     "A51",
+     "(2) A rights advisor must explain and discuss the legal processes that are relevant to the event, including (a) the actions that may be taken or the decisions that may be made by or with respect to the patient, and (b) applicable timelines.",
+     "Must processes and applicable timelines be discussed?"
+    ]
+   ]
+  ],
+  [
+   "autonomy in rights advice",
+   [
+    "advis\\w*|rights advice",
+    "autonomy|consent|moving around|freedom of movement"
+   ],
+   [
+    [
+     "A51",
+     "(1) A rights advisor who contacts a patient in response to a notice of event must make reasonable efforts to explain to and discuss with the patient all the matters described in this section with respect to the event that is the subject of the notice.",
+     "Explain when this duty applies."
+    ],
+    [
+     "A51",
+     "(3) A rights advisor must explain and discuss the effects that the event may have on the patient's exercise of autonomy, including with respect to decisions (a) to move about or leave the designated facility, and (b) to give, refuse or revoke consent to one or more types of care.",
+     "Cover movement and the choices about consent, including revocation."
+    ]
+   ]
+  ],
+  [
+   "near relative notice of a third party hearing request",
+   [
+    "near relative",
+    "hearing",
+    "notice|notify\\w*|told|inform\\w*"
+   ],
+   [
+    [
+     "A34.2",
+     "(2) The director must give notice in the prescribed manner to a near relative of a patient immediately after (a) discharging the patient from the designated facility, or (b) receipt of a request under section 25 (1) from someone who is not a near relative of the patient.",
+     "Explain immediate notice on a request by someone other than a near relative."
+    ],
+    [
+     "A34.2",
+     "(4) If the director or chair has no information about the identity of the patient's near relatives, this section is sufficiently complied with if the notice is sent to the Public Guardian and Trustee.",
+     "Describe the exception if no near relative can be identified."
+    ]
+   ]
+  ],
+  [
+   "paper delivery after faxing a hearing application",
+   [
+    "fax\\w*|paper copy|electronic\\w*",
+    "hearing|panel|form 7"
+   ],
+   [
+    [
+     "R6",
+     "(4) On receiving a request for a hearing, the director must deliver it to the review panel office, and if delivered by facsimile or other electronic means, a paper copy must also be delivered.",
+     "When the DIRECTOR forwards electronically to the panel office, is a paper copy ALSO mandatory?"
+    ]
+   ]
+  ],
+  [
+   "notice to the person who requested a hearing",
+   [
+    "hearing",
+    "advance notice|notice of the hearing|notice must|how much notice|clear days"
+   ],
+   [
+    [
+     "R6",
+     "(7) A patient who requests a hearing, or a person who requests a hearing on behalf of a patient, must be given at least 2 clear days' notice of the hearing. (8) to",
+     "Who gets how much advance notice?"
+    ]
+   ]
+  ],
+  [
+   "the start of review hearing deadlines",
+   [
+    "hearing|form 7",
+    "deadline|time limit|clock|time run\\w*",
+    "office|receiv\\w*|deliver\\w*|give|nurse"
+   ],
+   [
+    [
+     "R6",
+     "(4) On receiving a request for a hearing, the director must deliver it to the review panel office, and if delivered by facsimile or other electronic means, a paper copy must also be delivered.",
+     "Describe forwarding to the office."
+    ],
+    [
+     "R6",
+     "(5) The prescribed time for the purposes of section 25 (1) (a) of the Act is 14 days after the request for a hearing is delivered to the review panel office.",
+     "Start event and first deadline including statutory category."
+    ],
+    [
+     "R6",
+     "(6) The prescribed time for the purposes of section 25 (1) (b) and (c) of the Act is 28 days after the request for a hearing is delivered to the review panel office.",
+     "Other categories and time limit from the same event."
+    ]
+   ]
+  ],
+  [
+   "shortening the wait for a review hearing",
+   [
+    "hearing|review panel",
+    "shorten\\w*|new information|earlier hearing|reduce the wait"
+   ],
+   [
+    [
+     "A25",
+     "(3) The chair appointed under section 24.1 (1) (a) may shorten the time period in subsection (1) (c) if (a) the chair considers it to be in the best interests of the patient, or (b) new information relative to the patient's detention has become available.",
+     "Who can shorten the period and on which alternative grounds?"
+    ]
+   ]
+  ],
+  [
+   "a hearing despite defective detention authority",
+   [
+    "panel|hearing",
+    "detention|form|authority|papers|paperwork",
+    "defect\\w*(?!$)|invalid|paperwork error\\w*|flaw\\w*"
+   ],
+   [
+    [
+     "A25",
+     "(2.2) Despite any defect or apparent defect in the authority for the initial or continued detention of a patient detained under section 22, a review panel must conduct a hearing and determine whether the detention should continue because the factors in section 22 (3) (a) (ii) and (c) continue to describe the condition of the patient.",
+     "Address the duty to hear and decide despite apparent defects."
+    ],
+    [
+     "A25",
+     "(2.3) A review panel may proceed with a hearing (a) despite a defect or apparent defect in any form required under this Act, and (b) whether or not the patient has been transferred under section 22 (7) of this Act.",
+     "Explain the separate rule for form defects."
+    ]
+   ]
+  ],
+  [
+   "the composition of a review panel",
+   [
+    "review panel",
+    "neither|non lawyer|qualifications|composition|include someone|who sits|members|made up"
+   ],
+   [
+    [
+     "A24.1",
+     "(3) A review panel must include (a) a medical practitioner or a person who has been a medical practitioner, (b) a member in good standing of the Law Society of British Columbia or a person with equivalent training, and (c) a person who is not referred to in paragraph (a) and is not a lawyer.",
+     "Focus on the third member. Explicitly exclude lawyers and both current and former medical practitioners."
+    ]
+   ]
+  ],
+  [
+   "enforcing a review panel order",
+   [
+    "panel",
+    "order\\w*",
+    "enforce\\w*|ignor\\w*|disobey\\w*|noncompliance|non compliance"
+   ],
+   [
+    [
+     "A24.3",
+     "(2) The review panel may apply to the court for an order (a) directing a person to comply with an order made by the review panel under subsection (1), or (b) directing any directors and officers of a person to cause the person to comply with an order made by the review panel under subsection (1).",
+     "Focus on how the panel can apply for a court order enforcing its own order on documents."
+    ]
+   ]
+  ],
+  [
+   "compelling witnesses to attend a review hearing",
+   [
+    "panel|hearing",
+    "witness\\w*",
+    "refuse\\w*|compel\\w*|order\\w*|force\\w*|voluntarily"
+   ],
+   [
+    [
+     "A24.3",
+     "(1) At any time before or during a hearing, but before its decision, a review panel may make an order requiring a person (a) to attend an oral or electronic hearing to give evidence on oath or affirmation or in any other manner that is admissible and relevant to an issue in an application, or (b) to produce for the review panel or a party a document or other thing in the person's possession or control, as specified by the review panel, that is admissible and relevant to an issue in an application.",
+     "Only address attendance before decision to give admissible and relevant evidence. Omit documents."
+    ]
+   ]
+  ],
+  [
+   "compelling document production",
+   [
+    "panel|hearing",
+    "documents?|records?|material\\w*",
+    "control\\w*|possession|order\\w*|compel\\w*|produce"
+   ],
+   [
+    [
+     "A24.3",
+     "(1) At any time before or during a hearing, but before its decision, a review panel may make an order requiring a person (a) to attend an oral or electronic hearing to give evidence on oath or affirmation or in any other manner that is admissible and relevant to an issue in an application, or (b) to produce for the review panel or a party a document or other thing in the person's possession or control, as specified by the review panel, that is admissible and relevant to an issue in an application.",
+     "When can a panel order production? Include admissibility, relevance, possession or control."
+    ]
+   ]
+  ],
+  [
+   "protecting witnesses from copying of evidence",
+   [
+    "chair|panel|witness\\w*",
+    "copied|copying|reproduc\\w*|protect\\w*",
+    "evidence|testimony"
+   ],
+   [
+    [
+     "A25",
+     "(2.6) The chair of a review panel may (a) exclude the patient from attendance at the hearing or any part of it, but only if the chair of the review panel is satisfied that the exclusion is in the best interests of the patient, or (b) make orders respecting the taking, hearing or reproduction of evidence as the chair of the review panel considers necessary to protect the interests of the patient or any witness.",
+     "Explain orders on reproducing evidence to protect a witness."
+    ]
+   ]
+  ],
+  [
+   "retention of hearing records",
+   [
+    "panel|hearing",
+    "throw out|keep|retain\\w*|discard\\w*|destroy\\w*|retention",
+    "records?|proceedings"
+   ],
+   [
+    [
+     "A25",
+     "(9) Records of the proceedings of a hearing must be kept by the review panel office for at least one year.",
+     "What is the minimum retention period?"
+    ]
+   ]
+  ],
+  [
+   "requesting clarification of a panel decision",
+   [
+    "decision|panel",
+    "unclear|clarif\\w*|ambiguous"
+   ],
+   [
+    [
+     "A25.1",
+     "(3) Within 30 days of being served with the final decision, a party may apply to the review panel for clarification of the final decision and the review panel may amend the final decision only if the review panel considers that the amendment will clarify the final decision.",
+     "Explain the party's application deadline after service and the limits on amendment."
+    ]
+   ]
+  ],
+  [
+   "a panel reopening for jurisdictional defects",
+   [
+    "panel|hearing|application",
+    "reopen\\w*|jurisdiction\\w*"
+   ],
+   [
+    [
+     "A25.1",
+     "(5) This section must not be construed as limiting the review panel's ability, on its own initiative or at the request of a party, to reopen an application in order to cure a jurisdictional defect.",
+     "Use the term jurisdictional defect. Action on own initiative or at a party’s request."
+    ]
+   ]
+  ],
+  [
+   "limits on changing the substance of panel decisions",
+   [
+    "arithmet\\w*|calculat\\w*|math\\w*|merits|substance",
+    "decision|panel|correct\\w*"
+   ],
+   [
+    [
+     "A25.1",
+     "(1) If a party applies or on the review panel's own initiative, the review panel may amend a final decision to correct any of the following: (a) a clerical or typographical error; (b) an accidental or inadvertent error, omission or other similar mistake; (c) an arithmetical error made in a computation.",
+     "Scope of correction for calculation errors."
+    ],
+    [
+     "A25.1",
+     "(3) Within 30 days of being served with the final decision, a party may apply to the review panel for clarification of the final decision and the review panel may amend the final decision only if the review panel considers that the amendment will clarify the final decision.",
+     "Limited clarification power."
+    ],
+    [
+     "A25.1",
+     "(4) The review panel may not amend a final decision other than in the circumstances described in subsections (1) to (3).",
+     "Explain why disagreement alone is insufficient for a substantive amendment."
+    ]
+   ]
+  ],
+  [
+   "the correction deadline for panel errors",
+   [
+    "typo\\w*|clerical|correct\\w*",
+    "decision|panel",
+    "served|deadline|time limit|days"
+   ],
+   [
+    [
+     "A25.1",
+     "(2) Unless the review panel determines otherwise, an amendment under subsection (1) must not be made more than 30 days after all parties have been served with the final decision.",
+     "State the usual deadline, service on all parties and the panel's discretion."
+    ]
+   ]
+  ],
+  [
+   "cancellation of a hearing ordered after leave review",
+   [
+    "hearing",
+    "cancel\\w*|withdraw\\w*",
+    "ordered|orders|chair|never requested|leave"
+   ],
+   [
+    [
+     "R7",
+     "(4) If a hearing is ordered under section 25 (1.1) of the Act respecting a patient, the patient may cancel the hearing at any time before the hearing begins.",
+     "Can the patient cancel a hearing ordered after the chair's review and when?"
+    ]
+   ]
+  ],
+  [
+   "consulting former providers during a leave review",
+   [
+    "chair|review",
+    "former|used to|previous\\w*|no longer|past",
+    "professional|treat\\w*|care"
+   ],
+   [
+    [
+     "R7",
+     "(3) For the purposes of a review under section 25 (1.1) of the Act, a chair may discuss the patient's treatment and care needs with (a) the patient's treating physician, or (b) any other health professional who is providing, or has provided, treatment or care to the patient.",
+     "Say whether a chair may consult a former treating health professional. Omit numbers."
+    ]
+   ]
+  ],
+  [
+   "written notice of a year without a hearing",
+   [
+    "year|12 months|twelve months",
+    "leave|approved home",
+    "office|writing|written|notify\\w*|report\\w*|flag\\w*"
+   ],
+   [
+    [
+     "R7",
+     "(1) The director must give written notice to the review panel office of any patient to whom section 25 (1.1) of the Act applies.",
+     "State only the director’s duty to give written notice to the panel office."
+    ],
+    [
+     "A25",
+     "(1.1) If a patient has been on leave or transferred to an approved home under section 37 or 38 for 12 or more consecutive months and a hearing under this section has not been requested or held within that period, the chair appointed under section 24.1 (1) (a) must review the patient's treatment record and, if satisfied from this record that there is a reasonable likelihood that the patient would be discharged following a hearing under this section, must order that a hearing under this section be held.",
+     "Specify the consecutive period, leave or approved home and absence of a requested or held hearing."
+    ]
+   ]
+  ],
+  [
+   "automatic review after extended leave or an approved home transfer",
+   [
+    "leave|approved home",
+    "year|12 months|twelve months|annual",
+    "hearing|review\\w*"
+   ],
+   [
+    [
+     "A25",
+     "(1.1) If a patient has been on leave or transferred to an approved home under section 37 or 38 for 12 or more consecutive months and a hearing under this section has not been requested or held within that period, the chair appointed under section 24.1 (1) (a) must review the patient's treatment record and, if satisfied from this record that there is a reasonable likelihood that the patient would be discharged following a hearing under this section, must order that a hearing under this section be held.",
+     "Only record review. Include leave or approved home for at least 12 CONSECUTIVE months with no hearing REQUESTED OR HELD."
+    ],
+    [
+     "A25",
+     "(1.1) If a patient has been on leave or transferred to an approved home under section 37 or 38 for 12 or more consecutive months and a hearing under this section has not been requested or held within that period, the chair appointed under section 24.1 (1) (a) must review the patient's treatment record and, if satisfied from this record that there is a reasonable likelihood that the patient would be discharged following a hearing under this section, must order that a hearing under this section be held.",
+     "Explain the precise test for ordering a hearing following that review."
+    ]
+   ]
+  ],
+  [
+   "the hearing clock after recall from long leave",
+   [
+    "recall\\w*",
+    "days|months|clock|dates?|hearing\\w*|start\\w*|count\\w*"
+   ],
+   [
+    [
+     "A39",
+     "(4) A patient who is recalled under subsection (2) while on leave that has lasted 6 or more consecutive months is deemed, for the purposes of sections 23 to 25, to have been admitted under section 22 (1) on the date of return to a designated facility as a result of the recall.",
+     "State the minimum consecutive duration, purpose and precise event treated as admission."
+    ]
+   ]
+  ],
+  [
+   "recall to a different facility",
+   [
+    "recall\\w*",
+    "facility|hospital",
+    "another|different|other hospital|other facility"
+   ],
+   [
+    [
+     "A39",
+     "(2) Subject to the regulations made under section 43, a patient who is on leave or has been transferred to an approved home under section 37 or 38 may, if the conditions of the patient's leave or transfer are not being met, be recalled (a) to the designated facility from which the patient was released or transferred, or (b) to another designated facility, if the transfer to that facility is authorized and agreed to under section 35.",
+     "Address recall to a different facility with conditions, subject to the regulation."
+    ],
+    [
+     "A35",
+     "(1) If a transfer to another designated facility is considered beneficial to the welfare of a patient, the director may, by agreement with the director of the other designated facility, authorize the transfer and transfer the patient.",
+     "Explain required transfer authorization and agreement."
+    ]
+   ]
+  ],
+  [
+   "whether voluntary return prevents recall",
+   [
+    "recall\\w*|breach\\w*",
+    "voluntar\\w*|agree to return|willing\\w*",
+    "return\\w*|back|leave"
+   ],
+   [
+    [
+     "R9",
+     "(5) A patient may not be recalled unless a director referred to in section 39 of the Act, or a physician authorized by the director, is satisfied from an examination of the patient, personal observations or information received that the patient (a) requires treatment in a designated facility, (b) requires care, supervision and control in a designated facility to prevent the patient's substantial mental or physical deterioration or for the protection of the patient or the protection of others, and (c) will not voluntarily return to a designated facility.",
+     "Explain the unwillingness to return requirement for recall alongside other requirements."
+    ],
+    [
+     "A39",
+     "(2) Subject to the regulations made under section 43, a patient who is on leave or has been transferred to an approved home under section 37 or 38 may, if the conditions of the patient's leave or transfer are not being met, be recalled (a) to the designated facility from which the patient was released or transferred, or (b) to another designated facility, if the transfer to that facility is authorized and agreed to under section 35.",
+     "Address breach subject to regulations."
+    ]
+   ]
+  ],
+  [
+   "short leave and the authorization form",
+   [
+    "leave",
+    "form 20|authorization",
+    "days|short|weeks|two weeks"
+   ],
+   [
+    [
+     "R9",
+     "(2) Authorization in the form referred to in subsection (1) is not required if a patient is released on leave on conditions that include a requirement that the patient return to the designated facility in a period of 14 days or less after the date of release.",
+     "State the inclusive return limit that waives the form requirement."
+    ],
+    [
+     "R11",
+     "(20) Subject to section 9 (2) of this regulation, an authorization for release on leave under section 37 of the Act must be in Form 20.",
+     "Identify which form is normally used."
+    ]
+   ]
+  ],
+  [
+   "authority to amend leave conditions",
+   [
+    "leave",
+    "amend\\w*|chang\\w*|modify\\w*",
+    "condition\\w*|terms"
+   ],
+   [
+    [
+     "R9",
+     "(3) The director may, in writing, authorize a physician to exercise any of the following powers or carry out any of the following duties in relation to a patient released on leave: (a) care, supervision, treatment, maintenance or rehabilitation of the patient; (b) completion of a medical report to authorize renewal of the patient's detention; (c) amending the patient's conditions of leave; (d) recalling the patient; (e) discharging the patient.",
+     "Written authorization by the director for the physician to amend leave. Apply writing only to authorization."
+    ],
+    [
+     "R9",
+     "(4) A physician authorized under subsection (3) need not have a permit to practise in the designated facility.",
+     "Must an authorized physician hold a facility permit?"
+    ]
+   ]
+  ],
+  [
+   "community support before release on leave",
+   [
+    "leave",
+    "support\\w*",
+    "community|available|later|promis\\w*|exist\\w*"
+   ],
+   [
+    [
+     "A37",
+     "Leave 37 Subject to section 40 and the regulations made under section 43, if the director considers that leave would benefit a patient detained in the designated facility, the director may release the patient on leave from the designated facility providing appropriate support exists in the community to meet the conditions of the leave.",
+     "Explain the director's judgment and existing support requirement."
+    ]
+   ]
+  ],
+  [
+   "forms for requesting and providing a second opinion",
+   [
+    "form 11|form 12|forms",
+    "second \\w* ?opinion|second opinion|opinion itself|medical opinion"
+   ],
+   [
+    [
+     "R11",
+     "(11) A request under section 31 (2) of the Act must be in Form 11.",
+     "Identify the request form."
+    ],
+    [
+     "R11",
+     "(12) A second medical opinion under section 31 (2) of the Act must be in Form 12.",
+     "Identify the form used for the opinion itself."
+    ]
+   ]
+  ],
+  [
+   "the examination and delivery deadlines for second opinions",
+   [
+    "second (?:medical )?opinion\\w*",
+    "exam\\w*|clear days|deadline\\w*|how long|time limit"
+   ],
+   [
+    [
+     "R8",
+     "(1) An examination for the purposes of a second medical opinion requested under section 31 (2) of the Act must be completed as soon as reasonably practicable after the director receives the request.",
+     "Timing of examination following receipt of request."
+    ],
+    [
+     "R8",
+     "(3) A second medical opinion must be delivered to the director no later than 2 clear days after the examination referred to in subsection (1) is completed.",
+     "Which event starts the delivery deadline, how long and who receives it?"
+    ]
+   ]
+  ],
+  [
+   "facility permits for second opinion doctors",
+   [
+    "second (?:medical )?opinion\\w*",
+    "outside|permission to practi\\w*|permit\\w*|privileges"
+   ],
+   [
+    [
+     "R8",
+     "(2) A physician who provides a second opinion under section 31 (2) of the Act (a) is not required to have a permit to practise in the designated facility in or through which the patient is detained, (b) must be given reasonable access to the patient and the patient's treatment record kept by the designated facility, and (c) must be given a reasonable opportunity to discuss the patient's treatment and care needs with the patient's treating physician.",
+     "Explain the facility permit rule for an outside physician."
+    ]
+   ]
+  ],
+  [
+   "treatment record access for a second opinion",
+   [
+    "second (?:medical )?opinion\\w*",
+    "records?|access|chart\\w*"
+   ],
+   [
+    [
+     "R8",
+     "(2) A physician who provides a second opinion under section 31 (2) of the Act (a) is not required to have a permit to practise in the designated facility in or through which the patient is detained, (b) must be given reasonable access to the patient and the patient's treatment record kept by the designated facility, and (c) must be given a reasonable opportunity to discuss the patient's treatment and care needs with the patient's treating physician.",
+     "Explain the physician's right of reasonable access to both the person and the treatment record."
+    ]
+   ]
+  ],
+  [
+   "discussion with a treating physician for a second opinion",
+   [
+    "second (?:medical )?opinion\\w*",
+    "speak\\w*|talk\\w*|discuss\\w*|consult\\w*",
+    "treating|doctor|physician"
+   ],
+   [
+    [
+     "R8",
+     "(2) A physician who provides a second opinion under section 31 (2) of the Act (a) is not required to have a permit to practise in the designated facility in or through which the patient is detained, (b) must be given reasonable access to the patient and the patient's treatment record kept by the designated facility, and (c) must be given a reasonable opportunity to discuss the patient's treatment and care needs with the patient's treating physician.",
+     "What reasonable opportunity must be given to discuss care with the treating physician?"
+    ]
+   ]
+  ],
+  [
+   "expenses for a second medical opinion",
+   [
+    "second (?:medical )?opinion\\w*",
+    "expenses?|reimburs\\w*|pay\\w*|costs?|refund\\w*"
+   ],
+   [
+    [
+     "R8",
+     "(4) A designated facility is not required to reimburse a patient, or a person acting on behalf of a patient, for expenses incurred by the patient or person in connection with obtaining a second medical opinion under section 31 (2) of the Act.",
+     "Address reimbursement to both the patient and someone acting for them."
+    ]
+   ]
+  ],
+  [
+   "second opinion eligibility in an approved home",
+   [
+    "second (?:medical )?opinion\\w*",
+    "approved home"
+   ],
+   [
+    [
+     "A31",
+     "(2) A patient who is detained in a designated facility under section 22, 28, 29, 30 or 42 or is released on leave or is transferred to an approved home under section 37 or 38, or a person on the patient's behalf, may request a second medical opinion on the appropriateness of the treatment authorized by the director once in each of the following periods: (a) a one month period referred to in section 23 or 24 (1) (a); (b) a 3 month period referred to in section 24 (1) (b); (c) a 6 month period referred to in section 24 (1) (c).",
+     "Specifically explain eligibility after transfer to an approved home and the purpose of the request."
+    ]
+   ]
+  ],
+  [
+   "second opinions in successive renewal periods",
+   [
+    "second (?:medical )?opinion\\w*",
+    "renew\\w*|six month\\w*|6 month\\w*|reset\\w*"
+   ],
+   [
+    [
+     "A31",
+     "(2) A patient who is detained in a designated facility under section 22, 28, 29, 30 or 42 or is released on leave or is transferred to an approved home under section 37 or 38, or a person on the patient's behalf, may request a second medical opinion on the appropriateness of the treatment authorized by the director once in each of the following periods: (a) a one month period referred to in section 23 or 24 (1) (a); (b) a 3 month period referred to in section 24 (1) (b); (c) a 6 month period referred to in section 24 (1) (c).",
+     "Frequency for eligible patients in each six-month period. No legal references."
+    ],
+    [
+     "A24",
+     "(1) Unless the patient has previously been discharged, authority for the detention of a patient may be renewed under this section as follows: (a) from the end of the period referred to in section 23 for a further period of one month; (b) from the end of any period of renewal under paragraph (a) for a further period of 3 months; (c) from the end of any period of renewal under paragraph (b) for a further period, or further successive periods, of 6 months.",
+     "Only mention successive six-month renewals without section numbers."
+    ]
+   ]
+  ],
+  [
+   "a second opinion versus a detention hearing",
+   [
+    "second (?:medical )?opinion\\w*",
+    "panel|review hearing"
+   ],
+   [
+    [
+     "remit",
+     "The Board says the review panel decides whether involuntary detention continues. It has no authority over other decisions, including treatment and privileges.",
+     "Explain the limit on a panel deciding treatment."
+    ],
+    [
+     "A31",
+     "(2) A patient who is detained in a designated facility under section 22, 28, 29, 30 or 42 or is released on leave or is transferred to an approved home under section 37 or 38, or a person on the patient's behalf, may request a second medical opinion on the appropriateness of the treatment authorized by the director once in each of the following periods: (a) a one month period referred to in section 23 or 24 (1) (a); (b) a 3 month period referred to in section 24 (1) (b); (c) a 6 month period referred to in section 24 (1) (c).",
+     "Only state the subject: appropriateness of treatment authorized by the director. No claims about who reviews it or their independence."
+    ]
+   ]
+  ],
+  [
+   "return warrants during transfer",
+   [
+    "transfer\\w*",
+    "warrant\\w*|gets away|abscond\\w*"
+   ],
+   [
+    [
+     "A41",
+     "(5) If a patient escapes during the course of transfer to a designated facility, both the director of the designated facility to which the patient was being transferred and the director of the designated facility from which the patient was being transferred may issue a warrant under this section.",
+     "Which directors may issue the warrant during an escape in transit?"
+    ]
+   ]
+  ],
+  [
+   "authority and time continuing after hospital transfer",
+   [
+    "transfer\\w*|new hospital",
+    "detain\\w*|detention|fresh month|new month|authority|remain responsible|clock|reset\\w*|expires"
+   ],
+   [
+    [
+     "A35",
+     "(3) A director to whose designated facility a patient is transferred under this section has authority to detain the patient and the time limited by this Act for the doing of any thing runs as if the patient's detention were continuous in or through one designated facility.",
+     "Explain who has detention authority after the transfer."
+    ],
+    [
+     "A35",
+     "(3) A director to whose designated facility a patient is transferred under this section has authority to detain the patient and the time limited by this Act for the doing of any thing runs as if the patient's detention were continuous in or through one designated facility.",
+     "Explain continuity of statutory time."
+    ]
+   ]
+  ],
+  [
+   "leave or approved home exceptions under the Criminal Code",
+   [
+    "criminal code",
+    "leave|approved home"
+   ],
+   [
+    [
+     "A40",
+     "Exception to rules about leave and approved homes 40 Except as provided by order of the Lieutenant Governor in Council, sections 37 and 38 do not apply to a patient (a) who was admitted to a Provincial mental health facility under section 29 or under the Criminal Code and remains liable to imprisonment or detention in a jail, prison or training school, or (b) who is detained in a Provincial mental health facility under the Criminal Code .",
+     "Only branch (b) on Criminal Code detention. Include exception by order of Lieutenant Governor in Council. Name leave and approved homes."
+    ]
+   ]
+  ],
+  [
+   "separation during transport for admission",
+   [
+    "criminal code|section 29",
+    "transport\\w*|travel\\w*|together|same vehicle"
+   ],
+   [
+    [
+     "A15",
+     "Transportation of patients 15 A person who is being transported to a designated facility for admission and who is not detained or being transported under the Criminal Code or under section 29 must be kept separate from any person who is detained or being transported under the Criminal Code or under section 29.",
+     "Which two groups must be kept separate during admission transport?"
+    ]
+   ]
+  ],
+  [
+   "exceptions to deemed discharge during unauthorized absence",
+   [
+    "without permission|unauthori\\w*|without leave|absen\\w*",
+    "60 days|sixty days|endanger\\w*|automatically discharged"
+   ],
+   [
+    [
+     "A41",
+     "(3) Except as provided in subsection (4), after the end of 60 days from the date the patient leaves the designated facility under the circumstances set out in subsection (1), the patient is deemed to have been discharged from the designated facility.",
+     "Explain deemed discharge subject to exceptions."
+    ],
+    [
+     "A41",
+     "(4) If a patient detained in a designated facility leaves the designated facility under the circumstances set out in subsection (1) while charged with an offence or liable to imprisonment or considered by the director to be likely to endanger the patient's safety or the safety of others, even though the period of 60 days has elapsed since the date the patient left the designated facility, the director may issue a warrant in the prescribed form for the patient's apprehension and transportation to a designated facility and the warrant is authority for the patient's apprehension and transportation to the designated facility.",
+     "Give the directors authority to issue a later warrant when the director considers the patient likely to endanger their own safety or others. Retain the word likely."
+    ]
+   ]
+  ],
+  [
+   "warrant forms for recall and unauthorized absence",
+   [
+    "warrant",
+    "form\\w*",
+    "recall\\w*|unauthori\\w*|absence|form 21"
+   ],
+   [
+    [
+     "R11",
+     "(21) A warrant under section 39 or 41 of the Act must be in Form 21.",
+     "Compare the forms used under both sections by number."
+    ]
+   ]
+  ],
+  [
+   "proof of authority for a records request",
+   [
+    "records?|information",
+    "proof|authorization to act|on (?:their|someones|another persons) behalf|someone elses"
+   ],
+   [
+    [
+     "P5",
+     "(1) To obtain access to a record, the applicant must make a written request that (a) provides enough detail to enable an experienced employee of the public body, with a reasonable effort, to identify the record sought, (b) provides written proof of the authority of the applicant to make the request, if the applicant is acting on behalf of another person in accordance with the regulations, and (c) is submitted to the public body that the applicant believes has custody or control of the record.",
+     "What extra written proof must a representative provide?"
+    ]
+   ]
+  ],
+  [
+   "electronic copies of public records",
+   [
+    "records?|copies|copy",
+    "electronic\\w*|digital\\w*",
+    "paper|reasonable|ask|request\\w*|must|can"
+   ],
+   [
+    [
+     "P9",
+     "(1) If an applicant is told under section 8 (1) that access will be given, the head of the public body must comply with subsection (2), (2.1) or (3) of this section.",
+     "Only explain that these rules apply when the applicant is told they will get access. No numbers."
+    ],
+    [
+     "P9",
+     "(2.1) If the applicant has asked for a copy under section 5 (2) in electronic form and it is reasonable to provide the record in that form, a copy of the record or part of the record must be provided in that form with the response.",
+     "What must happen if electronic delivery is requested and reasonable?"
+    ]
+   ]
+  ],
+  [
+   "creating a record from machine-readable data",
+   [
+    "records?|report",
+    "computer data|existing data|machine readable|generat\\w*|create\\w*"
+   ],
+   [
+    [
+     "P6",
+     "(2) Moreover, the head of a public body must create for an applicant a record to which section 4 gives a right of access if (a) the record can be created from a machine readable record in the custody or under the control of the public body using its normal computer hardware and software and technical expertise, and (b) creating the record would not unreasonably interfere with the operations of the public body.",
+     "Give the creation duty and both the normal resources and operational interference limits."
+    ]
+   ]
+  ],
+  [
+   "notice of a records extension for consultation",
+   [
+    "record\\w*|hospital|public body",
+    "exten\\w*|more time",
+    "third party|consult\\w*"
+   ],
+   [
+    [
+     "P10",
+     "(1) The head of a public body may extend the time for responding to a request for up to 30 days if one or more of the following apply: (a) the applicant does not give enough detail to enable the public body to identify a requested record; (b) a large number of records are requested or must be searched and meeting the time limit would unreasonably interfere with the operations of the public body; (c) more time is needed to consult with a third party or other public body before the head can decide whether or not to give the applicant access to a requested record. (d) [Repealed 2026-19-4.]",
+     "When can consultation justify an extension?"
+    ],
+    [
+     "P10",
+     "(3) If the time for responding to a request is extended under this section, the head of the public body must tell the applicant (a) the reason for the extension, (b) when a response can be expected, and (c) in the case of an extension under subsection (1) (a) to (c), that the applicant may complain about the extension under section 42 (2) (b) or 60 (1) (a).",
+     "List reasons, expected timing and right to complain for that extension."
+    ]
+   ]
+  ],
+  [
+   "large volume extensions for access requests",
+   [
+    "records?",
+    "extra|exten\\w*|more time|30 days",
+    "lots|many|large|volume|number"
+   ],
+   [
+    [
+     "P10",
+     "(1) The head of a public body may extend the time for responding to a request for up to 30 days if one or more of the following apply: (a) the applicant does not give enough detail to enable the public body to identify a requested record; (b) a large number of records are requested or must be searched and meeting the time limit would unreasonably interfere with the operations of the public body; (c) more time is needed to consult with a third party or other public body before the head can decide whether or not to give the applicant access to a requested record. (d) [Repealed 2026-19-4.]",
+     "For volume alone, cover unreasonable interference and maximum extension."
+    ]
+   ]
+  ],
+  [
+   "reasons and review when record access is refused",
+   [
+    "record\\w*|access",
+    "refus\\w*|den\\w*",
+    "provision|challenge|appeal|review|explain\\w*|reasons"
+   ],
+   [
+    [
+     "P8",
+     "(1) In a response under section 7, the head of the public body must tell the applicant (a) whether or not the applicant is entitled to access to the record or to part of the record, (b) if the applicant is entitled to access, where, when and how access will be given, and (c) if access to the record or to part of the record is refused, (i) the reasons for the refusal and the provision of this Act on which the refusal is based, (ii) the contact information of an officer or employee of the public body who can answer the applicant's questions about the refusal, and (iii) that the applicant may ask for a review under section 53 or 63.",
+     "State reasons, law, contact details and review rights on a refusal."
+    ],
+    [
+     "P8",
+     "(2) Despite subsection (1) (c) (i), the head of a public body may refuse in a response to confirm or deny the existence of (a) a record containing information described in section 15 [information harmful to law enforcement] , or (b) a record containing personal information of a third party if disclosure of the existence of the information would be an unreasonable invasion of that party's personal privacy.",
+     "The head may refuse to confirm or deny a record exists if it contains information harmful to law enforcement or if acknowledging its existence would unreasonably invade a third party’s personal privacy."
+    ]
+   ]
+  ],
+  [
+   "the harm threshold for withholding personal information",
+   [
+    "withhold\\w*|refus\\w*|deny",
+    "upset|harm\\w*|distress\\w*|unhappy",
+    "information|records?|chart"
+   ],
+   [
+    [
+     "P19",
+     "(2) The head of a public body may refuse to disclose to an applicant personal information about the applicant if the disclosure could reasonably be expected to result in immediate and grave harm to the applicant's safety or mental or physical health.",
+     "State the standard exactly: reasonably expected immediate and grave harm to safety or mental or physical health."
+    ]
+   ]
+  ],
+  [
+   "accuracy before decisions using personal information",
+   [
+    "chart|information|records?",
+    "decision\\w*|decid\\w*",
+    "check\\w*|accur\\w*|complete\\w*|verify"
+   ],
+   [
+    [
+     "P28",
+     "Accuracy of personal information 28 If (a) an individual's personal information is in the custody or under the control of a public body, and (b) the personal information will be used by or on behalf of the public body to make a decision that directly affects the individual, the public body must make every reasonable effort to ensure that the personal information is accurate and complete.",
+     "Give the standard for accuracy and completeness before a directly affecting decision."
+    ]
+   ]
+  ],
+  [
+   "duties after receiving a correction or annotation notice",
+   [
+    "public body|agency|recipient",
+    "annotat\\w*|correction\\w*",
+    "receiv\\w*|second|other|after notice"
+   ],
+   [
+    [
+     "P29",
+     "(4) On being notified under subsection (3) of a correction or annotation of personal information, a public body must make the correction or annotation on any record of that information in its custody or under its control.",
+     "State what the receiving body must do with every record of the information."
+    ]
+   ]
+  ],
+  [
+   "privacy breach notification thresholds",
+   [
+    "breach\\w*|loss|lost",
+    "personal information|patient information|privacy|records?|data",
+    "commissioner|notif\\w*|tell"
+   ],
+   [
+    [
+     "P36.3",
+     "(2) Subject to subsection (5), if a privacy breach involving personal information in the custody or under the control of a public body occurs, the head of the public body must, without unreasonable delay, (a) notify an affected individual if the privacy breach could reasonably be expected to result in significant harm to the individual",
+     "State significant harm threshold, without unreasonable delay and subject to exceptions."
+    ],
+    [
+     "P36.3",
+     "(b) notify the commissioner if the privacy breach could reasonably be expected to result in significant harm referred to in paragraph (a).",
+     "Give the commissioner's notification threshold."
+    ],
+    [
+     "P36.3",
+     "(3) The head of a public body is not required to notify an affected individual under subsection (2) if notification could reasonably be expected to (a) result in immediate and grave harm to the individual's safety or physical or mental health, or (b) threaten another individual's safety or physical or mental health.",
+     "State the exceptions to individual notification including both safety tests."
+    ]
+   ]
+  ],
+  [
+   "reports to a complainant and a separate submitter",
+   [
+    "complaint\\w*",
+    "submitted|filed|on my behalf|submitter|sister|brother|relative",
+    "report\\w*|details|resolved"
+   ],
+   [
+    [
+     "Q7",
+     "(c) must, after processing the care quality complaint, (i) report to the individual who submitted the care quality complaint on the complainant's behalf that the complaint office has processed the care quality complaint and whether or not the care quality complaint has been resolved,",
+     "Identify what the separate submitter is told."
+    ],
+    [
+     "Q7",
+     "(ii) report to the complainant respecting (A) the circumstances relating to the care quality complaint as understood by the complaint office, (B) those policies and procedures of the entities involved in the subject matter of the care quality complaint that are applicable to those circumstances, and (C) any actions taken in response to the care quality complaint, including any actions to resolve that care quality complaint,",
+     "Identify what the complainant receives instead."
+    ]
+   ]
+  ],
+  [
+   "review rights notice and where to submit a review",
+   [
+    "complaint\\w*",
+    "address|where to send|where to deliver",
+    "review"
+   ],
+   [
+    [
+     "Q7",
+     "(d) must provide to the complainant and, if different, the individual who submitted the care quality complaint on the complainant's behalf, notice of the complainant's right to a review of the care quality complaint under Division 2 of Part 3, including the address to which a request for a review may be delivered.",
+     "State the complaint office must notify both the complainant and any separate submitter about review rights, including the delivery address."
+    ]
+   ]
+  ],
+  [
+   "care quality review after a missing report",
+   [
+    "complaint\\w*|care quality",
+    "review\\w*|board",
+    "missing|never|not received|prescribed period|report back|no report"
+   ],
+   [
+    [
+     "Q13",
+     "(1) A complainant or an individual on the complainant's behalf may request that a care quality complaint submitted to a complaint office by or on behalf of the complainant be reviewed by the applicable review board if",
+     "Identify who may request review of a complaint already submitted."
+    ],
+    [
+     "Q13",
+     "(b) the complaint office has not, within the prescribed period after the submission of the care quality complaint to the complaint office, provided to the complainant or, if different, the individual who submitted the care quality complaint on the complainant's behalf, a report under section 7 (1) (c) in relation to the care quality complaint.",
+     "Explain the missing report route and the deadline trigger."
+    ]
+   ]
+  ],
+  [
+   "ministerial review without a prior care complaint",
+   [
+    "minister\\w*",
+    "care|complaint\\w*",
+    "review\\w*"
+   ],
+   [
+    [
+     "Q13",
+     "(2) The minister may direct a review board to review a complaint, however brought to the attention of the minister, respecting (a) the delivery of, or the failure to deliver, health care, (b) the quality of health care delivered, (c) the delivery of, or the failure to deliver, a service relating to health care, or (d) the quality of any service relating to health care, whether or not a care quality complaint has been submitted to a complaint office in relation to that matter.",
+     "Focus specifically on failure to deliver care, even without prior complaint."
+    ]
+   ]
+  ],
+  [
+   "late human rights complaints",
+   [
+    "human rights|discriminat\\w*|tribunal",
+    "late|missed|expired|out of time|extension"
+   ],
+   [
+    [
+     "H22",
+     "(3) If a complaint is filed after the expiration of the time limit referred to in subsection (1) or (2), a member or panel may accept all or part of the complaint if the member or panel determines that (a) it is in the public interest to accept the complaint, and (b) no substantial prejudice will result to any person because of the delay.",
+     "Explain discretion and both required tests."
+    ]
+   ]
+  ],
+  [
+   "continuing discrimination and the filing deadline",
+   [
+    "human rights|discriminat\\w*",
+    "continu\\w*|ongoing|last incident|first incident|last one",
+    "time|deadline\\w*|file|filing|limit"
+   ],
+   [
+    [
+     "H22",
+     "(2) If a continuing contravention is alleged in a complaint, the complaint must be filed within one year of the last alleged instance of the contravention.",
+     "Give the period and triggering incident for an alleged continuing contravention."
+    ]
+   ]
+  ],
+  [
+   "group and class human rights complaints",
+   [
+    "human rights|discriminat\\w*",
+    "group|class|member\\w*",
+    "complaint\\w*|file\\w*"
+   ],
+   [
+    [
+     "H21",
+     "(4) Subject to subsection (5), a complaint under subsection (1) may be filed on behalf of (a) another person, or (b) a group or class of persons whether or not the person filing the complaint is a member of that group or class.",
+     "Is membership required to bring a representative complaint?"
+    ],
+    [
+     "H21",
+     "(5) A member or panel may refuse to accept, for filing under subsection (1), a complaint made on behalf of another person or a group or class of persons if that member or panel is satisfied that (a) the person alleged to have been discriminated against does not wish to proceed with the complaint, or (b) proceeding with the complaint is not in the interest of the group or class on behalf of which the complaint is made.",
+     "Explain the two circumstances for refusing the filing."
+    ]
+   ]
+  ],
+  [
+   "protection for potential human rights witnesses",
+   [
+    "human rights|discriminat\\w*",
+    "witness\\w*|evidence|assist\\w*|help\\w*",
+    "threat\\w*|intimidat\\w*|retaliat\\w*|protect\\w*"
+   ],
+   [
+    [
+     "H43",
+     "Protection 43 A person must not evict, discharge, suspend, expel, intimidate, coerce, impose any pecuniary or other penalty on, deny a right or benefit to or otherwise discriminate against a person because that person complains or is named in a complaint, might complain or be named in a complaint, gives evidence, might give evidence or otherwise assists or might assist in a complaint or other proceeding under this Code.",
+     "Explain protection against intimidation for potential witnesses and those who might assist."
+    ]
+   ]
+  ]
+ ],
+ "focus": {
+  "the examination date and first certificate validity": [
+   "first medical certificate plus examination, both completed at most 14 days before admission"
+  ],
+  "the required reasons and examination dates and contents of medical certificates": [
+   null,
+   null,
+   "separate clinician statement with all criteria, including unsuitability for voluntary admission"
+  ],
+  "suitability for voluntary admission and certification": [
+   "independent requirement in addition to treatment and other criteria: not suitable for voluntary admission"
+  ],
+  "notice on transfer and renewal": [
+   "director gives fresh notice both on a transfer under section 35 and on each renewal under section 24"
+  ],
+  "written contact with a rights advisor": [
+   "advisor may communicate in writing, in person or by any other means"
+  ],
+  "shortening the wait for a review hearing": [
+   "shortening the applicable waiting period: board chair may act on new relevant information or patient’s best interests"
+  ],
+  "enforcing a review panel order": [
+   "panel may apply to court for a court order enforcing compliance with its document production order"
+  ],
+  "electronic copies of public records": [
+   "public body tells applicant that access to the record is granted",
+   null
+  ],
+  "notice of a records extension for consultation": [
+   null,
+   "for consultation extension: explain reason, expected response date and right to complain"
+  ],
+  "review rights notice and where to submit a review": [
+   "complaint office must give the complainant and any separate submitter notice of rights to review including the address for delivery of review requests"
+  ],
+  "protection for potential human rights witnesses": [
+   "protection from intimidation includes someone who might give evidence or assist with a Human Rights Code complaint or proceeding"
+  ],
+  "a second opinion versus a detention hearing": [
+   null,
+   "Eligible patients can request a second medical opinion on the appropriateness of the treatment authorized by the director."
+  ],
+  "notice to a child after an admission report": [
+   "director must give the patient a notice both on admission and on making the examination report under section 20 (4)",
+   null
+  ],
+  "deadlines in rights advice": [
+   "An advisor who contacts the patient in response to an event notice must make reasonable efforts to explain and discuss the required matters about the event",
+   null
+  ],
+  "autonomy in rights advice": [
+   "An advisor who contacts the patient in response to an event notice must make reasonable efforts to explain and discuss the required matters about the event",
+   null
+  ],
+  "the correction deadline for panel errors": [
+   "unless the panel decides otherwise, it may not make a correction more than 30 days after all parties have been served with the final decision"
+  ],
+  "whether voluntary return prevents recall": [
+   "Among other requirements for treatment, care, supervision and control, a director or authorized physician must be satisfied that the patient will not return voluntarily.",
+   "A breach of leave conditions allows recall only subject to the regulations."
+  ],
+  "recall to a different facility": [
+   "If leave conditions are unmet, recall to a different designated facility is possible subject to the regulations and a transfer authorized and agreed under section 35.",
+   null
+  ],
+  "second opinions in successive renewal periods": [
+   "one request for a second medical opinion in each applicable six-month renewal period",
+   null
+  ],
+  "leave or approved home exceptions under the Criminal Code": [
+   "The Mental Health Act excludes patients detained in a Provincial mental health facility under the Criminal Code from leave and approved home rules unless an order of the Lieutenant Governor in Council provides otherwise."
+  ],
+  "separation during transport for admission": [
+   "A person taken for admission who is neither detained nor transported under the Criminal Code or section 29 must travel separately from those detained or transported under either provision."
+  ],
+  "history required for detention renewal": [
+   "A renewal examination must consider all reasonably available evidence of mental disorder history, including hospitalizations and compliance with treatment plans after hospitalization",
+   "The examiner must assess whether discharge poses significant risk that mental disorder will cause failure to follow the treatment plan deemed necessary to minimize risk of repeat detention"
+  ],
+  "who may complete the second medical certificate": [
+   "required qualification for the second medical certificate under section 22: physician",
+   "if the first signer was a physician, the second signer must be a different physician"
+  ],
+  "limits on changing the substance of panel decisions": [
+   null,
+   "A party may request clarification within 30 days of being served with the final decision. The panel may amend only to clarify.",
+   null
+  ],
+  "the hearing clock after recall from long leave": [
+   "For review hearing timing, after at least six consecutive months on leave the date of return to a designated facility following recall counts as the admission date."
+  ],
+  "exceptions to deemed discharge during unauthorized absence": [
+   null,
+   "The director can issue a warrant even after 60 days if, when leaving without authorization, the patient was considered by the director likely to endanger their own safety or the safety of others."
+  ],
+  "the harm threshold for withholding personal information": [
+   "The head of the public body may withhold the applicant’s own information if disclosure could reasonably be expected to cause immediate and grave harm to the applicant’s safety or mental or physical health."
+  ],
+  "care quality review after a missing report": [
+   "The complainant or a person acting on their behalf may request review by the applicable review board of a complaint already submitted to the complaint office.",
+   "A ground for this review is that the complaint office has not provided the required report within the prescribed period after submission."
+  ],
+  "a panel reopening for jurisdictional defects": [
+   "Use the term jurisdictional defect. Action on own initiative or at a party’s request."
+  ],
+  "reasons and review when record access is refused": [
+   null,
+   "The head may refuse to confirm or deny a record exists if it contains information harmful to law enforcement or if acknowledging its existence would unreasonably invade a third party’s personal privacy."
+  ],
+  "authority to amend leave conditions": [
+   "The director may authorize a physician in writing to amend a patient’s conditions of leave.",
+   null
+  ]
+ }
+}

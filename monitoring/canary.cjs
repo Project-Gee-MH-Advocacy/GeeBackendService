@@ -1,6 +1,7 @@
 'use strict';
 
 // The scheduled event never supplies a URL, headers, a query or a question.
+const { inflateSync } = require('node:zlib');
 const ORIGIN = 'https://projectgee.com';
 
 class Failure extends Error {}
@@ -50,9 +51,21 @@ async function home() {
   // Same single-line public catalogue consumed by ai/bridge.js. Never eval page code.
   const line = html.split('\n').find(row => row.startsWith('const catalog={'));
   if (!line || line.length > 900000) throw new Failure('catalog');
-  const { version, terms } = JSON.parse(line.slice('const catalog='.length));
-  if (typeof version !== 'string' || !/^[a-f0-9]{16}$/.test(version) ||
-      !Array.isArray(terms) || !terms.length) throw new Failure('catalog');
+  const catalog = JSON.parse(line.slice('const catalog='.length));
+  const { version, packed } = catalog;
+  if (typeof version !== 'string' || !/^[a-f0-9]{16}$/.test(version)) throw new Failure('catalog');
+  let data = catalog;
+  if (packed !== undefined) {
+    try {
+      // Enforce the same expansion limit as the browser. The revision belongs to the envelope.
+      const bytes = inflateSync(Buffer.from(atob(packed), 'latin1'), { maxOutputLength: 500000 });
+      data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      if (data.version !== undefined) throw new Failure('catalog');
+    } catch {
+      throw new Failure('catalog');
+    }
+  }
+  if (!Array.isArray(data.terms) || !data.terms.length) throw new Failure('catalog');
   return version;
 }
 

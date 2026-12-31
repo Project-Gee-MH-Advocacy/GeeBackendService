@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { handler } from '../../monitoring/canary.cjs';
 import stack from '../../monitoring/stack.cjs';
 
@@ -9,6 +10,8 @@ const version = 'f00df00df00df00d';
 const home = '<section class="hero"><article id="gee"><textarea>\n' +
   'const catalog=' + JSON.stringify({ terms: [['topic']], version }) + '\n';
 const guide = '<div class="reader guide"><article id="gee"><textarea>';
+const packedHome = data => home.split('const catalog=')[0] + 'const catalog=' +
+  JSON.stringify({ version, packed: deflateSync(JSON.stringify(data)).toString('base64') }) + '\n';
 const html = body => new Response(body, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 const ready = () => Response.json({ state: 'ready' });
 const defaults = { '/': () => html(home), '/rights': () => html(guide), '/gee-answer': ready };
@@ -58,11 +61,20 @@ test('two previews and exactly one readiness check use the live catalogue', asyn
   assert.ok(Object.values(checks).every(c => c.result === 'ok' && c.ms >= 0));
 });
 
+test('packed catalogue uses the public revision and validates the compressed payload', async t => {
+  const page = packedHome({ terms: [['topic']] });
+  const { calls } = await run(t, { '/': () => html(page) }, true);
+  assert.equal(calls[2].options.headers['X-Gee-Answer'], version);
+});
+
 for (const [label, path, response, reason] of [
   ['home misrouted', '/', () => html(guide), 'chat'],
   ['rights misrouted', '/rights', () => html(home), 'guide'],
   ['diagnostics unexpectedly enabled', '/', () => html(home+'/statistics/health'), 'preview'],
   ['malformed catalogue', '/', () => html(home.replace(version, 'bad')), 'catalog'],
+  ['conflicting packed revision', '/', () => html(packedHome({terms:[1], version})), 'catalog'],
+  ['bad compressed bytes', '/', () => html(home.replace('"terms"', '"packed"')), 'catalog'],
+  ['packed expansion limit', '/', () => html(packedHome({terms:['x'.repeat(500000)]})), 'catalog'],
   ['large page', '/', () => html(home + 'x'.repeat(1024*1024)), 'oversize'],
   ['redirect', '/', () => Response.redirect(origin+'/rights'), 'http-302'],
   ['transport error', '/rights', () => { throw new Error('secret'); }, 'transport'],

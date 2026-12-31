@@ -1,10 +1,14 @@
 # GeeAgentBusinessLogicImpl
 
-**Private Java 21 package · DEV** · [Agent guide](../README.md) · [Public entry point](src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java)
+[GeePrivateBackend](../../README.md) · [Agent guide](../README.md) · [Local checks](../../README.md#java-agent-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
+
+**Private Java 21 package · DEV** · [Java entry point](src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java)
 
 The backend gives this package a typed selection and a catalogue. It gets back a verified answer or
 an outcome without text. The package chooses the prompts, requests one draft and checks the evidence.
 The backend owns the Lambda event, worker pool, cancellation signal and metrics delivery.
+
+[Run locally](#run-the-package-by-itself) · [Follow a decision](#how-a-decision-is-made) · [Change a rule](#change-and-verify-a-rule)
 
 ## Run the package by itself
 

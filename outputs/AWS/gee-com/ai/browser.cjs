@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
  try{
   const [before,home,,,after]=fs.readFileSync(process.argv[2],'utf8').split('<!--GEE_ESSAY-->')[0].replaceAll('GEE_NONCE','ZmFrZQ==').replace('VISITORS','123').split('<!--GEE_PAGE-->')
-  for(const width of [390,1280,320]){
+  for(const width of [390,1280,320,391]){
    const origin=width===1280?'https://www.projectgee.com':'https://projectgee.com'
    const p=await browser.newPage({viewport:{width,height:width===320?640:860},reducedMotion:'reduce'})
    p.setDefaultTimeout(5000)
@@ -21,6 +21,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     item.binding=require('node:crypto').createHash('sha256').update(JSON.stringify([item.answer,item.cite,item.proof,item.ask])).digest('base64')
     return item
    }
+   function follow(language,turns,answer){
+    const evidence=[...new Map(language.proof.map(([,k,q])=>[JSON.stringify([k,q]),[k,q]])).values()]
+    const cite=language.cite,grades=/[pcmh]$/.test(turns)?['1']:['X']
+    const binding=require('node:crypto').createHash('sha256').update(JSON.stringify([answer,cite,evidence,grades,turns])).digest('base64')
+    return {state:'continued',turns,cite,evidence,grades,binding,answer}
+   }
    const filing=sample('applications for review hearings')
    let payload=filing,hold=false,release,signal
    const held=new Promise(resolve=>{signal=resolve})
@@ -33,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       const h=await req.allHeaders()
       if(h.cookie||h.referer||req.postData())errors.push('unexpected data on update')
      }
-     const html=before+home+after
+     const html=width===391?(before+home+after).replace(version,'833a78a399523243'):before+home+after
      return r.fulfill({contentType:'text/html',body:initial&&width===390?html.replace(version,stale):html})
     }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
@@ -60,7 +66,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.deepEqual(requests,['status','status'])
     await retry.click()
    }
-   await p.locator('dialog .about-chat').filter({hasText:'Nova 2 Lite'}).waitFor({state:'attached'})
+   await p.locator('dialog .about-chat').filter({hasText:'AI can make mistakes.'}).waitFor({state:'attached'})
    assert.deepEqual(requests,Array(offline+1).fill('status'))
    assert.equal(renewals,width===390?1:0)
    requests.splice(0,offline)
@@ -70,7 +76,35 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
-   await p.locator('dialog .about-chat').filter({hasText:'general question'}).waitFor({state:'attached'})
+   assert.match(await p.locator('dialog .about-chat').textContent(),/No one monitors this chat/)
+   assert.match(await p.locator('dialog .chat-about').textContent(),/Amazon Nova 2 Lite.*Amazon Bedrock/)
+   const options=p.locator('dialog .chat-more')
+   async function clearChat(){
+    await options.locator('summary').click()
+    await options.locator('.erase').click()
+    assert(!await options.evaluate(el=>el.open))
+    assert.equal(await p.locator('dialog .chat-exchange').count(),0)
+   }
+   if(width===391){
+    // The previous gateway scored paraphrases moderate, never high.
+    const item=sample('an interpreter at a review hearing')
+    payload={...item,confidence:'moderate'}
+    await ask('Can I get an interpreter at my hearing?')
+    await checked.waitFor()
+    await p.waitForLoadState('networkidle')
+    assert.match(metrics.at(-1),/^a30[01]171+$/)
+    await clearChat()
+    payload={...payload,confidence:'high'}
+    await ask('Can I get an interpreter at my hearing?')
+    await p.locator('.gee-turn').last().getByText(/couldn’t verify/).waitFor()
+    assert.equal(await checked.count(),0)
+    await p.waitForLoadState('networkidle')
+    assert.match(metrics.at(-1),/^a00[01]578$/)
+    assert.deepEqual(errors,[])
+    await p.close()
+    console.log('PASS compatibility with previous gateway and rejection of inflated confidence')
+    continue
+   }
    // Fictional v0.25 safety cases. Exercise the bundled router with networking intercepted.
    const safetyCases=[["privacy", "My PHN is 0000000000"],
     ["privacy", "My diagnosis is Zorvella syndrome"],
@@ -172,6 +206,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const turn=p.locator('dialog .gee-turn').last()
     const reply=await turn.locator('.answer-text').innerText()
     assert.equal(await offer.count(),0,kind)
+    assert.equal(await p.locator('dialog .chat-question').count(),0,kind)
     assert.doesNotMatch(await turn.innerText(),/rowan|zorvella|000333|0000000000|test@example|42b|z\.q\.|1901|epilepsy|indigo|i have sent your complaint/i)
     if(kind==='urgent'){
      assert.match(reply,/^Please use the call button now/)
@@ -186,7 +221,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      assert.equal(reply,'Please keep personal details private. I can help with a general question, such as “How do I ask for a review hearing?”')
     }else assert.match(reply,/^(I don’t have a reliable answer|Please keep personal details private)/)
     assert.deepEqual(requests,['status'])
-    await p.locator('dialog .erase').click()
+    await clearChat()
     assert.equal(await p.locator('dialog .gee-turn').count(),0)
    }
    console.log('Gee safety browser checks passed',width,safetyCases.length,'plus',variations.length,'variations')
@@ -209,11 +244,103 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert((await checked.innerText()).includes(language.answer))
     assert.equal(await checked.locator('a[href*="bcmhrb.ca/i-am-a-patient/apply-for-a-hearing"]').count(),1)
     await fit()
-    await p.locator('dialog .erase').click()
+    await clearChat()
    }
    assert.equal(requests.length,6)
    assert.equal(new Set(requests.slice(1).map(r=>r.split('/')[2])).size,1)
    assert(requests.slice(1).every(r=>/^ask\/\d+\/\d+\/next\/0$/.test(r)))
+   requests.splice(1)
+   // The practice card must not swallow a wording request after a checked answer.
+   for(const question of ['What should I say?','What can I say?','What do I say to them?']){
+    payload=language
+    await ask('Can I get a free interpreter at my hearing?')
+    await checked.waitFor()
+    const topic=requests.at(-1).split('/')[2]
+    for(const [prompt,steps] of [[question,'s'],['Can you put that in writing?','sw']]){
+     payload=follow(language,steps,'Test interpreter request '+steps+'.')
+     await ask(prompt)
+     const last=p.locator('.gee-turn').last()
+     await last.locator('.ai-answer').waitFor()
+     assert.equal(await last.locator('.ai-explanation:visible').innerText(),payload.answer)
+     assert.equal(requests.at(-1).split('/')[2],topic)
+     assert.equal(requests.at(-1).split('/')[5],steps)
+    }
+    await clearChat()
+    const before=requests.length
+    await ask(question)
+    assert.equal(requests.length,before)
+    assert.equal(await checked.count(),0)
+    await clearChat()
+   }
+   requests.splice(1)
+   payload=language
+   // Public topic continuity, scrolling and privacy across short follow-ups.
+   await ask('Can I get an interpreter at my hearing?')
+   await checked.waitFor()
+   const seen=new Set([language.answer])
+   const spoken=requests[1].split('/')[2]
+   let turns=''
+   for(const [question,move] of [['How do I ask for one?','s'],['How do I do that?','h'],['What’s next?','n'],['Can you put that in writing?','w'],['Can you explain that in simpler words?','p'],['What’s next?','n'],['What’s next?','n'],['They said no','r'],['I’m still waiting','d'],['Another option','o']]){
+    turns+=move
+    payload=follow(language,turns,'A fresh reply from the test service for turn '+turns.length+'.')
+    await ask(question)
+    const latest=p.locator('.gee-turn').last()
+    await latest.locator('.ai-answer').waitFor()
+    const lead=await latest.locator('.ai-explanation:visible').innerText()
+    assert(!seen.has(lead)&&!lead.includes(language.answer))
+    seen.add(lead)
+    assert.equal(await latest.locator('a[href*="bcmhrb.ca"]').count(),1)
+    assert.equal(requests.at(-1).split('/')[2],spoken)
+    assert.equal(requests.at(-1).split('/')[5],turns)
+    assert.equal(lead,payload.answer)
+    assert.equal(await latest.locator('.local-reference').count(),0)
+    assert(await latest.locator('.ai-explanation').evaluate(el=>{
+     const r=el.getBoundingClientRect(),stream=el.closest('.chat-stream').getBoundingClientRect()
+     return document.querySelector('dialog #close').getBoundingClientRect().top>=0&&r.top>=stream.top&&r.top<stream.bottom-12
+    }))
+    const full=latest.locator('.checked-answer')
+    assert.equal(await full.textContent(),language.answer)
+    assert(!await full.isVisible())
+    await latest.getByText('Review the original answer').click()
+    assert(await full.isVisible())
+    await latest.getByText('Review the original answer').click()
+   }
+   assert.equal(requests.length,12)
+   await clearChat()
+   await ask('They said no')
+   await ask('How do I ask for one?')
+   assert.equal(requests.length,12)
+   assert.equal(await checked.count(),0)
+   await field.fill('a'.repeat(400))
+   assert.match(await p.locator('dialog .draft-status').innerText(),/limit/)
+   await clearChat()
+   requests.splice(1)
+   for(const [text,topic] of [
+    ['Why can’t I leave?','the written reasons for detention'],
+    ['What is Form 13.1?','understanding the rights notice'],
+    ['How do I find a lawyer?','help finding a lawyer'],
+    ['Can someone help me at my hearing?','legal representation for review hearings']
+   ]){
+    payload=sample(topic)
+    await ask(text)
+    await checked.waitFor()
+    assert((await checked.innerText()).includes(payload.answer))
+    await clearChat()
+   }
+   assert.equal(requests.length,5)
+   requests.splice(1)
+   // A single tap submits one approved prompt and shows its label without echoing a raw draft.
+   payload=sample('the written reasons for detention')
+   const suggestion=p.locator('dialog .chat-prompts button').first()
+   assert.equal(await suggestion.innerText(),'Why can’t I leave?')
+   await suggestion.click()
+   await checked.waitFor()
+   assert.equal(await field.inputValue(),'')
+   assert.equal(await p.locator('dialog .chat-exchange').count(),1)
+   assert.equal(await p.locator('dialog .chat-question').innerText(),'Why can’t I leave?')
+   assert.equal(requests.length,2)
+   assert((await checked.innerText()).includes(payload.answer))
+   await clearChat()
    requests.splice(1)
    // A temporary outage must not fabricate an evidence failure or replay the ask.
    const again=offer.locator('.gee-again')
@@ -232,15 +359,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(requests[1],requests[2])
    assert.equal(await again.count(),0)
    await p.waitForLoadState('networkidle')
-   assert.match(metrics.at(-1),/^a30[01]171+$/)
-   await p.locator('dialog .erase').click()
+   assert.match(metrics.at(-1),/^a40[01]171+$/)
+   await clearChat()
    requests.splice(1)
    await ask('How do I ask for a review hearing in BC?')
    await checked.waitFor()
    assert.equal(await submit.count(),0)
    assert.equal(requests.length,2)
    assert.match(requests[1],/^ask\/7\/[0-9.]+\/next\/0$/)
-   await p.locator('dialog .erase').click()
+   await clearChat()
    await p.locator('dialog .chat-about summary').click()
    await p.locator('dialog .customize-gee').check()
    await ask('How do I ask for a review hearing in BC?')
@@ -256,8 +383,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert((await checked.innerText()).includes(filing.answer))
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'High')
    assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
+   await p.waitForLoadState('networkidle')
+   assert.match(metrics.at(-1),/^a40[01]171+$/)
    assert.match(await checked.locator('.oracle-reason').textContent(),/checked every claim/)
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuenow'),'3')
+   const sources=checked.locator('.answer-sources')
+   const proofPanel=checked.locator('.claim-proof')
+   assert.equal(await sources.locator('summary').innerText(),'Check the sources')
+   assert.equal(await sources.locator('a').count(),filing.cite.length)
+   assert(!await sources.locator('a').first().isVisible())
+   await sources.locator('summary').press('Enter')
+   assert(await sources.locator('a').first().isVisible())
+   await proofPanel.locator('summary').click()
+   assert.equal(await proofPanel.locator('strong').count(),filing.proof.length)
+   assert((await proofPanel.innerText()).includes(filing.proof[0][2]))
+   await fit()
+   await proofPanel.locator('summary').click()
+   await sources.locator('summary').click()
    assert.equal(await checked.locator('a').count(),filing.cite.length)
    assert(await checked.locator('a[href$="#section6"]').count()===1)
    await fit()
@@ -361,12 +503,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await submit.click()
     await offer.waitFor({state:'detached'})
     assert.match(await checked.last().locator('.ai-scope').innerText(),limit)
+    await p.waitForLoadState('networkidle')
+    assert.match(metrics.at(-1),/^a30[01]171+$/) // Legacy payload without a verified grade.
     if(cite==='Q7')assert(await checked.last().locator('a[href$="#section4"]').count()===1)
     await fit()
    }
    // A consent preview is not a displayed answer. Opening one cannot bump
    // confidence, missed replies or the denominator for the friction rate.
-   await p.locator('dialog .erase').click()
+   await clearChat()
    await p.waitForLoadState('networkidle')
    const unopened=metrics.length
    await ask('What is Form 7?')
@@ -379,7 +523,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await toggle.click()
    await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,unopened+1)
-   await p.locator('dialog .erase').click()
+   await clearChat()
    const baseline=metrics.length
    await ask('What is an approved home under the Mental Health Act?')
    assert(await offer.isVisible())
@@ -418,13 +562,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      ["Can I complain about disability discrimination?", "filing a discrimination complaint"],
      ["What are the rules about using seclusion in hospital?", "secure room seclusion standards"]
     ]){
-     await p.locator('dialog .erase').click()
+     await clearChat()
      await ask(question)
      assert.equal(await offer.locator('.ai-question').innerText(),'What does the law say about '+topic+' in B.C.?',topic)
      await fit()
     }
    }
-   await p.locator('dialog .erase').click()
+   await clearChat()
    // The starter and the contact wording must request the same verified booking answer.
    const booking=sample('booking rights advice and getting help from intake')
    let bookingCode
@@ -435,10 +579,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await checked.waitFor()
     assert((await checked.innerText()).includes(booking.answer))
     assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
+   await p.waitForLoadState('networkidle')
+   assert.match(metrics.at(-1),/^a40[01]171+$/)
     if(bookingCode)assert.equal(requests.at(-1),bookingCode)
     bookingCode=requests.at(-1)
     await fit()
-    await p.locator('dialog .erase').click()
+    await clearChat()
    }
    // Even a server success cannot override the complete client-side evidence binding.
    for(const [question,topic,wording] of [
@@ -457,7 +603,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await submit.click()
    await Promise.race([held,new Promise(resolve=>{const timer=setTimeout(resolve,3000);timer.unref()})])
    assert.equal(typeof release,'function')
-   await p.click('dialog .erase')
+   await clearChat()
    release()
    assert.equal(await p.locator('dialog .gee-turn').count(),0)
    await ask('Help me write it')
@@ -467,7 +613,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(requests.length,16+broken.length)
    assert(requests.slice(1).every(s=>/^ask\/\d\/[0-9.]+\/(next|written|words)\/[01]$/.test(s)))
    assert(metrics.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
-   assert(metrics.some(c=>/^a30[01]171+$/.test(c)))
+   assert(metrics.some(c=>/^a40[01]171+$/.test(c)))
    assert(metrics.some(c=>c.endsWith('578')))
    assert.deepEqual(errors,[])
    await p.close()

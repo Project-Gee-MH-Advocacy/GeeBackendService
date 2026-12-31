@@ -450,6 +450,18 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     const lines=[...article.querySelectorAll('.story-question em')].filter(el=>['Dee.','G became Gee.'].includes(el.textContent))
     return lines.length===2 && getComputedStyle(lines[0]).fontSize===getComputedStyle(lines[1]).fontSize
    }),'Dee and Gee should have the same emphasis')
+   const mug=page.locator('main .signature + .story-postscript')
+   assert.match(await mug.innerText(),/Wifey for Lifey/)
+   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where Grace used to sit.')
+   assert(await mug.evaluate(el=>{
+    const blocks=[...el.querySelectorAll('h3,figure,p')].map(n=>n.getBoundingClientRect())
+    return blocks.length===6 && blocks.every((box,i)=>!i || box.top>=blocks[i-1].bottom-1)
+   }),'Keep the heading and paragraphs stacked at '+width+'px')
+   assert(await mug.locator('img').evaluate(async img=>{
+    await img.decode()
+    const box=img.getBoundingClientRect()
+    return img.naturalWidth===960 && img.naturalHeight===720 && box.width>0 && box.left>=0 && box.right<=innerWidth
+   }),'Show the mug in the postscript at '+width+'px')
    const signoff=page.locator('main .signature')
    assert.deepEqual((await signoff.innerText()).trim().split(/\n+/),[
     'Gabriel Xu Henderson','Founder of Project Gee',
@@ -475,7 +487,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
   assert.equal(await page.locator('main .founder-contact').evaluate(el=>[...el.closest("article").querySelectorAll('h2')].at(-1).textContent),'My commitment to you')
   assert.equal(await page.locator('main .story-contact + .story-share').count(),1)
   assert.equal(await page.locator('main .story-share h3').innerText(),'Help us spread the word.')
-  const storyMail=page.locator('main .signature + .story-contact .appeal-contact a')
+  const storyMail=page.locator('main .signature + .story-postscript + .story-contact .appeal-contact a')
   assert.equal(await storyMail.getAttribute('href'),'mailto:icareaboutyou@projectgee.com')
   assert.equal(await page.locator('main .gee-story a[href^="mailto:"]').count(),1)
   assert.equal(await page.locator('main .story-contact .email-privacy').isVisible(),true)

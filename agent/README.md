@@ -1,8 +1,10 @@
 # GeePrivateBackend · Java agent
 
+[GeePrivateBackend](../README.md) · [Local checks](../README.md#run-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
+
 **Private · Java 21 · Synthetic DEV requests**
 
-The handler validates requests and tracks outcomes. [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/) selects prompts, drafts and checks evidence.
+The handler validates requests and tracks outcomes. [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts and checks evidence.
 The input is a fictional library scenario. The [website and SAM simulator](../README.md) have separate entry points.
 This handler has no browser route, live model, patient records or network client.
 
@@ -166,11 +168,18 @@ Keep client counts separate. Never log prompts, topics, source IDs, user text or
 | Totals lag                      | Check exporter saturation and process shutdown.        | Compare aggregate starts and endings over a wider interval. Never replay requests. |
 | Template or JAR mismatch        | Compare the JAR digest with the workflow summary.      | Stop. Retrieve the matching build or rebuild the reviewed revision.                |
 
-When GitHub Actions is enabled, [Verify Java agent](../.github/workflows/agent.yml) synthesizes the private DEV stack with a placeholder account.
-A successful private main push retains the JAR for seven days. The artifact archive and the JAR have different digests.
-Use the **JAR** digest with the [CDK operator guide](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK).
-Synthesis exercises packaging only. A live check requires the verified DEV identity, deployed digest and nine
-successful smoke checks. The workflow has no deployment step.
+The [Java workflow](../.github/workflows/agent.yml) is paused. When enabled, it synthesizes the private
+DEV stack with a placeholder account. It retains the JAR for seven days after a successful private main push.
+The artifact archive and deployed **JAR** have different digests. Use the JAR digest for verification.
+
+| Check | Inputs | What it proves |
+| --- | --- | --- |
+| Local Java contract | 17 synthetic requests | The adapter implements the contract and recovers after failures. |
+| CDK synthesis | Tested JAR and template | The stack can be packaged without invoking a function. |
+| [CDK operator checks](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK/blob/b2bfc4af54ef8cf46a182b6965a9c57f630a4e05/scripts/dev.sh) | Eight named scenarios and one malformed request | Only `map` can return text across these nine invocations. |
+
+A live check requires the approved DEV identity, `java21` runtime and matching digest.
+The build and workflow have no deployment step.
 
 Report reproducible failures in the private backend repository with only the revision, failing check and synthetic
 scenario. Recheck this guide when the event format, pins, retention, time budget or release process changes.

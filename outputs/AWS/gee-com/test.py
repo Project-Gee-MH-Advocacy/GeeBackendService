@@ -3,6 +3,11 @@ from xml.etree import ElementTree
 from unittest.mock import patch,MagicMock
 from build import base,build
 page=build().encode()
+# Keep the article and the contact links in the guide on the same inbox.
+contact=b'icareaboutyou@projectgee.com'
+assert b'<a href="mailto:'+contact+b'">'+contact+b'</a>' in page
+assert set(re.findall(rb'mailto:(icareaboutyou@[^"?]+)',page))=={contact}
+
 # The default stage and route use two path components, with no HTTP method.
 gateway=(base/'Site.yml').read_text()
 assert 'RouteKey: $default' in gateway and 'StageName: $default' in gateway
@@ -68,7 +73,7 @@ for host in ['projectgee.com','www.projectgee.com']:
  assert 'I began this story with five words.' in story['body'] and 'Help us spread the word.' in story['body']
  assert 'id="visitorCount">999<' in story['body'] and 'class="story-contact"' in story['body']
  assert 'localStorage' not in story['body'] and '<form' not in story['body']
- assert story['body'].count('src="data:image/jpeg;base64,')==5
+ assert story['body'].count('src="data:image/jpeg;base64,')==6
  assert all('<!--GEE_ESSAY-->' not in item and 'class="gee-story"' not in item for item in (a['body'],guide,kb))
  assert request('/my-story',method='HEAD',host=host)['body']==''
  assert 'setInterval(()=>sync(),5000)' in story['body']

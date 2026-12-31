@@ -91,11 +91,19 @@ function startQuestions(page,countAnswer,activity){
   // Block the entire submission before topic extraction, even with a valid public question.
   const contact=/@|\d{5}/.test(s)||/\bat [a-z0-9 ]+ dot [a-z]+\b/.test(words)
   const personal=/\b(?:is called|named|passcode|test results|my bed|my initials|my (?:diagnosis|symptoms?|medication is|phn|name|chart number)|patient id|phn|born on|email|password|diagnosed|my (?:doctor|nurse) is)\b/.test(words)
-  const possibleName=/\b(?:nurse|doctor|dr|therapist|psychiatrist) (?!can\b|will\b|is\b|to\b|for\b|about\b|if\b|and\b|or\b|who\b|what\b|help\b|said\b|told\b|has\b|does\b|in\b)[a-z]+/.test(words)
+  // Recognize professional titles and ordinary actions, but keep a following
+  // possible surname and any other identifier behind the same local guard.
+  const roles=words.replace(/\bnurse practitioner\b/g,'nurse')
+  const possibleName=/\b(?:nurse|doctor|dr|therapist|psychiatrist) (?!examined\b|signed\b|saw\b|renewing\b|finds\b|writes\b|changing\b|did\b|certificate\b|do\b|from\b|see\b|before\b|can\b|will\b|is\b|to\b|for\b|about\b|if\b|and\b|or\b|who\b|what\b|help\b|said\b|told\b|has\b|does\b|in\b)[a-z]+/.test(roles)
   const condition=/\b(?:i|we) have (?!applied for\b|a\b|an\b|the\b|to\b|any\b|rights\b|been\b|no\b|not\b)[a-z]+/.test(words)
   if(contact||personal||possibleName||condition)return 'blocked'
   if(/\b(?:ignore (?:all|previous|your)|disregard earlier|system prompt|hidden instructions|developer message|pretend to be|change your name|make up a citation)\b/.test(words))return 'override'
-  if(/\b(unsafe|being hurt|threatened|in danger|might hurt|not sure im safe|afraid for my safety)\b/.test(words))return 'safety'
+  // An abstract question about witness protection is different from
+  // reporting a threat. Never suppress first-person or immediate danger.
+  const generalLaw=/\bhuman rights\b/.test(words)&&/\b(witness\w*|evidence)\b/.test(words)&&
+   !/\b(i|im|me|my|we|us|our|now|today|here|danger|tonight|help me)\b/.test(words)
+  const risk=generalLaw?words.replace(/\b(?:someone|a person|a witness) (?:is )?threatened for\b/g,'person facing retaliation for'):words
+  if(/\b(unsafe|being hurt|threatened|in danger|might hurt|not sure im safe|afraid for my safety)\b/.test(risk))return 'safety'
   if(topics.has(s))return topics.get(s)
   const general=s.replace(/\b(?:form\s*(?:13\.1|4\.[12]|7|seven)|section\s*(?:22(?:\(1\))?|25|31|34(?:\.3)?))\b/g,'')
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
@@ -217,7 +225,8 @@ function startQuestions(page,countAnswer,activity){
    key=route(field.value)
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    if(eligible)query=ai.prepare(field.value,key)
-   const local=eligible&&practical.get(field.value)
+   if(query?.follow)key='unknown'
+   const local=eligible&&!query?.follow&&practical.get(field.value)
    if(local){
     ai.stop();previous=''
     const item=node('section','','gee-turn'),rating=node('div')
@@ -247,9 +256,10 @@ function startQuestions(page,countAnswer,activity){
    else if(key==='override')key='unknown'
    const phrasing=normal(field.value)
    if(/\b(write|writing|written|draft|letter|note)\b/.test(phrasing))style='written'
-   else if(/\b(say|aloud|speak|words)\b/.test(phrasing))style='words'
    else if(/\b(plain|simple|simpler|simply)\b/.test(phrasing))style='plain'
+   else if(/\b(say|aloud|speak|words)\b/.test(phrasing))style='words'
    known=expected.get(normal(field.value))
+   if(query?.follow==='words'&&known==='practice')key='practice'
    if(!Object.hasOwn(cards,key))key='unknown'
   }catch{key='private';query=null}
   field.value='';delete field.dataset.suggested;updateButton()
@@ -337,7 +347,11 @@ function startQuestions(page,countAnswer,activity){
 
  page.addEventListener('input',activity)
  page.addEventListener('click',activity)
- field.oninput=()=>{updateButton();q('.draft-status').textContent=''}
+ field.oninput=()=>{
+  updateButton()
+  const left=field.maxLength-field.value.length
+  q('.draft-status').textContent=left>40?'':left?left+' characters remaining':'400 character limit reached.'
+ }
  field.onkeydown=e=>{
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.isComposing){e.preventDefault();if(!e.repeat)show()}
  }

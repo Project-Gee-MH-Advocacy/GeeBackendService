@@ -13,6 +13,11 @@ def story_document(frame):
  reading=(base.parent/'prod/reading.js').read_text()
  # Text size on the patient site lasts only as long as the page.
  reading='\n'.join(line for line in reading.splitlines() if 'localStorage.' not in line)
+ # This site has no signed-in reader toolbar.
+ start=reading.index(" if($('logout'))signedStoryNavigation")
+ stop=reading.index('function prepareStoryShare(',start)
+ reading=reading[:start]+""" if($('logout'))article.querySelectorAll('a[href="/"]').forEach(a=>a.textContent='← Back to my guide')
+"""+reading[stop:]
  reading=reading.replace('href="/landing"','href="/"')
  styles=(root/'style.css').read_text()
  shared=styles.split('/* Shared story begins */')[1:]
@@ -23,7 +28,7 @@ def story_document(frame):
  before,_,_,_,after=frame.split('<!--GEE_PAGE-->')
  before=before.replace('<body id="top">','<body id="top" class="signedout reading">')
  before=before.replace('Project Gee | Help for involuntary patients in B.C.','My Story. My Mission. | Project Gee')
- before=before.replace('</style>',css+'</style>')
+ before=before.replace('/* INSERT_STORY_STYLES */',css)
  after=after.replace('</script>','\n;'+reading+'\n</script>')
  result=before+article+after
  assert result.count('GEE_NONCE')==2 and result.count('VISITORS')==1 and result.count('<h1')==1
@@ -72,17 +77,12 @@ def build(*,offline=False):
  for key,fn in [('STYLES','style.css'),('WHY_GEE','story.html'),('SCRIPTS','site.js'),('SIGNATURE','signature.svg')]:
   assert h.count(key)==1
   text=(base/fn).read_text()
-  if fn=='site.js':
-   # Avoid changing literal content when trimming indentation in this script.
-   assert chr(96) not in text
-   text='\n'.join(line.lstrip() for line in text.splitlines() if not line.lstrip().startswith('//'))
   if key=='STYLES':
-   anchor='\n.source-kind{display:inline-block'
-   if text.count(anchor)!=1:raise ValueError('Unexpected source styles')
-   # Catalogue styles travel only with the catalogue, inside the same compressed data block.
-   text=text.replace(anchor,'\n'+anchor)
-   # Keep the source comments for maintainers and omit standalone comment lines from the inline stylesheet.
-   text='\n'.join(line for line in text.split('\n') if not (line.strip().startswith('/*') and line.strip().endswith('*/') and line.count('*/')==1 and not line.strip().startswith('/*!')))
+   # The admin stylesheet also contains the shared practical rules.
+   shared=public['PRACTICAL_CSS']+public['ORACLE_CSS']
+   if not offline:shared+=public['ADMIN_CSS'].removeprefix(public['PRACTICAL_CSS'])
+   assert text.count('/* INSERT_PUBLIC_STYLES */')==1
+   text=text.replace('/* INSERT_PUBLIC_STYLES */',shared+'/* INSERT_STORY_STYLES */')
   if key=='SCRIPTS':
    if text.count('/* INSERT_SHARED_KB */')!=1:raise ValueError('Unexpected KB script')
    text=text.replace('/* INSERT_SHARED_KB */',js)
@@ -107,7 +107,12 @@ def build(*,offline=False):
    # The complete evidence digest already binds each focused source. Keep
    # the empty synonym array so ordinary multi-topic searches skip these IDs.
    data=dict(data,terms=data['terms'][:conf['START']]+[[label,[]] for label,_,_ in data['terms'][conf['START']:]])
-   catalog=json.dumps(dict(**data,core=core,verified=conf["VERIFIED"],start=conf["START"],sources={k:v[:3] for k,v in conf['LAWS'].items()},version=conf['VERSION']),ensure_ascii=False,separators=(',',':'))
+   catalog=json.dumps(dict(**data,core=core,verified=conf["VERIFIED"],start=conf["START"],sources={k:v[:3] for k,v in conf['LAWS'].items()},procedure=conf["PROCEDURE"]),ensure_ascii=False,separators=(',',':'))
+   # The browser expands these public lookup tables as JSON on readiness.
+   # Keep the version in plain sight for old tabs and deployment monitoring.
+   packed=zlib.compress(catalog.encode(),9)
+   assert zlib.decompress(packed).decode()==catalog and len(catalog.encode())<=500000
+   catalog=json.dumps(dict(version=conf['VERSION'],packed=base64.b64encode(packed).decode()),separators=(',',':'))
    assert '<' not in catalog
    bridge=(base/'ai/bridge.js').read_text().replace('GEE_PUBLIC_AI',catalog)
    # Strip only whole-line JS comments and leading indentation outside literals.
@@ -118,32 +123,42 @@ def build(*,offline=False):
    assert '<' not in compact_review and json.loads(compact_review)==json.loads(review)
    ask=(base/'ask.js').read_text()
    assert chr(96) not in ask
-   ask='\n'.join(line.lstrip() for line in ask.splitlines() if not line.lstrip().startswith('//'))
+   ask='\n'.join(line.lstrip() for line in ask.splitlines() if not line.lstrip().startswith('//') or line.startswith('// Raw questions are never'))+'\n'
    # Verify the pinned source first. Drop only indentation in the inline copy.
    practical=public['practical_script']()
    assert chr(96) not in practical and chr(92)+chr(10) not in practical
-   practical='\n'.join(line.lstrip() for line in practical.split('\n'))
-   # Keep the evidence bytes and mutation-test anchors intact. Only trim the checked JS wrapper.
-   policy_lines=policy.decode().splitlines()
-   assert all(line.count(chr(96))%2==0 for line in policy_lines)
-   checker='\n'.join(line.lstrip() for line in policy_lines if not line.lstrip().startswith('//') or line.startswith('// Factual coverage'))
-   checker=checker.replace('__APPROVED_PUBLIC_EVIDENCE__',evidence.decode())
+   practical='\n'.join(line.lstrip() for line in practical.splitlines())
+   # Verify the original edition above before inlining its compact JSON.
+   compact=json.dumps(json.loads(evidence),ensure_ascii=False,separators=(',',':'))
+   assert '<' not in compact and json.loads(compact)==json.loads(evidence)
+   checker=policy.decode().replace('__APPROVED_PUBLIC_EVIDENCE__',compact+'\n')
    assert '</script' not in checker.lower()
    text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+practical+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
-  if key=='STYLES':text+=public['PRACTICAL_CSS']+public['ORACLE_CSS']
   h=h.replace(key,text)
+ # Site.yml serves its own icons. Keep just one inline shield for the masthead.
+ icon='<link rel="icon" href="SHIELD">'
+ assert h.count(icon)==1
+ h=h.replace(icon,'<link rel="icon" href="/favicon.ico">' if not offline else '')
  for old,fn,m in [('PAINTING','inlet.webp','image/webp'),('SHIELD','Project-G.svg','image/svg+xml')]:
   h=h.replace(old,'data:'+m+';base64,'+base64.b64encode((base/fn).read_bytes()).decode())
  assert h.count("<!--GEE_PAGE-->")==4 and "PAINTING" not in h
  assert len(h)<900000 and h.count('GEE_NONCE')==2 and h.count('VISITORS')==1
  assert all(x not in h for x in ['<form','auth/','/login','/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
  if not offline:
-  h=public['admin_footer'](h).replace('</style>',public['ADMIN_CSS']+'</style>',1)
+  h=public['admin_footer'](h)
  # The statistics view shares the How Gee works route. It needs no new API or tracking.
  # Do not send the charts or measurements in the separate My Story document.
  marker='/* INSERT_STATS */'
  assert h.count(marker)==1
- essay=story_document(h.replace(marker,''))
+ # The essay needs the navigation link but has no stats view or data.
+ essay=story_document(h)
+ for block in (
+  "const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'\n",
+  "isStats?null:", "isStats?nav.querySelector('.stats-link'):",
+  'if(isStats){\n'+marker+'\n}else '):
+  assert essay.count(block)==1
+  essay=essay.replace(block,'')
+ h=h.replace('/* INSERT_STORY_STYLES */','')
  stats=json.loads((base/'stats.json').read_text())
  stats['library']={'entries':len(entries),'links':len({item['url'] for item in entries}),
                    'assets':len({item['id'] for item in entries if item.get('id')})}
@@ -205,5 +220,6 @@ if __name__=='__main__':
    if route.endswith('?view=stats'):
     page=page.replace("new URLSearchParams(location.search).get('view')==='stats'","true")
    page=page.replace("back.href='/rights/how-it-works'", "back.href='How-Gee-works.html'").replace("single?rightsURL:'/'","single?rightsURL:"+repr(dest.name))
+   page=page.replace("parentPage?'/rights/how-it-works':servicePath","parentPage?'How-Gee-works.html':"+repr(name))
    (dest.parent/name).write_text(page)
  else:dest.write_text(data)

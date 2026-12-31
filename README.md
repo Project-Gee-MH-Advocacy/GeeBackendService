@@ -1,131 +1,17 @@
 # GeePrivateBackend
 
-**Local verification** · GitHub Actions is disabled across all 12 Project Gee repositories.
-Run `./gee check` and `./gee local --smoke`. With Docker and AWS SAM CLI available, also run `./gee sam --smoke`.
-Include your revision, commands and results in the review. Keep Actions disabled until the owner explicitly resumes it.
+[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [Service contract](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/architecture/service-contract.md)
 
-**Project Gee · Private repository**
+**Private application** · This repository contains the [website and answer service](outputs/), a
+local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
+Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-This repository contains the private application under [outputs](outputs/), a local simulator and the AWS SAM development template.
-Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) to contribute with fictional data.
+[Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
 
-**Java 21 agent · DEV** — [GeeAgentBusinessLogicImpl](agent/GeeAgentBusinessLogicImpl/) owns prompt selection,
-drafting and evidence checks. Run `bash agent/build.sh --logic-only` to test it independently.
-The [backend](agent/README.md) owns Lambda requests, workers, fictional adapters and aggregate counters.
-Run `bash agent/scripts/test-build.sh` for both JARs and the handler contract. The website and SAM
-simulator keep their existing entry points. The [Java workflow](.github/workflows/agent.yml) remains disabled.
-
-## Five-minute production health checks
-
-The [health stack](monitoring/stack.cjs) runs separately from releases and GitHub Actions.
-Once deployed, EventBridge Scheduler invokes a small Lambda at minutes 01, 06, 11 and so on, UTC.
-The [canary](monitoring/canary.cjs) checks three things on `projectgee.com`.
-
-| Check | Passing result |
-| --- | --- |
-| Home | The homepage contains the chat controls and a valid public catalogue revision. |
-| Rights | The rights guide loads at `/rights` with its own content. |
-| Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
-
-Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
-sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
-output. Keep the separate model probe and the disabled six-hour preview unchanged.
-
-Run `./gee check` and `bash monitoring/test-cli.sh` offline. To inspect the template, run
-`node monitoring/stack.cjs`. The [operator script](monitoring/health.sh) requires Node.js 24, Bash, jq,
-OpenSSL and AWS CLI v2 with the production profile selected. It checks the account before changing
-only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges apply.
-
-1. Run `bash monitoring/health.sh deploy` to deploy and run one live smoke check.
-   On first deployment the alarm has no recipients. To route alarm and recovery events, set
-   `GEE_HEALTH_TOPIC` to an approved, existing SNS topic ARN in the same account and region before deployment.
-2. After two scheduled runs, use `bash monitoring/health.sh verify`. It checks the enabled schedule,
-   two recent successful ticks five minutes apart from the current deployment and an OK CloudWatch alarm.
-   A manual smoke check cannot satisfy this verification.
-3. Check the `project-gee-com-health` alarm for two consecutive failed or missing five-minute periods.
-   Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
-   Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
-   Missing runs warrant checking Scheduler delivery and Lambda throttles. The new alarm may start in
-   ALARM until metrics arrive. To roll back, redeploy the last verified monitoring revision.
-
-## Release verification
-
-The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
-Use a clean checkout with fictional fixtures. Run `python3.12 -B -m unittest discover -s ci -p 'test_*.py'`
-and `./gee browser` with the dependencies listed below. To check the complete local site adapters, run
-`GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
-
-The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
-The website monitor, Alpha, Gamma and production promotion are paused in Actions. Leave the repository setting
-and each workflow disabled. A failed or missing run does not authorize a restart or another deployment path.
-
-The initial private import came from the shared development revision `4f82b75851d55887674e2e93ea1c2089e650643b`.
-The follow-up import uses `06145b23671279b0780e185688dd0444ec3ea557` (tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788`). The next test refresh imports 15 changed files from `47db6e508fb61df6fc6c36d8e6f4aff97b28784f` (tree `dc19858ac93bb9e3d4ab113701c658e41fb22337`). It retains the GitHub story edits, checks the new answer binding and compares both packed catalogue formats. The guidance tests and matching application files include the changes from `083f5a586e26277643209aed585dbf3a91b15b4f` through `c04835b112316389010c1526a02e71e5b904c405`. The last automatic CodeCommit snapshot was `8fdb199a16598e73ce27a02dcdae2b78dfc8fa18`. It adds a check for the search and filter controls. Both legacy build triggers are disabled. Submit new code and tests through GitHub. The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image metadata was removed from test copies and
-the preview browser runs offline. Keep the originals and attribution for publication. Review each new source path individually.
-The ignore rule for `outputs/` protects untracked files such as local records and generated data. Never add that entire directory.
-
-When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
-It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
-offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
-GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
-
-
-## Website promotion
-
-This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
-
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) starts after a successful push run on the current private `main` branch.
-It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
-Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
-
-| Order | Destination in ca-central-1 | Gate |
-| --- | --- | --- |
-| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Oracle, route and browser integration checks. |
-| 2 | `project-gee-web-gamma` | Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds. |
-| 3 | `prod` | Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks. |
-
-Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the returned pages with simulated handlers. Gamma's load test measures S3 reads with three workers and at most four starts per second. It sends no traffic to either public site or a live model.
-
-### Enable AWS stages
-
-Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
-
-Provision both roles as described below before setting the variable in GitHub Actions. With Actions and the stage jobs enabled, the next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
-
-### Release a reviewed revision
-
-1. Open the successful **Project Gee local development** push on main and copy its numeric run ID. Review the exact SHA and the media rights. Verify that the current production settings support this release.
-2. Select **Run workflow** in **Promote verified websites** on main and enter the run ID. Leave **approval** empty to run Alpha and Gamma alone.
-3. To promote a reviewed release, choose the site scope and enter `PUBLISH <full private GitHub SHA>` as **approval** on a fresh dispatch. The workflow repeats Alpha and Gamma and checks the digest again. The production job requires the configured `prod` environment and role. A rerun cannot publish.
-
-With Python 3.12 and an authenticated GitHub CLI, use `python3 ci/dispatch.py --scope both --check` to inspect the candidate or `--stage` to request the two test stages. Use `--publish --sha "$REVIEWED_GITHUB_SHA"` only for an approved release. The founder convenience command is `python3 outputs/AWS/prod/publish.py --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. No launcher patches a live page or starts an AWS build.
-
-### Stack lifecycle and recovery
-
-The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Only the private main branch can access the four allowed release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
-
-The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
-
-The founder site uses a gateway handoff. The release check pins both the portable Regional template and the exact deployed template after the handoff. A change to either hash requires a separate review. For the patient site the build generates the answer revision from source and compares it with the existing answer service before publication. This workflow never replaces the answer service.
-
-The operator confirms the exact commit in a manual dispatch. This is a single-operator confirmation. Configure required reviewers separately if available. GitHub can write only the release assets and request a patient page change through the pinned function. The function checks the existing stack, template, prior page and encrypted object hash before changing the page key. It reuses the existing template. A gateway or routing change requires separate review.
-
-Review the failed stage before retrying. A post-write failure attempts to restore only object versions and stack changes owned by that operation. If ownership changed or automatic recovery fails, inspect the current versions and stack events with the release operator. Never replay a stale plan.
-
-### Retrieve the verified package
-
-When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
-downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
-to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
-
-```sh
-python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
-```
-
-The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
-Do not apply them to start a new schedule. Keep GitHub dispatches paused.
-For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
-Older AWS dashboards and local feeds may continue to display their last recorded value.
+> **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
+>
+> GitHub Actions is paused. Record the revision, commands and results in your review.
+> Keep Actions disabled until the owner explicitly resumes it.
 
 ## Local development
 
@@ -137,7 +23,9 @@ Use fictional examples only.
 
 Clone once with an account that has access to this repository. The bundled [web fixtures](dev/snapshot/web/)
 match [GeeTestingPlatform at 033fbad5](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/033fbad5d9b549ff981143fe8c95f69d706fddfc/web).
-An adjacent GeeTestingPlatform checkout takes precedence when available.
+An adjacent GeeTestingPlatform checkout takes precedence when available. To test only the pinned snapshot,
+run `node dev/snapshot/web/run.cjs` from this repository’s root. The README inside the snapshot uses
+paths relative to the original public checkout. Keep its files identical to the recorded revision.
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend.git
@@ -320,14 +208,19 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee check` | Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected |
 | `./gee local --smoke` | Starts actual HTTP listeners, verifies responses and exits |
 | `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
-| `./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
+| `GEE_SOURCE="$PWD/outputs" ./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
 | `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
-| `./gee test` | Offline checks followed by the complete sibling GeeTestingPlatform runner |
+| `./gee test` | Offline checks followed by the 13 sibling contributor suites |
 
-For browser and full contributor tests use the complete GeeTestingPlatform checkout. Follow its README for
+For browser and full contributor tests use the complete GeeTestingPlatform checkout.
+Follow its README for
 the dependencies, including Python 3.12, `npm ci --ignore-scripts` and `npx playwright install chromium` in that checkout.
 Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the original service tests install the
 checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
+The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
+need their own public sibling checkouts. Run those from GeeTestingPlatform. To exercise the release launcher
+offline, use `python3.12 -B outputs/AWS/prod/publish.py --offline`. This makes no deployment request.
+
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 When enabled for pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
@@ -336,3 +229,146 @@ and the source finder integration checks using the same pinned revision as the p
 All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.
+
+## Java agent checks
+
+The [business logic package](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
+and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
+and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
+
+| What to check | Command | Expected result |
+| --- | --- | --- |
+| Dependency list | `bash agent/scripts/test-lock.sh` | Six invalid source lists rejected, no JDK required |
+| Business logic only | `bash agent/build.sh --logic-only` | Isolated tests and a digest for the business logic JAR |
+| Complete DEV agent | `bash agent/scripts/test-build.sh` | Both JARs, 17 synthetic requests and failed-upgrade recovery |
+
+The [Java workflow](.github/workflows/agent.yml) remains disabled. These tests use fictional records.
+
+## Five-minute production health checks
+
+The [health stack](monitoring/stack.cjs) runs separately from releases and GitHub Actions.
+Once deployed, EventBridge Scheduler invokes a small Lambda at minutes 01, 06, 11 and so on, UTC.
+The [canary](monitoring/canary.cjs) checks three things on `projectgee.com`.
+
+| Check | Passing result |
+| --- | --- |
+| Home | The homepage contains the chat controls and a valid public catalogue revision. |
+| Rights | The rights guide loads at `/rights` with its own content. |
+| Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
+
+Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
+output. Keep the separate model probe and the disabled six-hour preview unchanged.
+
+Run `./gee check` and `bash monitoring/test-cli.sh` offline. To inspect the template, run
+`node monitoring/stack.cjs`. The [operator script](monitoring/health.sh) requires Node.js 24, Bash, jq,
+OpenSSL and AWS CLI v2 with the production profile selected. It checks the account before changing
+only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges apply.
+
+1. Run `bash monitoring/health.sh deploy` to deploy and run one live smoke check.
+   On first deployment the alarm has no recipients. To route alarm and recovery events, set
+   `GEE_HEALTH_TOPIC` to an approved, existing SNS topic ARN in the same account and region before deployment.
+2. After two scheduled runs, use `bash monitoring/health.sh verify`. It checks the enabled schedule,
+   two recent successful ticks five minutes apart from the current deployment and an OK CloudWatch alarm.
+   A manual smoke check cannot satisfy this verification.
+3. Check the `project-gee-com-health` alarm for two consecutive failed or missing five-minute periods.
+   Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
+   Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
+   Missing runs warrant checking Scheduler delivery and Lambda throttles. The new alarm may start in
+   ALARM until metrics arrive. To roll back, redeploy the last verified monitoring revision.
+
+## Release verification
+
+The website uses Python on Lambda. The [Java agent](agent/README.md) tests fictional scenarios with
+a simulated model. The [contributor preview](#start-a-contributor-preview) uses a separate simulator.
+A passing result in one path does not exercise the other two.
+
+The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
+Use a clean checkout with fictional fixtures. Run `python3.12 -B -m unittest discover -s ci -p 'test_*.py'`
+and `./gee browser` with the dependencies listed below. To check the complete local site adapters, run
+`GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
+
+The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
+The website monitor, Alpha, Gamma and production promotion are paused in Actions. Leave the repository setting
+and each workflow disabled. A failed or missing run does not authorize a restart or another deployment path.
+
+Keep original images and attribution for publication. The preview uses copies without image metadata.
+Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
+local records and generated data. Never add that entire directory.
+
+When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
+It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
+offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
+GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
+
+## Website promotion
+
+This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
+
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) would start after a successful push run on the current private `main` branch.
+It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
+Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
+
+| Order | Destination in ca-central-1 | Gate |
+| --- | --- | --- |
+| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Oracle, route and browser integration checks. |
+| 2 | `project-gee-web-gamma` | Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds. |
+| 3 | `prod` | Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks. |
+
+Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the returned pages with simulated handlers. Gamma counts four initial readbacks and 20 further reads. Its load test measures S3 reads with three workers and at most four starts per second. It sends no traffic to either public site or a live model.
+
+### Enable AWS stages
+
+Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
+
+Provision both roles as described below before setting the variable in GitHub Actions. With Actions and the stage jobs enabled, the next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
+
+### Release a reviewed revision
+
+1. Open the successful **Project Gee local development** push on main and copy its numeric run ID. Review the exact SHA and the media rights. Verify that the current production settings support this release.
+2. Select **Run workflow** in **Promote verified websites** on main and enter the run ID. Leave **approval** empty to run Alpha and Gamma alone.
+3. To promote a reviewed release, choose the site scope and enter `PUBLISH <full private GitHub SHA>` as **approval** on a fresh dispatch. The workflow repeats Alpha and Gamma and checks the digest again. The production job requires the configured `prod` environment and role. A rerun cannot publish.
+
+With Python 3.12 and an authenticated GitHub CLI, use `python3 ci/dispatch.py --scope both --check` to inspect the candidate or `--stage` to request the two test stages. Use `--publish --sha "$REVIEWED_GITHUB_SHA"` only for an approved release. The founder convenience command is `python3 outputs/AWS/prod/publish.py --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. No launcher patches a live page or starts an AWS build.
+
+### Stack lifecycle and recovery
+
+The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Only the private main branch can access the four allowed release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
+
+The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
+
+The founder site uses a gateway handoff. The release check pins both the portable Regional template and the exact deployed template after the handoff. A change to either hash requires a separate review. For the patient site the build generates the answer revision from source and compares it with the existing answer service before publication. This workflow never replaces the answer service.
+
+The operator confirms the exact commit in a manual dispatch. This is a single-operator confirmation. Configure required reviewers separately if available. GitHub can write only the release assets and request a patient page change through the pinned function. The function checks the existing stack, template, prior page and encrypted object hash before changing the page key. It reuses the existing template. A gateway or routing change requires separate review.
+
+Review the failed stage before retrying. A post-write failure attempts to restore only object versions and stack changes owned by that operation. If ownership changed or automatic recovery fails, inspect the current versions and stack events with the release operator. Never replay a stale plan.
+
+### Retrieve the verified package
+
+When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
+downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
+to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
+
+```sh
+python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
+```
+
+The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
+Do not apply them to start a new schedule. Keep GitHub dispatches paused.
+For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
+Older AWS dashboards and local feeds may continue to display their last recorded value.
+
+<details>
+<summary>Migration history and source revisions</summary>
+
+Both legacy build triggers are disabled. Submit new code and tests through GitHub.
+
+| Milestone | Revision | What changed |
+| --- | --- | --- |
+| Initial import | `4f82b75851d55887674e2e93ea1c2089e650643b` | Shared development snapshot |
+| Follow-up | `06145b23671279b0780e185688dd0444ec3ea557` | Tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788` |
+| Test refresh | `47db6e508fb61df6fc6c36d8e6f4aff97b28784f` | 15 changed files, tree `dc19858ac93bb9e3d4ab113701c658e41fb22337`. Retained GitHub story edits and checked answer binding and both packed catalogue formats. |
+| Guidance tests and application | `083f5a586e26277643209aed585dbf3a91b15b4f` through `c04835b112316389010c1526a02e71e5b904c405` | Matching changes to tests and application files |
+| Last automatic CodeCommit snapshot | `8fdb199a16598e73ce27a02dcdae2b78dfc8fa18` | Search and filter controls. Original tree `f1cf259c5cf5ead178ef1f112046dd2529669177`. |
+
+</details>

@@ -54,7 +54,7 @@ assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(
 CONFIG['focus']=FOCUS
 # Closed, public concepts. Keep all legal conditions and the matching quotations together.
 graw=(ROOT/'guide.json').read_bytes()
-assert hashlib.sha256(graw).hexdigest()=='ca5b2f0d9eb6b7d03a1e9568d3bacc982604e8be271df1015345142f346cbb48'
+assert hashlib.sha256(graw).hexdigest()=='d107f6263e187a911f8d1a20a7835cca8bde9ec37bc1719e72086492264c1b4f'
 guide=json.loads(graw)
 assert not LAWS.keys() & guide['sources'].keys()
 LAWS.update(guide['sources'])
@@ -78,7 +78,7 @@ for label,signals,facts,ask in guide['goals']:
     for j,(_,key,quote) in enumerate(facts):
         point=None
         if key=='A41':
-            point=('within 60 days of leaving, director may issue a warrant. Put time first, then action. Keep conditions' if not j else
+            point=('Director may issue a warrant within 60 days after leaving. Name all three exclusions: no release on leave, no transfer to an approved home, no discharge.' if not j else
                    'within 48 hours, patient may be apprehended for return even without a warrant. Use passive voice. No named actor or other detail')
         if key=='A34.2' and quote.startswith('(1)'):
             point='write the exact legal references 20(1)(a)(ii), 22(1) and 28(5) for immediate written notice by director. Preserve alternatives and admission and detention'
@@ -88,6 +88,25 @@ for label,signals,facts,ask in guide['goals']:
     def seal(values):
         return base64.b64encode(hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).digest()).decode('ascii')
     VERIFIED.append([signals,seal([cite,list(dict.fromkeys((k,q) for _,k,q in facts))])])
+# Route specific procedural questions ahead of broad subject matches. Keep
+# topic IDs stable for older tabs. Only the lookup patterns travel to the page.
+provisions=(ROOT/'provisions.json').read_bytes()
+assert hashlib.sha256(provisions).hexdigest()=='8f1f13e8f727c94ea2d0e648d6cdf6ffa24494b58bf2820fc4732f0327871911'
+PROCEDURE=len(VERIFIED)
+for label,signals,steps in json.loads(provisions)['topics']:
+    assert label and signals and 1<=len(steps)<=6
+    assert all(q and q in LAWS[k][3] and len(q)<=720 and focus for k,q,focus in steps)
+    assert not any(t[0]==label for t in PUBLIC['terms'])
+    i=str(len(PUBLIC['terms']))
+    cite=list(dict.fromkeys(k for k,_,_ in steps))
+    plan=[[k,q] for k,q,_ in steps]
+    CONFIG['plans'][i]=plan
+    CONFIG['points'][i]=[goal for _,_,goal in steps]
+    CONFIG['terms'].append([label,cite])
+    PUBLIC['terms'].append([label,[],cite])
+    VERIFIED.append([signals,seal([cite,list(dict.fromkeys(map(tuple,plan)))])])
+CONFIG['procedures']={label:json.loads(provisions)['focus'].get(label,[None]*len(steps)) for label,_,steps in json.loads(provisions)['topics']}
+assert all(len(CONFIG['procedures'][label])==len(steps) for label,_,steps in json.loads(provisions)['topics'])
 # Share independently checked steps with the general catalogue. Include only
 # claims matching its focused source. Never mix in fees or a different topic.
 CONFIG['reviewed_focus']={}
@@ -113,6 +132,49 @@ CONFIG['reader_topics']={
             'Only the choice between getting a copy and looking at your records. No extra conditions, location or examples.',
             'Start with You. Explain which usual access fees you do not pay when requesting your own personal information. No blanket promises.'])
     }
+# Directions are not evidence. The checker receives the full original passages.
+CONFIG['reader_topics'].update({
+    'booking rights advice on extended leave':('Can I arrange rights advice while on extended leave?',[
+        'Tell someone on extended leave in the community what to select in the IRAS portal.',
+        'What to enter there, never in chat.', 'How you choose a time.']),
+    'giving evidence at a review hearing':('Can a family member give evidence at my review hearing?',[
+        'Explain what your family member must show the panel before they can speak. Explain they must show the panel a real stake in the hearing or knowledge that matters to it.']),
+    'court review of detention':('Can I ask a court to review my detention?',[
+        'Can you or someone acting for you apply to court? Keep both alternatives about why you believe the certificate is unjustified or lacks legal authority.',
+        'Only discuss when the court may order your release. Keep both alternative grounds. No citations.']),
+    'authorization for recall from leave':('Who can recall me from extended leave?',[
+        'Use you and doctor. Who can give a doctor written permission to call you back?',
+        'What if you do not meet your leave conditions? Keep the other requirements. No numbers or jargon.',
+        'Use you. First requirement only. Director or authorized doctor must be satisfied you need treatment in the facility.',
+        'Next requirement. You must also need care, supervision and control there to prevent serious mental or physical deterioration or protect you or others.',
+        'Final additional requirement. They must also be satisfied you will not return voluntarily.']),
+    'notice to a near relative after discharge':('Does a family member have to be notified when I am discharged?',[
+        'Explain directly that your chosen near relative can be a friend, caregiver or companion outside your family.',
+        'Who must tell your near relative immediately when you are discharged.',
+        'If the director or chair cannot identify a near relative explain who can receive notice instead.']),
+    'filing a discrimination complaint':('Can I complain about disability discrimination?',[
+        'Explain protection against refusal or unfair treatment by public services for mental or physical disability. Keep the genuine and reasonable justification exception.',
+        'How you or a group can complain to the Human Rights Tribunal about an alleged violation using a form it accepts.'])
+})
+# Three distinct requirements in regulation 9(5) share the same full evidence.
+recall=next(str(i) for i,t in enumerate(CONFIG['terms']) if str(i) in CONFIG['plans'] and t[0]=='authorization for recall from leave')
+last=CONFIG['plans'][recall][-1]
+assert last[0]=='R9' and last[1].startswith('(5)')
+CONFIG['plans'][recall].extend([last,last])
+CONFIG['points'][recall]=CONFIG['reader_topics']['authorization for recall from leave'][1]
+# Source notes for drafting only. The second call checks the unabridged passages.
+CONFIG['notes']={
+ 'courtRequest':'you or someone acting for you may ask a court to review your certificate if you believe there is not enough reason or legal authority for it',
+ 'courtOrder':'court not convinced there is enough reason or legal authority for your certificate: one option is to order your release from the facility',
+ 'relatives':'near relative: your choice can include a friend, caregiver or companion outside your family',
+ 'dischargeNotice':'director must notify your near relative in the required way immediately after discharge from the facility',
+ 'A34.2':'if director or chair has no way to identify your near relatives: notice to the Public Guardian and Trustee instead is enough',
+ 'recallTerms':'unmet leave conditions: possible recall, only if the other legal requirements are also met',
+ 'recallWho':'director can give a doctor written authority to call you back from leave',
+ 'H21':'an individual or group alleging a Human Rights Code violation may complain to the Human Rights Tribunal using a form the tribunal accepts',
+ 'disability':'services offered to the public: no denial or unfair treatment because of physical or mental disability unless there is a genuine and reasonable justification',
+ 'A25':'family member like any witness: must show the review panel a real stake in the hearing or knowledge relevant to it to give evidence or make submissions'
+}
 INDEX={k:[label,text] for k,(label,_,_,text) in LAWS.items()}
 # Include the fixed prompts as data with the source index to keep the stack
 # small for a versioned CloudFormation TemplateURL. Only string literals enter the bundle.
@@ -158,14 +220,45 @@ for f in ast.parse(src).body:
                 rules[key]=node.value
                 src=src.replace(old,"RULES["+repr(key)+"]")
 
+# Bundle the static channel instructions as data, retaining both exact substitutions.
+import re
+node=next(n for n in ast.parse(channel).body if isinstance(n,ast.Assign) and n.targets[0].id=='INSTRUCTION')
+expr=ast.get_source_segment(channel,node.value)
+assert expr.startswith('f"""') and expr.endswith('"""') and re.findall(r'{[^}]+}',expr)==['{URGENT}','{PRIVATE}']
+rules['channel']=ast.literal_eval(expr[1:])
+channel=channel.replace(expr,"RULES['channel'].format(URGENT=URGENT,PRIVATE=PRIVATE)")
+# Store static instruction text alongside the other checked prompts.
+for f in ast.parse(channel).body:
+    if isinstance(f,ast.FunctionDef) and f.name=='instruction':
+        for node in sorted(ast.walk(f),key=lambda n:-getattr(n,'lineno',0)):
+            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>200:
+                literal=ast.get_source_segment(channel,node)
+                assert channel.count(literal)==1 and ast.literal_eval(literal)==node.value
+                key='channel'+str(node.lineno)
+                rules[key]=node.value
+                channel=channel.replace(literal,'RULES['+repr(key)+']')
+# Keep follow-up instructions as data in the same static bundle. Replace
+# literals from the end so earlier AST offsets stay valid.
+tree=ast.parse(src)
+goals=next(n for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='GOALS')
+func=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='continue_chat')
+literals=[node for node in ast.walk(func) if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>64]
+for node in sorted(literals,key=lambda n:(n.lineno,n.col_offset),reverse=True):
+    literal=ast.get_source_segment(src,node)
+    assert src.count(literal)==1 and ast.literal_eval('('+literal+')')==node.value
+    key='t'+str(len(rules))
+    rules[key]=node.value
+    src=src.replace(literal,'RULES['+repr(key)+']')
+rules['goals']=ast.literal_eval(goals.value)
+src=src.replace(ast.get_source_segment(src,goals),"GOALS=RULES['goals']")
 BUNDLE=base64.b85encode(lzma.compress(json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode(),preset=9))
 # Keep the inline package small. Verify that removing comments, blank lines and
 # redundant indentation preserves every statement, expression and string.
 compact='\n'.join(' '*((len(line)-len(line.lstrip()))//4)+line.lstrip()
     for line in src.splitlines() if line.strip() and not line.lstrip().startswith('#'))
 assert ast.dump(ast.parse(src))==ast.dump(ast.parse(compact))
-src=compact
-src+='\n'+channel.split('def raw_issues(',1)[0]
+src=compact+'\n'+channel.split('def raw_issues(',1)[0]
+
 SOURCE=src.replace('BUNDLE',repr(BUNDLE))
 VERSION=hashlib.sha256(SOURCE.encode()+raw+(ROOT/'public.json').read_bytes()).hexdigest()[:16]
 SOURCE = SOURCE.replace('VERSION = None  # packaged by stack.py','VERSION = '+repr(VERSION))
