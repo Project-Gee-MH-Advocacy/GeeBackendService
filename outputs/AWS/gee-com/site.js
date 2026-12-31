@@ -252,7 +252,8 @@ function practise(page){
     const caution=document.createElement('p')
     caution.className='gp-check-warning'
     caution.textContent='I withheld the original reply because a check failed. '+geeReasons(audit)
-    container.append(caution)
+    const checks=container.closest('.answer-tools')?.querySelector('.answer-sources')
+    ;(checks||container).append(caution)
    }
    const controls=document.createElement('div')
    controls.className='gp-vote'
@@ -260,6 +261,13 @@ function practise(page){
    const counted=await report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
    if(!controls.isConnected)return
    if(!counted){controls.remove();return}
+   if(page.dataset.panel==='gee'){
+    const feedback=document.createElement('details'),summary=document.createElement('summary')
+    feedback.className='answer-feedback'
+    summary.textContent='Rate answer'
+    feedback.append(summary,controls)
+    container.append(feedback)
+   }
    const message=document.createElement('span')
    message.setAttribute('role','status')
    message.textContent='Rate this answer (optional)'

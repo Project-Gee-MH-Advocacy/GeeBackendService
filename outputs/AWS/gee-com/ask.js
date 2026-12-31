@@ -164,8 +164,26 @@ function startQuestions(page,countAnswer,activity){
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn){
-  const top=turn.parentElement.getBoundingClientRect().top
+  // Leave the question in view when space allows. On short screens lead with the reply.
+  const start=stream.clientHeight<320?turn:turn.parentElement
+  const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
+ }
+ function organizeReply(turn,confidence,ratings,label){
+  // Reuse the checked nodes so the source links can still be verified at send time.
+  const links=Array.from(turn.querySelectorAll('.direct-source'))
+  const sources=node('details','','answer-sources')
+  sources.append(node('summary',links.length?'Sources and checks':'Answer checks'),...links)
+  for(const selector of ['.source-details','.practical-proof','.chat-checks']){
+   const detail=turn.querySelector(selector)
+   if(detail)sources.append(detail)
+  }
+  sources.append(confidence)
+  const tools=node('div','','answer-tools')
+  tools.append(sources,ratings)
+  turn.prepend(node('span',label,'answer-label'))
+  turn.append(tools)
+  return sources
  }
  function suggest(ids){
   prompts.replaceChildren()
@@ -181,7 +199,7 @@ function startQuestions(page,countAnswer,activity){
    prompts.append(b)
   }
  }
- const ai=publicAnswers(page,node,countAnswer,activity)
+ const ai=publicAnswers(page,node,countAnswer,activity,reveal)
  function reset(){
   ai.stop();practical.clear()
   warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
@@ -234,14 +252,15 @@ function startQuestions(page,countAnswer,activity){
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
-    item.append(confidence,rating);appendReply(item,selected?item.querySelector('h3')?.textContent:'');page.classList.add('has-replies')
+    const sources=organizeReply(item,confidence,rating,ok?'Gee’s answer':'Source check failed')
+    appendReply(item,selected?item.querySelector('h3')?.textContent:'');page.classList.add('has-replies')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
-     const fingerprint=()=>JSON.stringify([card.textContent,...Array.from(card.querySelectorAll('a'),a=>a.href)])
+     const fingerprint=()=>JSON.stringify([card.textContent,sources.textContent,...Array.from(sources.querySelectorAll('a'),a=>a.href)])
      const expectedCard=fingerprint()
      ai.attach(item,query,style,()=>{
-      if(item.contains(card)&&fingerprint()===expectedCard)return true
+      if(item.contains(card)&&item.contains(sources)&&fingerprint()===expectedCard)return true
       confidence.replaceWith(geeOracle.meter('unavailable'))
       return false
      },false)
@@ -302,13 +321,13 @@ function startQuestions(page,countAnswer,activity){
   const match=!missed&&key!=='private'
   const passed=1+Number(match)+Number(refs.length>0)+Number(text.length>0&&text.length+line.length<=4000)
   score.append(node('summary','Answer checks · '+passed+'/4 checks'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
-  turn.append(score,ratings)
+  turn.append(score)
   const audit=[];audit.proof=[]
   const result=checkTurn(key,known,turn,refs,audit)
   const blocked=result>1
   if(blocked){
    const fallback=['safety','urgent'].includes(key)?'If you’re in danger, tell someone safe nearby you need help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
-   turn.replaceChildren(node('p',fallback,'answer-text'),ratings)
+   turn.replaceChildren(node('p',fallback,'answer-text'))
    previous=key==='urgent'?'urgent':''
   }else{
    if(turn.querySelector('.review-note'))warned=true
@@ -317,7 +336,9 @@ function startQuestions(page,countAnswer,activity){
   }
   if(result===1)geeExplain(turn.querySelector('.source-details'),audit.proof)
   const confidence=geeOracle.meter(geeOracle.prepared(result,audit))
-  turn.querySelector('.answer-text').after(confidence)
+  const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
+   blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
+  organizeReply(turn,confidence,ratings,label)
   page.classList.add('has-replies')
   if(key==='urgent')turn.setAttribute('role','alert')
   appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'')

@@ -72,7 +72,13 @@ async function exercise(browser,original,list,corrupt){
    assert(!await guide.evaluate(d=>d.open))
    await guide.locator('summary').first().click()
   }
-  await reply.locator('.gp-vote button').first().waitFor()
+  const rating=reply.locator('.gp-vote button').first()
+  if(!first){
+   await rating.waitFor({state:'attached'})
+   assert(await rating.isHidden())
+   await reply.locator('.answer-feedback > summary').click()
+  }
+  await rating.waitFor()
   assert.equal(reports.length,before+1,'One counter per reply')
   assert.equal(reports.at(-1),expected,question+' · '+(corrupt?.[0]||'clean')+' · '+reports.at(-1))
   const text=await reply.textContent()
