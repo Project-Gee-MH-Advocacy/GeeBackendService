@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 test_root=$(mktemp -d "${TMPDIR:-/tmp}/gee build.XXXXXXXX")
 trap 'rm -rf -- "$test_root"' EXIT
 for file in build.sh scripts/*.sh; do bash -n "$file"; done
+bash scripts/test-lock.sh
 if bash scripts/prompts.sh "$test_root/missing" "$test_root/output" 2>/dev/null; then exit 1; fi
 printf 'GeeAgentTelemetry invalid\n' > "$test_root/untrusted.lock"
 if bash scripts/resolve.sh "$test_root/untrusted.lock" "$test_root" 2>/dev/null; then exit 1; fi

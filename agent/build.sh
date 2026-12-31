@@ -7,6 +7,7 @@ for tool in javac java jar git tar jq mktemp; do
 done
 cd "$(dirname "$0")"
 [[ $(javac -version 2>&1) == "javac 17."* ]] || { echo 'Use JDK 17' >&2; exit 1; }
+bash scripts/check-lock.sh sources.lock
 mkdir -p build
 work=$(mktemp -d "$PWD/build/agent.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT

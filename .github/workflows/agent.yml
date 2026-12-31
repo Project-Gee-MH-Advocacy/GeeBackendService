@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK
-          ref: 165d68e6672bac81e4d7f57c948a32f3ae6418e9
+          ref: 3f49e2e97f91d55f9aaea3175b0a199a8edb46ab
           path: GeeAwsInfrastructureCDK
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38

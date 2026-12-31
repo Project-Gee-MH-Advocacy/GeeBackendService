@@ -49,6 +49,11 @@ with warnings treated as errors and runs [PipelineTest](src/test/java/com/projec
 against the packaged JAR. Expect `Passed 17 DEV requests` and `Identical rebuild and failed-upgrade recovery passed.`
 It rebuilds in a path containing spaces, compares the bytes and proves a bad prompt checksum leaves the prior JAR intact.
 
+To check the dependency list without a JDK or network, run `bash agent/scripts/test-lock.sh`.
+The [inventory check](scripts/check-lock.sh) runs before any dependency fetch in a full build.
+It expects five unique, alphabetically ordered names and complete commit identifiers. A missing module,
+a duplicate, an unreviewed name, an extra field, a branch or an incomplete final line must fail.
+
 For a single build and contract run, use `bash agent/build.sh`. Output goes to `agent/build/agent.jar`.
 Delete that file to clean up. Temporary source archives and classes are removed on exit.
 
@@ -161,7 +166,7 @@ Keep client counts separate. Never log prompts, topics, source IDs, user text or
 When GitHub Actions is enabled, [Verify Java agent](../.github/workflows/agent.yml) synthesizes the private DEV stack with a placeholder account.
 A successful private main push retains the JAR for seven days. The artifact archive and the JAR have different digests.
 Use the **JAR** digest with the [CDK operator guide](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK).
-Synthesis exercises packaging only. A live check requires the verified DEV identity, deployed digest and three
+Synthesis exercises packaging only. A live check requires the verified DEV identity, deployed digest and nine
 successful smoke checks. The workflow has no deployment step.
 
 Report reproducible failures in the private backend repository with only the revision, failing check and synthetic
