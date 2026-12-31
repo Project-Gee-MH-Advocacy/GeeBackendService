@@ -132,17 +132,19 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   if(prior){
    // Match ordinary short replies only after the local safety and privacy screens.
    const t=s.replace(/^(?:(?:ok(?:ay)?|thanks|thank you|sure|but|so|and|please|yes|well|actually|alright|hmm|um|yeah) )+/,'')
-    .replace(/^(?:can|could|would) (?:you|u) (?:please )?/,'').replace(/ (?:please|thanks|for me)$/,'')
-   const follow=/^(?:i (?:still )?(?:dont understand|dont get (?:it|that))|im (?:still )?(?:lost|confused)|what does (?:it|that) mean|explain (?:that|it)|say (?:it|that) differently|make (?:that|it) clearer|break (?:that|it) down)$/.test(t)?'clarify':
-    /^(?:tell me more|more details?|go on|say more|explain more|why(?: is that)?|what else should i know|elaborate|more)$/.test(t)?'more':
-    /^(?:make (?:it|that) (?:shorter|simpler)|(?:say|explain) (?:it|that) (?:again )?(?:simply|in (?:simple|simpler|plain) (?:words|language|english))|in (?:simple|simpler|plain) (?:words|language|english|terms)|say it simply|simpler|shorter|simplify (?:it|that))$/.test(t)?'plain':
-    /^(?:how (?:do|would|can|should) i (?:say|word|phrase) (?:that|it)|give me the words|help me (?:ask|say it)|what (?:should|can|do|would) i (?:tell them|say(?: to them)?)|how (?:do|can|should) i ask(?: for (?:it|one|that))?)$/.test(t)?'words':
-    /^(?:write (?:it|that) (?:out|down)|(?:help me )?(?:write|draft) (?:it|that|a note|a letter|a request|a message)|put (?:it|that) in (?:writing|a letter)|(?:can i get that )?in writing)$/.test(t)?'written':
-    /^(?:where do i start|how do i start|who (?:do|should|can) i ask|how (?:do|can|would) i (?:do (?:it|that)|get (?:one|it))|how)$/.test(t)?'how':
-    /^(?:(?:what if )?they (?:say no|said no|refuse|refused|refused it|denied it|wont help|wont do it)|i was refused|it was denied|refusal)(?: now what| what now)?$/.test(t)?'refused':
-    /^(?:delay|im (?:still )?waiting|still waiting|no reply|no response|i (?:still )?havent heard back|nobody replied|no one replied|they (?:didnt answer|havent replied|didnt reply)|what if they dont respond)$/.test(t)?'waiting':
-    /^(?:another way|another option|other options|a different option|what else can i do|is there another way|any other options)$/.test(t)?'other':
-    /^(?:whats? next|what do i do (?:next|now)|what happens next|what else|i already asked|then|then what|what now|now what|what should i do next)$/.test(t)?'next':''
+    .replace(/^(?:can|could|would|will) (?:you|u) (?:please )?/,'')
+    .replace(/(?: (?:please|thanks|for me|thank you))+$/,'')
+    .replace(/^what (?:exactly|specifically) /,'what ')
+   const follow=/^(i (still )?(dont understand|dont get (it|that))|im (still )?(lost|confused)|what does (it|that) mean|explain (that|it)|say (it|that) differently|make (that|it) clearer|break (that|it) down)$/.test(t)?'clarify':
+    /^(tell me more|more details?|go on|say more|explain more|why( is that)?|what else should i know|elaborate|more)$/.test(t)?'more':
+    /^(make (it|that|this) (shorter|simpler|easier to (read|understand))|(say|explain) (it|that) (again )?(simply|in (simple|simpler|plain) (words|language|english))|in (simple|simpler|plain) (words|language|english|terms)|say it simply|simpler|shorter|simplify (it|that))$/.test(t)?'plain':
+    /^(how (do|would|can|should) i (say|word|phrase) (that|it)|give me the words|help me (ask|say it|(word|phrase) (it|that))|what are the words|what do i tell staff|what (should|can|do|would) i (tell them|say( to (them|staff|the staff|my nurse))?)|how (do|can|should) i ask( them| staff)?( for (it|one|that))?)$/.test(t)?'words':
+    /^(write (it|that|this)( out| down)?|(help me )?(write|draft) (me )?(it|that|this|a (short |brief )?(note|letter|request|message))|put (it|that) in (writing|a (short )?(letter|message|note))|(can i get that )?in writing)$/.test(t)?'written':
+    /^((where|how) (do|can|should) i (start|begin)|who (do|should|can) i ask|how (do|can|would) i (do (it|that)|get (one|it))|how)$/.test(t)?'how':
+    /^((what if )?they (say no|said no|turn(ed)? me down|refuse|refused|refused it|denied it|wont help|wont do it)|i was refused|it was denied|refusal)( now what| what now| what (do|can|should) i do( now)?)?$/.test(t)?'refused':
+    /^(delay|im (still )?waiting|still waiting|(still )?no (reply|response|answer)|i (still )?havent heard back|(no one|nobody) (replied|has (replied|responded|got(ten)? back to me))|they (didnt answer|havent replied|havent got(ten)? back to me|didnt reply)|what if they dont respond)$/.test(t)?'waiting':
+    /^(another way|another option|other options|a different option|what else can i do|is there another way|is there anything else i can do|any other options)$/.test(t)?'other':
+    /^(whats? next|what do i do (next|now)|what happens next|what else|i(ve)? already (asked|tried (it|that))|then|then what|what now|now what|what should i do next)$/.test(t)?'next':''
    if(follow)return {intent:prior.intent,ids:[...prior.ids],follow}
   }
   // An exact wording follow-up can reuse a checked topic. Standalone practice stays local.
@@ -153,6 +155,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   const goalText=s.replace(/\bget(?:ting)? (?:my |the )?form 7 to (?:the )?(?:mental health )?review board\b/,'deliver form 7 to the review board')
    // Only a direct request for help finding an advisor means booking. Keep any qualifications.
    .replace(/^(?:(?:how|where) (?:do|can|could|should) i |how to )?(?:find|get|locate) (?:(?:an?|the|my) )?(?:independent )?rights advis[oe]r$/,'contact a rights advisor')
+   .replace(/^(?:how (?:do|can|should) i |can i )?ask for (?:a copy of )?my (?:hospital|medical|health) records$/,'request my hospital records')
    // Short, single-topic requests that omit the catalogue's formal wording.
    .replace(/^why (?:cant|can not|cannot) i (?:leave|go home)$/, 'why held')
    .replace(/^(?:what is |whats |explain )?form 13[.]1$/, 'rights notice')
@@ -399,7 +402,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   for(const code of Object.keys(catalog.styles)){
    const opt=node('option',labels[code]);opt.value=code;select.append(opt)
   }
-  select.value=style==='next'&&['words','plain','written'].includes(query.follow)?query.follow:style
+  select.value=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):style
   label.append(select)
   const explain=node('p','Only this general question, your choice and public sources go to Amazon Bedrock in Canada or the United States. Your original words stay here. AI can make mistakes.','ai-note')
   const optin=node('label','','ai-optional'),box=node('input')
@@ -518,6 +521,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     const number=(turns?reply.grades.length:reply.proof.length)+conditions.length
     const proof=node('details','','claim-proof')
     proof.append(node('summary',turns?'How this reply was checked':'Evidence for '+number+(number===1?' claim':' claims')))
+    // Project G library edition 2. Bind each reference to its source and edition.
+    for(const k of links){
+     const [,url,date]=catalog.sources[k]
+     const ref=k==='P5'&&date==='December 15, 2026'?['96165_02#section5','21AA8D22']:k==='fees'&&date==='31 Dec 2026'?['96165_06#section75','017D1286']:null
+     if(ref&&url==='https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/'+ref[0])
+      proof.append(node('p',(k==='P5'?'Section 5 extract':'Section 75(3) summary')+' · '+date+' · Asset 31727E94 · SEQ 0 · Part '+ref[1],'record-reference'))
+    }
     const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
     if(turns&&reply.grades.includes('X'))proof.append(node('p','Oracle also checked the suggested wording. Suggestions are not statements of law.'))
     for(const [n,k,q] of reply.proof){
