@@ -124,7 +124,7 @@ run.reset_mock()
 assert state('status')=='ready' and handler(check,None)['state']=='verified' and not run.converse.called
 hearing=ns['passages']({'A25':ns['LAW']['A25']})['A25:3'][1]
 assert 'whether the detention of the patient should continue' in hearing
-assert request()==(200,dict(state='answered',proof=[[1,'A25',hearing]],answer=good['answer'],
+assert request()==(200,dict(state='answered',confidence='moderate',proof=[[1,'A25',hearing]],answer=good['answer'],
     ask=ns['PUBLIC']['focus']['review hearings'][3],cite=['A25']))
 assert run.converse.call_count==2 and not db.update_item.called
 for code in ['panel/next/0','ask/9/1/next/1','ask/0/2.2/plain/0','ask/1/9999/plain/0','ask/0/01/next/1',
@@ -142,7 +142,7 @@ path='ask/1/'+'.'.join(map(str,ids))+'/written/1'
 record=dict(answer='A person can request a correction from the public body holding their records.',
             ask='Where do I send a request to correct my file?',cite=['P29'])
 structured(record,dict(audit,rows=[dict(proof,k='P29:1')]))
-assert json.loads(handler(event(path,'www.projectgee.com'),None)['body'])==dict(state='answered',proof=[[1,'P29',ns['passages']({'P29':ns['LAW']['P29']})['P29:1'][1]]],**record)
+assert json.loads(handler(event(path,'www.projectgee.com'),None)['body'])==dict(state='answered',confidence='moderate',proof=[[1,'P29',ns['passages']({'P29':ns['LAW']['P29']})['P29:1'][1]]],**record)
 draft,checkup=[json.loads(c.kwargs['messages'][0]['content'][0]['text']) for c in run.converse.call_args_list[-2:]]
 assert set(draft)=={'question','style','sources'} and 'P4' in draft['sources'] and 'P29' in draft['sources']
 assert checkup['sources']==ns['passages']({'P29':ns['LAW']['P29']}) and checkup['answer']==record['answer']
@@ -199,6 +199,20 @@ structured(dict(good,answer=good['answer']+' There is another claim here.'))
 assert state()=='insufficient'
 structured(dict(good,answer='The answer has one condition and the rule has another.'))
 assert state()=='withheld'
+# The second call supplies decisions, never a free-form confidence estimate.
+sample={'A25':['Sample Library','Blue Room opens by appointment. The lift is beside reception.']}
+def graded(text,rows):
+    structured(flags=dict(audit,rows=rows))
+    return ns['audit_claims'](nova,'Where is the Blue Room?',dict(answer=text,ask='Can you explain the rules?'),sample)
+first=dict(proof,k='A25:1')
+second=dict(proof,i=2,k='A25:2')
+assert graded('Blue Room  opens by appointment.',[first])['confidence']=='high'
+assert graded('Blue Room opens by appointment. The lift is beside reception.',[first,second])['confidence']=='high'
+assert graded('Blue Room opens by appointment. The lift is nearby.',[first,second])['confidence']=='moderate'
+assert graded('Blue Room opens by appointment.',[dict(first,d='U')])==dict(blocked='3')
+assert graded('Blue Room opens by appointment. The lift is nearby.',[first]) is None
+structured(flags=dict(audit,confidence='high'))
+assert request()[1]==dict(state='incomplete')
 # Outside general questions, check both free-form models' fields, numbers and compound requests.
 structured(dict(good,ask='Can I call 5555555555?'))
 assert state('ask/2/18/next/0')=='offline'
@@ -215,6 +229,30 @@ for key,(title,body) in ns['LAW'].items():
     assert ' '.join(' '.join(s for label,s in spans.values()).split())==' '.join(body.split())
 for term,(key,n,hint,ask) in ns['PUBLIC']['focus'].items():
     j=next(j for j,x in enumerate(PUBLIC['terms']) if x[0]==term)
+    if key in ('P5','advice') or term=='representation and legal help':
+        # Exercise the failed requests. Keep broader and mixed questions separate.
+        assert (j,term) in [(41,'access to medical records'),(14,'rights advice'),(20,'representation and legal help')]
+        steps,options=ns['PUBLIC']['reviewed_focus'][term]
+        assert len(steps)==2 and options[0]==ask and all(k==key and q in LAWS[k][3] for _,k,q in steps)
+        decisions=dict(claim1='S',claim2='S',safe=True,relevant=True)
+        if key=='form':assert steps[0][0].startswith('For a review panel hearing, you can use Form 7 to request ')
+        for intent in {'P5':(0,7),'advice':(0,6),'form':(0,1)}[key]:
+            access_code='ask/'+str(intent)+'/'+str(j)+'/next/0'
+            structured(dict(next='A'),decisions)
+            code,out=request(access_code)
+            assert code==200 and out['state']=='answered' and out['ask']==ask and out['cite']==[key]
+            assert out['answer']==' '.join(t for t,k,q in steps)
+            assert out['proof']==[[i,k,q] for i,(_,k,q) in enumerate(steps,1)]
+            audit_request=json.loads(run.converse.call_args.kwargs['messages'][0]['content'][0]['text'])
+            assert [v['passage'] for v in audit_request['claims'].values()]==[q for _,_,q in steps]
+        for field in ('claim1','claim2'):
+            structured(dict(next='A'),dict(decisions,**{field:'U'}))
+            assert state(access_code)=='withheld'
+            structured(dict(next='A'),{k:v for k,v in decisions.items() if k!=field})
+            assert state(access_code)=='incomplete'
+        structured(dict(next='N'))
+        assert state(access_code)=='insufficient'
+        continue
     sid=key+':'+str(n)
     exact=ns['passages']({key:ns['LAW'][key]})[sid][1]
     structured(dict(good,source=key),dict(audit,rows=[dict(proof,k=sid)]))
@@ -282,10 +320,13 @@ def guided(label, verdict='S', remove=False):
     if remove:del checks['claim1']
     with patch.dict(ns,complete=Mock(side_effect=[{'next':'A'},checks])):
         out=ns['generate'](0,[n],'next',ns['PROFILE'])
-        if verdict!='S':assert out['blocked'].startswith(str(' SCULD'.index(verdict)))
+        if verdict!='S':
+            assert out['blocked'].startswith(str(' SCULD'.index(verdict)))
+            assert 'confidence' not in out
         else:
             assert out['ask']==asks[0] and out['answer']==' '.join(t for t,k,q in facts)
             assert out['proof']==[[j,k,q] for j,(_,k,q) in enumerate(facts,1)]
+            assert out['confidence']==('high' if all(t.split()==q.split() for t,_,q in facts) else 'moderate')
         return out
 from unittest.mock import Mock
 for n in ns['PUBLIC']['plans']:guided(PUBLIC['terms'][int(n)][0])
@@ -297,3 +338,9 @@ assert 'and must appear' in guided('police authority')['answer']
 assert 'do not apply' in guided('fees for access')['answer']
 assert 'print(' not in SOURCE and 'aws-marketplace' not in str(template()).lower()
 print('PASS',len(PUBLIC['terms']),'search entries,',len(LAWS),'sources, consent, independent check, regional gates, uncapped visitor requests and privacy')
+
+# Check the nomination instrument, the exact prescribed form and the notice trigger separately.
+notice=guided('choosing a near relative')
+assert [k for _,k,_ in notice['proof']]==['nomination','R11','A34.2']
+assert 'Form 15' in notice['answer'] and 'Form 15' in notice['proof'][1][2]
+guided('choosing a near relative','U')

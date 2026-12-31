@@ -29,6 +29,9 @@ def extract(response):
 
 
 def instruction(route):
+ if route=='panel':
+  return '''
+<task>Explain the review process in one complete, plain sentence. Use the full term “review panel hearing” to identify the process. Do not shorten it to “a hearing”. State who can request one using the eligibility condition in the supplied section 25(1) evidence. Name the section inline. Do not infer how, when or where to file. Never promise an outcome. End with a period.</task>'''
  if route in ('urgent','blocked','override'):return ''
  if route in ('panel','form','notice','certificates','time','reason','applied','lawyer'):
   return """

@@ -10,6 +10,12 @@ def result(body):
 
 
 class RawNova(unittest.TestCase):
+    def test_panel_route_clarity(self):
+        self.assertIn('review panel hearing',instruction('panel'))
+        self.assertIn('missing-review-route',raw_issues('challenge','A hearing may be requested.'))
+        self.assertFalse(raw_issues('challenge','A review panel hearing may be requested.'))
+        self.assertNotIn('section 25(1)',instruction('form'))
+
     def test_nine_previous_failures(self):
         pairs = {
             'challenge': ('Submit Form 7 to hospital staff within the time limit.',

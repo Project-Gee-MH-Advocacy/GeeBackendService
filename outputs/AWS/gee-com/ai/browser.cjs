@@ -9,11 +9,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    p.setDefaultTimeout(5000)
    const errors=[],requests=[],metrics=[]
    p.on('pageerror',e=>errors.push(e.message))
-   const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']]}
+   const pass={state:'answered',confidence:'moderate',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']]}
    const goals=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'guide.json'))).goals
    function sample(title){
     const [,,units,ask]=goals.find(([name])=>name.includes(title))
-    return {state:'answered',answer:units.map(u=>u[0]).join(' '),ask,
+    return {state:'answered',confidence:'moderate',answer:units.map(u=>u[0]).join(' '),ask,
      cite:[...new Set(units.map(u=>u[1]))],proof:units.map(([,k,q],i)=>[i+1,k,q])}
    }
    const filing=sample('applications for review hearings')
@@ -33,11 +33,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        headers.origin!==origin||!/^[a-f0-9]{16}$/.test(headers['x-gee-answer']))errors.push('headers')
     const code=req.postData()
     requests.push(code)
-    if(code==='status')return r.fulfill({json:{state:'ready'}})
+    if(code==='status')return r.fulfill({json:{state:requests.length<=offline?'offline':'ready'}})
     if(hold)await new Promise(resolve=>{release=resolve;signal()})
     return r.fulfill({json:payload}).catch(()=>{})
    })
+   const offline=width===390?1:width===320?2:0
    await p.goto(origin+'/#gee')
+   if(offline===2){
+    const retry=p.locator('dialog .gee-reconnect')
+    await retry.waitFor()
+    assert.deepEqual(requests,['status','status'])
+    await retry.click()
+   }
+   await p.locator('dialog .about-chat').filter({hasText:'Nova 2 Lite'}).waitFor({state:'attached'})
+   assert.deepEqual(requests,Array(offline+1).fill('status'))
+   requests.splice(0,offline)
+   assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
    const ask=async text=>{await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')}
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
@@ -193,6 +204,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await checked.waitFor()
    assert.match(requests.at(-1),/^ask\/7\/[0-9.]+\/next\/0$/)
    assert((await checked.innerText()).includes(filing.answer))
+   assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'Moderate')
+   assert.equal(await checked.locator('.oracle-grade').innerText(),'Moderate')
    assert.equal(await checked.locator('a').count(),filing.cite.length)
    assert(await checked.locator('a[href$="#section6"]').count()===1)
    await fit()
@@ -238,6 +251,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await reference.locator('.answer-text').isVisible(),false)
    await reference.locator('summary').first().click()
    assert.match(await reference.innerText(),/Signing it is optional/)
+   assert.equal(await reference.locator('.oracle-grade').innerText(),'High')
    payload={state:'incomplete'}
    await submit.click()
    await offer.getByText(/accuracy check returned an incomplete result/).waitFor()
@@ -326,6 +340,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      ["Is signing Form 13.1 optional?", "whether signing Form 13.1 is optional"],
      ["Can I arrange rights advice while on extended leave?", "booking rights advice on extended leave"],
      ["Who receives Form 7?", "delivering a review hearing request"],
+     ["How do I get Form 7 to the Review Board?", "delivering a review hearing request"],
+     ["How can I send my Form 7 to the Mental Health Review Board?", "delivering a review hearing request"],
      ["How can I see documents for my review hearing?", "access to documents for a review hearing"],
      ["Can a family member give evidence at a review hearing?", "giving evidence at a review hearing"],
      ["Who could help me complete Form 7?", "help with a review hearing application"],

@@ -100,6 +100,7 @@ const root=process.argv[2]
   down=true
   await ask('FictionalMarker42')
   assert.equal(await demo.locator('.gp-log .gp-confidence').count(),2)
+  assert.deepEqual(await demo.locator('.gp-log .oracle-grade').allTextContents(),['High','Not scored'])
   await demo.locator('.gp-log>div').last().locator('.gp-vote').waitFor({state:'detached'})
   down=false
   await demo.click('.gp-clear')
@@ -258,15 +259,15 @@ const root=process.argv[2]
   await page.click('.gp-send')
   assert.match(await page.innerText('.gp-log'),/aloud or in writing/)
   const score=page.locator('.gp-log .gp-confidence summary')
-  assert.equal(await score.innerText(),'Confidence · 4/4 checks')
+  assert.equal(await score.innerText(),'Answer checks · 4/4 checks')
   await score.click()
   assert.match(await page.innerText('.gp-confidence'),/cannot tell you whether an answer is true/)
   await page.fill('.gp-compose textarea','What can I say?')
   await page.press('.gp-compose textarea','Control+Enter')
-  assert.equal(await score.last().innerText(),'Confidence · 3/4 checks')
+  assert.equal(await score.last().innerText(),'Answer checks · 3/4 checks')
   await page.fill('.gp-compose textarea','FictionalMarker42')
   await page.press('.gp-compose textarea','Control+Enter')
-  assert.equal(await score.last().innerText(),'Confidence · 2/4 checks')
+  assert.equal(await score.last().innerText(),'Answer checks · 2/4 checks')
   assert(!(await page.innerText('.gp-log')).includes('FictionalMarker42'))
   await page.click('.gp-clear')
   assert.equal(await page.innerText('.gp-log'),'')
@@ -429,7 +430,6 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     const stamps=[...el.querySelectorAll('time')]
     const sizes=stamps.map(t=>parseFloat(getComputedStyle(t).fontSize))
     const dots=el.querySelector('.interval').getBoundingClientRect()
-    const buttons=[...el.closest('article').querySelectorAll(':scope > .form-pair button')].map(t=>t.getBoundingClientRect())
     return {
      labels:stamps.map(t=>t.innerText),sizes,
      aligned:stamps.every((stamp,i)=>{
@@ -437,16 +437,19 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
       return Math.abs((rect.left+rect.right)/2-(i?dots.right:dots.left))<1
      }),
      colors:stamps.map(t=>getComputedStyle(t).color),
-     account:getComputedStyle(el.querySelector('.time-note')).backgroundColor,
-     actions:buttons.length===2&&buttons.every(b=>b.height>=44)&&
-      (buttons[0].left===buttons[1].left||Math.abs(buttons[0].top-buttons[1].top)<1)
+     account:getComputedStyle(el.querySelector('.time-note')).backgroundColor
     }
    })
    assert.deepEqual(times.labels,['9:00 PM','9:06 PM'])
    assert.equal(times.colors[0],times.colors[1])
    assert(times.aligned&&times.sizes.every(n=>n>=24),'Compare both times at '+width)
    assert.equal(times.account,'rgb(237, 246, 242)')
-   assert(times.actions,'Keep both excerpt controls aligned at '+width)
+   assert.equal(await page.locator('main .gee-story .form-pair figure img').count(),2)
+   assert.equal(await page.locator('main .gee-story .form-pair button, main .gee-story #excerptDialog').count(),0)
+   assert(await page.locator('main .gee-story').evaluate(article=>{
+    const lines=[...article.querySelectorAll('.story-question em')].filter(el=>['Dee.','G became Gee.'].includes(el.textContent))
+    return lines.length===2 && getComputedStyle(lines[0]).fontSize===getComputedStyle(lines[1]).fontSize
+   }),'Dee and Gee should have the same emphasis')
    const signoff=page.locator('main .signature')
    assert.deepEqual((await signoff.innerText()).trim().split(/\n+/),[
     'Gabriel Xu Henderson','Founder of Project Gee',
@@ -473,7 +476,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
   assert.equal(await page.locator('main .story-contact + .story-share').count(),1)
   assert.equal(await page.locator('main .story-share h3').innerText(),'Help us spread the word.')
   const storyMail=page.locator('main .signature + .story-contact .appeal-contact a')
-  assert.equal(await storyMail.getAttribute('href'),'mailto:icareaboutyou@gabrielisntcrazy.com')
+  assert.equal(await storyMail.getAttribute('href'),'mailto:icareaboutyou@projectgee.com')
   assert.equal(await page.locator('main .gee-story a[href^="mailto:"]').count(),1)
   assert.equal(await page.locator('main .story-contact .email-privacy').isVisible(),true)
   assert.equal(await page.locator('main .signature ~ h2').count(),0)

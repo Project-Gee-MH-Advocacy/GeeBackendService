@@ -68,6 +68,7 @@ def build(*,offline=False):
   assert h.count(key)==1
   text=(base/fn).read_text()
   if key=='STYLES':
+   text='\n'.join(line.lstrip(' \t') for line in text.split('\n'))
    anchor='\n.source-kind{display:inline-block'
    if text.count(anchor)!=1:raise ValueError('Unexpected source styles')
    text=text.replace(anchor,'\n'+css+'\n'+anchor)
@@ -90,11 +91,20 @@ def build(*,offline=False):
    conf=runpy.run_path(str(base/'ai/stack.py'))
    data=conf['PUBLIC']
    core=next(i for i,t in enumerate(data['terms']) if t[0].startswith('Mental Health Act section '))
-   catalog=json.dumps(dict(**data,core=core,verified=conf["VERIFIED"],start=conf["START"],sources={k:v[:3] for k,v in conf['LAWS'].items()},version=conf['VERSION']),separators=(',',':'))
+   # The complete evidence digest already binds each focused source. Keep
+   # the empty synonym array so ordinary multi-topic searches skip these IDs.
+   data=dict(data,terms=data['terms'][:conf['START']]+[[label,[]] for label,_,_ in data['terms'][conf['START']:]])
+   catalog=json.dumps(dict(**data,core=core,verified=conf["VERIFIED"],start=conf["START"],sources={k:v[:3] for k,v in conf['LAWS'].items()},version=conf['VERSION']),ensure_ascii=False,separators=(',',':'))
    assert '<' not in catalog
    bridge=(base/'ai/bridge.js').read_text().replace('GEE_PUBLIC_AI',catalog)
-   text=checker+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+(base/'ask.js').read_text().replace('__REVIEWED_SURFACES__',review.decode())+'\n;'+text
-  if key=='STYLES':text+=public['PRACTICAL_CSS']
+   # Strip only whole-line JS comments and leading indentation outside literals.
+   assert chr(96) not in bridge.replace('\\x60','')
+   bridge='\n'.join(line.lstrip() for line in bridge.splitlines() if not line.lstrip().startswith('//') or line.startswith('// Only a code'))
+   ask=(base/'ask.js').read_text()
+   assert chr(96) not in ask
+   ask='\n'.join(line.lstrip(' \t') for line in ask.split('\n'))
+   text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+ask.replace('__REVIEWED_SURFACES__',review.decode())+'\n;'+text
+  if key=='STYLES':text+=public['PRACTICAL_CSS']+public['ORACLE_CSS']
   h=h.replace(key,text)
  for old,fn,m in [('PAINTING','inlet.webp','image/webp'),('SHIELD','Project-G.svg','image/svg+xml')]:
   h=h.replace(old,'data:'+m+';base64,'+base64.b64encode((base/fn).read_bytes()).decode())

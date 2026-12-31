@@ -17,7 +17,7 @@ class Check(HTMLParser):
         for k,v in attrs:
             if tag=='a' and k=='href' and v in ('https://www.psychiatry.org/getmedia/fd3dfaad-d409-4e94-8605-0350adec5b91/APA-DSM5TR-PersistentDepressive.pdf','https://www.pilotmd.ca/wp-content/uploads/2023/07/DEPRESSION-AND-ANTIDEPRESSANT-MEDICATIONS.pdf#page=5','https://www.cbc.ca/news/canada/british-columbia/plane-crash-mission-bc-1.5665679','https://tc.canada.ca/en/aviation/medical-fitness-aviation/apply-manage-aviation-medical-certificate/medical-certificate-categories'):continue
             if tag=='a' and k=='href' and v in ('https://988.ca/?oai_link_source=model_response_hotline','tel:988?oai_link_source=model_response_hotline','sms:988?oai_link_source=model_response_hotline'):continue
-            if tag=='a' and k=='href' and v=='mailto:icareaboutyou@gabrielisntcrazy.com':continue
+            if tag=='a' and k=='href' and v in ('mailto:icareaboutyou@gabrielisntcrazy.com','mailto:icareaboutyou@projectgee.com'):continue
             if tag=='a' and k=='href' and v=='https://github.com/Project-Gee-MH-Advocacy':continue
             if k.startswith('on') or (k in ('href','src') and v not in ['#shape','/story-home.jpg','/story-wedding.jpg','/story-first-night.jpg','/story-harbour.jpg','/story-flight.jpg','/form-signed.png','/form-admission.png','/my-story','/rights/why-gee','/rights/operating-contract','/rights/data-sources','/rights/privacy','/landing','/style.css','/Project-G.svg','https://aws.amazon.com/bedrock/',guide]): raise ValueError(k)
 
@@ -46,6 +46,9 @@ def practical_script():
         raise ValueError('Check the practical answers against the cited source edition')
     return raw.decode()
 
+ORACLE_JS=(root/'AWS/oracle.js').read_text()
+ORACLE_CSS=(root/'AWS/oracle.css').read_text()
+if '</script' in ORACLE_JS.lower() or '</style' in ORACLE_CSS.lower():raise ValueError('Unexpected Oracle markup')
 PRACTICAL_CSS=(root/'AWS/practical.css').read_text()
 
 def preview_script():
@@ -68,7 +71,7 @@ def preview_script():
         if checker.count(start)!=1 or checker.count(end)!=1:raise ValueError('Evidence section missing')
         checker=checker[:checker.index(start)]+checker[checker.index(end)+len(end):]
     if '</script' in checker.lower():raise ValueError('Unexpected evidence markup')
-    js=checker+'\n;'+practical_script()+';'+"document.addEventListener('DOMContentLoaded',()=>{\n const chapters=document.querySelectorAll('.book-pages > details.chapter')\n if(chapters.length===6&&location.pathname==='/rights')geePractical.guide(chapters,true)\n})\n"+';'+Path(__file__).with_name('gee-preview.js').read_text()
+    js=checker+'\n;'+ORACLE_JS+'\n;'+practical_script()+';'+"document.addEventListener('DOMContentLoaded',()=>{\n const chapters=document.querySelectorAll('.book-pages > details.chapter')\n if(chapters.length===6&&location.pathname==='/rights')geePractical.guide(chapters,true)\n})\n"+';'+Path(__file__).with_name('gee-preview.js').read_text()
     if '</script' in js.lower():raise ValueError('Unexpected script terminator')
     return '(function(){'+js+'})();\n'
 
@@ -103,7 +106,7 @@ def guest_book(app,notice):
     start='function setupRightsBook(book){'
     js=preview_script()+start+re.split(r'(?m)^}$',app.split(start,1)[1],maxsplit=1)[0].rstrip()+'\n}\ndocument.addEventListener("DOMContentLoaded",()=>setupRightsBook(document.querySelector(".book")))'
     if '</script' in js.lower():raise ValueError('Unexpected controls')
-    return f'<template id="rightsGuide"><style nonce="BOOK_NONCE">{css}{PRACTICAL_CSS}</style>{book}<script nonce="BOOK_NONCE">{js}</script></template>'
+    return f'<template id="rightsGuide"><style nonce="BOOK_NONCE">{css}{PRACTICAL_CSS}{ORACLE_CSS}</style>{book}<script nonce="BOOK_NONCE">{js}</script></template>'
 
 def public_story():
     story=(root/'index.html').read_text().split('<template id="myStory">',1)[1].split('</template>',1)[0]
@@ -148,7 +151,7 @@ body>footer:has(.release-meta)>span>small{display:flex;align-items:center;flex-w
  body>footer:has(.release-meta)>span{display:block;width:100%;text-align:center}
  body>footer:has(.release-meta)>span>small{width:100%;box-sizing:border-box}
 }
-body dialog.gp-issue[open],body #excerptDialog[open]{position:static;inset:auto;box-sizing:border-box;width:100%;max-width:720px;max-height:none;margin:12px auto;box-shadow:none}
+body dialog.gp-issue[open]{position:static;inset:auto;box-sizing:border-box;width:100%;max-width:720px;max-height:none;margin:12px auto;box-shadow:none}
 body dialog.gp-issue[open]{max-width:440px;margin:0 auto;overflow:auto;min-height:0}
 :is(.gp-bar,.chat-tools):has(+.gp-issue[open])~:not(.gp-issue){display:none!important}
 body a.mac-admin[target="_blank"]::after,header a.hosting[target="_blank"]::after,
@@ -236,7 +239,7 @@ body.signedout main.publicHome{width:min(94%,920px);margin:clamp(18px,4vh,42px) 
     svg=(root/'Project-G.svg').read_text()
     for data in [html,svg]: Check().feed(data)
     html=admin_footer(html.replace(story,public_story(),1))
-    css+=Path(__file__).with_name('entry.css').read_text()+ADMIN_CSS
+    css+=Path(__file__).with_name('entry.css').read_text()+ADMIN_CSS+ORACLE_CSS
     if 'url(' in css.lower() or '@import' in css.lower():raise ValueError('external stylesheet reference')
     # Keep the reader script inside the article that the route handler extracts.
     essay=Path(__file__).with_name('reflection.js').read_text()

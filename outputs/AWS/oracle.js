@@ -1,0 +1,56 @@
+// Grounding in the checked evidence, independent of structural metrics and ratings.
+// No model-supplied scores, stored questions, identifiers or extra requests.
+const geeOracle=(()=>{
+ function prepared(verdict,audit){
+  if(verdict===0)return 'none'
+  if(verdict!==1||!audit.length||audit.some(code=>code!==1))return 'unavailable'
+  if(audit.proof&&audit.proof.length!==audit.length)return 'unavailable'
+  return 'high'
+ }
+
+ // Match the service rule only after the normal claim and citation checks.
+ function generated(segments,proof){
+  const clean=s=>s.trim().replace(/\s+/g,' ')
+  const exact=segments.every((s,i)=>proof.some(([n,,q])=>n===i+1&&clean(s)===clean(q)))
+  return exact?'high':'moderate'
+ }
+
+ function meter(level,kind='prepared'){
+  const el=(tag,name,text='')=>{
+   const e=document.createElement(tag)
+   e.className=name
+   e.textContent=text
+   return e
+  }
+  const high=level==='high',moderate=level==='moderate'
+  const rating=high?'High':moderate?'Moderate':'Not scored'
+  const info=el('details','oracle-confidence')
+  info.dataset.level=level
+  const header=el('summary','oracle-heading')
+  const line=el('span','oracle-line')
+  line.append(el('span','oracle-label','Oracle confidence'),el('span','oracle-grade',rating))
+  const track=el('span','oracle-track')
+  if(high||moderate){
+   track.setAttribute('role','meter')
+   track.setAttribute('aria-label','Oracle confidence in source support')
+   track.setAttribute('aria-valuemin','0')
+   track.setAttribute('aria-valuemax','3')
+   track.setAttribute('aria-valuenow',high?'3':'2')
+   track.setAttribute('aria-valuetext',rating)
+  }else track.setAttribute('aria-hidden','true')
+  for(let i=0;i<3;i++)track.append(el('span','oracle-step'))
+  header.append(line,track)
+  let reason
+  if(high)reason=kind==='generated'
+   ?'Each sentence in the AI answer matches a cited passage word for word.'
+   :'The reply matches the prepared wording. Oracle found support for every checked claim in the listed sources.'
+  else if(moderate)reason='Oracle found supporting passages for the claims. The AI answer uses different wording or adds a suggestion.'
+  else if(level==='none')reason='There are no factual claims to score in this reply.'
+  else if(level==='missing')reason='The source check returned no confidence rating.'
+  else reason='Oracle could not complete the evidence check for this answer.'
+  if(high||moderate)reason+=' This checks source support. It can’t establish accuracy or how the information applies to you.'
+  info.append(header,el('span','oracle-reason',reason))
+  return info
+ }
+ return {prepared,generated,meter}
+})()

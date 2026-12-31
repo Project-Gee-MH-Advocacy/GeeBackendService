@@ -275,6 +275,7 @@ function installGeePreview(){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
     const audit=[],ok=practical.reply(local,t,content,audit)
+    content.append(geeOracle.meter(geeOracle.prepared(ok?1:4,audit)))
     card.append(content);log.append(card)
     input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
@@ -308,7 +309,7 @@ function installGeePreview(){
    const confidence=document.createElement('details'),score=document.createElement('summary')
    confidence.className='gp-confidence'
    const passed=checks.filter(c=>c[0]).length
-   score.textContent='Confidence · '+passed+'/4 checks'
+   score.textContent='Answer checks · '+passed+'/4 checks'
    confidence.append(score)
    const note=document.createElement('div')
    note.textContent='This score shows which checks passed. It cannot tell you whether an answer is true or applies to you.'
@@ -327,6 +328,7 @@ function installGeePreview(){
     reply.textContent=k==='help'?'Tell someone nearby you need urgent help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
     topic=''
    }else if(k!=='practice')topic=k||''
+   reply.firstChild.after(geeOracle.meter(geeOracle.prepared(result,audit)))
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])

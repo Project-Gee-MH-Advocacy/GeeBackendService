@@ -12,5 +12,3 @@ body.reading .gee-story a{cursor:pointer}
 body.reading .gee-story summary{cursor:pointer}
 body.reading .gee-story .essay-cover svg,body.reading .gee-story .signed-name{max-width:100%}
 body.reading .gee-story .story-timing{font-family:system-ui,sans-serif}
-body.reading #excerptDialog{color:var(--ink);background:#fff}
-body.reading #excerptDialog button{padding:10px 15px;border:1px solid #87b1aa;border-radius:20px;background:white;font:600 15px/1.4 system-ui}

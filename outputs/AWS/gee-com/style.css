@@ -681,6 +681,7 @@ header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a[aria-current]{background
 }
 @media(max-width:680px){
  header .nav nav[aria-label=Main]:has(>a:nth-child(7)){padding:0 4px}
+ html:not(.enlarged) header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a{min-height:40px}
  header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a{padding:3px 6px;gap:6px}
 }
 @media(max-width:379px){
@@ -958,4 +959,37 @@ header>#sizes button{width:auto;min-height:44px}
 @media(max-width:480px){
  [data-panel=gee] .ask-area{column-gap:8px}
  [data-panel=gee] .chat-links{font-size:.88em;column-gap:1em}
+}
+
+/* How the Agent works */
+.how-guide h2{font-size:clamp(1.65rem,3.1vw,2.2rem);text-wrap:balance}
+.how-guide .how-safety{padding:.85em 1em;background:#fff5df;border-left:.25em solid #ad650e;border-radius:0 .7em .7em 0}
+.how-dialogue{display:flex;flex-direction:column;gap:.85rem;margin:1.4rem 0}
+.how-dialogue p{max-width:89%;padding:.85em 1.15em;margin:0;line-height:1.5;border-radius:1.1em}
+.how-dialogue strong{display:block;margin-bottom:.25em;font-size:.9em}
+.how-dialogue .how-ask{align-self:flex-end;background:var(--ink);color:white;border-bottom-right-radius:.2em}
+.how-ask strong{color:#a2f3df}
+.how-dialogue .how-reply{align-self:flex-start;background:#e6f5f0;color:var(--ink);border-bottom-left-radius:.2em}
+.how-reply strong{color:var(--teal)}
+.how-guide blockquote{margin:1em 0 .35em;background:transparent;border-left-width:3px;border-radius:0;padding:.4em 1em;color:var(--ink)}
+.how-guide .how-more{display:inline-flex;align-items:center;min-height:44px;padding:.45em 0;text-underline-offset:.2em}
+.how-more::after{content:"→";padding-left:.45em}
+.how-path ol{list-style:none;padding:0;margin:1.35em 0 0;counter-reset:how-step}
+.how-path li{position:relative;padding:0 0 1.45em 3em;counter-increment:how-step}
+.how-path li::before{content:counter(how-step);position:absolute;left:0;top:-.12em;display:grid;place-items:center;width:2em;height:2em;border-radius:50%;background:var(--teal);color:white;font-weight:700}
+.how-path li:not(:last-child)::after{content:"";position:absolute;left:1em;top:2.2em;bottom:.45em;border-left:1px solid #96bdb7}
+.how-path li>strong{color:var(--ink);font-size:1.08em}
+.how-path li p{margin:.45em 0 0}
+.how-path .how-shared{background:#eaf2f7;border-radius:.8rem;margin:0;padding:1em 1.2em}
+.how-guide .how-topics{margin-top:1.25em;border-bottom:1px solid #b7d2c9}
+.how-guide summary{display:flex;align-items:center;justify-content:space-between;gap:.8em;list-style:none;line-height:1.4;min-height:48px}
+.how-guide summary::-webkit-details-marker{display:none}
+.how-guide summary::after{content:"+";font-weight:400;color:var(--teal);font-size:1.35em}
+.how-guide details[open] summary::after{content:"−"}
+.how-guide summary:hover,.how-guide details[open] summary{color:var(--teal)}
+.how-guide :is(a,summary):focus-visible{outline:3px solid #135f96;outline-offset:3px}
+@media(max-width:30rem){
+ .how-dialogue p{max-width:95%}
+ .how-path li{padding-left:2.55em}
+ .how-topics summary{font-size:1.02em}
 }

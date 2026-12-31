@@ -1,0 +1,114 @@
+// Run against the assembled patient site. In-memory DOM and transport only.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
+const file=fs.readFileSync(process.argv[2],'utf8')
+const script=file.split('<script nonce="GEE_NONCE">')[1].split('(()=>{\nconst $=s=>document.querySelector(s)')[0]
+class El {
+ constructor(tag,cls='',text=''){
+  Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){}}})
+ }
+ get childNodes(){return this.children}
+ contains(el){return this===el||this.children.some(n=>n.contains(el))}
+ get isConnected(){return this.tag==='body'||!!this.parent?.isConnected}
+ get textContent(){return this.children.map(x=>x.textContent).join('')+this.text}
+ set textContent(v){this.replaceChildren();this.text=v}
+ get childElementCount(){return this.children.length}
+ get firstElementChild(){return this.children[0]}
+ get lastElementChild(){return this.children.at(-1)}
+ setAttribute(k,v){this[k]=v}
+ getAttribute(k){return this[k]}
+ addEventListener(){}
+ getBoundingClientRect(){return {top:0}}
+ closest(){return null}
+ focus(){}
+ scrollIntoView(){}
+ add(e){this.append(e)}
+ append(...nodes){for(const n of nodes){n.remove();n.parent=this;this.children.push(n)}}
+ prepend(...nodes){
+  if(this.text){this.append(new El('text','',this.text));this.text=''}
+  for(const val of nodes.reverse()){const n=typeof val==='string'?new El('text','',val):val;n.parent=this;this.children.unshift(n)}
+ }
+ after(n){n.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,n)}
+ insertBefore(n,anchor){n.parent=this;this.children.splice(this.children.indexOf(anchor),0,n)}
+ replaceWith(n){this.after(n);this.remove()}
+ remove(){if(this.parent)this.parent.children.splice(this.parent.children.indexOf(this),1);this.parent=null}
+ replaceChildren(...nodes){for(const n of [...this.children])n.remove();this.text='';this.append(...nodes)}
+ querySelectorAll(selector){
+  if(selector==='.source-details p:not(.reference-edition)')return this.querySelectorAll('.source-details').flatMap(n=>n.querySelectorAll('p').filter(x=>x.className!=='reference-edition'))
+  if(selector==='details.local-reference')selector='.local-reference'
+  const match=n=>selector.startsWith('.')?n.className.split(' ').includes(selector.slice(1)):selector===n.tag
+  return this.children.flatMap(n=>[...(match(n)?[n]:[]),...n.querySelectorAll(selector)])
+ }
+ querySelector(s){return this.querySelectorAll(s)[0]}
+}
+async function main(){
+ const page=new El('article'),body=new El('body'),field=new El('textarea')
+ body.append(page)
+ for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','draft-status','erase','about-chat'])page.append(new El('div',cls))
+ const customize=new El('input','customize-gee')
+ customize.checked=true
+ page.append(field,customize)
+ const q=s=>page.querySelector(s),log=q('.chat-log')
+ const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']],confidence:'moderate'}
+ let payload=pass,delay,release
+ const ctx={btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
+  assert.equal(url,'/gee-answer')
+  assert.match(opts.body,/^(status|ask\/\d\/[0-9.]+\/next\/0)$/)
+  if(delay)await new Promise(resolve=>{release=resolve})
+  return {status:200,headers:{get:()=>'application/json'},text:async()=>JSON.stringify(opts.body==='status'?{state:'ready'}:payload)}
+ }}
+ ctx.window=ctx
+ vm.runInNewContext(script,ctx)
+ ctx.startQuestions(page,()=>{},()=>{})
+ await new Promise(setImmediate)
+ function ask(s='How do I challenge my detention?'){
+  field.value=s;field.oninput();q('.send-question').onclick()
+  return log.lastElementChild
+ }
+ const rating=n=>n.querySelector('.oracle-grade').textContent
+ assert.equal(rating(ask('I feel alone.')),'Not scored')
+ assert.equal(rating(ask('My name is TestExample.')),'Not scored')
+ assert.equal(rating(ask('How do I complain about my nurse?')),'High')
+ const goal=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'ai/guide.json'))).goals
+ const [,,facts,followUp]=goal.find(([label])=>label.includes('applications for review hearings'))
+ const sealed={state:'answered',answer:facts.map(([t])=>t).join(' '),ask:followUp,confidence:'moderate',
+   cite:[...new Set(facts.map(([,k])=>k))],proof:facts.map(([,k,q],i)=>[i+1,k,q])}
+ const hearing='How do I ask for a review hearing in BC?'
+ payload=sealed
+ let turn=ask(hearing)
+ await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
+ for(const invalid of [{...sealed,confidence:'high'},{...sealed,ask:sealed.ask+'?'}]){
+  payload=invalid;turn=ask(hearing);await turn.querySelector('.ask-ai').onclick()
+  assert(!turn.querySelector('.ai-answer'))
+  assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
+ }
+ payload=pass
+ turn=ask()
+ assert.equal(rating(turn),'High')
+ assert.equal(turn.querySelector('.oracle-track').getAttribute('aria-valuenow'),'3')
+ await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
+ assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'2')
+ assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
+ for(const bad of [{...pass,confidence:'high'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
+  payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
+  assert(!turn.querySelector('.ai-answer'))
+  assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
+  assert.equal(rating(turn.querySelector('.local-reference')),'High')
+ }
+ payload={...pass,confidence:'high',proof:[[1,'A25',pass.answer]]}
+ turn=ask();await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn.querySelector('.ai-answer')),'High')
+ delete payload.confidence
+ turn=ask();await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn.querySelector('.ai-answer')),'Not scored')
+ turn=ask();turn.querySelector('.direct-source').href='changed'
+ await turn.querySelector('.ask-ai').onclick()
+ assert.equal(rating(turn),'Not scored')
+ payload=pass;delay=true;turn=ask()
+ const pending=turn.querySelector('.ask-ai').onclick()
+ q('.erase').onclick();release();await pending
+ assert.equal(log.childElementCount,0)
+ console.log('PASS Oracle prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

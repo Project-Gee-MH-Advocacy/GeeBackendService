@@ -54,7 +54,7 @@ assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(
 CONFIG['focus']=FOCUS
 # Closed, public concepts. Keep all legal conditions and the matching quotations together.
 graw=(ROOT/'guide.json').read_bytes()
-assert hashlib.sha256(graw).hexdigest()=='9d317399715d27ed4601cea27cdabf376b5315b2a1268d0a8a549982ff4f7c91'
+assert hashlib.sha256(graw).hexdigest()=='7d159f20f363245104b7d5c41fd8dde546572a7f49c0f553779000b36529c15b'
 guide=json.loads(graw)
 assert not LAWS.keys() & guide['sources'].keys()
 LAWS.update(guide['sources'])
@@ -75,8 +75,24 @@ for label,signals,facts,ask in guide['goals']:
     CONFIG['terms'].append([label,cite])
     PUBLIC['terms'].append([label,[],cite])
     def seal(values):
-        return hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+        return base64.b64encode(hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).digest()).decode('ascii')
     VERIFIED.append([signals,[seal([answer,cite,proof,prompt]) for prompt in choices]])
+# Share independently checked steps with the general catalogue. Include only
+# claims matching its focused source. Never mix in fees or a different topic.
+CONFIG['reviewed_focus']={}
+for term,goal in [('access to medical records','copies of your records'),
+                  ('rights advice','the role of an independent rights advisor'),
+                  ('representation and legal help','legal representation for review hearings')]:
+    source,_,_,ask=FOCUS[term]
+    units=[fact for label,_,facts,_ in guide['goals'] if label==goal
+           for fact in facts if fact[1]==source]
+    assert len(units)==2 and all(len(q)<=720 for _,_,q in units)
+    if source=='form':
+        # Keep the hearing context visible when no hearing was named in the question.
+        text,k,quote=units[0]
+        assert text.startswith('On Form 7, you can request ') and 'APPLICATION FOR REVIEW PANEL HEARING' in quote
+        units[0]=['For a review panel hearing, you can use Form 7 to request '+text[len('On Form 7, you can request '):],k,quote]
+    CONFIG['reviewed_focus'][term]=[units,[ask,GENERAL]]
 INDEX={k:[label,text] for k,(label,_,_,text) in LAWS.items()}
 # Include the fixed prompts as data with the source index to keep the stack
 # small for a versioned CloudFormation TemplateURL. Only string literals enter the bundle.
