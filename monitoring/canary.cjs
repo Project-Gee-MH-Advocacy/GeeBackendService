@@ -5,9 +5,7 @@ const { inflateSync } = require('node:zlib');
 const ORIGIN = 'https://projectgee.com';
 const COUNTERS = {
   visitors: ORIGIN,
-  visitorsWWW: 'https://www.projectgee.com',
-  founder: 'https://gabrielisntcrazy.com',
-  founderWWW: 'https://www.gabrielisntcrazy.com'
+  visitorsWWW: 'https://www.projectgee.com'
 };
 
 class Failure extends Error {}

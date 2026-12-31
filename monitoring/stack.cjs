@@ -87,8 +87,8 @@ const template = {
       AlarmDescription: 'Two consecutive periods with failed or missing probes or visitor counter errors. Check the health log, scheduler and PublicWeb CounterFailures by Site.',
       Metrics: [
         metric('runs', 'Invocations'), metric('errors', 'Errors'),
-        counterFailures('gee', 'ProjectGee'), counterFailures('founder', 'Founder'),
-        { Id: 'unhealthy', Expression: 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1) + FILL(gee, 0) + FILL(founder, 0)', ReturnData: true }
+        counterFailures('gee', 'ProjectGee'),
+        { Id: 'unhealthy', Expression: 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1) + FILL(gee, 0)', ReturnData: true }
       ],
       ComparisonOperator: 'GreaterThanOrEqualToThreshold', Threshold: 1,
       EvaluationPeriods: 2, DatapointsToAlarm: 2, TreatMissingData: 'breaching',

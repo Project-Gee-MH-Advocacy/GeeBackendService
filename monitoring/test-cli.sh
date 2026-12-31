@@ -37,7 +37,8 @@ case "$1 $2" in
     jq -n --arg mode "${CASE:-}" '
       def event($tick; $ok):
         {result:"ok"} as $read |
-        (if $mode=="legacy" then {} else {visitors:$read,visitorsWWW:$read,founder:$read,founderWWW:$read} end) as $checks |
+        (if $mode=="legacy" then {} elif $mode=="missing-www" then {visitors:$read}
+         elif $mode=="missing-apex" then {visitorsWWW:$read} else {visitors:$read,visitorsWWW:$read} end) as $checks |
         {message: ("INFO gee-health "+({tick:$tick,ok:$ok,checks:$checks}|tojson)+"\n")};
       ((now|floor)*1000 - (if $mode=="stale" then 450000 else 90000 end)) as $last |
       {events:[event($last - (if $mode=="gap" then 600000 else 300000 end); true),
@@ -59,7 +60,7 @@ ACCOUNT=111111111111 reject deploy
 bash monitoring/health.sh deploy >/dev/null
 CASE=smoke reject deploy
 bash monitoring/health.sh verify >/dev/null
-for scenario in disabled failed manual stale gap updated legacy alarm; do
+for scenario in disabled failed manual stale gap updated legacy missing-www missing-apex alarm; do
   CASE=$scenario reject verify
 done
 echo 'Health deployment and schedule verification passed with simulated AWS CLI.'
