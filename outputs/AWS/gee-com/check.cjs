@@ -150,7 +150,7 @@ async function checkNewTabIcons(page){
    }
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
-   assert(await p.locator('#visitorCount').isVisible())
+   assert.equal(await p.locator('#visitorCount').isVisible(),width>760)
    const signed=p.locator('.signed')
    const titleBox=await p.locator('#pledge').boundingBox()
    const ink=await signed.locator('svg').boundingBox()
@@ -301,6 +301,10 @@ async function checkNewTabIcons(page){
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
        await checkSuggestionIcons(chatPanel)
+       const fills=items=>items.map(el=>getComputedStyle(el).backgroundImage)
+       const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
+       assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
+       assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
        assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
