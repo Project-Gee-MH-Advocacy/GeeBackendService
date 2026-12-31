@@ -115,6 +115,15 @@ class SitePackageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             site.read_package(self.root, "patient")
 
+    def test_packed_styles_and_records(self):
+        self.patient.write_bytes(patient("body{color:navy}\0" + ROWS))
+        site.read_package(self.root, "kb")
+        for rows in ("body{}\0[]", "body{}\0\0" + ROWS, "\0" + ROWS,
+                     "body{background:url(https://example.invalid/)}\0" + ROWS):
+            self.patient.write_bytes(patient(rows))
+            with self.assertRaises(ValueError):
+                site.read_package(self.root, "kb")
+
     def test_both_catalogues_required_and_equal_for_kb(self):
         for rows in ("[]", ROWS.replace("Guide", "Changed"), "bad"):
             self.patient.write_bytes(patient(rows))

@@ -13,8 +13,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const goals=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'guide.json'))).goals
    function sample(title){
     const [,,units,ask]=goals.find(([name])=>name.includes(title))
-    return {state:'answered',confidence:'moderate',answer:units.map(u=>u[0]).join(' '),ask,
+    const item={state:'answered',confidence:'moderate',answer:units.map(u=>u[0]).join(' '),ask,
      cite:[...new Set(units.map(u=>u[1]))],proof:units.map(([,k,q],i)=>[i+1,k,q])}
+    item.binding=require('node:crypto').createHash('sha256').update(JSON.stringify([item.answer,item.cite,item.proof,item.ask])).digest('base64')
+    return item
    }
    const filing=sample('applications for review hearings')
    let payload=filing,hold=false,release,signal
@@ -185,6 +187,40 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    assert.deepEqual(requests,['status'])
    assert.equal(await p.locator('dialog .customize-gee').isChecked(),false)
+   const language=sample('an interpreter at a review hearing')
+   payload=language
+   for(const q of ['Can I get a free interpreter at my hearing?', 'How do I apply for an interpreter for my review hearing?', 'Do interpreters at review hearings cost money?', 'When do I ask the Board for language support for my hearing?', 'Can I request a sign language interpreter on Form 7?']){
+    await ask(q)
+    await checked.waitFor()
+    assert((await checked.innerText()).includes(language.answer))
+    assert.equal(await checked.locator('a[href*="bcmhrb.ca/i-am-a-patient/apply-for-a-hearing"]').count(),1)
+    await fit()
+    await p.locator('dialog .erase').click()
+   }
+   assert.equal(requests.length,6)
+   assert.equal(new Set(requests.slice(1).map(r=>r.split('/')[2])).size,1)
+   assert(requests.slice(1).every(r=>/^ask\/\d+\/\d+\/next\/0$/.test(r)))
+   requests.splice(1)
+   // A temporary outage must not fabricate an evidence failure or replay the ask.
+   const again=offer.locator('.gee-again')
+   payload={state:'offline'}
+   await ask('How do I ask for a review hearing in BC?')
+   await again.waitFor()
+   await p.waitForLoadState('networkidle')
+   assert.equal(requests.length,2)
+   assert.match(metrics.at(-1),/^a00[01]578$/)
+   assert.equal(await checked.count(),0)
+   await fit()
+   payload=filing
+   await again.evaluate(b=>{b.click();b.click()})
+   await checked.waitFor()
+   assert.equal(requests.length,3)
+   assert.equal(requests[1],requests[2])
+   assert.equal(await again.count(),0)
+   await p.waitForLoadState('networkidle')
+   assert.match(metrics.at(-1),/^a30[01]171+$/)
+   await p.locator('dialog .erase').click()
+   requests.splice(1)
    await ask('How do I ask for a review hearing in BC?')
    await checked.waitFor()
    assert.equal(await submit.count(),0)
@@ -255,6 +291,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    payload={state:'incomplete'}
    await submit.click()
    await offer.getByText(/accuracy check returned an incomplete result/).waitFor()
+   await again.waitFor()
    const broken=['A review hearing examines whether','A review hearing examines…',
                  'A review hearing examines...',pass.answer+' Your turn.']
    for(const answer of broken){
@@ -264,7 +301,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await offer.getByText(/couldn’t verify/).waitFor()
     const current=p.locator('.gee-turn').last()
     assert.equal(await current.locator('.ai-answer').count(),0)
-    assert(await reference.evaluate(d=>d.open),'Withheld draft must open the prepared guide automatically')
+    assert(!(await reference.evaluate(d=>d.open)),'A withheld answer must never be replaced by a prepared reply')
+    await reference.locator('summary').first().click()
     assert.match(await current.locator('.answer-text').innerText(),/section 22/)
     assert(await current.locator('.direct-source').count()>0)
    }
@@ -272,8 +310,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    payload={state:'offline'}
    await ask('What is Form 7?')
    await submit.click()
-   await offer.getByText(/couldn’t verify/).waitFor()
-   assert(await reference.evaluate(d=>d.open),'Withheld draft must open the prepared guide automatically')
+   await offer.getByText(/couldn’t reach the answer service/).waitFor()
+   await again.click()
+   await offer.getByText(/couldn’t reach the answer service/).waitFor()
+   assert.equal(await again.count(),0)
+   assert.equal(requests.pop(),requests.at(-1))
+   assert(!(await reference.evaluate(d=>d.open)),'A withheld answer must never be replaced by a prepared reply')
+    await reference.locator('summary').first().click()
    assert.match(await reference.innerText(),/Form 7 is/)
    await ask('How do I get Form 7 to the Review Board?')
    await offer.waitFor()
@@ -333,6 +376,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,baseline+1)
    assert.match(metrics.at(-1),/^a00[01]473$/)
+   assert.equal(await again.count(),0)
+   console.log('Passed offline recovery, single retry, blocked draft and numeric counters',width)
    if(width===1280){
     for(const [question,topic] of [
      ["What are the criteria for involuntary admission?", "involuntary admission criteria"],
@@ -364,6 +409,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     }
    }
    await p.locator('dialog .erase').click()
+   // The starter and the contact wording must request the same verified booking answer.
+   const booking=sample('booking rights advice and getting help from intake')
+   let bookingCode
+   for(const wording of ['How do I find a rights advisor?','How do I contact a rights advisor?']){
+    payload=booking
+    await ask(wording)
+    await submit.click()
+    await checked.waitFor()
+    assert((await checked.innerText()).includes(booking.answer))
+    assert.equal(await checked.locator('.oracle-grade').innerText(),'Moderate')
+    if(bookingCode)assert.equal(requests.at(-1),bookingCode)
+    bookingCode=requests.at(-1)
+    await fit()
+    await p.locator('dialog .erase').click()
+   }
    // Even a server success cannot override the complete client-side evidence binding.
    for(const [question,topic,wording] of [
     ['Can the police take a patient to be examined?','police authority','and must appear'],
@@ -388,7 +448,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await offer.count(),0)
    assert.equal(await checked.count(),0)
    assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
-   assert.equal(requests.length,14+broken.length)
+   assert.equal(requests.length,16+broken.length)
    assert(requests.slice(1).every(s=>/^ask\/\d\/[0-9.]+\/(next|written|words)\/[01]$/.test(s)))
    assert(metrics.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
    assert(metrics.some(c=>/^a30[01]171+$/.test(c)))

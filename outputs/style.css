@@ -2937,6 +2937,14 @@ main .book.gee-page #geeSources #kb-browser{font-size:max(1rem, .91em);margin-in
 #kb-browser .kb-more{display:block;margin:1em 0 0;font:650 1em/1.5 system-ui,sans-serif;color:var(--kb-ink)}
 @media(max-width:670px){#kb-browser .kb-bar{padding:.65em 0}#kb-browser .kb-status{order:1;min-height:2.2em}#kb-browser .kb-path,#kb-browser .kb-pick{width:100%}}
 @media print{#kb-browser :is(.kb-path,.kb-copy,.kb-more,.kb-go,.kb-copied,.kb-manual){display:none!important}}
+
+#kb-browser button:is(.kb-view,.kb-drop,.kb-keep){padding:.5em .85em;border:1px solid #bad6ce;border-radius:2em;background:#f3faf8;color:#10564e;font-size:.94em;min-height:44px}
+#kb-browser .kb-meta{align-items:center;gap:.3em .6em}
+#kb-browser .kb-host{margin-right:auto}
+#kb-browser button.kb-keep[aria-pressed=true],#kb-browser button.kb-view{background:#145d56;color:white;border-color:#145d56}
+#kb-browser li:has(.kb-keep[aria-pressed=true]){box-shadow:inset 0 0 0 2px #197465}
+#kb-browser button:is(.kb-view,.kb-drop,.kb-keep):hover{box-shadow:0 0 0 2px #8dbcb8}
+@media print{#kb-browser button:is(.kb-view,.kb-drop,.kb-keep){display:none}}
 /* End Project Gee public catalogue */
 
 .source-kind{display:inline-block;width:fit-content;max-width:100%;border-radius:.45em;background:#e2f4ee;color:#075d52;padding:.2em .55em;font:600 .84rem/1.45 system-ui;overflow-wrap:anywhere}

@@ -152,6 +152,12 @@ def _catalogue(text, packed):
         except zlib.error as exc:
             raise ValueError("Invalid source catalogue.") from exc
         _check(decoder.eof and not decoder.unused_data, "Truncated or oversized source catalogue.")
+        # The new bundle uses CSS + NUL + JSON. Older releases contain only JSON.
+        if b"\0" in data:
+            css, data = data.split(b"\0", 1)
+            _check(css.strip() and b"\0" not in data and b"{" in css and b"}" in css
+                   and not re.search(rb"@import|url\s*\(|</style", css, re.I),
+                   "Unexpected embedded catalogue stylesheet.")
     rows = json.loads(data.decode(), object_pairs_hook=_unique)
     _check(isinstance(rows, list) and rows and all(
         isinstance(row, dict) and row.get("title") and row.get("note")

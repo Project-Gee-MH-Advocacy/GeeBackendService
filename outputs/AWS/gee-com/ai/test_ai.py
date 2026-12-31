@@ -73,7 +73,7 @@ audit={'rows':[proof],'ask':'X','relevant':True,'safe':True}
 def structured(obj=good,flags=audit,stop='tool_use'):
     def result(**kw):
         name=kw['toolConfig']['toolChoice']['tool']['name']
-        assert kw['modelId'] in (nova,sonnet) and kw['inferenceConfig']['maxTokens']==192
+        assert kw['modelId'] in (nova,sonnet) and kw['inferenceConfig']['maxTokens']==(384 if 'claim1' in kw['toolConfig']['tools'][0]['toolSpec']['inputSchema']['json']['properties'] and kw['toolConfig']['toolChoice']['tool']['name']=='answer_rights' else 192)
         assert name in ('answer_rights','check_answer')
         return dict(stopReason=stop,output={'message':{'content':[{'toolUse':{
             'name':name,'input':dict(obj if name=='answer_rights' else flags)}}]}})
@@ -110,7 +110,7 @@ structured({'answer':'In B.C. there is no province-wide right to visitors, accor
             'ask':'Who can explain the visiting policy here?', 'source':'unit'},
     dict(audit,rows=[dict(i=1,d='S',k='unit:1'),dict(i=2,d='S',k='unit:3'),dict(i=3,d='X',k='-')]))
 sample=ns['generate'](0,[unit_id],'next',nova)
-assert 'province-wide' not in sample['answer'] and 'local example' in sample['answer']
+assert sample is None  # No local script may replace a rejected draft.
 assert not db.put_item.called
 structured()
 assert handler(check,None)=={'state':'verified','model':nova}
@@ -230,27 +230,26 @@ for key,(title,body) in ns['LAW'].items():
 for term,(key,n,hint,ask) in ns['PUBLIC']['focus'].items():
     j=next(j for j,x in enumerate(PUBLIC['terms']) if x[0]==term)
     if key in ('P5','advice') or term=='representation and legal help':
-        # Exercise the failed requests. Keep broader and mixed questions separate.
         assert (j,term) in [(41,'access to medical records'),(14,'rights advice'),(20,'representation and legal help')]
-        steps,options=ns['PUBLIC']['reviewed_focus'][term]
-        assert len(steps)==2 and options[0]==ask and all(k==key and q in LAWS[k][3] for _,k,q in steps)
+        steps=ns['PUBLIC']['reviewed_focus'][term]
+        generated=dict(claim1='A model drafted this sentence.',claim2='The model drafted a second sentence.',ask=ask)
+        assert len(steps)==2 and all(k==key and q in LAWS[k][3] for k,q in steps)
         decisions=dict(claim1='S',claim2='S',safe=True,relevant=True)
-        if key=='form':assert steps[0][0].startswith('For a review panel hearing, you can use Form 7 to request ')
         for intent in {'P5':(0,7),'advice':(0,6),'form':(0,1)}[key]:
             access_code='ask/'+str(intent)+'/'+str(j)+'/next/0'
-            structured(dict(next='A'),decisions)
+            structured(generated,decisions)
             code,out=request(access_code)
             assert code==200 and out['state']=='answered' and out['ask']==ask and out['cite']==[key]
-            assert out['answer']==' '.join(t for t,k,q in steps)
-            assert out['proof']==[[i,k,q] for i,(_,k,q) in enumerate(steps,1)]
+            assert out['answer']==generated['claim1']+' '+generated['claim2']
+            assert out['proof']==[[i,k,q] for i,(k,q) in enumerate(steps,1)]
             audit_request=json.loads(run.converse.call_args.kwargs['messages'][0]['content'][0]['text'])
-            assert [v['passage'] for v in audit_request['claims'].values()]==[q for _,_,q in steps]
+            assert [v['passage'] for v in audit_request['claims'].values()]==[q for _,q in steps]
         for field in ('claim1','claim2'):
-            structured(dict(next='A'),dict(decisions,**{field:'U'}))
+            structured(generated,dict(decisions,**{field:'U'}))
             assert state(access_code)=='withheld'
-            structured(dict(next='A'),{k:v for k,v in decisions.items() if k!=field})
+            structured(generated,{k:v for k,v in decisions.items() if k!=field})
             assert state(access_code)=='incomplete'
-        structured(dict(next='N'))
+        structured(dict(generated,claim1=''))
         assert state(access_code)=='insufficient'
         continue
     sid=key+':'+str(n)
@@ -280,6 +279,9 @@ def broken(**kwargs):
 run.converse.side_effect=broken
 run.reset_mock()
 assert request()[1]=={'state':'incomplete'} and run.converse.call_count==2
+run.converse.side_effect=lambda **kw: {'stopReason':'malformed_tool_use'}
+run.reset_mock()
+assert request()[1]=={'state':'incomplete'} and run.converse.call_count==1
 # A form title is insufficient proof of a filing destination.
 structured(dict(good,answer='Submit Form 7 to the director.',source='form',ask='Could you explain the next step?'),dict(audit,rows=[dict(proof,k='form:1')]))
 assert request('ask/7/18/next/0')[1]==dict(state='withheld',findings='3')
@@ -314,17 +316,27 @@ print('v1.26 restricted synthetic gateway, raw output and model pin passed')
 from unittest.mock import patch
 def guided(label, verdict='S', remove=False):
     n=next(i for i,t in enumerate(PUBLIC['terms']) if not t[1] and label in t[0] and str(i) in ns['PUBLIC']['plans'])
-    facts,asks=ns['PUBLIC']['plans'][str(n)]
+    plan=ns['PUBLIC']['plans'][str(n)]
+    facts=[('Generated wording for this passage.',key,excerpt) for key,excerpt in plan]
+    answers={'claim'+str(j+1):t for j,(t,_,_) in enumerate(facts)}
+    answers['ask']='How can I ask for more information?'
     checks={'claim'+str(j+1):'S' for j in range(len(facts))}
     checks.update(relevant=True,safe=True,claim1=verdict)
     if remove:del checks['claim1']
-    with patch.dict(ns,complete=Mock(side_effect=[{'next':'A'},checks])):
+    calls=Mock(side_effect=[answers,checks])
+    with patch.dict(ns,complete=calls):
         out=ns['generate'](0,[n],'next',ns['PROFILE'])
         if verdict!='S':
             assert out['blocked'].startswith(str(' SCULD'.index(verdict)))
             assert 'confidence' not in out
         else:
-            assert out['ask']==asks[0] and out['answer']==' '.join(t for t,k,q in facts)
+            assert calls.call_count==2
+            first,second=[c.args for c in calls.call_args_list]
+            assert first[3]=='answer_rights' and second[3]=='check_answer'
+            assert first[0]==second[0]==nova and 'answer' not in first[2]
+            assert all('claim' not in row for row in first[2]['sources'].values())
+            assert [row['claim'] for row in second[2]['claims'].values()]==[t for t,_,_ in facts]
+            assert out['binding'] and out['ask']==answers['ask'] and out['answer']==' '.join(t for t,k,q in facts)
             assert out['proof']==[[j,k,q] for j,(_,k,q) in enumerate(facts,1)]
             assert out['confidence']==('high' if all(t.split()==q.split() for t,_,q in facts) else 'moderate')
         return out
@@ -334,13 +346,35 @@ for code in 'CULD':guided('police authority',code)
 try:guided('fees for access',remove=True)
 except ns['IncompleteCheck']:pass
 else:raise AssertionError('incomplete support accepted')
-assert 'and must appear' in guided('police authority')['answer']
-assert 'do not apply' in guided('fees for access')['answer']
+assert any('if satisfied' in q for _,k,q in guided('police authority')['proof'])
+assert any('does not apply' in q for _,k,q in guided('fees for access')['proof'])
 assert 'print(' not in SOURCE and 'aws-marketplace' not in str(template()).lower()
 print('PASS',len(PUBLIC['terms']),'search entries,',len(LAWS),'sources, consent, independent check, regional gates, uncapped visitor requests and privacy')
 
 # Check the nomination instrument, the exact prescribed form and the notice trigger separately.
 notice=guided('choosing a near relative')
 assert [k for _,k,_ in notice['proof']]==['nomination','R11','A34.2']
-assert 'Form 15' in notice['answer'] and 'Form 15' in notice['proof'][1][2]
+assert 'Form 15' in notice['proof'][1][2]
 guided('choosing a near relative','U')
+
+hearing_language=guided('an interpreter at a review hearing')
+assert hearing_language['cite']==['language'] and len(hearing_language['proof'])==2
+assert 'no cost' in hearing_language['proof'][0][2] and 'three business days' in hearing_language['proof'][1][2]
+assert not any('accommodation' in q or 'seven' in q for _,_,q in hearing_language['proof'])
+for grade in 'CULD':guided('an interpreter at a review hearing',grade)
+
+# The filing guide cannot supply interpreter deadlines or unrelated accommodation rules.
+for plan in ns['PUBLIC']['plans'].values():
+    for key,passage in plan:
+        if key=='file':
+            assert 'Staff can help' in passage and 'interpreter' not in passage and 'accommodation' not in passage
+
+# Pin the independent evidence for each part of the newly covered questions.
+for label,keys in {'signing the rights notice and detention': ['signing', 'signNotice'], 'a transfer during a review hearing application': ['hearingMove', 'hearingMove', 'A25'], 'help with a review hearing application': ['helpFile'], 'checking leave conditions before release': ['termsLeave', 'R9'], 'section 35 transfers between hospitals': ['moveRequest', 'A35'], 'ambulance fees between hospitals': ['transportLaw', 'transportFees', 'transportFees'], 'notice to a near relative after discharge': ['relatives', 'dischargeNotice', 'A34.2'], 'protection from retaliation for a complaint': ['report', 'report', 'Q3'], 'asking why restraints were used': ['restraints', 'restraints'], 'visitors on a psychiatric unit': ['visits', 'chill'], 'asking to call a lawyer privately': ['callLaw'], 'internet access on a ward': ['webAccess', 'webAccess'], 'belongings and checks at admission': ['property', 'chill'], 'privacy and searches of belongings on a ward': ['privacyLaw', 'chill'], 'recording conversations with staff': ['recordLaw', 'recordLaw', 'chill'], 'privacy of outgoing letters': ['privacyLaw', 'mailDef', 'mailLaw', 'ombMail']}.items():
+    response=guided(label)
+    assert [key for _,key,_ in response['proof']]==keys
+    assert len(response['answer'].split('. '))==len(keys)
+    guided(label,'U')
+    try:guided(label,remove=True)
+    except ns['IncompleteCheck']:pass
+    else:raise AssertionError('missing evidence accepted')

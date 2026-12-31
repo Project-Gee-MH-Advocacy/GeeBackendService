@@ -780,7 +780,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    }
    if(slug==='data-sources'){
     const rows=guide.locator('#geeReferences li')
-    assert.equal(await rows.count(),229)
+    assert.equal(await rows.count(),250)
     const kbPaths=guide.getByRole('combobox',{name:'Browse by question'})
     await kbPaths.selectOption('treatment')
     assert.equal(await guide.locator('#geeReferences li:visible').count(),8)
@@ -795,7 +795,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     await guide.fill('#search','2022 BCSC 1830')
     assert.equal(await guide.locator('#geeReferences li:visible').count(),1)
     await guide.click('#clear-search')
-    assert.equal(await guide.locator('#geeReferences li:visible').count(),229)
+    assert.equal(await guide.locator('#geeReferences li:visible').count(),250)
    }
   }
   await guide.close()

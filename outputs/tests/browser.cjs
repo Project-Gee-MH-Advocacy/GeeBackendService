@@ -146,7 +146,7 @@ for(const slug of ['why-gee','operating-contract','data-sources','privacy']){
   }))
   assert.deepEqual(dividers,Array(2).fill([true,'static','0px','1px']))
  }
- if(slug==='data-sources')assert.equal(await guest.locator('#geeReferences a[data-source]').count(),229)
+ if(slug==='data-sources')assert.equal(await guest.locator('#geeReferences a[data-source]').count(),250)
  await guest.reload()
  await guest.locator('.gee-page h1').waitFor()
  await guest.locator('.book-line a[href="/rights"]').click()

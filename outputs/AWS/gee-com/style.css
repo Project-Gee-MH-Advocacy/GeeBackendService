@@ -688,7 +688,6 @@ header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a[aria-current]{background
 }
 @media(max-width:680px){
  header .nav nav[aria-label=Main]:has(>a:nth-child(7)){padding:0 4px}
- html:not(.enlarged) header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a{min-height:40px}
  header .nav nav[aria-label=Main]:has(>a:nth-child(7)) a{padding:3px 6px;gap:6px}
 }
 @media(max-width:379px){

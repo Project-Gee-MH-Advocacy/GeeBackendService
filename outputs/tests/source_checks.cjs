@@ -67,6 +67,11 @@ async function exercise(browser,original,list,corrupt){
   const before=reports.length
   await field.fill(question)
   await field.press('Control+Enter')
+  const guide=reply.locator('details.local-reference')
+  if(!first&&await guide.count()){
+   assert(!await guide.evaluate(d=>d.open))
+   await guide.locator('summary').first().click()
+  }
   await reply.locator('.gp-vote button').first().waitFor()
   assert.equal(reports.length,before+1,'One counter per reply')
   assert.equal(reports.at(-1),expected,question+' · '+(corrupt?.[0]||'clean')+' · '+reports.at(-1))

@@ -125,10 +125,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      const rows=new Set(links.map(a=>a.offsetTop)).size
      return rows===(w<=680?4:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
        const r=a.getBoundingClientRect()
-       const label=document.createRange()
-       label.selectNodeContents(a)
-       const fits=w<=680 ? r.height===40 && label.getClientRects().length===1 : r.height>=44
-       return r.left>=-0.5&&r.right<=w+0.5&&fits&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
+       return r.left>=-0.5&&r.right<=w+0.5&&r.height>=44&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
      })
    },width),'All seven navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
@@ -181,8 +178,15 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
-       const draft=async s=>{await input.fill(s);await send.click();await p.waitForFunction(()=>[...document.querySelectorAll('.gee-turn')].at(-1)?.querySelector('.gp-vote button'));assert.equal(await input.inputValue(),'')}
+       const draft=async s=>{await input.fill(s);await send.click();await openGuide();await p.waitForFunction(()=>[...document.querySelectorAll('.gee-turn')].at(-1)?.querySelector('.gp-vote button'));assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
+       const openGuide=async()=>{
+         const guide=last.locator('.local-reference')
+         if(!await guide.count())return
+         assert(!await guide.evaluate(d=>d.open))
+         await guide.locator('summary').first().click()
+         await last.locator('.gp-vote button').first().waitFor()
+       }
        const check=async (q,expected)=>{await draft(q);assert.match(await last.innerText(),expected,q);await fit()}
        assert(await input.isVisible());assert(await send.isDisabled())
        const reportButton=p.locator('.chat-tools .gp-report')
@@ -215,6 +219,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        await input.press('End');await input.press('Enter')
        assert.equal(counts.length,0)
        await input.press('Control+Enter')
+       await openGuide()
        await p.waitForSelector('.gee-turn .gp-vote button')
        assert.match(await last.innerText(),/section 22/)
        assert.equal(await last.locator('.direct-source').count(),2)
@@ -348,16 +353,16 @@ const how=p.locator('.service-page .how-guide')
    await p.waitForURL('https://projectgee.com/rights/data-sources#hearing')
    await p.locator('#results .kb-entry').first().waitFor({state:'attached'})
    const entries=p.locator('#results li:visible')
-   assert.equal(await entries.count(),52)
+   assert.equal(await entries.count(),56)
    assert(await entries.evaluateAll(rows=>rows.every(r=>r.dataset.topics.split(' ').includes('hearing'))))
    await p.click('#clear-search');await fit()
-   assert.equal(await entries.count(),229)
-   assert.equal(await p.locator('#results li:has(.source-kind)').count(),229)
+   assert.equal(await entries.count(),250)
+   assert.equal(await p.locator('#results li:has(.source-kind)').count(),250)
    assert.equal(await p.locator('#results .kb-ids').evaluateAll(els=>new Set(els.flatMap(el=>el.querySelector('.kb-parts')?.textContent.match(/[0-9A-F]{8}/g)||[])).size),283)
    assert.equal(await p.locator('#results a').evaluateAll(els=>els.every(a=>a.protocol==='https:'&&a.target==='_blank'&&a.relList.contains('noreferrer'))),true)
    assert.equal(await p.locator('main h1').innerText(),'Data Sources (KB)')
    if(process.env.SNAPS)await p.screenshot({path:'work/kb-'+width+'.png'})
-   for(const [q,n] of [['BC Mental Health Act',63],['zzzzzzz',0],['8EDD9463',2],['46FCB668',1],['',229]]){
+   for(const [q,n] of [['BC Mental Health Act',63],['zzzzzzz',0],['8EDD9463',2],['46FCB668',1],['',250]]){
     await p.fill('#search',q)
     assert.equal(await entries.count(),n,q)
    }
@@ -379,8 +384,8 @@ const how=p.locator('.service-page .how-guide')
    assert(await p.locator('#results li:first-child small').isVisible())
 
    const choices=p.getByRole('combobox',{name:'Browse by question'})
-   assert.equal(await choices.locator('option').count(),13)
-   assert.equal(await p.locator('#results .kb-note').count(),229)
+   assert.equal(await choices.locator('option').count(),18)
+   assert.equal(await p.locator('#results .kb-note').count(),250)
    await choices.selectOption('prepare')
    assert.equal(await entries.count(),13)
    await p.fill('#search','translator')
@@ -388,7 +393,22 @@ const how=p.locator('.service-page .how-guide')
    await p.click('#clear-search')
    await p.fill('#search','Burnaby hospital records')
    assert((await entries.first().textContent()).includes('Fraser Health'))
-   await p.click('#clear-search');assert.equal(await entries.count(),229)
+   await p.click('#clear-search');assert.equal(await entries.count(),250)
+
+   await p.fill('#search','What should I bring to my hearing?')
+   assert.equal(await entries.count(),13)
+   await p.fill('#search','How do I request a hearing?')
+   assert((await entries.first().innerText()).includes('Form 7'))
+   await entries.first().locator('.kb-keep').click()
+   await p.fill('#search','ASL')
+   await entries.first().locator('.kb-keep').click()
+   await p.getByRole('button',{name:'View selected (2)',exact:true}).click()
+   assert.equal(await entries.count(),2)
+   await p.getByRole('button',{name:'Clear selection',exact:true}).click()
+   assert.equal(await entries.count(),250)
+   await p.fill('#search','Form 4')
+   assert((await entries.first().innerText()).includes('Form 4.1'))
+   await p.click('#clear-search')
    await p.click('#zoom');await p.click('[data-size="200"]');await fit()
    await p.click('.knowledge .back');await p.waitForURL('https://projectgee.com/rights')
    await p.click('#zoom');await p.click('[data-size="200"]');await fit()

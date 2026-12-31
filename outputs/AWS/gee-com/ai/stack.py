@@ -54,7 +54,7 @@ assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(
 CONFIG['focus']=FOCUS
 # Closed, public concepts. Keep all legal conditions and the matching quotations together.
 graw=(ROOT/'guide.json').read_bytes()
-assert hashlib.sha256(graw).hexdigest()=='7d159f20f363245104b7d5c41fd8dde546572a7f49c0f553779000b36529c15b'
+assert hashlib.sha256(graw).hexdigest()=='c9c277058859e0458b5380c4c4170b5167d304cc48b19a4dcb88bd315bcd4edb'
 guide=json.loads(graw)
 assert not LAWS.keys() & guide['sources'].keys()
 LAWS.update(guide['sources'])
@@ -62,21 +62,22 @@ assert all(url.startswith('https://') for _,url,_,_ in LAWS.values())
 START=len(PUBLIC['terms'])
 VERIFIED=[]
 CONFIG['plans']={}
-GENERAL="Could you explain my options in plain language?"
+CONFIG['points']={}
 for label,signals,facts,ask in guide['goals']:
     index=len(PUBLIC['terms'])
     assert 1<=len(facts)<=6 and ask.endswith('?') and len(ask)<195
     assert all(q and q in LAWS[key][3] and t.endswith('.') for t,key,q in facts)
-    answer=' '.join(t for t,_,_ in facts)
     cite=list(dict.fromkeys(k for _,k,_ in facts))
-    proof=[[i,k,q] for i,(_,k,q) in enumerate(facts,1)]
-    choices=[ask,GENERAL]
-    CONFIG['plans'][str(index)]=[facts,choices]
+    CONFIG['plans'][str(index)]=[[k,q] for _,k,q in facts]
     CONFIG['terms'].append([label,cite])
+    if label in guide.get('focus',{}):
+        points=guide['focus'][label]
+        assert len(points)==len(facts)
+        CONFIG['points'][str(index)]=points
     PUBLIC['terms'].append([label,[],cite])
     def seal(values):
         return base64.b64encode(hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).digest()).decode('ascii')
-    VERIFIED.append([signals,[seal([answer,cite,proof,prompt]) for prompt in choices]])
+    VERIFIED.append([signals,seal([cite,list(dict.fromkeys((k,q) for _,k,q in facts))])])
 # Share independently checked steps with the general catalogue. Include only
 # claims matching its focused source. Never mix in fees or a different topic.
 CONFIG['reviewed_focus']={}
@@ -87,12 +88,7 @@ for term,goal in [('access to medical records','copies of your records'),
     units=[fact for label,_,facts,_ in guide['goals'] if label==goal
            for fact in facts if fact[1]==source]
     assert len(units)==2 and all(len(q)<=720 for _,_,q in units)
-    if source=='form':
-        # Keep the hearing context visible when no hearing was named in the question.
-        text,k,quote=units[0]
-        assert text.startswith('On Form 7, you can request ') and 'APPLICATION FOR REVIEW PANEL HEARING' in quote
-        units[0]=['For a review panel hearing, you can use Form 7 to request '+text[len('On Form 7, you can request '):],k,quote]
-    CONFIG['reviewed_focus'][term]=[units,[ask,GENERAL]]
+    CONFIG['reviewed_focus'][term]=[[k,q] for _,k,q in units]
 INDEX={k:[label,text] for k,(label,_,_,text) in LAWS.items()}
 # Include the fixed prompts as data with the source index to keep the stack
 # small for a versioned CloudFormation TemplateURL. Only string literals enter the bundle.

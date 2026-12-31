@@ -57,21 +57,30 @@ def build(*,offline=False):
  if '<' in data or '</script' in js.lower() or '</style' in css.lower():raise ValueError('Unexpected KB markup')
  import json
  entries=json.loads(data)
- if len(entries)<229 or not all(row.get('note') for row in entries) or not all(row['url'].startswith('https://') for row in entries):raise ValueError('Incomplete public catalogue')
+ if len(entries)<250 or not all(row.get('note') for row in entries) or not all(row['url'].startswith('https://') for row in entries):raise ValueError('Incomplete public catalogue')
  if h.count('__PUBLIC_KB_INDEX__')!=1:raise ValueError('Missing KB placeholder')
  # Only the catalogue page needs these records. Use the browser's built-in streaming decoder.
  import zlib
- packed=zlib.compress(data.encode('utf-8'),9)
- assert zlib.decompress(packed).decode('utf-8')==data
+ # Keep both the stylesheet and records as data. Never interpret packed content as script.
+ assert chr(0) not in css+data
+ bundle=css+chr(0)+data
+ packed=zlib.compress(bundle.encode('utf-8'),9)
+ assert zlib.decompress(packed).decode('utf-8')==bundle
+ assert chr(96) not in js
+ js='\n'.join(line.lstrip() for line in js.splitlines())
  h=h.replace('__PUBLIC_KB_INDEX__',base64.b64encode(packed).decode('ascii'))
  for key,fn in [('STYLES','style.css'),('WHY_GEE','story.html'),('SCRIPTS','site.js'),('SIGNATURE','signature.svg')]:
   assert h.count(key)==1
   text=(base/fn).read_text()
+  if fn=='site.js':
+   # Avoid changing literal content when trimming indentation in this script.
+   assert chr(96) not in text
+   text='\n'.join(line.lstrip() for line in text.splitlines() if not line.lstrip().startswith('//'))
   if key=='STYLES':
-   text='\n'.join(line.lstrip(' \t') for line in text.split('\n'))
    anchor='\n.source-kind{display:inline-block'
    if text.count(anchor)!=1:raise ValueError('Unexpected source styles')
-   text=text.replace(anchor,'\n'+css+'\n'+anchor)
+   # Catalogue styles travel only with the catalogue, inside the same compressed data block.
+   text=text.replace(anchor,'\n'+anchor)
   if key=='SCRIPTS':
    if text.count('/* INSERT_SHARED_KB */')!=1:raise ValueError('Unexpected KB script')
    text=text.replace('/* INSERT_SHARED_KB */',js)
@@ -82,7 +91,9 @@ def build(*,offline=False):
  const bytes=Uint8Array.from(atob(index.textContent),c=>c.charCodeAt(0))
  async function loadCatalogue(){
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
-  index.textContent=await new Response(stream).text()
+  const [css,records]=(await new Response(stream).text()).split(String.fromCharCode(0))
+  document.querySelector('style').append(css)
+  index.textContent=records
   mountKnowledgeBase($('#kb-browser'))
  }
  loadCatalogue().catch(()=>{index.hidden=false;index.textContent='The source list could not load. Please try a current browser.'})
@@ -100,10 +111,13 @@ def build(*,offline=False):
    # Strip only whole-line JS comments and leading indentation outside literals.
    assert chr(96) not in bridge.replace('\\x60','')
    bridge='\n'.join(line.lstrip() for line in bridge.splitlines() if not line.lstrip().startswith('//') or line.startswith('// Only a code'))
+   # Check the pinned files above before removing formatting from the public copy.
+   compact_review=json.dumps(json.loads(review),ensure_ascii=False,separators=(',',':'))
+   assert '<' not in compact_review and json.loads(compact_review)==json.loads(review)
    ask=(base/'ask.js').read_text()
    assert chr(96) not in ask
-   ask='\n'.join(line.lstrip(' \t') for line in ask.split('\n'))
-   text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+ask.replace('__REVIEWED_SURFACES__',review.decode())+'\n;'+text
+   ask='\n'.join(line.lstrip() for line in ask.splitlines() if not line.lstrip().startswith('//'))
+   text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
   if key=='STYLES':text+=public['PRACTICAL_CSS']+public['ORACLE_CSS']
   h=h.replace(key,text)
  for old,fn,m in [('PAINTING','inlet.webp','image/webp'),('SHIELD','Project-G.svg','image/svg+xml')]:

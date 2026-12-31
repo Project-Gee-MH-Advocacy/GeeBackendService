@@ -8,12 +8,14 @@ function publicAnswers(page, node, countAnswer, activity){
   const response=await fetch('/gee-answer',{method:'POST',body,signal,credentials:'omit',
    cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'cors',
    headers:{'X-Gee-Answer':catalog.version}})
+  if(response.status===403)return {state:'refresh'}
   if(response.status!==200||!response.headers.get('content-type')?.startsWith('application/json'))throw Error()
   const text=await response.text()
   if(text.length>6600)throw Error()
   return JSON.parse(text)
  }
  function stop(){
+  current?.offline?.()
   pending?.abort();pending=null
   if(current?.standalone&&current?.area?.isConnected){
    current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
@@ -47,18 +49,19 @@ function publicAnswers(page, node, countAnswer, activity){
     ticket=null
     active=true
     mode.textContent='I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
-    if(current)offer()
+    if(current){current.waiting?.();offer()}
     return
    }
    if(!attempt){
-    mode.textContent='I’m checking the AI connection again. Prepared answers are available now.'
+    mode.textContent='I’m checking the AI connection again.'
     await new Promise(resolve=>setTimeout(resolve,600))
     if(closed||!page.isConnected)return
    }
   }
   ticket=null
+  current?.offline?.()
   current=null
-  mode.textContent='I couldn’t connect to AI. Prepared answers are available. If retrying fails, reload the page to get the latest version.'
+  mode.textContent='I couldn’t connect to AI. If retrying fails, reload the page to get the latest version.'
   retry.hidden=false
  }
  let prior=null
@@ -77,7 +80,15 @@ function publicAnswers(page, node, countAnswer, activity){
   const mixed=/\b(?:and|also|plus) (?:how|what|can|when|could|do|who|correct|see|get|ask|request|apply|where)\b/.test(s)
   // Match the delivery goal ahead of the general Form 7 application goal.
   const goalText=s.replace(/\bget(?:ting)? (?:my |the )?form 7 to (?:the )?(?:mental health )?review board\b/,'deliver form 7 to the review board')
-  const goal=mixed?-1:rules.findIndex(conditions=>conditions.every(re=>re.test(goalText)))
+   // Only a direct request for help finding an advisor means booking. Keep any qualifications.
+   .replace(/^(?:(?:how|where) (?:do|can|could|should) i |how to )?(?:find|get|locate) (?:(?:an?|the|my) )?(?:independent )?rights advis[oe]r$/,'contact a rights advisor')
+  // Requesting language assistance at a hearing is distinct from applying for a hearing.
+  // Keep identifiers stable by storing the additional goal at the end of the catalogue.
+  const language=catalog.terms.findIndex(([label])=>label==='an interpreter at a review hearing')-catalog.start
+  const match=conditions=>conditions.every(re=>re.test(goalText))
+  const other=/\b(?:rights advi\w*|court|tribunal|criminal|lawyer|discharge|medication|records?|complaint\w*|witness\w*|withdraw\w*|appeal\w*|hearing loss)\b/.test(s)
+  const goal=mixed?-1:language>=0&&!other&&match(rules[language])?language:
+   rules.findIndex((conditions,i)=>i!==language&&match(conditions))
   if(goal>=0){
    const id=catalog.start+goal,label=catalog.terms[id][0]
    const law=catalog.terms.slice(0,catalog.start).some(([t])=>t===label)
@@ -177,15 +188,27 @@ function publicAnswers(page, node, countAnswer, activity){
  async function checked(reply,ids){
   if(!reply||reply.state!=='answered')return false
   const shape=Object.keys(reply).sort().join(',')
-  if(shape!=='answer,ask,cite,proof,state'&&shape!=='answer,ask,cite,confidence,proof,state')return false
   const {answer,ask,cite,proof}=reply
-  if(ids.some(n=>n>=catalog.start)){
-   if(ids.length!==1||!Array.isArray(proof)||!proof.length||proof.length>6)return false
-   const bytes=new TextEncoder().encode(JSON.stringify([answer,cite,proof,ask]))
-   const digest=await crypto.subtle.digest('SHA-256',bytes)
-   const seal=btoa(String.fromCharCode(...new Uint8Array(digest)))
-   if(!catalog.verified[ids[0]-catalog.start][1].includes(seal))return false
-   return !Object.hasOwn(reply,'confidence')||reply.confidence===geeOracle.generated(answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),proof)
+  const guided=ids.some(n=>n>=catalog.start)
+  const bound=shape==='answer,ask,binding,cite,confidence,proof,state'
+  if(!bound&&(guided||!['answer,ask,cite,proof,state','answer,ask,cite,confidence,proof,state'].includes(shape)))return false
+  if(bound){
+   if(ids.length!==1||typeof answer!=='string'||typeof ask!=='string'||!Array.isArray(proof)||!proof.length||proof.length>12)return false
+   const digest=async values=>{
+    const bytes=new TextEncoder().encode(JSON.stringify(values))
+    return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))))
+   }
+   // The server binds the checked text. Pin the ordered passage set independently of model wording.
+   if(await digest([answer,cite,proof,ask])!==reply.binding)return false
+   if(guided){
+    const segments=answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/)
+    if(!ask.endsWith('?')||ask.length<8||ask.length>195||answer.length<15||answer.length>1000||!answer.endsWith('.'))return false
+    if(/[\x00-\x1f<>@/\\{}*\[\]#|\x60]|https?|www\.|…|\.{3}/i.test(answer+' '+ask))return false
+    if(segments.length!==proof.length||!proof.every((row,i)=>Array.isArray(row)&&row.length===3&&row[0]===i+1))return false
+    const pairs=[...new Set(proof.map(([,k,q])=>JSON.stringify([k,q])))].map(x=>JSON.parse(x))
+    if(await digest([cite,pairs])!==catalog.verified[ids[0]-catalog.start][1])return false
+    return reply.confidence===geeOracle.generated(segments,proof)
+   }
   }
   if(typeof answer!=='string'||typeof ask!=='string'||answer.length<15||answer.length>580||ask.length<8||ask.length>195||!ask.endsWith('?'))return false
   if(/[\x00-\x1f<>@/\\{}*\[\]#|\x60]|https?|www\.|\d{4,}|\b(hours?|days?|weeks?|months?|years?|minutes?|stop taking|skip your|your diagnosis|guaranteed|definitely|you must refuse)\b/i.test(answer+' '+ask))return false
@@ -282,6 +305,7 @@ function publicAnswers(page, node, countAnswer, activity){
    reference.append(node('summary','Read the prepared guide instead'),...turn.childNodes)
    turn.append(area,reference)
   }
+  let retried=false
   const request=async()=>{
    if(pending||current!==record||!turn.isConnected||!area.open||!Object.hasOwn(catalog.styles,select.value)||!record.recheck())return
    const started=performance.now(),controller=new AbortController()
@@ -289,13 +313,13 @@ function publicAnswers(page, node, countAnswer, activity){
    const timer=setTimeout(()=>controller.abort(),23500)
    const ids=[...query.ids]
    const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')
-   let findings=[],incomplete=false
+   let findings=[],state='offline'
    prior={intent:query.intent,ids}
    edit.remove();submit.disabled=select.disabled=box.disabled=true
-   status.textContent='I’m checking the sources for your question…'
+   status.textContent='Gee is writing your answer. Oracle will check it against the sources…'
    try{
     const reply=await post(code,controller.signal)
-    incomplete=reply?.state==='incomplete'
+    state=reply?.state
     if(reply?.state==='withheld'&&typeof reply.findings==='string'&&/^[1-6]{1,12}$/.test(reply.findings)&&/[2-6]/.test(reply.findings))findings=[...reply.findings].map(Number)
     if(controller.signal.aborted||!(await checked(reply,ids))||!record.recheck())throw Error()
     if(!turn.isConnected||current!==record||!area.isConnected)return
@@ -362,13 +386,30 @@ function publicAnswers(page, node, countAnswer, activity){
     void countAnswer(ratings,3,false,performance.now()-started>=2000,1,Array(number).fill(1))
    }catch{
     if(turn.isConnected&&current===record){
-     status.textContent=incomplete?'The accuracy check returned an incomplete result. I held back the draft. You can try again.':'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
+     const unavailable=state==='offline'||controller.signal.aborted
+     const retryable=unavailable||state==='incomplete'
+     status.textContent=unavailable?'I couldn’t reach the answer service. You can try again later.':
+      state==='refresh'?'I couldn’t connect. Reload the page to get the latest version. Reloading clears this chat.':
+      state==='incomplete'?'The accuracy check returned an incomplete result. I held back the draft.':
+      state==='insufficient'?'I couldn’t verify an answer from these sources. Try asking about one topic at a time.':
+      'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
      const ratings=node('div')
      area.replaceChildren(status,geeOracle.meter('unavailable'),link,ratings);area.open=true
-     const guide=turn.querySelector('details.local-reference')
-     if(guide)guide.open=true
+     // Never replay an ask automatically or retry a rejected source check.
+     if(retryable&&!retried){
+      const again=node('button','Try this question again','ask-ai gee-again')
+      again.type='button'
+      again.onclick=()=>{
+       if(retried||pending||current!==record||!again.isConnected)return
+       retried=true
+       box.checked=false
+       area.replaceChildren(status)
+       void request()
+      }
+      status.after(again)
+     }
      void countAnswer(ratings,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
    }finally{clearTimeout(timer);if(pending===controller)pending=null}
@@ -382,6 +423,15 @@ function publicAnswers(page, node, countAnswer, activity){
   if(!production||!query)return
   current={turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
   if(active)offer()
-  else if(!ticket)void check()
+  else{
+   const note=node('p','Checking whether Gee is available…','ai-status')
+   const saved=Array.from(turn.children)
+   const reference=node('details','','local-reference')
+   reference.append(node('summary','Read the prepared guide instead'),...saved)
+   turn.append(note,reference)
+   current.waiting=()=>{note.remove();reference.replaceWith(...saved)}
+   current.offline=()=>{note.textContent='Gee is unavailable. Please try again later.'}
+   if(!ticket)void check()
+  }
  }}
 }

@@ -69,15 +69,29 @@ async function main(){
  assert.equal(rating(ask('My name is TestExample.')),'Not scored')
  assert.equal(rating(ask('How do I complain about my nurse?')),'High')
  const goal=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'ai/guide.json'))).goals
- const [,,facts,followUp]=goal.find(([label])=>label.includes('applications for review hearings'))
- const sealed={state:'answered',answer:facts.map(([t])=>t).join(' '),ask:followUp,confidence:'moderate',
-   cite:[...new Set(facts.map(([,k])=>k))],proof:facts.map(([,k,q],i)=>[i+1,k,q])}
+ function guidedReply(topic){
+  const [,,facts,ask]=goal.find(([label])=>label.includes(topic))
+  const answer=facts.map(([text])=>text).join(' ')
+  const cite=[...new Set(facts.map(([,key])=>key))]
+  const proof=facts.map(([,key,quote],i)=>[i+1,key,quote])
+  // Match the transport's UTF-8 payload, including the ordered evidence and follow-up.
+  const binding=require('node:crypto').createHash('sha256')
+   .update(JSON.stringify([answer,cite,proof,ask])).digest('base64')
+  return {state:'answered',answer,ask,confidence:'moderate',cite,proof,binding}
+ }
+ payload=guidedReply('booking rights advice and getting help from intake')
+ for(const text of ['How do I find a rights advisor?', 'Where can I find an independent rights adviser?', 'How do I contact a rights advisor?']){
+  const reply=ask(text)
+  await reply.querySelector('.ask-ai').onclick()
+  assert.equal(rating(reply.querySelector('.ai-answer')),'Moderate',text)
+ }
+ const sealed=guidedReply('applications for review hearings')
  const hearing='How do I ask for a review hearing in BC?'
  payload=sealed
  let turn=ask(hearing)
  await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
- for(const invalid of [{...sealed,confidence:'high'},{...sealed,ask:sealed.ask+'?'}]){
+ for(const invalid of [{...sealed,confidence:'high'},{...sealed,ask:sealed.ask+'?'},{...sealed,binding:undefined}]){
   payload=invalid;turn=ask(hearing);await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
   assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
