@@ -1,0 +1,182 @@
+{
+ "admission": {
+  "asset": "CCB3B40F",
+  "seq": 0,
+  "part": "FE9E2AA4",
+  "locator": "s. 22",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section22",
+  "edition": "2026-12-15",
+  "sha256": "32de6bccf9f5561588f775cea4ee7408e16ebcf7ae4bbbd2f05528e19eaaee80",
+  "spans": [
+   "detain the person for up to 48 hours for examination and treatment on receiving one medical certificate",
+   "On receipt by the director of a second medical certificate completed by a physician",
+   "the detention and treatment of that patient may be continued beyond the 48 hour period",
+   "not valid unless both it and the examination it describes are completed within the 48 hour period following the time of admission"
+  ]
+ },
+ "first": {
+  "asset": "8EDD9463",
+  "seq": 0,
+  "part": "775C11CD",
+  "locator": "Printed page 10",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=12",
+  "edition": "2026-04-16",
+  "sha256": "110d2c52d90d7da86e00fe2c2f67fff716371ad3853057b5850f39e1d191d271",
+  "spans": [
+   "FORM 4.1",
+   "FIRST MEDICAL CERTIFICATE (INVOLUNTARY ADMISSION)"
+  ]
+ },
+ "second": {
+  "asset": "3DE4764F",
+  "seq": 0,
+  "part": "90CC2349",
+  "locator": "Printed page 12",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=14",
+  "edition": "2026-04-16",
+  "sha256": "afdc3d8809c75bc339885417623b94827e368ead3a0d25f1a2d81e026ce19282",
+  "spans": [
+   "FORM 4.2",
+   "SECOND MEDICAL CERTIFICATE (INVOLUNTARY ADMISSION)"
+  ]
+ },
+ "reason": {
+  "asset": "BC5DF991",
+  "seq": 0,
+  "part": "B407E29C",
+  "locator": "Printed page 24",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=26",
+  "edition": "2026-04-16",
+  "sha256": "8a2490f7352dea9bcb93e5c3edd3c3f096dea93dd4e04a8d30950573707dd8c1",
+  "spans": [
+   "FORM 13.1",
+   "YOUR RIGHTS UNDER THE MENTAL HEALTH ACT",
+   "You must be informed why you are an involuntary patient.",
+   "The doctor or nurse practitioner must write the reasons on a certificate. You can ask to see this certificate.",
+   "You may sign this form if you wish.",
+   "I understand I can ask to meet with a Rights Advisor whether I sign this or not.",
+   "They do not work for the government, facility or treatment team.",
+   "Rights Advisors meet with you in private and do not share what you talk about. Their help is free.",
+   "A Rights Advisor can help you with finding a lawyer or other legal help.",
+   "You can ask for a second medical opinion on your treatment."
+  ]
+ },
+ "notice": {
+  "asset": "CCB3B40F",
+  "seq": 0,
+  "part": "818D1C5F",
+  "locator": "s. 34",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34",
+  "edition": "2026-12-15",
+  "sha256": "e6969f1c94d258fd3230cf07c6bb19d175e366656b3a78167c571c6268383898",
+  "spans": [
+   "The director must give a notice to a patient on",
+   "the patient's detention in or through a designated facility under section 22 (1)",
+   "A notice under this section must be given in writing in the prescribed form and orally",
+   "If the director is satisfied that a patient was unable to understand the information in the notice at the time the notice was given to the patient, the director must give the notice again to the patient as soon as the director considers that the patient is capable of understanding the information in the notice."
+  ]
+ },
+ "advisor": {
+  "asset": "CCB3B40F",
+  "seq": 0,
+  "part": "A36030D4",
+  "locator": "s. 34.3",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34.3",
+  "edition": "2026-12-15",
+  "sha256": "b2012563b7e6f4ef931cfdfa4eb0fe057037854d83772275db4115781ef6f853",
+  "spans": [
+   "the patient is entitled to meet with an independent rights advisor",
+   "On giving a notice to a patient under section 34 or 34.1, a director",
+   "must ask the patient whether the patient desires to be contacted by a rights advisor",
+   "A request under subsection (2) (b) may be made orally or in writing."
+  ]
+ },
+ "panel": {
+  "asset": "CCB3B40F",
+  "seq": 0,
+  "part": "FD607600",
+  "locator": "s. 25",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25",
+  "edition": "2026-12-15",
+  "sha256": "e49510e0ff5da42fbfdf25c66399fa5f5af2f6683029c84414032d7a29ee9adf",
+  "spans": [
+   "A patient detained under section 22 is entitled, at the request of the patient or a person on the patient's behalf, to a hearing by a review panel",
+   "within a prescribed time after the commencement",
+   "The purpose of a hearing under this section is to determine whether the detention of the patient should continue"
+  ]
+ },
+ "form": {
+  "asset": "397F25A9",
+  "seq": 0,
+  "part": "46FCB668",
+  "locator": "Printed page 16",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=18",
+  "edition": "2026-04-16",
+  "sha256": "141f8949e5093e57e5f165dede49bc3f401e74521b9b192c9184bf1fd3bba210",
+  "spans": [
+   "FORM 7",
+   "APPLICATION FOR REVIEW PANEL HEARING",
+   "Request free legal representation from the Mental Health Law Program (MHLP).",
+   "discuss the availability of an advocate",
+   "If the MHLP is able to represent you, you understand that you consent to the release of your health records to the MHLP.",
+   "contact MHLP at 604-685-3425 or toll free 1-888-685-6222",
+   "Hire a lawyer in private practice to represent you;",
+   "Ask a family member, friend or near relative to represent you;",
+   "Attend the Review Panel Hearing without a representative."
+  ]
+ },
+ "opinion": {
+  "asset": "CCB3B40F",
+  "seq": 0,
+  "part": "80D96233",
+  "locator": "s. 31",
+  "url": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section31",
+  "edition": "2026-12-15",
+  "sha256": "51bd3b6c130e5e8d29d4712d4dd15b6e80453ae9d6739d5a37fc39e76314f1ae",
+  "spans": [
+   "may request a second medical opinion on the appropriateness of the treatment authorized by the director once in each of the following periods",
+   "the director must consider whether changes should be made in the authorized treatment for the patient and authorize changes the director considers should be made."
+  ]
+ },
+ "meeting": {
+  "asset": "BF7C4FB8",
+  "seq": 0,
+  "part": "9FA6472F",
+  "locator": "Source link",
+  "url": "https://irasbc.ca/booking-rights-advice-meetings/",
+  "edition": "Unknown",
+  "sha256": "65a495cae4f8661e0d9c1af3f2dabe71f66a45988b9fdde6ae3eb10fd2f140d6",
+  "spans": [],
+  "provider": {
+   "checked": "2026-12-31",
+   "location": "Booking rights advice meetings · In hospital and While on Extended Leave",
+   "excerpts": [
+    "interpreter or other communication support",
+    "submit it on your behalf",
+    "604-681-4070 for help",
+    "not currently booking",
+    "available to people on Extended Leave"
+   ]
+  }
+ },
+ "lawyer": {
+  "asset": "DEFBEBA3",
+  "seq": 0,
+  "part": "CF42C598",
+  "locator": "Source link",
+  "url": "https://clasbc.net/get-legal-help/mental-health-law/mental-health-review-board-hearings/",
+  "edition": "Unknown",
+  "sha256": "dd81de08e58e37fe2b9c2ce4b74dd15ed6c2baf175f7da1d6b9ce9d7f9ea7ffe",
+  "spans": [],
+  "provider": {
+   "checked": "2026-12-31",
+   "location": "Review Board hearings · application and program eligibility",
+   "excerpts": [
+    "Once you have applied",
+    "toll free at 1-888-685-6222",
+    "financial eligibility criteria",
+    "Due to resource constraints"
+   ]
+  }
+ }
+}

@@ -1,0 +1,1693 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  Certificate: {Type: String}
+Resources:
+  Apex:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: gabrielisntcrazy.com
+      DomainNameConfigurations:
+        - CertificateArn: !Ref Certificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+  Www:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: www.gabrielisntcrazy.com
+      DomainNameConfigurations:
+        - CertificateArn: !Ref Certificate
+          EndpointType: REGIONAL
+          SecurityPolicy: TLS_1_2
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: {Name: project-g-public, ProtocolType: HTTP}
+  Key:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:root'}
+            Action: kms:*
+            Resource: '*'
+          - Effect: Allow
+            Principal: {Service: !Sub 'logs.${AWS::Region}.amazonaws.com'}
+            Action: [kms:Encrypt, kms:Decrypt, kms:ReEncrypt*, kms:GenerateDataKey*, kms:DescribeKey]
+            Resource: '*'
+            Condition:
+              ArnLike:
+                kms:EncryptionContext:aws:logs:arn: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/project-g/public/*'
+  Website:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      VersioningConfiguration: {Status: Enabled}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: aws:kms
+              KMSMasterKeyID: !GetAtt Key.Arn
+  Policy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Website
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource: [!GetAtt Website.Arn, !Sub '${Website.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+  AccessLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /project-g/public/http, KmsKeyId: !GetAtt Key.Arn, RetentionInDays: 30}
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /project-g/public/static, KmsKeyId: !GetAtt Key.Arn, RetentionInDays: 30}
+  GuestSessions:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: pk, AttributeType: S}]
+      KeySchema: [{AttributeName: pk, KeyType: HASH}]
+      SSESpecification: {SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !GetAtt Key.Arn}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadStatic
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Log.Arn
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !GetAtt PageTotals.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt VisitorTotal.Arn
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem, dynamodb:DeleteItem]
+                Resource: !GetAtt GuestSessions.Arn
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:Encrypt, kms:GenerateDataKey, kms:DescribeKey]
+                Resource: !GetAtt Key.Arn
+                Condition:
+                  StringEquals: {kms:ViaService: !Sub 'dynamodb.${AWS::Region}.amazonaws.com'}
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: [!Sub '${Website.Arn}/index.html', !Sub '${Website.Arn}/style.css', !Sub '${Website.Arn}/Project-G.svg']
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !GetAtt Key.Arn
+                Condition:
+                  StringEquals: {kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'}
+  Handler:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt Reader.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 8
+      MemorySize: 256
+      LoggingConfig: {LogGroup: !Ref Log}
+      Environment:
+        Variables: {BUCKET: !Ref Website, GUESTS: !Ref GuestSessions, COUNTS: !Ref PageTotals, VISITORS: !Ref VisitorTotal}
+      Code:
+        ZipFile: |
+          import boto3,os,base64,json,secrets,hashlib,re,time
+          from urllib.parse import parse_qs
+          s3=boto3.client('s3')
+          db=boto3.client('dynamodb')
+          cookie='__Host-gee-guide'
+          waiver='2026-12-30.1'
+          def guest_key(token):
+              return {'pk':{'S':hashlib.sha256(token.encode()).hexdigest()}}
+          files={'/landing':('index.html','text/html'),'/style.css':('style.css','text/css'),'/Project-G.svg':('Project-G.svg','image/svg+xml')}
+          public_pages={'/rights/why-gee':'geeStory','/rights/operating-contract':'geeContract','/rights/data-sources':'geeSources','/rights/privacy':'geePrivacy'}
+          # Browser and home-screen icons rendered from Project-G.svg. Fixed public bytes only.
+          favicon=(
+              'AAABAAEAICAAAAEAIAB1CgAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAgAAAAIAgGAAAAc3p69AAACjxJREFUWAmVl3lsXNUVxn+zz3jGM/Z4'
+              'He+7Y+JsjhuSkJaEhCxKI0JFQosiREFCLVVbtRKtVLUqf1VqkZBAlZBaKsoiKkLSsjRAIBRCQlYHJ3biNd7Gjj3jffZ9puc9x45BLZBr2W98'
+              '33vnfOec73z3jCZn494Mt7FSyRTKr9VhZd2ujaRTaS5/eIGIP4TOoEOr092GNdB/3dOZTEZ1ojjVG/WU1JezelsL1avrmHZ7QKOheXsLA+19'
+              'dJ28zNTQBKlEEp1eAaNV73+VD83yDCjOMmlxmE6rTjVi3GKzUFRdQv36FVSvqUMvEV5v66LjxEWm3JNiW0NBVSFN96ynbG090Vgcd8cA7sv9'
+              'zMn9WDgKkmONVotWqwH5VewuriUAinOL1UJ2rh1nST4uceqqLcOen0MiGmWse4jec1cZ63ETjybRm0xoJUrFeDqRIBmPYbQYKG6soGLDCpz1'
+              'ZWikJP6peaaHPMyOeAlOzhH1hUiGY0uZUQGkUykO/PwhqptrCPuDBOb8TI5M4O4ZITThwT+XwO8Pk0zGxLFFItGRyaQlCPGuZE1lkXLNSPoT'
+              'pGNRHMIRY76d7IoicmpdZJfmY7Rb0VlMeK8Oc+WVE2oAKgeU9CgRv/Xsa9zo90qtLRgsNn63v5itj9TxmxMmJnwpQjMeJga6CQX8akqXO1dR'
+              'CAAly60td7B6ZQNe7xTDAxLE0CRDs/P4o3FcLfXU7t+yVIYlEsbicUKSnvKm9dicecSklt3+OKOnZ+nsDEgZwsL+pHAjpUZ9M/hbWVA+pVOs'
+              'qi2huqqcS593YpVoS1x5lFZUMD09y/GTF4gGIlKu5CIFbnVBWiwqKRy8fAa9wSQAEnRKi8UTKcwC02ExYtBnJPoIWoNxwbGK4qYteVcn4SsA'
+              'U54BfvXtIj7qm6VnJkBPdx+FxUXo9WJICJiWZxfXUgbUTbkZCUcosmvY0+JifC7E1pWl1BQ76HJPqy8+90GfakQBu1CCm8bkEkumWZGjYWOV'
+              'nbpCOy2VTg5fdNPnDdDWN0BMgrEo0P8XgJRsxiXFv9jTLIJi4tHtDbQNeCnPs9FQaMMg0Xl9EXkmhQkhoKRbo9EuRK20rQBIyZ/mUgc2swFN'
+              'KolnPkGh3cLGmnx8nwzwnbJyDk9KGZcBEKVYWIubFwYn2dxYQKnTxqZGF2VyHb8xya61FUzOh0gn45iM0m4lUuu6WvKKirDnOtEKqFQqQUKy'
+              'sG91CZFQmAKbgbvq8lhXkcPjW6oYngmrzgWvZHHB7zIAaREZLSf75/jZS2e5KikvsGdxZWSaXn+aI2ev8+KpQaqqq2hoWkGu07lIfBEXLY68'
+              'AnJzc/nn5XHc4sgdhosj8+RZTbhnw/z66BX+1X5D9bEYrAJhGQAhoWyYtGmGJ3088fyHvPRRp9jWkmXU8fSbl4hpjWTbrEwJo8cnvExMTeP3'
+              '+dDFgiSEsI4cBwP+DI+93EZQmO7IMgkHRnjkbxLQeBCjdsHHcgBLJFQ4ICJJWVkVTU01VJUWEZhq46Jnmi5TA8bcYjTicEKESZdJiXEjlcU2'
+              'Ht7ezJqaIn74zDEGZ4OYzUZCejPvjWS4yzKmErWypo66tXnYrFkc67gsUn+TuMszkJLCKNKa4yxiSlqnZeNmegzVtAeyePD7B8nOtgkB0zQW'
+              'Wnj6kS38ePcq3vr9AR7Y2kzf+DzPPbGLbY35+ANhKl2F3LV5IzfmwxxzB8kpLlWBHHpgHwbhT1IhwU0MagaUIzUhHaCV0847PiYsTvHGq39n'
+              'dGKWUfcYmpde4WrXdYVmlOdnSzdE2bKyXFXDjLzrtJn5pMNNviOLWChIKBymtqqCP2jsWCttHFq/mvdOXyAQCJEQz2lpR6UVFR7qzGUNTykb'
+              'FS0NBGd8aLxjfPrsdnKMEV54q1MeyjAxHWDvOpeIU4znf7pHXtOQK+QqsJvRCHFn5ZzIzTazurKAsWk/964pw+xw0ROZodTmoMJgpX5FvXRG'
+              'hBODfRgdNuY7BuVdObLFmrpmRr3ky6ExOR/j43Yv53p8cp7rxZUGg9nGBmnJn+zfSEbEqiTfpkYbvHFD1CdKQY4Vl+iFRpTu4LZVhKIJXjj8'
+              'Nr5rowyc72LYO8OBvdu52N6BUaQ57JkVnwt9qGZARSD/1357FYOnuvhsQEuvJ0M0OCf6n8CZX0THyBxXh8a5PDLLtrWVXBqY5D9dHi4OzRBO'
+              'ZMgWxj/1j/O0XZ9k3/cOsrKpgaOHj6naX7m2EbNWz+G3j5NZX8d8Wx9J4YpGxE3lgDJGTQ2MgzDYVmJHl9Jjtlol8iziwpdgSATIUcDkbIih'
+              'mVGSUvdDdzcSVxIo049BpxHn57jQN86h+3fTvOoOrg+Okp3nJEts9pnj/PGvLzOWiOA0GIjcmFZLpwS+kAGJPilHpdmZTdEd5Qyf6sDmyKUg'
+              '28CDGyt4cIOLBie4hQvzwbCUQUutaH29yyE8sDA2FeDjazeISO+XyzuJ3s9Iua/gMEBl3Qo2uWq41n6NaGsNEfcUoevjSwBuTUTSm6ZsC1t/'
+              '+xBn/vQ6hrkwbzy5k/VNJcyoDsbRif4/+9koMyHhskReVmBXu2lUhEtvNlNg0fCjlTaSwp0d0pIFziwB5uWXb/YzadJR+IPtuP/yb9ISrHIq'
+              '3sqAfFLmtJiwVJhH3Z5Wuo4rapaRtAf5c4eH08UlXJ6PcnD/bmpEpGQyoaHAQoFZJttUjL0P7GXNlrW87pnnUnEZJy+58Xn9vNs7y9n+CQof'
+              '2oGvrZeIDK0K+xfXLRLKjsKFOUlPyZ1N2F25nDrWzrnZBFWP7qRIBg1rXQlRu4mdrS1YrQ5igTmMWVm07trJmns2cF4TQl9bjLMsn5Arn7YL'
+              'Xnquy4R1dzNai5np9y9Kp9xyroBYkuJFRMq1/YX3uPPJAwQ9c/h6RzGZDDLtCBvlKPbEAxxx93BAHG7atllt03lNnDcGu/EnYuiEHxmxqkxD'
+              '57q60coY72iqZvzFd9UsL/ejfP5CBpQNpTWSkRjT3W6aHr6XsEy1wx+0Uby6RuWIRrgSkbO+3zdDVbaDQCrOkeFegtKuinOdqGl4yseZZ46Q'
+              'LpeBdOs6PK9+uNB2yveEL60lEn5pX5VLa3EuKx//Lp4zncxe7GX9Y7spXlMr95JqK9r0khn5CYmMK0e51qBn4vN+Pn/xOIZ1DdhW1+J57SOS'
+              'szLEfin1i/7+LwDlgbSk3CgzQcPDO0mGoowc/lhm/kaa7t+CSfaT8YRqRy8HTEwG2u6jpxi+1E/ufTL1Ktpy9FNSkegXSLfoePH6lQCUh9Ta'
+              'S6VLd7XiXFvH2DtnSI1PseK+zZS2Nqp2xs530/POWTIlheTuaCXQ3o/vdIfck1aTkn7V+loA6svKvCdfOGyVxZTs20RKJmbv++fR+IJqO6fk'
+              'cMnZ8S21t2fev0BcUTrhwjdZ3wzATUsZ5TuB6EXOunpyNzcTm5oTBmjQiYLOn75KsHNQfVI5Ib/pui0Ai0YVEuqkNe0bmlDmAX9bD5m4TMny'
+              'XfB2138Bun+16s4LpUUAAAAASUVORK5CYII='
+          )
+          touch_icon=(
+              'iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAYAAAA9zQYyAABAAElEQVR4Aey9B2BdR5U+fmzZ6r1YVnHvvdf0hPTeIAECSyBZUkgWCCyQDRAW'
+              'SNiw+wNCJ4EEkhAgvfceO7bj3otsWbYkq/duWf/vO3PnvnlP7z092ea/hRzpvnvv9Dvz3XPPnDkzMyRz6fl98hH93Wogc0S2TDthpnR39sjW'
+              'dzZIZ1vH3y2vjxIWGfIRoP8+MCieMlqWX3EawDxHhg4dIuQa3Z3dsv7lVfLBU29LQ2Xd3yfjf/BUPwL0cQTAEAB36rJZcsLlp8mo6eNkyBCR'
+              'PiC5T+FsMuqDQ9+RPtm+YpOsfOJtObi99DiW4KOkPgL0ccBAUlqKLDx3iSy68CTJHJGlIDbJBqDsynUENYm/lbsPyppn35Utb22Q3p4edf/o'
+              '5+hr4CNAH33dScGEYll68Uky+9QFEpcwzE/JcGXeAtAeeMmu/Wv4HIH7ELJwhsJ1W1ObbHz5A/nw+RXSXNOo7h/9DL4GPgL0IOtseGI8ADxf'
+              'Fl1wghROGoXYnlwRVrww3l3oCMYNH44jzhE+DJBNdPJqytn46+2TkrU7Zf2LK6VkzXY5cuTIIEv4jx38I0DH2P4FE4tl0bnLZM4ZC2V4UgJx'
+              'CPgZrktGqxxXQal8Wf3ry2vlg8delw3Pvy/xyYmy+PJTZf5Fp0hiWpKfqxFKPO7NREGGkw+RlrpG2fjKahxrpLm6wXh+9Bu1Bj4CdJTqSclI'
+              'kTmnL5L5Zy2W/PFFfkgFnA8+40xgDsEfgb1/025Z9bc3ZMe767UD6EfExbCE4TL7nGUK7pwxBQa8SEslE6aJC5Ww8aNn+qETuX/THtn82oey'
+              'a8VmOdz1kazt1ql7/RGg3drA9bDhw2Ty4uky72OLZcqSGTI0bqgvVdigBBpBbUFM967OTtn06hpZ8/gbUlVSboNGPY9bMFUWXHaKTFo+W/oA'
+              'XOLZih68svlYbQnduto78aJslG1vrpODW0vNC0GPj0hr4CNAoxqobhs3awK48UKZefI8SYB4YHVuyiURxuObhpOy6gz6pLasStY+846sR2eu'
+              'o6WNPj4R9ImZGaq9GIoXpe9wr/S0tfv+9iJjZI7Mu+hEmXXecknOSIUzcg3pRJqvghFN7IvUXNMk299ZL9vfWi+1pYdscv/Q539YQFPDMBq6'
+              '4lkA8MyT5kp6boZyRIsGw4HNnQGTvRYAtFe2vbNOgbxv3U4bxT8zfHJOlnS1tkl3CICTAPChcXHS2dTsazlsRHYaJ584R+ZcdJKMmjNRQc33'
+              'xpaFZbbX9hWjPyQSqcOLtev9zXrU4/oflf6hAD106FAZM2O8zDhpjswCiNNy+oOYnBd49MlyZjpU7a2QDS+tkA0vrJS2xhY/jL0YAqAmZqZL'
+              'e0Oj9HZ1q3N8aookpmcoR2+vrYP82+W7J6QkS3t9o2X2Nhk9ZxWNkFnnL5UZkN9TsjP0g0H5nAnZF0zPGtsU2PP2wb1nxVap2/+Pxbn/zwOa'
+              'arZJkFWnL58lU5fMkuT0ZAOccJ90+viANh92ihFbXl8DkeL9iKN6wxITZFhykrTV1PqdwKSsTOimE8Ghu8zQNzEHxMVDw9HV1Ohz7rj44ZKc'
+              'DW4Ojn0EIkkocdh8zKJpMvOcpTJ++UyJGwZ9N9kyyALavnQG6MbT+Ik0VdXL3tXbZe/KrVKxfb9fPpPC/73f/5OAzoZMOmXxDBzTZeLcKTro'
+              'wQa2n2wrn7puyvs8MB/uPiy7V2/RgY6dGKIOp1VgXHJj6ok7wGUtpebnAWlDEeewAg7vDXEM0hz0zPv4lAQ50t0FDu2p4xAwNS9Heru7IWeH'
+              'N2BKxMs4+dR5Mu1jC6UA4pKybaZon827xknJDt7Qn/l3tnZI2bpdUrp2lxxYv1s6mvvL817U/7Wn/xOAjodeeOzMCTIZnHgqgJw7Kt9rEMu7'
+              'TKNbINvW0oYm4tDYR6ga27gbOt9VsvWtDyM2thUrOsBRD3d0alLs8KXk5UkPjI8EAyMGwAZv/rXmwuCKbpwN0jnCGDcMOueqGhaSASQhLRV6'
+              '66SI4gjDpOdny5QzFshUHNljCzSuTdmemZde48dceeIK4lMVWLXnIAC+Ww5uLJHq3QfkSO///kGc/5WAjhsWJ8WTx8jEBZNl8vypUjxlHNRt'
+              'cR5GTHMSG8SqkTsJATaqIQvkPnDX/Zv3yJY3P5Stb66VltomL0TwieET0lNlCPJtq6lHQialhPQ0gC9NOd9QgXoPxLD+lwD3hkMbHbXN18bX'
+              'CIyDP4oW8SmJyrEPQwVIGgrxIiU3C+JJh/R2GtlbPUJ+ssfky6RT5uGYK1mj8TKbd8V/flsXWmz1Y/kBbq9GWK6ejm6p3FYqBzbukYrN+6S+'
+              'rNp/zpDs/kff/q8A9HAMRoyeOlbGz5ks46FeGzMNAIZsTGKjcECDjWJgZs8GXG7t078Xcmrpxl3QUqwHJ44MYsajNiIBYkVnc4v0tHtiAEWD'
+              'EXnIbwg6foc1ebcMBLMC1gGOBtLSBfy8iAo+A3APYHiOhNQkaFIgjtQFRgcTM9JlOGT1SJ1Ik4cooCeePEfGnzBLcifawSDkqzUVqBNTV3T1'
+              'yK8/49bV2i6VW/fLIYC8cnuZ1KFDTK7+P53+RwI6uyAHoB0vYyEnjp42VgphBDQU3JHkVqkBsQH0Ec9Hmw6BDKwNSLo7umTXB5tl27sbdKQt'
+              'VF/sNhLTTMrKUBGkvQ7c2KN4aCQSMzOlux2ckunjMHmZC32p1MPG4Bl+GoqXNoLnxHu+iPhjOl5qBtt6Tw49VIYnxwPY9b7WZAg0NSm52ehA'
+              'Hpau5lb9GnjB+51S87Jk3PIZMnbZTCmaPQGjRkNNmb2Qlgkw/0D9mdFO/yXVEoIRQJyq3lMuNbsOSjUOnjtgUPU/jf7bAZ0FWXAUxIfiyaOl'
+              'aPIoGTVptKRgcIHNbckFLitaseB58j4IDGgdutSUVgDEW2Xnyk2yb8NO1R3b9ELPTJ/qtWEJ8dIGrkiwkAie1BG5yG8IPsk9es+wBoDBqag7'
+              '80bm6u9da2lsEeHjx2cguntk4nv+mgA84G+eF1wb2pEjh3ukvTbwkg1LTJQkfEG6wU17PXWgTS/0zE5o8bwpMnrxNBm1aAo0K+kaxCmCsUdh'
+              'uenjedj61nr2vj70Ynnb65qltqQC3LsS50qpBxfv/G/uaP7/Buhk2Aznw3ahYFyhFI7nUSz5uE5KMYY6Bpi2MlFlqDxWmiXjb1Bgnd045Lp7'
+              'Mcixe/VWBXJDJTpZA9CwpERwwCTpaGySw46MmpSdCQOkZAAFsuwQIxsrUpEeS+SVQm/6y8s2U4TUwOTduPQKzTJ7Ll5awSA24UwOTMmE9eLD'
+              'mZhKSEsGcJpRvgCH1I4kviJdEI+O9JgX0pYk3DlnQpGMWjBFiuZPlHzo5oeiD2KlJVvXWhYWBcTrwLMHu6m/59vZ0ALdd7U0QgZvxAAPz82V'
+              '9ahfo5c3Mf9+v8cV0NQ25Bbk4siT3KI8yYO2IX/USBmBTktqRhoemVViyFSWqS3TiKb9PV8NaTDgxjFhWPFdECPYoStZu0P2fLhVynfsH1DG'
+              'Yz7Dk5JkOF6irpZWXxfMPHUAJCMDFd+D3j7z9PK12bOo9lovHWDC3YCBAYLhqi+CBwqN76djwjJRPmdQfISxdYIEAxSIArc+iUM/Ylj8MKgN'
+              'ARhvIIeBVd7Gy0qR5EgMkwbikEY+xLuieZOkYO4EyYbsHQcbFpbLthmzJvln0ziOmw3JsrMWTFxVHeK+ra5FmipqpKWiTpor6qHVaZC26kY9'
+              'wunfNeGj+Bk0oPNHj5TCcUWSCfksC7MzOAk0Ky9TsgvzJC0zzXsMUxK/oeiqFaAtpYY4DGEbjWfL6WyFqb9WHzgY/jpa2tWKbe/6XbJ3wy6p'
+              '2FmqHTyGi0ZMW8UJdKg43NzjqdoYh59sDmoc7jmChncGNbyCm3KZBmJ4NhLJLa9xCf3lU5hn9Vo2EIDO6FwRwCQvKz3z3gKbrwXzCRsf7oGy'
+              'aCrQkCTJEHQzKJJYkYk+1M7EJ+Nr09YGNWOX1jPdoxE73PnTx0j+zPEyctZ4yZ1cJEOgmnTbiOVUsKIkqkligVBctpX39HCHm/+cpo2pHqUb'
+              'nTUeNIXt9c3SVtso7TUtEGOaVJShONOw75B0NrRGK2o/v5gBzYe59jvXy3zMzmA5SXr2Kl0r3yu9aQivQTScicFf/0GYAKifGwKQQ1aVloMD'
+              'l0jZ1hIpxbl2f6VpYBMt+i/KmogvAtHBYWj3E0wRIykrC41+RAc/3IRYNv+ZrAdbjs/okXlOJs3Q9DLgYjMqCI2rlxBubKLe2TQ3nZ34uNR0'
+              'kKbJKpCfjW6TDSSsLn79+fEBmPjURIB7CDh3AwZqAqamFLGSUC9HMHBEzY19BpNS5F9qe7LHF0jutNEyYtoYyZ06SlLys/wILK2pF++ZTC36'
+              'bvaZbQTzInhPwsje85vKcuoCatXNf3lbdj6z0kYd8BwzoGefOFeu//6NmqAWXsseDFo2kr51JpT3WKZJAg+MQQz4m0cXOdzbC4u1SjmAyaIH'
+              'ITYc3FEqFbvLhJqJWIlpUwvBBqMsTJk4lNgowzAULXHxOnxsymND+bVqAOKAmD6sessxDY4Dz21SsGBGaE3KPLMXFU4BfwtkBiR4TVbwVzCb'
+              '3Eya3q86hbh75eMz2Hj2zFh+7vAfDsvBuPg46cCL7fYT2OHV4Xlw3m6IXxRZYgU480jAqGUORJMsHBRRsicWSGp+jgExCsCysdS2XG5987l9'
+              'AOBan46OTh1oGARjvJdu/aVybdwOSIGJcAMEHTm2MBDCVqgDTVNIVjALwaC2WvVGC91c0yCH9lVIxZ4yqcQoVWXJAXDiClRmgIsEMol8xYek'
+              '/QRFiSN4IToamqBCaobhAg7QEHTkkjOyjFVbSxPKY0bAjvSgY4LjyNA4dILiwcWGy1BWoq1dXA8xhTeNwbRMiuaXDwdi/vY5zZlpkOwzM5A6'
+              '6I8FsTl7DR3wxhXihYT3AaBJ4odnEsvnlTEAQOOpQU0oBkQcame6IG70qulqHF5qMhymzUElVy3J+kzEQBHT7ITs3edpevzkQi66oM2owCgj'
+              'D0vDkxMkY+xIyRybj8OcU4tHIF3az9gHYLFYBpaQD23ceWWfi5fq7HmnFeUcf0DbyvIr2svVFEpvtHitsEKrK6/BUSU1B6qlCqICVWhVZYeg'
+              'wzUjYCZ07L/MMz4VHBgyLwHc2disppk0z7SUkJIGeb5QMkYUwBR0JLjwcPXiTOq68n1Ss38PFnkxgEcicqQLAyVDOuUIQT0cU6rQkH71Ij/7'
+              'vHpm7TtkQGxCs2wEqtaDTYDhTUSc4WfT85Ix8U2C6ueFsVloWja+LQnietG9pPlSeWn3i8+UkADLwZe5FypHZoojExy7CP2eNJxbMAJZx/Zq'
+              'asGaIV3S6mh6+LVLxBA843VjUInD/JqGLWSYcw909LXb9uvhepObpxXnSXpxrqRBWZAyMltScaSMzNKOrRuWRdYn5TP5T+yGiH4dM4e2yWg9'
+              'a5awfdi2V9a88J40HqqX+kN1UldRhWHgowOtTZ8NrNwXIgQbgJ04ynsdALGIB0hcFeelyMlzCuXkuYWybGaBPLghQd7fZzixTYtnTk4dMXay'
+              'Hi11VVK9f7c0VmFGiTY2quxwNzqX+NzGodNDYONMP/5ZoLoNyfKZemZNkAyoFGUor3FCbIRTjozgljMzHaZryYT24sPRhjNtyogIwfw0cS89'
+              'Jz7T0TQ1jAlFNxLz13QAZkvjYZI6GoZb9nlSAeoCdO5JrWA29U2t0gDuzIP13up0oGnDkoQOZlx8PCby9oKhtKsGxaZl8wh3JjfvCgN0hk1I'
+              'TwG4syQpL0OScjNl8sXLJJFmvSy8PjrrIFyq4d1iB7TWrZF+tVFxz07bu399LXzKA7hqg6OS2EnjgAbvacNAdRo5r8t92a4zxmfLsun5sgTH'
+              '0hkjZcxIalQC1LZ6YD1nWk4+bKDzwY3aIbeXSA2Ow93mBezrhXUcjiMQV4YMi8coHTg88lVQe4Cxufn1rJWOHwUyzgyHOGwABad3rdDSYAxj'
+              '2sdgFTdKJqAPdnWmG8gDNZ30ddCyIHW4azuou0nTpmYKgPgOmAnkMVCpRiKCm8dohGG6bQBzI4DYiLZobG6TDsjYHHZ3iaO38amp2n589h5w'
+              'eJoIeCV3g0a87kLaPAQjj6RijGwmYNBHqxIJ2WeMmECIR8yAZgamwvCrJR642CwMO2ME7VBwSnZEKM+yc9LVCjkNthDW4N0tV0JyqowpypXP'
+              'nJIv8yfnytxJ+FRhCDgaldb3586RwscnJkvh5FlSMHGGNBw6oOJIa4M3EIPy9fV0Agv4xEIcGQJg8xlsBTNNPhdHD5Vw4pUPJhtQwxgPxbsN'
+              'jrONb0Hpx7eJqANuzL+m70V3gOyAGhlQ9tfoXv7kohStSMNQ/nGFI/Ta/gwHp80vgvo1B+IH9O+8p4x9GLIzxY9t69cD4E1SLDkapRuiWxPM'
+              'T5vBmZt5xkycbgzgsLMZSvwqqoiINPlC9sGKT81i8ZJQdo+Fq2uafH4+zyAoZkCzdsl1WG224rwrP7tEzKygjtUUvgug6MHn/LD0RBiWHRaP'
+              'jkhqOozuM3Fk6ZGE62HosBWkD5Fbr0zw04520dTZJ42e7VC0cKF+fMGyC8fo0dHcKNVlu6W+fD9w4BkdgcP18YAYMjQ+CZXLFPjjQdC79Ctd'
+              'nfGj4UxtMaiNRmAzrAWybSuNz7g8GFjT1cDqBBfNOzQ+3Uk2f0ZXmwwMkavsrL4iIzG9jNZ8pGR0pCdOny55BQVw80ZBvXA8DQMYEzH4lJuf'
+              'Ly1NAW1RPNzzsniYIXOGJchb2jqlBVyZIksbD3RC2e7sqEciHaFNSACTM7rtTicsn8XWi6r3+NCDoJgBbetZM0QGbK5Q6sLws2+V5nkOT0zC'
+              'pNNU/0hMSVUQJ6VmYJQrMmAPNfdJ12HYMMBWeCAqq1fIDBQsqj9fpDEzF8EUda7XidyNTqSZZkVRxIApkITCFb11S3y5h3hcW6/Vw4gF2iZ4'
+              'DNNQdDP15zMEPqJ6mmc1aZmUNSycg9qV8eHAttCoDIrrI+TIR4KHvUcAgGMxcksaP3WqjJsy2QdyL7h4Yx1G7sBluzphogpLRM6IYV7l+8s0'
+              'TrQfgjwnk0ew+NcJ3TfBvRuKAJXDUTaCmF8NqgfZwbS25LSVcSlQo8bVvqxumGjXMQOaiZjETRUyY1Z2OJq0+FRJzcyBuSMU/NYWIlzAKG5M'
+              'uqyhTyblMb/oNBhxI3pKgU5kD7Qgh0q2a3CKHZbN+l8p++xe8fQzCjcDZgtkcmNTTwaQIdzZPhor0gTQwC5Y3fgKYDhoO3j56wmf8b6+gIjB'
+              'QmehszUJpgcpABJBOmfJYskZYcSObnwx9+7YKZUHDmCUNNBpHKhuQv2zcnP1Jdm3c6fU1wRsZxIxrYwHZfJVW0qkF+Uzg1tD0DdhxxvD81AR'
+              'cspaP2Id+sAyz+o9ar+g4RxiBrSte/MZ8DK1jiEpU4SIh3HPsdJL23tlYi4gZBs7TIIdPX3y1p7Y5ecwSfRz6mxtxoTYnZ478kcjmEr1wMTn'
+              '5uHWNBsCfwQ8rywQmYi91pfBNpZXd15oBmOl4gcuOBt3k42JH3gZGNT1P+KAmaLF5NEwAoPGgDQMYJ53wnLJzM7We4J4+4aNKgqqwzH8jCzG'
+              'gEoe+jew1f7gzbeksz14SlcCQM2O6N7y6qDy6vCFrYdw+XsVpsDmgw6C+gtRESKzqvUTaTOwNRoh/PFwfnpLr9zxQo+0drnICaRc3nREbn6s'
+              'WzZWHF9AH9i2DpgyaVKVx8EXPr05mD/ufex57nDSUGgothVd7a9eau0ZVwW9uURY78IE0lDeJaIH+9l7WxqGU3nf6/wNh9Zh/pSxPpjpP3vx'
+              'Yh/Mu7ZskS0frj0uYGba+3fvUQ7PDuXsxYvCMp5i6LxZLkN4Hk9MC3kyz98GM3XovwXBvlHvYubQXgtpG1lj8KgpHyfPD/Yb0N55Lt727MD7'
+              't2p/r/zwVchqA2vrtCTsqHR3QEWEg+fuDvTSvXuKF2nZ+dB6TJeO1iZprjVT/4dwRBHihr7IWrtMCk1BoHmoMhyZTh53RoPRSwkvAoNa0FoO'
+              '3cdGtajUlwWhFbwawouMIBofYUGaj8YJlEbNDDyZmcnMmjhK0jxzXMaZMH2a5OQbMWPXlq0KQLofL2qHwdO29RsUzBmwj5k0c6bs2rw5KHla'
+              '7RVB111aWauPrF948zRB4eyNeVp7h2rhZahjwLvfVcyAZppenWsGet8vub+Pw8GmPrn58W75xhnDZfm4ofLndb3yh1XQGzvZ9XR1+iA1gLXg'
+              'NcDtZc8/CtVXlAqPoQCxJXJnkgWitohx8OrAgJgQI9b8isGN1pW648YDpoGiBtSg5scPrPH5TEzLfwk8wOu988B673QA2fHLwGiqSwXFxXpb'
+              'UVYGMO/2vRh3z4EqjBC2Qp2XJ/kYyDhaqiovlwN7c2XU+HEyZuIEaaitlZrKyqDkOHhDQJP4bPxxHoUuAYKHvqgayAulkQJBol3FDGgmog1i'
+              'S6ItZm+Cs6But2DC9GDHY7hjAzS1dMhXH2mTCVm9sqGk3uOyAU6rPfyjyMN0WslJjc7WT0eBpNAylc97PrNx0pxsR9Bk68nXQWWAG2NrNO/a'
+              'bRxN00Yw8T38+p9vBS6C2GztWWOhs0UiFxwFw6BQ2rpunWRAdt6/pyTIq+RglRysNjNftu0rlwZopybBLDgujBovKGKEG3LlTJjhpmGK2oz5'
+              '8yBPNwXJ0+wgpuPL0czlGfQBwuNGk9f60R+9jQKzsKUZFKCV07ASWeu25sMkW7lri2SPHCW0r4iFqGzn6J0VAaw40N1uuGwP/GzD2q5aLOky'
+              'zBB0qalvHsozRwHBgfXMaz1M5XH4u6cHw7mW66Emj3S16VD4EFjoMQ1LhiMjHsIoxjUJcGmTlJY1IC544RwVn0byOBCb1kQLH59+DBMEAear'
+              'hTG/OZiyRlCHUgNWauJhyXJmC2brXglb5CYMmEyFAVool7dhop25Nsmm1WtkyWmn6gAN5ek1b7+j9RAuHkvtVVU/b5aRB+uSdTtYGhSgFVTI'
+              'Sc9RciKX27dhpUxZ9jEFAjsuBGlAfjWc1d73QAd6dARhIAxYFbxwN9w3tpTjMNzNIxTYdkhcRwwpgrCy/SRxZTs5qHwFtDZCoI4YluppPTOe'
+              '20qI4Fv32fhe2n4dey1r4/vuDsRToZobiA5Dx7wdRmK1MEYiJWHK1R3nT5dfvV0iBxrapR1TpNbtKJVCiAe0+Qh05AZK2fgPJE/32FWhtH6i'
+              'pcknDZAJPmAkP0LMgFaegMawSfNsr/3UnIu2pnpsjPMKxvdhqYUVgo6K0JihnNUF62AAG0v+fBGp3QiXbh9kcLXMA1c3RE5iQOyeWSsqcyOQ'
+              'ASECmX+4sMbgqh5efLo66Wh8PDeB63N5XPd5wOZbo9E9cQPRMbRty8S7/tQAW4kdADMHPEiZScPl9/+0WOaOypTzZxfI957bJo+vO6h+FTDx'
+              'rcKskVGw/RiFCcwcNo+V+svTNZCnTQe7xzFH1eeKkKh9YXVmC8KoWBchbDjnmAHNyGyOAPmtFHCyV6x8EIeTo5H55AfEgABYrVhg0omWxtH6'
+              'seIoN/Pr0Yvh7SNHMMTtqer6pwkQYVRsqANmA8zgGgmKx+qxxbdnQpFRiGCQdfaqi1i1XupvG1c9NIKJ4btrKE6SCK+2pEHRPuiAqzDFydKU'
+              '/DT55acWyLjcFHVKSxwu91wxRy6bVyS3P7VZSuswgxwvSynm/x2oqpOR6DBSS8EBmljIlacLR49WQLO8bhl5b589YppaGaaDGKWW+0UfFKAZ'
+              'GzAwlc4SRShVXBIM76ESc2nYcBgoqTxrwUqRIEICbsTjcM0KpGzcBw7Msz2iJk35mial4FCWY/PZScqB2SgoPk7eOVDtGo6PRic9+xeMDrIc'
+              'OEJ8r8H9WMzEJU2TP4baYUzkEo2HKCdXw0bCjfqpJaPl9vOmSyJXmQqhZRNy5cVbT5ZHV5fJL97ClLdW2GTgRSnHVhg8kjHPMAfTtzgCSVvq'
+              'eNhhhCPK0xs+WCWjofGo8IbPfXHDi+BXSZgEDL7Mk+uLG3jMMKH7O4UvVf9w2jZ+tSITrSjfIThCHIyLYLaF4c5ARRMUw4bH9pYHpzbwnT44'
+              'XzRUJkfNyHn1WkUII0YMnApCAKE09od5nYI2NI6pWz504MENqHlvRAHGUUAbJxNUAzGIU3FeQ9n4GttzY+WaxgTwmSADWWLF4998tukOwyxM'
+              'IKYGgcb61Q3NKg/b4DzPKEyX71w4QxaOMaOFrp97nYABkM8uHycfXzha/rymTB7+YL/sqzOMiTJ2e2edcm3GoYwdj1HIYTizeOTqLNpoaFuo'
+              'cNm1eYuftAtoPo/zNH6YoAskeDRgZhoxA5qBmYltABZLG44eIcRwQ2GiyYVRrNXX4cOdMhxceiDSB2HKrB17xjVnItJNxQLvzGt7DJSu65+f'
+              'kSQzRufIjFE5Mndcnnz3L6vkQC07S4CVGvh7oQ1ecGOeVG+9FjH1wHD8fJq6oJeSDYMbFTu0/Egd7p4XYnhB4afgxFk9PXdWdCB7xjJk4+ud'
+              'VwjKxmu377NB/POsogz54ikT5BzYjw/ma5iEOYjXnjBOjxUltfLMxgp5c2e11LQEGBRB6gLVZsph7lC9dlA4fUyDIxsn9Gza2dZrqG/0+8EB'
+              'GmkZoJlEA9UcnAnrmS05LClVDrcb+Y2f+452u1ZbcEwL3uBUjv0uNy1RxudnyDgc4/PTZVpxtgI5Lz34xfrjW9sNoClDs2gWSRaIcDC8Emeg'
+              'ktgj+aBGeFra+XXjxedrYJJz4tMNjlpHJhmTFn69ZJ3sQzLSfBjcpMovCVijxrc/WcnD5ewZBeCyxej0mdko1u9ozsshivDgs22vbJZNB5tk'
+              'x6FmKalpk4b2bmnCilK9MBlu7+6VZqxpwpeLAHa1JMEdQpQexbd1GK1MfEq/TqMFdPxiBjQT9hswhoy0wcDt4mAkz04XyQ5e6M0x/gxHzz4P'
+              'nLYgK0UKMnFkJctIXI/EeXRuugI4LSn6pABbhE67JodFmYcXvpQGm3QgzgNg1IpW5wCQtX5sohrRxMeTe65ufDp5XMhrXe89sHA1sYIqnTFM'
+              'HJMmEQ4Nh9eZvWJ+sdx12WwMkDCl40vk8NMLM/QIl/KDK/bJndCWkDjbJRMrZVlyObQ+qq1nG8A9o6oMiL16jRbWjeddxwxohmdh9MB1tHzc'
+              't4qdqjhUeC84tFYzIpo/k8is0dmSkRIvSVi9h0cy1ktOxjnRu05FLzwLy8xmYG22rFQcesZ0IbjHQnsqG+XZD/fJip2VUoLrVswwz8Ds5FkQ'
+              'OW49f67MgcjRiFX2DRkgKGhUVjCVa56Vfh4wcTJiAkHuubJuTHRG8tMzAOStH1L9mKZpXNwGklU/emhafqBAdPuKMD19wRwuPTon2Qcz22Bz'
+              'eZOs2lcvZfXQ+2MdkizU84yCDDkJM4AyB5gBZAoS/NuDr0Fju2FO2UjLfXGmjgwY/rdismwkQGuKKJup0+D0eceq4GGrMlCX9B2YBgdoZqXt'
+              'YprJa4d+uai85rVWL9Ri6QmYsR1Bn/nIV87pB86SQ02yEgDcW9Uk+7GaDnvlRdmpMnNMjkwuzMT9wMXeh7i3P7JS3tte0a98nd3tUtWIUUGU'
+              '8YEvnRUAtFfLBqzkhHhcuBEcRtTgmffw0B8Pi6wWApQ50V1vNBDSUNiZX03HpMegSl46Wq10CArjpIVLUw4T0otm0gj5fXnrIfmPl3fIvtpg'
+              'TZMNNgwc/ILZhdpRzIBOOhptrWiSZzdVyLu7a2VXVYuKFwwfj5VM54/OkisXFMuFSGtqgQNocGiXXA5tq8Zlem5Ydeezmtr06tQNEf16YGSE'
+              'xLcFsecQb71VpTgHInQKE0YJMaw8LC5YbmVAAtXltCt2VMoPHlstm8sCw7Wh6ZOLnz13tHzrisUyMjPYGMcN+9tXt/hgzgA3Omlakcwdj6n0'
+              'aECCmS/Np06eqlEaoaIKIuLIAyKr1jaCBbfxtUDFmXI1EyDKLLJtJMb3Erfx9R7+bh268fXaxneQ68eHn/HWkEFF5813ntki1V4HjjL1ZOie'
+              'OTJ4qLlTQXkYMu9TG8oVkJ9eOqZffDpsAXf/3nNb5cP9tt8THIwc/4O9dXr87t29cu9V86UgI1Eqm4JnizOWK0MHHsfWSnC67p3WDx904KB+'
+              'tEEBmhmwCgPph6/QwzCQZ3Nb6ga4kxP6AzoPFeDSv/8N20EcMEYzBC65cSZEjA5Mpi2taZbqpg7pwDJWT63eK6Ny0+RrlyxwowddX3PKVGlB'
+              'h+WkaYVy8eLxKsIEBfBuOpFelzcsq4BxAMhHYH1aso1BJ5+DuI6sGXuPuLy08Vl3TF8JZwtm22iaJv1tfM0jcl1regzjhDeJi9x21hRZDVHj'
+              'MsjUi8dm+/MJ6V8Pe1uOCrJjd/aMfBul3/m/Xt3pgzkvLUE1JQvGZElRJhZjRz90b02rPLe5QlaU1CGtFgyh75FpEDsIaM4r1PLheRph+FQD'
+              'VaIlaxLThdVTI5EiR5/L1FOYR4wUNXa1nWbiJWPM+3jjNVBo8uyk4GFoGM+OWyE6a3198dAkBH8CqYVw6UvnzZUX15fKRYvGyykzivBZCx4A'
+              'KK1ulhfXlcoWcPArlk10o/a7ng6V3M+vO9V3txXsO3gXAfmZDuTLlsgFAVtTu8bHwxvB7HNwG4EBFZAWZLiHGycN27yZFONqbIS1Z+aowGR8'
+              'kp6Qg9eSNr7xNOlqVkzQKbHxF7liwSg97D3PNg3KvtedNN71Cnv9BYRJQX/mXKx5cjbUfq68zAiLx2XLVYtHyzu7auSvaw/Ip5eOlde2H5I3'
+              'oN7jF5qjlJwVvgnLulELEkocJwhHNiTPWh1+xyRc6P5ug+PQIfG1EULc7O0l4Ip3ffoESfE6b79+ebv8BodLoRz6vAVjhUckGjsiXW44Z3Yk'
+              '74ju3/vrKnngzW1y/oJxcu8XTg0KFwRoggw1acBiqlYrFaDRZ3Uq1zy7CayNo+CFCaqq/vo3lkktkLW9J6g1Q2oraFDFe/X0oQ9vk78pi0nD'
+              'YN2mEkg39KoVX7dr7l+lHPnOi2ZCnTcqNEjYe6uuC+vpOJ48OU94kMph5GSJo4uVtVgs0gNzDl6kRfhazIPcTXHm6Q0HbdDgMx7J4sqegwNE'
+              'v4tu1RISlxloJrbOQ/zd2wsW4g13NBFnzS1yvfU6VB/cL4DnwFGoL/ziNZl044Pys+c3hA3GcrU40+FtIIor9722FbYEffI0RJX9EF1cavA1'
+              'HJ6r5Y4ezswzkw/SIwAgrQeAl6OhXMej7zDkcJqeEtCDIrYg4jAu+hpcyamPw/R4nkCeuFZQey+bl77xj57Zu7trZONBzOqGzPvbd4PtohmT'
+              'w9vNXOglDLEMtzy6TqZ++0W5B53MgcjVdHDo3YKZgztrbj9TbUj4dfjGuabvEjY9rX/jg+w9Y/+wIcM6xgxorWBWKpJhRkr+hXfvnKhlcIkD'
+              'G6dA4e9SXnqwyOH6udeUq1/ZWKay7r0vbHS9/OtaLEO29s33pOpAue/Gi96QMtpKtoFcDk3QKGy9OPaZCWT+KcGPlnd9GPnUoX2oI48vsRWR'
+              'Zi+AzU4184MTzwEy11qmIPdACHvlPi9f6lDauatM3sbeM+1YdiCUqCV5blOlqvx+806JUG0XjcbC4CkB2g+XCOavnx0M4IZo8+b0WW0K9qW2'
+              '9wOfYxc50NK2UvXMlnfeptCswmkqfvL5ZbIWQ6m/fnmbfLinFvJ1bIB2LbXcazfPdGwjQarYux+7BgS+BtSiUB5/e2u5zITueTQ6ky65gNZB'
+              'Cs/TPKvzgKxoWuSpGWR/YNg0ddle2LJwwRYuH8B7Y1XoMQPaPOCgOpOL8BzGaqiHsdlmWCLnJogoawyFoRT+bBuYkjHNyGVhmuwU8nNfBxCd'
+              'PyuYoZA7l2EqViIMj5Kw+0IodTsApuSg2qvgbk1QFMrZtObbBJGCFA7MdN9wILoVJsPwqcyTRX8+hnUpdkAjXVaeTZ5ne+0maK/f3V6uJoOh'
+              'troLMIz6uxtPVmBnY6AkFppWlC2Un9kpPG/+2LBREmDemFMwQuoqq6UNizumYN0HSw986UzotJtlTF5aP9thF9DK7PBjPu8Bbs0FUvrAMZVV'
+              '2kSdM8HLZRvisf60bl3s+PW79PTxwyXw7AQpV5fqxmTd7o4OH7R+XBaM3JoLWqjhlGkLbQAiO0pDjMBX8M3bTlM7DGsyatM9hAU2e9BxGzd2'
+              'lD6zdbfn8bmpUPmlQtXXKqdPGSEJUP0NRNefPEF14JdDw/Kl0yeFDb4C6r5IZB/F30LOkwoihQ91jx3QiGkzM9/liO2reTRAt/vEB3vk4ydM'
+              'Ds1T7wnsWCkJve1Xvn2J7IcB0aSRhhOHi1s4bowCurK0TCbOnuEH4Vy5SQXh47kyNBmh/eyoxR6BrHKx/+R+muSaCQBxUkoKQBx9cCIQKfwV'
+              'X6B4LMrDow9rmnRjUkQH1v7rN7FX5XOssxdoCb+84VM2rqmoPx6htB8rG5FG+zvvBofg4MnTN56oNtITR6QGe0a4Ow9fAR6RqAtmBu9hkCYa'
+              'ubVtv0jRwrt+wQKP6xNybTMhs6DajvfmsxcS0LmlFdvakmrH5egvORQ+pRCLmEexU8jGPtvk1If2l+OTHptsG8ShUTwCuBecsg+rklKG7c+V'
+              'sd0FljPLGsGNkLBB/TGCObRGCG59UbBDbT/SN86TK20DsEE86gkjI1u/0HMr5hDWwfB/BPbJCSdu2PDkylOw0muo2s76D/b8/17fpUZMkeIR'
+              'wBbEYbR9kaL57v1fW9+r/0Wg6sitg/mEGzoOgyhHAIhWWF9d/h/Py4nTCjBIkiV8O1kxX7lovg6YuHGO9bqhpk5qDmI3AHxCKZs24j5npFmT'
+              'IlradZhNbonaiv4Atr4Y7sU6fSnpWPgwwjB+IOSxXXVjSYbWBjPA1C8lcGlCWtmJB2pimi57qmkCGxtVQtwgUcOxfcd+KSrMlXQY7x9P4uDL'
+              '797bKxxepzHZmtJ6HfBhHnxxI5ER+cxTahjnpY0Ux7oPDtBI2O+YoECRID0EK+kMRVhqAcjN39lWoYfNlO3w71cvs7fHfK4pPyRbV63VdMih'
+              'CyATZmCZ2FhoY6nz+QtTcezQxWM1zkSIF8O4POwAxNnXyQifhCMB617HI048pvF3YVZJadlBdKyiawqYfCcWcAlLFDksV1FAQKYFLiw01pU1'
+              'KHeLBhabbhHW42jDyqGHMM1qT8lBPc44bYEkYzbK8aJvPrlZQRyaHjnwcCxo3+ttIeL68/ECXBpPFqZN3PCh1zED2oLXjBLaKgxNztwT9EM4'
+              '1A3z0T7qadGjd+mv7++Wrx5HLp2Zly3jZ0yVDGwZTG1HLA1KbQkHXDicHo6GY7nXRKyaynO09LgkbTq2bkhHJ5TnRMjB4SgFW6s1ogHrw6yn'
+              'HBqeS2tx4ZyopA1NvTfbggd2DmvukrUA9UAzU5gugTt3ziS8YBOkprZJKIJEEz0YZzBE22lyZJd8UQKyxJCQUWA3nHtt8Bwdb274mAEd4Awm'
+              'uhbOcgs3Rb02nFzlSy6lhVLpzBJOy+o29hg0qr8F5pvHgwiA0VMmxJzUoYY2+eJv3pB1e2v6xVH5FavSDyQbZ2CBwhwsrpKJc7h1lkMTpkzf'
+              'hnWUYyHK6NSWcGVQVfFRvUfdd1juHtwID2HaVCyAtuVg2fMhR/M4nvSLN/f4yfV6sr2+dsCCMojgYvthCWAyzYAkQK8Igf1YgYvYAe0la98y'
+              'TSLCi2Oztw+AJ9AJske41rNuAdEnP39xoxoNjclLD5RmkFdtkNEpMuwor5eDda3ShBkU/EQlQ/ecn5GscvtpM4sxeyLQ96Xq75P/7yUN72Y3'
+              'HGtVJ0M+pgouErHxcyHK5I9A5xPiRDhi/XRCvGiH+q2TW2xgBkc39MwduKfeNxZig1Ne5+ES+waUr7uwxgnX6gtHnC5106kTZRL0weGIs0re'
+              'gr3FXsw44URYTm6gajUTVnmjMTliOuYfzoAhP2XeoyVO13phS6VGZ31YmCguvJtoXz3FrxcO0QdFgwO0l7rNI1JmWhZ6omFYcH0JvOs46Gqp'
+              'RejElJ2v//E9efQr55o3NsZis2P5zJq9aqT0zrZyHcWKFvXfrlws1585U4PQZPTKe56X2hb3cz5EO3qJUL9Fo7zcHCksHImXo3+VEbgUJ5qx'
+              'P0wr9iSJRU6OllckP3LtpGGpUBWmqt66HVvWhVvf+bbHNsoTN5wQVjPx3We2qulopDzonpY4TM6Ymq/qtzOmjhhU+1RChPvmE5s0ebY7YUBx'
+              'lRyXNxYPiolwhVDcWC7NAFbYDRe4v1v/1ukfxrh4b4x+DjyQ4hSRbMFtZPsA3JBniH5KD8OI/5DcCTn2u59YGjGdUI+fPrce3N1UGP2mwMR0'
+              'KuYKUs/M2S600Gvp6FYOXAfgnjLdjBo2YRbFtT9/NQjMXJgxLTsnKldOBdDHjinuJxtzw9C6unqovhowbBybKBH6LMdyT9k+PT4PHchWaW8J'
+              'tk/hTJV7Xtkh3zhnWr8sLsDCMu0wmR0JK0iagiYOH6pMgXMDacC/vbJFV1KivTSPn189P6pe2c2gBdz/2gfW+LbYCmbyNfwpqC1zY6QI2FFm'
+              'qT8eqKOBzM3cu44Z0KZw5g3TuOaFC5OkvohBBWaZGN/SUHQYeztacdsnv399m2RjK99Y5enTZ42SPeC0y6cUyDkYNYxm5G/z4/mW+96WfRA3'
+              'LJHbpWXn6kY51s0984UsLiqQEVjQm9eWuiFCHKqqllqA+e/FiW1eA51ZrqRU6IjRT2lpMGo4G+e37+yVQoD2M8vGWic9nw7OyyMaUf330pZD'
+              'sh0201xdKRY6BDvoax9cLTvxUpCUO1ORbOsOl7qMMPzUycGDRvB+WNP0YvxgpuiGinwdM6A1G5REC+plGClZFlghYMN7aNbCsqCQReOwzEFv'
+              'p1FP/fjpdVJe36qqvFAb6NA8Fk7MFx6DoWdgZffmloN+FOZPzsxdn8IR1WwTx4+FJiAwI4adukNVNVIFMBtNT7iY/z1uHGFMzcyW1sZgrcJ3'
+              'n90qbbA2vAEy9WBo4og0ufn08DJ4uHSoLrzpkbWqZaG/ATOBazizNr9iInCv+AiTWASchwkZ3mkQgDYFVaQiV1vYcMka/JqiGWAzrr4SfnBd'
+              'BZQ7S0HrQfrzu7tk+8EGueezJ+qIoB/wGC/YceRMGJfSsrIB5vCPTvXaxInjgmTl5pYWKd1/AJ278B0xN+2jue5Ch5HyMInApNZmsJQAvffh'
+              '7hQsYxusw77nlZ2yBwMc/37xTJ18PNh0o4Vnf+Y/MbPl/vf3afsyrAWzSr4eTogZdefCJB4FrqyLOTMew5Ls+nbGJ7bfQXVlA5kFMg2XDTm0'
+              'JRbNK59xoqfnoJtb2oA4b9hXI2ff+ZTc8eeV0nCMO9LaZP+2YrdUObrmxOQUACZgGGTD2fOo4kIfzKzYAxh93LV7798FzEy/tQkz0cFZueUz'
+              'j7YmMzhiyzOYc3Jaun79bBwLmifXl8uFP38PU6qCObgNN9gzTVL/+uEBOeO/3pL73ttnm1MBGNAsBhQCxI1iwhYoSoZG3g4EYNzBUHg2FSYF'
+              'k6wROZRLE5dhwtGJeNVN4T3gqoMPcn52GAhDuGhAS3aCJT/nD765XR4Fx75o0Ti55tRpurqRDTfY8/2vbw1EQa0modGjEdVtqdjLjxM79+4t'
+              'lRZnP/Fo8QbrR7PR1kbM6EA+LqlqDsZJ1IcPlihKUQNiO4msctY1z7Rt/vhvVgrX7vga7JM5T3CwxNkvT64/KA+8X+ovEWbTUK6KzEyeADD+'
+              '6Gb5l7Y5Aut9FCMNFecQmONFBsxMMXaKGdBMUjNgRlo6W8TwmekDwovFYSHVBJOWawCxGSAIjj8iPQEVPUV+8tpurCOBtaQxcfVvK/foQbPP'
+              'U6FPPnVGsSyZPDJopnj43GGjAJ30j59eq8sg+GFQDnLDJGz2GemzXnagXDUX1CXHauDkpx/DBTuSBFxXiGjgRqU/ddAU6wZLCfgCWUDbuKxp'
+              'm9JjmCBLHfEnF4/BPMAxMjo7+otDbvwhRvyewVIGT0PrwRWSLCXEwVALOv6mLqy5grLSulVBTDBrh5AhmXOgrRUXtjA2IfcMP+LM7vmod4Ho'
+              'bsiw17EDGolaIA+UvgEvbYjNip9exLAFsI4bDzTJI0PL5LEvLpVXtlXJI6sPyLYKo5Xg2hzk2jxIo3JSdVmvKUVZMgZ20pxsy85kKxYULEPY'
+              'NXuq5a2tB9UYyqZvz7Q77umqUcCkZmaFBU0btv093sSXmPItzUJ1fT4nA67wNGNMnnyww8y2oehBUNIQarDEwR92EruhG7cUih+C8j4YDfGY'
+              'jvU0lmDCKwdiRoBrc8HGTjCTagyjbypvlFfRFpwp7hJBfPakbPnknBHyT4/tcL38+hwCsJMUwDRBUdBY5ISWyEkCAcndbcd7sC91zIC2ReEb'
+              'R6GB95YLO8XRS6rkIhWEul+uTnoEn1q7RJiNzzUgvvnEFvnJVXN1Cv5GzGzgyBcXOTnYYDqPDHsAo4I8OC3raIk2xz1dMMqPYHtxtOmGxiM4'
+              'CWTqi8PV1ymzx8hP/vlsrL88XBbfcj82izdAZHh+RUJHC0PTD3c/HINXFtBRoKNRt8HmgkcsNDozQS6cmitnTsR60VjQsREd7g7MVbTEl2nq'
+              'pPFShn5Hq8cUDOcOgFtVnVFEDuLLoMukaoFt8xjoHDOgAV8/I/PZQCFj+CQmJKaokU8CFm7kZ6i5sRpDt9RBG+IDL8aeHPtKS6UaKrHXd1TL'
+              'nc9uk+9dPEPmQAfKg0QZcAWmbW2D4p+6zpLqVp34aVI5ut8hUWyrjy5FE4scmIDqwkaUPRF2LyjASlA/+KfT5dITpvpZ8f6mn7/g31PGTsNW'
+              'dtE6sX5g5yI0fBr6BD/59ldkZ0mpbMexY0+p7Nl/UF8wMtJoZtQE8UljM+WkMRkyISd4KP5nK8wXxWZNsG7buUf++bOfkBOXLpTnX3lLXnr9'
+              'HWnEDCIS25qq0r6h2A8eX8pwRGwZbm4QR4APhgYBaCdZFExBbXN2vHiZlpEH4/ccSU6B4Q7UYx1tzVJbtT8skC+59GIpKi6S6upq+fc7fyBN'
+              'TU3y2NqDkpsaL7ecMclPmdOH3ClElO0OYtp8eWOnvICJnE+gJ695w+rtO9+5Q7Zt2y4P/OFBf/CDlRnKIYdxHevjQEyXs0uMOAORJgKImVUm'
+              'BpG+eP4CuenCRZIaspjkJ0+bKe9u3i+Pvm06sky3ub4Ou0tlDYpTq702ntciY8LoIvlg3WbZDLB966bPyUmL58m1X/uePPnyW/qlvf+yKVKH'
+              'NeuaOrFELkCZADuODAx/F6bHSx7mI4ajnbXt8m6pUTXS/7brPy0/+f2fYUTVK7958C9yACa9P/r2bXLHbTfK+6vWyWPPviyvvb1C24NtcThk'
+              'kfbQPFQi4M/g8Bz7QjPMUAHhAYP5uJ8G+lvKHlGM+XXmbeYnt3z/Nr9yuVXvkqVL5IILzlMg2zgjsA/1bV//ivzg+3dJJ9ZG+/Xbe3Vy56eW'
+              'jrFBgs6cKDAmJ0WV+U9DLCENh2HRbV/7qozAZpM8cjHKd+9Pf66GQf3AjM85KzZWYnzuwcLnOQIjI54JYlrBRTIUctMegRVSb7pwoVx79rx+'
+              'QHbD/eSGs7GoZIOs2WWeiaBsgbE/O3vJGBWMZXKB4YTDtHxMuxmamt89+pRmc+ud/ynrnn9IFs6apoDm17+h47DMK4x9IIWTZ+95JyDujczL'
+              'kdtvvlZOWTJfPv3lb0tTc6u88NrbsmHLdnnigXvl1BMW61FeWSV/+uvT8tenX1S7F/e53Ws8smJLMcabQVDMemibrAWGuR8YEPysJwDc4ydN'
+              'knMuulhu/vrXZempp0uut5G6W9YxY8bIl798q+5PTfcfvrhDXthsrLbccPaaHPrWRzf46z9cd/3nZdy4sdZbZs6cId/+zr9JLjZZD6XQz7Lr'
+              'T5m3ofqQ1B+qwBxFaD1w8Lqxukqa62pVU8KBkGhWb0yPVn7nL54kD/3rpbLlN1+UWy5ZEhXMjJOAhSgfu+NKWT69mLc+USvSUFOlqj5a3IU3'
+              'JfWDBwG/siowiSE706gtF8wO2HnsqBlcJ/hP66tkf2NAZDh16QLN+MRFc+XZ+/7LL0TFoWq55JqbZC8GpUhFBfnyjVuvl3efe0TOO+NkP5x7'
+              'objyYMXrQeJZYgZ0aKYG2Bbmrq+55ty//JG5Mn/hLLn+1lvkkk9cJdNnz4btcJyaK4bbV48xp2E73xtu+qJyTz7MN5/YrOunhebAId2bHl6v'
+              'C27T74ILz5ely5aGBtOvwHfv/LYUFhUG+UWanU0u3IbBDnJg+/IGRRzgJgsiBeXie288R3bcd5OCmaB2FwAfIAlJx3K/j/3blXI1RJAgQoXw'
+              'JWqBGFJfVYlpZlUq5gSF8W7YQbPU4cirl597hjrPmTZZt5PgzZqDsXUKGZaixl83B88TPXnJPHopFYwIZh6HamrlK3fcbb31nJKcJGeffmKQ'
+              'm3+DNrczvgcLZqYxKBnavDEGxM6qWH5Z7Cd8+gzY405FIzrL3jbUN8r2zRtkF2Rbzuz49nf/zY8XerFo0UL57D99RmVgTvy85c/r5cFrF6md'
+              'LsMSaN8A0HejY0iaO3eOXHHl5Xod7icdRvjjxo2TinLvM45AkQBttQPh0gl14wTSqaNyZda4ETJrbL4smlwgc8aPjDqRNzSNSPdJCcPllzef'
+              'J2cvmCB3PPimHAhZ8YnxOAjThp3GMvP627bYtnDTJxO58jwD6ETYc8+cPEE2bNslm6vasG52L2aGQ5EchayoEaqkoKhhKZx5bVGYuZ1cDSsc'
+              'KcbgMfC3P1zsQQCaPVjVc6hgYxLrpyXwZNIR2DWGYG6GLFVRXqVHCyZjVpbtkPbWRqnHZ/uRh/8sn/nsNeFLBdfTzzhNO4hPPvGUKvOv/+Na'
+              'efi6JTIWcvPP3yyR17cbLlFYWCA33PjFqLNGGhoaZBV2ZnKJndVwxHUxLHGm+WfOmC0JOHM1VHboCnPShBoKPWeF38HVxj8e54uXTZFzF06U'
+              'h97YJA+/sVnW7TkUlCxBTa2K3akryDPkZtn82ZLrLchDr4UQOwhoAvT7b5bK3edMCIkRfBsqatB3EuZvFmK2vaUm2IS7NGHcaPnRd77mOun1'
+              'YTtCGtKP6cOHRSGm7Nl05FXV1y+F8A7hWzVM2CPekrPkjqqJ5jnE2N0CvGTPftm0aY+0YncmS+QY+UUT5UDJJnSkuuW1V1+XqVOnyuIli2yQ'
+              'fudLL7sEL0WzvP7aG9jPo0eue3CtfO6EsfIrbDtGojXcl7/yL5KET1g0evCBPyHPw0FB3E+y9aC44Woozpo/Xn70hY9Z7/+2czy+BOxM8thf'
+              '1Si/fn6tHrZABHWoxoZydiidd+ryIKeFs6fLfY8+rW5rK1rl8S01cvnMADjdwJux2MxfNgWLGvQ/ZWmAO9dhbcFP3PRNN5rcdtPnJRUTYkPJ'
+              'LoIeyomH4itiZAAzuKLghvgXKwUErQFicBiYb7IZVjGBmblLtCUgle49EARmG4Z2u/mjJttbuf++36u6zncIc3HNZz6temp6lTd2yPefN6OF'
+              'fEFuvuUmyOn9P7duMmuwB/W6tetcp4jajVBx45LlAR1xUALOzQtrSuSqu5+W2+5/A7Nwgl8aJ1jEywoMEF37kxfkup+9KDsOBts0h4s0Jj9T'
+              'Ljsx0KFjmF4s3eBSD6Z8sQ8QSqd4nTfrTk2HS79bUyHhOoiv7amXr71Q4gHNjQFAe+IGwXzxF74qO7AUm0u2E+q68dq3XAzh0NzCRCUBMkyg'
+              'meA+Ek1RHpJwMCJDPN3bXsuhmR0y4whOnCMjM6xVKZHTRaKk5DTJyR+t3pxn9/Of/bIf93TjkpP+8w3XS/GoR1Ay/QAAQABJREFUYtdZli1f'
+              'plqMIMeQmzYsB/DHBx8KccVtSCXaAK64QRHjrAXjrVe/8+qdFXLhnY8pGN/aXAaRYKs89ObWfuEGcrj7byuFL8Wzq/bImd96VH78+KoBX4wp'
+              'xTlByVJ16BL3VQ+ldGziM23i2CDn8dBPZzpLphE3d76+T+VpBtwJ7cetz+2WH71zwB98GYr5mvHe+oBkKictmicWzFthlRhKiZhZE45aYAKg'
+              'FMKizWxwjhaC9AfnMC+nxg3zEzOge2An4RIfJj5kYMByaC5EGI0ycwqhUzUjgKUYIaQ8HYkoKvztr4/JwQMHg4KseH+F3PWDu6X8YPBolRvo'
+              'z488qnI43eKxz4tPeBlDKVTcOBPiRgoWMXSJSx88v3qPXPDdv8lF33scuuJglaK7vYYbL9q1u+QwV/f88ROrZeGtD8i9z66VptClfr2EqAUp'
+              'hBxviSKHJTKbLgzrh1ICdPRPv/p2kOaGbbhgVvBXqLb9sHzmb9tVpr752d2yrdp7OaC1ypgzRkZdtVwOe3My506fLBnpqfKvd98rFszuC8Iy'
+              'ZGeFn/HiWzGGNEUcJlfwGUhq1IbL3kF8+WIGdBcWJTGc2bw4vB6e6oAEBbCA5v7Z0YgVSXl6GOYXkihPr161pl+U2to6+f6//1BeevFlxy/w'
+              'Sm/fvkNu/9Yd8ueHH9WFXJxAsm3rNnnn7XfVaXh8Il6ggKEPy24rzcaJJG5QjHh36wH55gNvyZyb7pfP//RF+XB3cMeMcxn/9Yol8omTgz/h'
+              'Nu1o59s/sVwuWRYQwxi2trlDfvDoCpl5w33y6XuelT+/vU1KQ5Ynnjo6oB5z18BjHyCcjroGWqbP3fY9+fXDTwQVh3J0KLXAeOntfYFRwOSx'
+              'eTLq48skZ+kkgLlDjmAnMZIVNzKgtbJkh7l5z6+r2wm1YXj2Ae064joOO565xHY6jC0uYqWYO4Vd2HrX637ql4CwigencIlAJbkV7Pq711ae'
+              'Lt+3RZ0pT4/FYoscMbT043v+M0jVhs2VtTfPhzwifGk4endEXnzxJVRQi1z/z9dpVC4b8Pv7/2CTkRGFEzD6aOwJrCMbnfKaJVfcoHYjKy1J'
+              'Lv/BE8qFuUFOOOJo5dWnTpevX75EOBJ4NMTh71/ffLZctnyyfOvBt+Wg7mhrUiLHfm1DqR504dzLZdj86NufPEHVhW/Aj2R05kbT4T6Heob8'
+              'JCUGt5krR6dhQvERGBy176+FpeQRicdXIAflSsLqr5Y6ygObCNkBlR9940tC8eXuXz4grc6E4QRwW45SZkFtGkp1eMFIrk28tges/QyzoYYD'
+              'AQCp3hDpQCNG+BkEoMmhA6mwg5gYYS20HhivD0RdndhWDZw8O69Y6msO6vA05Wnqpzk8Hkow0fE7c3xx4nCv+3pLf3n9icefRGfTLCKTnpUP'
+              'o/f0fpZ9lDvjPUCHihvUbtz8K8wQB6cMR6mwjLvm9JnyhbPnSBHUeMeDzpo/Tk6bPVoee3+n3PvMWtl7yDS4m3Y9LPGeh7zNqU9nzxvjeqlO'
+              'mkyCVoSWWE/2S8Tr73/1i/JPV1xgvfXsihx9eHHzz5yNxYAOS09Tu8rKjOdSB9ZAIRGsS+aZgR/u933TZ66Uy845Tc75zC1SVmG+YB2w17j5'
+              'X78nD//6x24Sel2FAReSazYwTLkz5Wdq0gyR8dgvgucU9dQfORGCtze0aEb0tpWUnIXG5AN7SLdvW28YQJOLtLc1qh66raURDWBBj0VooBMm'
+              'uK08bfXTU6dN9Tk0eTJhHEyBN+ykk09Sr9J9pfLiCy/pdRxEmtx80/C0+nNJKxJmlqRw4samshVucB3dPGXmKLnshClyDvZqCZWvgwIf5Q1H'
+              'E68+Zbp84qRpsgqdzmdW7ZbnVpdIDcDlEheGcUUO+lHTwY67bRu6uddXX3y23AjQhRK55wQs01CyH/bj1UbMGIovVEKYBYDItTthZ0JaPHem'
+              'cHDGJY4ShrqFG2hhnOpa82IcdrhvfCYsMj0ws+xsXYo4g6HYAY2BERrlqKrOe/OHoGKTMzBDotH0WA97k0h7sJ4dqYcrkDbXwVi9Eft885Mf'
+              'AKAG0B9A1ZG5KU9XVFTKaaedKhvXb/CDEdCQsAL3+sABUeDQoUMyefIkue93v/cbckTheNW8cDCH5XCJlnFcAoDkfqYpblC7MaEwW+57eSN2'
+              'GUiW5fjML5lSOKAdhpv+sVzTbICiBY8ffvYU2QMQrYXcvr6kSpP98qWLsAbJ8KAs+MWhjXkQoZ0sh/3bC69j4Zmh8p1br5OcrEB/guEpdhDQ'
+              'PdyMFCYFQ8OsJc1wnZDjycVJpzr6Z3XATy3EiF37yuytfmm//bWb/Ht7QRVwtcehWWZbxuGe2OZKAl0NnjbERh7gHDOgOb5OLp2Skx4Ey5Tc'
+              'jACgvR1EuRI9OTIHUcKp8CYWpcuZi4pl1IgUeWs9DPg3HcI2YAHRgR06HsHEjlxgRMwAPBDiT1DP7dq5S8rKTIWmptN8NUMqD+zCVyEg99kY'
+              '7DzZsoUOppD7zsZw9s++eKYN/t92ZmNPwsvF4ypwb5eo6ajA8g8kbmvBeYouWaCoP7j3Q0+9JKs3bpPXH/kFJhQk+UEXANB/ee5Vve+saZLk'
+              'ELWgDWjFDd7bDqH14/nlt1e6t/Iv//xZGT9mVJAbb2i0RDPTYZTnwSQtDc8AgwHPM7zZfPm7m9qsd0znmAHN1FqwQHYyAE3SzxnyTMvPlpo9'
+              'RnVmOlpDleP2YFcoC5hEzG44ZU6BfGxhkZyJYwwW0LZ0w8XTVSZ8f/MhefXDcnl1TbmUeFOvGCYubrgv/xqxwyhmQgFN9d777xkxgSJMbsE4'
+              'qas5EAxmRzxi2sqZ6eZQLIMpTvD/1kuKHT6gQ8CsomCY0pGD/upPj6v9svVeNCfwonSBCw8E6HRMGKDKLpT+3/2P+E4cHbzumv4iDgOUHjB4'
+              'iccIbzc25rSUkGuZJdvEwLpnkICOWW3HTJu8RbJ1WgyAwE9DBhbKtkSOEO+tEUcZ1XKIMxYUyaPfPUO+cMHUIDDbeDTyOX1+kdx1/WL5wzdP'
+              'sc56JjCjEVVy6VkBzQjD5o4co3k3N5hPNN3yPXtkdyGbDkxzovWaJStu2PtwZ64VsfNgvdQPUrYLl1YkN2o69nvybKQwdJ9SHKh7NxxFlh/+'
+              '0+nyyg8/Ket//gV5/ntX6ZxFG+bZ19+zl3qegWlT7OSRupzVpdTB+zkCGb3LM5CimWjoIj3Pv/GelJQZoDLKtZ+6wm9/Nx1e74N4QxoK3bhL'
+              '8d4KqCo/e9JpZ23/zrEbJ/R6UBy6saLel0/124DUMorygtIcjs9IF6bcdHe1w74gQeXoMtgBxEpu2CSIDME2FwFuaobgsdkORIdR48dCD42Z'
+              '4pjaxQGb9MwR0tYSvL7FE9++UqbBMo6A/NVzH2pxKBbxsBRuMMX68cxtma/4wZOyFgZCXJ3zv647Q648aaob5Jiv73zkPfnV8+s1nU9CJcg8'
+              'IhGfJxxdtHSy3HDBAt+Lw+W3XoxFK3/2vLrtLTOAsgFoSEZz0tUbt0pnhBepswLAomoL5Npv8L4Tu8beeMePeKlEsH/ysvPtbb/zzj171c0y'
+              'PBsgcUSmvdQzc+vE2tWDoUFx6MZK6CeZOnBFLs0jM4RL2MGVzo42WNwZnWeZZ+YZS8HcsNkjRilIbTyCuD9B8Q6NSdGY6VIwZpqM9GxFurxl'
+              'xhg+Nz1ZwczrWy9Z7O/7Hbp07qUD2G48/t4OBTPToY74Ow+9y8vjRmXggBbMTPSRt7bJ5lKjfgyXiavpYL1b04MrTw6IEDYeLQUtdYVZipeW'
+              'dyTqoXuaA18tGyea/Hzjv92NGSgB0eETl5wbcYSQ6W3fVaLJBs0rxNc9EeKr4c5G3OB1V23sttpMdFCAbjhYo5KNys+MDXxljy/klU+96JyQ'
+              'yC2HQRwgNbV26zoZejPAj8uhKU50OhNqNUM/fgDc7ISyMVPAnTmBgEQ3S/MnjrSXkg+Tzy+cM0/vySG4ixUpFnGjHIZELlEv3O6Nmrnu7jW1'
+              'Ke7QtOsXel1RFzz4Q/9yZ6AlNLxr05GM5+DzZKQkyMfmjg8NKtWNAcBRBg4lC2i6d2ELvFCygOZ0qynjx/jez7/xvk7lsg5U213/mU/Y235n'
+              'DoTt3L1P3buwa4Alys9DoblRhukxLvbJutFJHQwNCtB1ZVU6mwAvjhKBnZCaJKl5gU9Ft1fIznYA2hvaZmAXqCZ2+F8bjva9wzBQEAB0QAXF'
+              'mC637nHAa1MN6LlFikN0qt+86kQZh+3hWP4UrNZPsWYgccOmO5hzB0xf97z/gZSsXB0k2gwmjWhhrU0HgZzoLSxJ+2mam4bSxn2B/kQL2mif'
+              '1zGz4ajpsBQqdvRieeJuT5viajcOVdfpZFsbj+cvXfcZKQxj0G/D7CoplQ7MiB+OvXACLAmmwKNMP8gyS56pF3dFQptGtPOgAH0Y3KgBYgdL'
+              'QnHDykA5ExwuDfd49HCpYjMfDpO9BWq0wtDPihxW/rY6ahfAJo1AdXR7Cz66aR9B/pY4ZOwSdbicDaJqQIA5JT1drggxyXTD2+tcLE/rEkcM'
+              'aZUXieopq6I+2EEmtxmIKBqFEvXg0YhiR7L3UjJcOHGD7u/AItBSN8pz+tU3ykuOmm00FnPPwxYbJDvAYsNb7sz7kz1z0fJDNXLCFZ8XpmVp'
+              'MSYQfO7qy+xt2PM6yOmkBMf+g/dJxSNYVUoWN+2QCAZLgwI0E6/dd8jLwxhg800aMWV0UL7x3ifNHdZ8cdUBFNgrcVDowM2OskbZW24+u5zE'
+              'GuDODBMAsN6BK1lyxQvr5s7g4ALoobR0WrH8x7Wnq3MidLKugU1oWHt/OUYJx+UHBiW+euli/6W2YeyZK+u3eMPvaVj9Py6kR2/DueeJ2PrO'
+              'NVQ6HdZt8wdYOnhSUa4vNo3MSpETpvfX++7FwMxO19Ya7UAjoqu/dLty2L2edmLRHMOluyDmcFTQkgvo5Qtmy/1/eVqWXPxZqW8MiCajsJb2'
+              'vXffga9q/6+DTYfntR6g3fahe/LYkR4DNNozQqWjIngwjOEGosjsJUJM6pwnnDDT9yVER84Y59+7F9R0sODkhA+9skcaWrrlN7ediGHjYHUN'
+              '47z64UH5/N3vQCY1o10cqg5akCasuE9Qc1vhgLxs86e4Ym209oWxi2A4zgD5zxe3YWFGdPD+skqen3ShpISMwNn0eM6ErcHrd12tw9KchjU1'
+              'wgAEwzZVHvJf4MyQCbr0j0Q0VPr8WbO107kUo5P2KxgpfCPeVRvm9qtP8q/d8I+9t929Dbrm2hzPvPaOXPSxkzGC6ImO0GYQ1Iney9vuvQwc'
+              'Jr/gc/8i5Vgn2yWC+ZHf/GdYIyQ3HK9XrduoTt3tAfkZhZaUCUXKoYd4S+4SV23Yh3ywNGgOXbl9v58HOS4zHjFllBkS93y6MJeQ1N7WJCNH'
+              'T4GfeW+eX1km53ztRTmIDWtc+uWTW+UT330dW0mYz1dqRq4aLbkc2jaaG8+KIRzACR0lc2033sbiLc0RbIuz0IkiVWBnrHueWucmH/aa4spp'
+              'WL4rGpgZsdGbkEvOHA95sRtWaLHKg5xsy+H2aLvmMg8u4v7GloDud97EAjoHEdWUD7+5xXc7Zdki2DAHBrbowc2MCOw/PfGCH65u5S6pem2z'
+              'HHzsA+nF5kKkhqbmfmCegrW0n/rjLyQfncWBiMsZVGBtDto8H/ZGlRknsSBHhnq25+TMiiuIaG1l1QMl2c9/0ICuLalQQxgrPhBocShMzsSA'
+              'HN2HUbvhGAViAw4Fhy4eNxPLWRk5dsveBjnjy8/Jmh01yhlv+ekKuf2+D/XtZOmoqhtZPIlsBxzaAj8gXgQ/QcA9VOxITjXyIMPTOu2Hf3k/'
+              'OKp3ZwHN20ewhO972yvChhuMYxv2IiSASRS72CksWbnquHYOuboqt56ORtSaXH33E0Ezxq+69Dx54N67dDPQaHE5YtgG25HuEM2OG2cCJsg+'
+              '/adfCpcai4Xe+2CtBkvKzAj6kqROKu4XvaMcKuJBGPbbBAYNaFp0Ve9BowNw5M76NuG1Kpo3xaap50TMZCC1NtfrKkrF42epbQXdqhs65cJv'
+              'vARgPy9/emU3nZDcUNUh05yURHGFogrJcmK9cX5c956QjmECtrxITDbD9Izy2xfXyS+eNQMqThL9tmj++h/fF3e7ZDdsrNeWO4eGp71FrFw6'
+              'NG7o/e2PrJRKLLQTiR4BV17+lQfk1fX7/CD5eblyynIsB4ElJu76t6/67okYDMuiHcUAxAEYrvtNSsZX53f/7/shA1/RE3j7/fAvYNq0MRqR'
+              'eKKygefWvZXRE4vgO2hAM52DG/cYIONas8czFi0IHtunTS2ptckI9twCggMfGdlGJ9zVc0Q27zUmhFTvkYvToMhSkLgRVn5myMgcmr40HXVF'
+              'lTv++JZ8/AePC+cDWuLCMC5xy7ev/OE92MwEOkWufyzXqegEFkyd0u8Yt2h+TNsrD5THH97YJi9vKAsbjFz5Ez98XG7+5UvQ/dtehEheThZA'
+              '/GV/yPrCs0+Tz37iEk2Da2Fz7Yw/3/sDGTcq8KVVTwyjk8YWF6r+mYAj3XHbTVIMzUisxNVI31tlRDqOJFvigFDa1NEKZEWy59G6Gxqio6C4'
+              'xOLJ3x1sPHLpKR9boHDynk9SoBjf8tS72N/bDCUfxoACC3sYQ9O0taDxOcGVkpaF63i1i2a+XJW0aOx0fy08WxbaYdjRPtpBu8C0YegGpZje'
+              'ckAlPTPPeumZHUOKOm0t5sWhIw3nH8L6Fn99d5vsLq/DNm/dUh7C6biJJ+X5k70t4YISjeFmGFbfr+0ZIgfbeqW0uQfHYSlv75VK5MXt5dhw'
+              '7BiHe6aBkn9t0wH51sMrwwbLSBwq1//0Odl+AKpVhy4+53T59Y/vlEnjxzquIicuWaCLKBJs1XXGIvHsk5fKW55ooIENflV3XFlt0p2PaVvf'
+              'BqDfX71OHn3yeXnmxddl/eZtCsrR6CCGe65X3nwPq5G+KUkwXe3FULmlFKh8c0+eY7CEX8UTZPqDj78TpGmx4Qc6D1rLwQRr8PZwSla8s9E5'
+              'baOLF0yRfe9u0jz5UCx8KyqhpbEWM70D6qSM7HwAOQWG9W26UqkdLncLy4EZS+EqyPoZLt0XNDIY8MMmPOD6BHtVRQk+9+arQX9qPnhwhI16'
+              '3FD641s7YNAEi7GPzQj16ndfg5kt726rkA9LqnVn232QPw97dg/9AnsO1F9PKsiQuZivt2RyvizjzgQhk45D4xLMt96PhvZAFup/F/oJ7qgk'
+              'ufL3/vUWOf2kpaFB9Z4DSvd85+tyzU1f1/vHX3xDbabDBeaOuCS2xe3/8kW58vO3ysYtO4KC3vfQYyrO/PQH35LR4OgucVld0rAE2Pc4I4Tp'
+              'syfAlYzJ/BHZrfsqMWsmoN/WiDH+DMlcen6E6omewulfvVLGQ31nOod8s/pk7zsb5a27HvYjJkAua8PMBMqz46Yu9N0HuqDWYu/21RoM81kg'
+              't0V+7470YeUgNf4XGT91sW/PEJoHZ6I31Jbr+tTuIAdH2FLTIsuPX75wrtxw9qzQ5KQRWpOnsaPt82tLsdlRMEfsFzgGh2H4tJ84rVAuWDhW'
+              'zp47Bos2Butz//T2Dvnh4x/6C1OGS7Khrs4HNLny7V/+Yj+NRrh45151nZQ4hvnhwli3BXNmyEFoKqo8bm3d3XMOVmfiqqMFWAGWxB12F595'
+              'ua7FQY2PXbSIflO/93lJgFFS4CXtk8pnP5CatzfQe9B0VCIHc+HbPXbZdM1Q3wi8Wako2NYn3/U/FVwDeCgU7bRnIKcMXd0nUmkpP7c0Gl0n'
+              'AR2qhHfjmS6EeSdT0rMj5sHy0hKPMjxfMIozfHHonhBlFf8PdmEDSmw3N2dsLhZRjJfdlY3yH0+tlW8+tELegsrsEGZ5HA8iQy/FdhqvbDwA'
+              'bctOvDDdysGbMSjEvP7wxnan0cPn2IF1SMhYrrzoHMjLX8F0KKOSDB864BoP1eIb734QcIhyxRVEd5eUaoiR8yfL8q9dLXOvPU9GnzhbOuqa'
+              'pKWiFvNDO+VgRZWcf+apGu7JF14VihxJAHqvsy50Igzb8s9dSglMP7SmFWG/8sS72Jg1IP9rIjH+RGZ9AyRQtm4XdL+YroMJrew2cPHGOPSW'
+              'ixZOkbIVWzW2ih14iBYMkzZBJk5M7v9pD5dNlytuaOrhQhk3ajpsRXCAJREyeTSi+MGXi4BurKsMu1d2aHx+6l/ffAB7u6RJWQRjIV2vOi9N'
+              'Jo7ESvc4RmMxFu6dQlmZ63VQH9wG04FWWLORu3NXW+49zqO83qonTc5NUMnd99pWefCt7RKHTzw3mB+IaPRj14A70Vk8caB49L/grNPkrp/+'
+              'VgbaW4bakHWbtmmSWROLZPnXr/a/iGkYsVx221Xy9nf+ILU79uvi5lU1daqffvK5VzQO+1GuIJE5f0rQS8qXsetQPVSFgzNI0sS9n6MGdA84'
+              'R8XGvTJq4WQtlIoeAPWEMxb4gGYePe2dmlVTfZXkwVifHHEgcjUcKl8FvkdRo4bqoqMFJrcmoC0QBioXixAK5vH56XLC1AI9Fk+KbXeucGXi'
+              '7PIVOyvl/R3mqPb2VeQIpguAcHGtm127bxisDpdjNaPBEFVwl2CZ3YcfezZqNOZhX5rxZy7ywWwjsS80/qxFCmi6bd62U5qhNVmzfrN+qTug'
+              'nyfzU8KLmrkYX3jlhkZdR/emjSXG/yh/jxrQzG8POoDFCyb5HJJuxYun6PIGnZhUS+KIUCKGTDsxytTcUC2ZOQOrelxAx96kwSajmnmUn8Qk'
+              '7JENVSJla64FF03scJPhQMyF2D/xsqUTZHpxtut11Ne56UnYk3G8HuTkKyHmPPFBibyKTZFi4c7MmM9AWobZJFyueLB01aXn+4AeAvm9L8xX'
+              'gfMALcXDyjIcue5cxuAhrNhPSsnNhkjS6EdJnVwsw7PTVESy/Ipf9KYNe/wwR3NxTIAuW70DI2IwBfS0HeTSXCxk7GlzZcfTgZG5Yd5098ba'
+              'ipgAbQdUBv9AVvgYOCYrj6IHRaFuyPixADoDMvTrd14a0z6J3JJ5075qbDPXrDtbcW1m6rxpgDR9FJYbjmDEw+Fuy/W3Y6rXxXc/P/DDIIQF'
+              'NMWHoyEOYc+bNV3Vb30ALpcy0LEElNudyGrTrt68V4oWT7O3/rl6y17/mlqWJzxxo4cLFTmUtWym4c6WRcOvrbQSNiRHL24w+WMCNNcc27ty'
+              'm0w+3XzidPdPcJjJ5y0JAnQHprdz/J6cl0sK2HXtnOcLuiwYNaXfFKqgAGFu+Lnj1KvBEBehsYDWlxEgj0aUbR9+Z6f881lojDDUAv8nV+6U'
+              'x9/fpSsu2UGI0KDUYJyKRWWuwEr/5y4cr2t+hIbh/S9e2hzOuZ8bxQBa99F46NzTT+rnH6vD1Zg2RX0yP7mpkwrQ8x8izZ7Z6fzZM2TyhLEK'
+              'UJqM7n11jeTPnSiFUNVaOoQBtz0vmM5lQX6eihxtMAFIgtFTj7Mj7zC82BnoUBrOjG49L1D3jR/uskkd9fmYAM1c97yxQSafMc8UDuUij8wY'
+              'lScj8bCHvM+H6RxmoXNYLXVVBwYEdCJWKOURjdiIXZ2t4EydGLzphOjQLfXV+7VymB8BzhFI2lXHQ6vBxRrtbBabLjc24rzFDhhRxcqlf/3y'
+              'ZhU38iAmWOJcw189v05+8+KGiAss2rA807bk5bX79BiNyQdcZ4MLzLi0ek+VvBJhNNANx+sub5PNj2PqU0LI4i/0b4S4twE64227SlTldggq'
+              'N44OcvvnBJjpZmVi082cbBk7qgh2GalYVg2Mp6xGMmCEZenTV16EzuOpcvKyhXLj1+9UTdaKux+WvJnjJB22zNRuVG8KyL9fvfFzcvdPfqPR'
+              '7brhNq2s5VCDul8otFcf1tM7VnGD6R8zoGt2HpA62EhnjcnXTwjBxDdu8gVLfUAzow6sH0xxhJNXyakH0kYwTjiizNvaVIOjFh2UgEwXLmyo'
+              '4icBcjO/DjwsuLPziqQcgO6EOWMsYgf3dvmvZ9bLXZ9e7mf5L795TZ7+YLd/H3qBKjEvfKgH7imSfPm3r8O0tlNuvGC+hqAc/YPH1oQJHd6p'
+              'E8sSp0Cffu3Vl/sBqGF4EYMZL735vmzdMTi5NB4gP4wF5hvWGvGBu4txJyvSx05Zrhv//Ohnv9N2rtmyT3i49JUbPiddGA3ki0ND/q6mlsDo'
+              'ISSYHIwMksj8TMUMkYb1Owe1hh2jhqNjBjQT3fnSh7L0ixfoA2ox0YBFS6ZJWmEO3tw6ky84aipMDMmlaw/th+3GwCNwboEPYzUmbtrZjmFs'
+              '/US5njFed2HBRh6NGGCh/JyKoXJ2DmmZx8VoevApZeMNRE+sKpFrTpkKWdh0CkOHmouhsuPiiyfNGIXlA3JVdqb4wSW9Nu6txuKL+3WZL3e5'
+              '3O0HvHpC5o9/sEd13wOVg/6UnTk6eN3nPymZGMjaWVIqD/z5SXkJywocdma0x5KWDcOv2/Ch8VrPvXF9sgRG/e4q/Nd+8nKZD3n71w8+qsPf'
+              'BG88REpqVzifcO7MafKxyz6ryXGqlat7zpg7WeKwhJwVMwhqCnoNK4w60JbhaM9HPVLoZhgHG+HLf/0vEg/ZiAX1RCLZ/dIaWX3vk35QDo9z'
+              'uTCO1I2dPG9AsYIRu7E8AYHcgXXxQmlkZpKcMGWkTC7IlIKsZKzOmaDLC3BGdiPk2fK6NtmJ6fdr99VgE/vAULpNh1+TNMjdSSmZchCroMbh'
+              'M5iZHZvmYtGEEfLwl8/WpJ7DmtHf+MNbmICbIjdfuEAuXjIJX4Do8jgn1z4Ie+P7X9mkZb7v1nN17Qzqqc+68ynYmBh1py1rpHMT9o8ZVZgv'
+              '98Hy7dcPPCpPv/SmAYsTgUWZkp8q84ozdPPSosxE3dqYSzF0QPzhdh8HsPX0Liw38c6eOmnD598lrk935UVny2c+fpFuzeb68Zq2INzZivVJ'
+              'evSJ5+Rb3/8v4CFFwWzd6TfhW5+WxCL0dRDUYqUTc1X3/eIpeh8zHRdAsxRzrz5NZlx6ohbIjN7RFviwPHPtPdJRH7CuSkLPl1yaRkqjJkCW'
+              'ikAd7c3YcBLbKENODiXaQFx3xjS5YMEYBUOof7j7/RiFe3F9mfx1ZQn2CQ8eyKCcnQhZur76AGxLMmISPZjHvZ8/ud8qoOHyHozbj59eJ799'
+              'dWtMUSj3t2Dn3UvP+5i8+f4aYQfMpdlYcu1SrFh11rQ8yU6Jd70iXrdCpHoUK1j9EVPmajBb3yVqas469QSINpfqnt6un73uwhfj9IuvkUrM'
+              'aqHVIdW1llKnjZUxN1+KW4ilRuDQ6wMPviwtW4PFFhtnsOejHvoOzagRnYjJ58Bew3Imvq24JterXBvovZplDoYo5+Uyt3bHWabHN5affnbu'
+              'KCe7M7fpv2hCntz58UXyrUvnybRiWO3ZvOg5AGVCf7wQXPWakyfLlMJMDGE3Sb03E4OyOEcZeSZIEjEUzs/uQERjJKryODLIFUGPhTh6+CAM'
+              'on7z6haUQ6XLqMmxrpobG9E565U9pVhoEWKHpWXjsuTuS6bLLaeNl5mF6ZjIG2wXYsOFO8djs9D5ozPlU4uLpRicfF9duzR6M4mY5x7YfPzt'
+              'mZe1k5mXm9XPhPS+P/5VXn7jXUmAPTyX+XK5c9Fnz5FhXLFWiX0tfIGxMtIhR8UbrkyDcTtuHJqZLrr2bJl4ziIj6APQrIBefNKev/4/pd1Z'
+              'X4Fj+i14g2lTMXbKAoTDdBtMBGhpqgaIg8fG+F6cOatYrj9zuswZkzOYZ4salvbOf3pnt9z15Hpji4vQ1Jxwbet4bJucnpUV1BjREsuCqHP5'
+              '0oly1pxRavPhNmK0eN3Q99JW5CV8OZ79cJ9qP6KFd/1asERCFzqDw7Ffuc0vHftzE8inTc51gx7TNdvwzV21ct+KMll/oL+OeBqWEbv2k5fK'
+              'megs1jc2KXfmlyIZbeyuW5c6c7yMvuFiLQuBbKnib29J04c77e0xn48roLkS6fk/vUG5stXBsrL3vrpWVv/0Cb+wrKSh6ET04MFHFE2QrnaY'
+              'W/rrRZtg5BSXLh4nXzh9mowdYd9qP4njdvHc2v3y1T+u9EHNsh3BRM1hsPmg+DFYojpv3rhcfEGy1a6DC7+kw6ajF1yXhkb1kI13VjRop28d'
+              'ZHsOwAyWqJFJhNjVinTsRAqC+ffXzJMZBX+/ulqHWfkENgEeSpwJk5aUIH956gVJxqhgNzQbPgED47/xKUnwl42jwIEN7LGabck9j/rGbH74'
+              'Y7g4roBmORZee45MPBtcF9fsIiiwMfnjpS/9f+1dB3gV15U+oALq9amCkMCAAFNtum0w3cY2cTCLHffEGydOsilf4myxd5PdlC+bOBt/2Y3t'
+              'xI6TuGBTjAkYF3ozBgQIRBcCSagLPfUuwf7/nblPo8cTCPHeQwgdmzejKXfu3Dlz5txz/nPOy1IFtUSThpbSfMY0AvoTH4TcxFQLnpwxDCm8'
+              '2my9+jxPLJ2ZOjA6FIW6+yLPWxV0/RCHBPTEta+2TapEAUmRUp2NlLTmy+ANZrb2MwtBzn/enSur0wstmvBFlPIzzHPMy2IF8YfdniqJT9+j'
+              'VAx+cSmhKTgonass6qj1Gl1dvzbFz8VVj3wAcxGzsqPTWkoDASrjnrmv3dG0TQZigki91YoRIDB+wbiBbmVmQjw5gB0RJ5cvPTEVKj9fQUSr'
+              'I5+aL0qaRo9JRkxk1WXP7ahNT2xvBDPHTLpFapDv7mqYmSWNzztN8K6lf0NsQTI5OcLBzBzbfog3JAXHRrdj5j5wocfCWKDHnzzBf00lFVJ9'
+              'oGPbfVf757ZJoe4AmdkXnx5b6kC9CTeDG42LlApEjFcjmlcTtzNolHozE8uQn/hp3n68UBYBAHS5rES6jcstmWDmm6/vkJ+sSJM1adlqsnVL'
+              'XOgl4Hm2MQwTxRSoNhsO56kH1VhTLy/85FvSFxO+E/uOYNKHANFOTBQv159r2dd8AZlPf7BUxsbEyxfb96umriSZi6oa5E87c+RHHxyTV3Zk'
+              'Q+VplmmDIx0vblf7c6ywWr69PMMRbJAIJs5D1QVKZueJoA1452B4EylOVFCzKVeKgZtvLCnvahc6PM/tEppXOrZ6l9SzTAU6T6bVNOZr9yjQ'
+              'i/77Akw8dLaQjDonhoQsQIzfd99EOBEmaV0lmukeeukz2YGXg5R7vkZ+gQngHS+uUQye5SIh4cIJSSj10OZrGmKzyY+R5/itd36NaIt65U3U'
+              'kqar/bra81i+oV+Ar7z/3m/k6VkzYesOdzSRGhfsUmdOy6mQ767IkDkv75Y/7spxWCne2psnzy47JNUNbRYRR2OdXCmHff87YOZGszQFAUjZ'
+              'uefU2QSh6QkqN/hFhUkU4MSG8mkYCaiH1p2FYHPyLqoG3PDjEYamlM54b6vqnmYALimlRy6d2a7bdQjO7B8eak4K27rzRWax/GpNertjO/sH'
+              '4ZeLwcxnSiwTE/PkOuAu3tmRKQt+/pE8/YctsuVoPjxqyMOH/nE7HRukyEg8jCiDeVgMJzkpQemIlXYA0PEieprYH0agVCCsasrttzpKSAwd'
+              'Oshx6f05lULmJdFBsupggTz42l55/K8H5LPjMHtapYl51q4suyx9I01y7HXmls4v+PX8/sqjUlBpOH2YaRRTDViGWhCtZGtn1WCrcQ/PAlcD'
+              'iop13g+XRCuUIsTKU9Qmjtx8hezth2Xw3AlItxtv3AzuhirFUOhTuduPSFVOkboi32jmUeOkkDiP8Oh42IQNx8ebW07KKFgLFk1M7nTvlu06'
+              'LT+FisHBJ9E7OWrpXSqOLXvrYamzJPTeeaJI+I/2bNqRCRrSNHvuNL3abkmQe4x/s6QmhsjuHLwwKJlhlUrtDu7KH3jwgyP95dQ5WEBcZHuy'
+              '2SJl7LhUOZR+QjEsmTeAE1ikhTDuuP1Fw1PiJGXWWKnIKZGzGw+qnbQtL0Vyn5eXjJbJsFl3ln694bTsyW5TE6ZMGK0iuZlUqAEmOyuFAVoa'
+              'mDoIm0zJbO6s3HdCGgBk8hS5XYd2dBSjW4lBTJ4xxvHA1ZwLPxFD4iVn0wGlkvB44m+VqQcu1KbGBpWQ5kKrISm3QWWYMTJeYpwyfzquY65Q'
+              'PfnZqgPy8voMh5pDV/yk7zwg8eNvkQg82OSZYyQ8OVaaapHX2WIXpyDTLwCbGzQoQX78z/8Ip0+bdy0MOInNmwzJYke8X0yIv6z45mQZAubj'
+              'pJPu4wvAz3aNuS9KXLCfLJkQI/88LwUxhael2IxaCUa13h8+/4yE4yumafjwFNUXXQDeOcK8L0yeCQi0GPP4LBm2cJKEJEaJbWQSYvpCpORI'
+              'jtIDqTKsO1IsUfAg0vlyJVqLGji/2ZjlOGzBzGmy9tPNSlj1B0JP5wXnAT5BATIANue+mCjql0yNMbDzBW9/huCBrqs8jg50sOJ2s53zdcY9'
+              'MUeGzIcHkdysPjtY4jaPvr1RTq7c7jicnySa8qiCBCDjkS/s1JqpE4DTWP2jBQqroU8gZDMj1y4HEXF9MBv/sNSePx4TjKpRE5+7Hy+K64dV'
+              'U1QulNhFB06jhIbx+Q0DjPLuWZPlyacelFAz85O+HperVn4iv/vtXxyb7hxmk1efnuSYZGYBL7L6YJGk51VLfmWT1LfwcfJ+25MPNtmCfCU1'
+              'LkjmjoiWKSnhSBLpCyZukEdf2SXZ540vFDMVvfS7f5Xx49tDS9lafl6xvPH6StnzxSEFBeVlWNBpwNQRknTnrfDUBba/qPmXPTNf0l5dL814'
+              'qTXRIzgOOI9xA/EPy+GxQbDDt6l/nAR+5c39Dr15ImoUHj9xUojoCwbuucGsCqvbS4RFK3jsLerlVpYucjM6WLhii0csG/q6XHqcoX0BXJr3'
+              'm2clgBVXcV+8QfI2k9Vs+9EfpQI5GDQRXkpNi9Hi4VHxAK3X4x0wJoZThsbKkqmDHQx8Ih/FO021Qp+vlzGjk2X81+ajbFibhNX7XC2N4ugX'
+              'JSksQh5EXj1dYdbVsa+9skzefmuNY9eEQRHyCpg6Ct5CZ2L4VLa9AaCfWjBIH0kA4ySE+UO6X3rsycIqeeaNPVJYYeAxCG76j58ip8bsqc7N'
+              'Ov6uAA58eQ4jxGshDX0uifFzHOi0UoeokH1/WAfHjN1pj/Fnf0h4Su1xA0LV8r+hami9mVHfNrivd+2BqoO8K85WjbDJIyXusXmqIQop9ULj'
+              'edeeypP8P693eT13bvQ4Q7OzsWOHyPTnlyiG1gKL91p9rkQ2//BVh7eLx/qHoJCn+cazmlV9bZvOxv2XIx/YPFPmjAcWezJ0coxiFygW7vjF'
+              'qNPSH2a6juhPr70vf/vrasfuAZGB8j+PTpDxgzqH1HOcaK6sO5gv/7YyHVHhhg5PEBCZ+e5ZU5wPdfxdBuzJytxTUmuqZo4dnVxRE/d3t0hh'
+              'WqaqytCZ01gnfC4yKy1btVZ8oI6xOBCrY2nyiwyVlH95XPogyl3zspoM4mua8/JKabaA1PQ57l56Toe29LS2uFz6oaxaRAomiNhuvLlg3rBg'
+              'qBlBUmTx5bcCXhoIU14T9GlmT2IasZbmts+jpVkFQ6VjhqD/MY/dLRO+fq/YRgzsoh5rtFwLm3g2AP9DgQb0gxfTFd0GqwPLoKWlHVG7ad9d'
+              'tc8IaB2bFCF023eGCiCNX1hxSH6/4RTyQXNkkMkeNvz//Nn35a4ZkzpsogSQ2pUsKIr77ioxXwrnFpy4+4ABizPOqmejnEtqsnNpyw8vugdY'
+              '61VqRwDUwxZL7gxOvhOf+5L4Af5g3Al+zXZKAD6qhw/CG+QVhuaNlB7LVfqdPyYMikydOgxFh8jwVTnFxnb8EuNBL2ITPqUs2xYUCo8iHh7D'
+              'qAjGZ+wgSwHX11YrQFHcuCEyeundXZbKjgubK2SUrBowNSJbOlI/xoxNRSnmZPn88wN44Zi9Cdnps+2yfE8OdM1WGRAVJCFgFFd0oqBS/m9j'
+              'pvz4/YNyAqqGprg4m/zu9y/AijFCb7pkWYhon1Vg5gbav9xALHUdiVTI5/YcA9SzRgmH7z37hHx54VwkeIxU48s0YIvvmyPvrPjQNNFFqygU'
+              '6+VtD94loeOQAUCJZn6MDetG3clcOb9+j/VQj657ReXQdxCBgbvzxUeVx814i409rbD9bn3+Namx1NTgfkaTN8BFTphp0hBYSywTleyT+x2A'
+              'puk//AeJvTVZX8ZtyzAg2R5CwG4YvJgdUUF+sfzy569KevrxSw4ZEgPHR2KYmsxS3y+B5+5QbrkUmXZc6wn33DtD/ul7TwqtGh1RHuqlr87L'
+              'lOZrcDh11PbJdV/IUXOSPn/WHfL7X77oOLS49Lw8+PhzKqQqGDZ5Bj1brTkhiB+N/5oJbcCDMyzOSGEBb+u5l1eppaMxD694TULzPhqgQzE7'
+              'qQ3MRw2XbzMHhp8rGwYlb9shh06mNGDsp+mnsY6SugHRJdFqOCi1y8/nqXXqzeOfnNeO2dUON/w0QgpmwjY+GJI6oAOdOgTWEDJjLKRrZma2'
+              '1FoSEZbDvHeyqFrSwcSHz1VIFuo1EkBvpeGpg+WFF5+TpY8svGwScqpBH+adlhZzkmxtwx3rHMfsrYdUU3bEf+qyxnWAqD7xzedV9VdGbzcC'
+              'sG9lZv/4SEn8+gPShyY6PC9TQJOrpejtDSoTkjv619k2vMrQ7JQdydKpSwfF0qCv2Fot/ZC4JAy24vydGWoweOxFSDVmqyTeg/o09WVGutTX'
+              'VgE0VMZDJAJ25RTkAfEUNUEangJWOzk4TAKRysoV8QFT/Xjwy/NkwMA4qYPKVIz0Z46H63QS4++oI3/rO4/Jc996VBISEWB8GcqqrpC1+Vku'
+              'PX+XOe2qdvULCZRTUA045owIfxgpDZjz7tkfvChp6UdUOBWhCkq3Mlv2ATR24LeXiG9okEMqm2qzlG85KFWWudFVdeYaDvaqyqH7SYfHjP/6'
+              'qjLlaZ1L78v6+y459rcN+k+19EfkcB3SSJFDmE6MFgyGS5FSZo6V8U/NV+ue/OmPCeLipGESi2JGnaE6OBGOHzsteXlFUoWaMwQ2MYg1ZchA'
+              'GTo0GcD8jq0o1vZP4mVaX3DGykfW3W5d3/Tvf5FKs65J0oB4sUO1YAoEX1g3aNHghF0T1T9OAgOGDTQ2UdUw5VP9mQIpeGO9ktj6eG8tvS6h'
+              'eWO0+5ZhsjBw2iilbnCbwdjwIiKbe2NFtVRmFXKzInqhVAQEJB8T1VwA8kzneh5052jlXtfHemrZgpfpZFW5DEC+kBDo1lciMmxCQoykQqUY'
+              'iwnkmDHDZRg8fHRd0yzXGTqKvNofF57tzKFuOYZOl0q43ElUOxqQ74PJOI3I7fb4ldiHZ0sw1ESDMAFU//WRVoDSCmBv1oEH5gFeW3RuZD3Q'
+              'ncrsYkl/4xMlefByO4iMPeqrCyXGqcRFA2ricUJC0tYNroebFUi57mlqgsqzCrbfXKg8nqZ0BAh/WpTt6cu0az8UCYJIRPgxMp9SuD++ji1m'
+              'wk19cOSCSRLGVF7KkmEII/UMYe0peOtTabV4IfU53lpeN4bmDeZ/cUxOfwSTjlI2jbec2/vANzz++w9JOKwiVmqA1NBMTb2aMYD6IViP8+R6'
+              'MyZlH8LScBZmPU9RWlmRbC7O9VTzHbYbNsBmYeY+EohqVU2WFF48MRSewKh7p6kvqvqqQs1QzIyf4pXbpKnQtfexw4u6ecd1ZWjey4kV26Vw'
+              '3yl1W1qfJn/TujERORyCnSSwYmrgB0hk6rx97guwVI124ofqxxpYHGgBcTftRkLL7aWGBcfdbV+pvVzYog3JzHIisGgg876VguHxjfnKXIOZ'
+              'sYPPSz0zLMs+S5MaJHC83nRddGjnmy5Oz5JIRLgEAFxjpb4A7MRNSpUSJPFrhk1TE1P0am9iAWLS/DFDb1dvXB/owSWlEhk6HDk9bHCXu4O2'
+              'l+TJXuSs9jbRspH2+no5uzVdTbgDI+HUMoun6r4EAQoazzA6bcbADsN8hxS4yEJr/3SvPvS6LrsFQ1MqlBzMlFjkmjayLxljQqZhUc9YBFkW'
+              '7zsOXa7RMViKqRldDBd5EZJk05Vrw4TS23Qak9RgmPM6a/1w1T9KuS1IYnkAqX29Tax3sucPayQH5lKCwxTgyImZA1C2OP5Z2prboABKOqOz'
+              'dchtWLpiq7e73eH1ugVDs3e0fBQDyhk3cbj4AM+gHCtmt30D+0nMREhqSOMWy4SDqDyNoy45mo1c1Y0SN2ZwO8N/h3fuxh1noE/TrBd/hXIY'
+              'ri5JxvgMk78MJJ/0NjUjsmjXb1dKAcqLUMXjBLAZyWGsFIAqr4nfWARmNmzwSsXAARQ2DYArFL0FfDMCNLoLdRuG5oC0IKi19PBZiQc4nZ4r'
+              'ft7UAGL0fOEGj8X2UjC1FcurmDoqQpphYiqD2akKQbgJE5BbrpOmMXc9iGxYPlgPJfEKaYCt1yOU9mPYmI/D1uxtYszntl++K2Wnzik7sz9S'
+              'STgnJQ8cliQJSjIDPccOor/qmWC1qbBMCt/8GGlw22zT3r4HV9frVgzNDlJXLjuaI3FTRqhPoFLZIK659EUmyxhI8FLo3M3VbTFxZOr+cFow'
+              'CycdA6UncpGIe5gKEnB1057algusBZk0CdiTK1ErrCXr8s9IJlQWbxNf+m2/eFtlhmVCRVYZs2YIZX8CRxo6s5bMqo+mgGkurZBCOE4uWNB2'
+              '3r6Hjq7X7RiaHW1EfRY70HlxE4cpw77uPI33TJEQB4dMOZi+EZl3NNGL5cfybJDMNUV2yUfsWuzoFOQnds+ETV/nSst8oOEaYX2hq7wjIrho'
+              'Tf5pOQt8hrepCEnJt//qPYC+aoVF5Fng8qIlLx77EwxhEPfUQukDp4qWzGqJfc0IXSt44yNprXEN6fX2/Thfr1syNDvZiE9i2bEciYVE5oRP'
+              'kRLXMOkBCxGLGolV8CbWQ1po4gSHLmY/5IeoQ2mwnJ1HFNYjOLZrwHvd7tUuC1EyjrjqFGQ0tQJ52A6dMx+ey5RzkObeplOf7JU9r6xVALAg'
+              'YM6VWY5qhIXC7hwrsY/MwSC3WXR5BA9rKS03mbnN4mQ5tVusdluG5ug0QoqUHYWkRu1DFrHhwOrJIqVH7JSRUg8sda0VdgoTFNP4Ek9N6GkO'
+              'aiZSH4/WmAMvDXsx81oj8SORepqpG4Cz/gDMXACG9yZxwp32+kdyYu1udVkdB6j7pTZCWETdP00i75tmzPgoPMDFmt2bkRSGakarU/Efb95H'
+              'Z67VrRmaN9AEpi49fEZsiK5gYnWlTKs7A/QU6gWtHxcR7VEBbIgmMj3NepRC9HQVI6lJBTAK8cAeML2vt6gUYVJ2wF6HhMBJAWZmlElxY5vu'
+              '741+1EJF2ParZcq0SbNcMED7TDlgZeY+GJO4x+dL2HRgzikyFC9zFA3J3AiBUUh8hpML3Bv9v9prdHuG5g01V9dLKUx60WNRMQomPENO0wJi'
+              'rIZjAtMfWXrssEdrsxIfmKqRCI8XU41VIX4xH3DGGB4LuKO3qAwMzZCp/bAxc92bVIjx2A5mrkUeOabp8kOaYNrtreQThMBdmOUCR6aosdMS'
+              'mcdwfOvPoPzzX4G5QcWBG4FuCIbmQDJ+rRgMGTlikPhbQvSNB4CagyhaFA5vlh2Vt6wwR2bB9MWD5GSS0c7Z2w8hU1MwdOs4rz2fCtSHqYeE'
+              '9hZdgF04Y/kWOfDmJ8q+T1t9C8ya1oBW9sU/PkoSvv2QMM2tSjegOkhMjSEyavFlK3l3o8qbonbdAD83DENzLFshJYr2HJfQJNRFiQk39Ts9'
+              '/CL9o8PFBvBMBcx2TYiP00TDPyeMrGbaCC9YAbJeVsMSEgsnjDdVEN0fTy6pYuz89ftyDsAvqmchzJvBCmROF2XejISvLxKfkADs0XtNuz/+'
+              'rNyVIec/3MG8E05ndu8/byiG5lCSOYsBZvKH2hAMxqZqwSHX6gdVkrjpo6Uek5g6y2SRj0w7YVqAr66Al4sPPXJIgkrQwrZvdMrZdUR2vrRc'
+              'ajBR9oOjpB/UjMYqS0k13iAGIureqRL90Ey5iDmI1qX1+PGQ8+s+l8ot6Vy94eiGY2g1whj9MiC7+AkNhzeLE3JFWFKHVjGKE0eIH2zQFShG'
+              'Q/CNJjI1IzAIWq+3V8nZbYfVSxINHEhXc3notq/XkqnN9r62Fllfd2JMjC9RC1QtFTJl6ZQPwtzinrlfQlByj4OmhIHiZIwbxQLOLV62UWqv'
+              'sd625ZJeX70uIVjuvMsoOE9GfPUe4D9YVw8t84dS23xQ1cjMdOJ/V0uDUw1p7g9A0ZsaxP6RGOc46Rv3CzHBNxIVwQK070/rVKUx2uuJlKOK'
+              '4Uz9kS4i7imMEyfElvHhcRyqZjipioHLoHnuRqYbnqE5+AEIuB393CLpZ6Mjw3hASlKrBwdVA7bTTOAOylwEbfohbQClGXOBULKPWnyXpN6H'
+              'bP5Y787UBBPaIeQHPItIeRK9frS/O0tlqhgRs2+XyIVTEfPnJJUpAEB1sGSULtvcLV3ZRg87/9sjGJq3SyvGcATLRo1JURJHSWhTEulPaxHC'
+              '9M++u+HSeDcc1x952mqKDWkdDgvIpGfvk/Cky0djd36Y3XtkAaC2++HkqC+vUWFStLfXI8ml1of11XyRmSrm8XkSOHSgOc8wONjkY+oZmPwd'
+              'kXJgmQnh7QnUYxhaPQww5sB5t0nS/VPVg9ZqB/cZ632kHtaNzFfXSI0lU5N+kATqNKOOiZLWiCwfdu9kGfXlu5BKwXX6An2et5b1UAvS39qA'
+              'LEfH1SUVFgM4DGuBHt2X4DFDJBoubB+gFPmGO5gYB3D9AuYSpat2SN2xbH1Kj1j2LIY2H0nYsAEyHHq1nzJJGRs1Q3PJYpV5az+XfGQLcpZM'
+              'fNiByNxfberWgcjVdtvTC5SX8Xo9cU5qszYfQFWELdIMe3xfePxoW3YllfsiICJ68QwJnTTSeInNrxT1ZKwqezPj/krf2yTNZZ4P9vX2mPVI'
+              'huYg+sH5MgwZlcKGM4rFSULx4WJrdXahZAHjUF9gJK3heZqYlZ5nEQ9CSoSLfdyjc+BO7xhFp89159KOJIcH/vKp2JHrgkRbOr8gzk4S7mPG'
+              'fBvSC6hqrSYHqxeYb6lJVXuPi/1jvMiwaPRE6rEMrR4WRFLi7PEyEICbPiojKFjU8nC5TjNX3t93ShGQaJdIaxxAkFNtmV05ZnwQ1ZG6aJqk'
+              'YoKlAhA8yBENgNBmvL8FcX7GpI9YcGVXNl8w66UplaO+dKdKLWDk36aVx1CzKJV5y62I5jn/wXapO55jPbXHrfdshjYfFx0wtzw5X/rDu2gl'
+              '5e7l08ZDr80tlmwUUa/NNmq/WI+jOYzZm2pKjDCpILQz9pHZMgABvO4mejRPb0iTox/sgCRGDCU4MiQ2GnBYJEh0cTF6/KIXz4Q5zsR943gt'
+              'lRUz4/7qs2DFWLVdWvGS9HS6KRiaD5Hw06QHpkksMi2RSZSkJoeYDM0l83wUb9wv+XD5usr8Q5w1j6H3jRQ9fKCMe2wOMje1zx+idnbhh+Cp'
+              'Q+9uUp4+nh4IZFwrMBhWbIpulvZk25K7JQiTP30bxjzBOEJJaLwc9s/2StVuuMHVDeuze+7ypmFo/QhDMWEc/JXZ4o8COmRi8rMiPnBTujWW'
+              'Vcu55ZukwkWlUzIN1ZA6QDC1dWHQ9Fvl1iUzu6xfUz8+9M4mFTrGvtDawpp/zqkEuI/ZjMLuHCORcF/3YckNS7+5n/fDPjYCLnt+1TZpdnIo'
+              '8ZieTDcdQ/NhElc94EvTEfUySjkbrJINLAOmMNi8Cmiz3GWbXFc8BfMHRIYrNYS6N9WSIXNuk5Fot7NhX9UINM1YvlXykNdC9QuoQKYRcGW9'
+              '4H56+2Iglf0TohXTKrMFtrP/qsf4oQWnHBXGqnbApU9mv8nopmRo/YxDAExKfmSW9INpjmQwhWZn40N+AeXPSuB4KPpkj1xwgQlmOBixxlq/'
+              '9sHfyVBrmETSD84eSlTqsqopgnQAAAQSSURBVMYSnjrYt+tRdSvz4z0KHEWTHD2UwTYjkTi4UHfPsaR6Ef3AHTDFpZowT/bNYGT1AvIcbGo4'
+              'WyTnV2/vkeY4x2BcYeWmZmiODUO5EhdMlBjkmCbTkTEMyWZMrvT4NSNypgDMYics0wXTEfDUF2pC3fm2lASMb9SMzHbYLnVwhzUFnM5cfU2w'
+              'XDCtmTMxiXjErAkSMed26UPnDvi2/Utn/H0B+TXseEGqkeLBVd+c2+3Jf9/0DK0fbgDA7klLZkgQkq6TrDxLJtKf7zpUwC2AmlALy4Er4sSR'
+              'L0W9BSBExlZtgJk1USI319W5nPBRpAePHya2B6aLL3R9BRY0O6QY2myE67WHTksZmLkVUT29hKEPn7LQOkY395iAkaIQkBt//xQhaInUZtdt'
+              'GyauVQFiWfjhTpRcuNQpw/P8MLHjS+BcMpi4C+bAIIzVFRF3EbUIevhA4EgsXwu+YW09QKwlMM/n4e1ssNR5dNXezbatl6FdPHHm00sAjiMC'
+              '+T9Y5oyMRAGJVcWk/JvBpGR2++cZUgLGaoFK4opYd5Fqhg9SaV2OkfslRkNPni4BqcmOZhQLq4u1qT8XUGCpfCvKPXx+ROG4HQf3rqgR6GXo'
+              'yzBC/zgUxFl0hwQNTTSO6kBi0g1dBo9eGWy+hKpeDfnbwmGCmyIhE4a3k8BsQ6k5fKEoncHY1chBV75hX696cZkB7mXoywyO3hU6KhlqyDTx'
+              'V3XD26SlZjjFbZDYtEvbtxyQMpjNWq8Q8u+HKHVmwg+ZhJRn5ldAt6MY2Lw4BXQjvJdlH+2WRheYE93H3qUxAr0M3UlOIBYkcsooscHW7IvQ'
+              'f01kOMXYaokfSHFaHco27VeVoFqd8r+xfHDEvIkSNnkUDOI4GCcYDMyWSPwM8P+L0nS+AljlNKntYRBP4z4989vL0Fc5rgQC2WaOk6g74EJn'
+              'hlSQ1q+57rBIgC9b6xCMu+OQ2AH9JC45cv7tEoxc132RelfhSJSSYUp8KuggMjctFvbN+6UGid4dJj61t/fnSiPQy9BXGqEO9vsCDGSbe5uE'
+              'g0HpGCFTU6pysqgktqn78nTiQpidiLNKZTXBNi2PuV+vU5pXIPE4o0i6W5pa9vNGoF6Gvsan5Ac7sW32BAlBxk6mpbWqHxS6jr8t1yHzk7QV'
+              'gwxfufsIpHlGj4jrM+7u+vz2MrSbxt0fwP9o6Ncho28BtM9o1FArqBVDamOTZm7u5fpFuNUrwMiVwF1cz1JoRm97xm8vQ7v5OdIMF3X3eBSl'
+              'BKyTEpusbPyvrqQYmxJ5z1EwcoZXC7u7+Va7ZXO9DO2hx6KsGcCHhI4fqnItk7EvwilSAYdIJf4xgqSX3D8CvQzt/jFt16JvOFKWjUoBUq9F'
+              'ao4g2xNMer3kuRH4fyZPDS9JoA9WAAAAAElFTkSuQmCC'
+          )
+          icons={'/favicon.ico':('image/x-icon',favicon),'/apple-touch-icon.png':('image/png',touch_icon),
+                 '/apple-touch-icon-precomposed.png':('image/png',touch_icon)}
+          icon_links='<link rel="icon" type="image/x-icon" sizes="32x32" href="/favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">'
+          def public_panel(guide,panel):
+              # Extract only the requested panel, its controls and public citations.
+              style=guide.split('</style>',1)[0]+'</style>'
+              script='<script nonce='+guide.split('<script nonce=',1)[1]
+              def part(start,end):
+                  return start+guide.split(start,1)[1].split(end,1)[0]+end
+              nav=part('<nav class="gee-links"','</nav>')
+              line=part('<div class="book-line">','</select></label>')+'</div>'
+              if panel=='geeStory':
+                  content=part('<div id="geeStory" hidden>','</article></div>')
+              else:
+                  content=part('<section hidden id="'+panel+'"','</section>')
+              if panel=='geeSources':
+                  for piece in re.split(r'(<details[^>]*>.*?</details>)',guide,flags=re.S):
+                      links=''.join(re.findall(r'<dt><a data-source=.*?</dd>|<a data-source=.*?</a>',piece,re.S))
+                      if not links:continue
+                      summary=re.search(r'<summary>.*?</summary>',piece,re.S)
+                      content+=('<details hidden>'+summary.group()+links+'</details>' if summary else '<div hidden>'+links+'</div>')
+              if 'class="rights-warning"' in content or 'class="law-example"' in content:raise ValueError('Unexpected guide content')
+              return style+'<section class="advocacy guest-home book">'+nav+line+content+'<button hidden id="bookToggle"></button></section>'+script
+          # The analytics store has one row per UTC day. Never append request records.
+          from botocore.config import Config
+          import ipaddress
+          totals=boto3.client('dynamodb',config=Config(connect_timeout=0.5,read_timeout=0.7,retries={'total_max_attempts':1}))
+          preference='__Host-gee-counts'
+          routes={'/landing':'entry','/get-help':'help','/get-help/':'help','/my-story':'story',
+                  '/reflection':'reflection','/rights':'guide','/rights/why-gee':'about',
+                  '/rights/operating-contract':'contract','/rights/data-sources':'sources','/rights/privacy':'privacy'}
+          regions={'none':'Prefer not to say','bc':'British Columbia','canada':'Elsewhere in Canada','other':'Outside Canada'}
+          def settings(event):
+              h=event.get('headers',{})
+              if h.get('sec-gpc')=='1' or h.get('dnt')=='1':return 'blocked'
+              for item in event.get('cookies',[]):
+                  for part in item.split(';'):
+                      name,_,value=part.strip().partition('=')
+                      if name==preference and value.startswith('v1-') and value[3:] in regions:return value[3:]
+              return 'off'
+          def optional(event,choice):
+              if choice not in regions:return []
+              h=event.get('headers',{})
+              ua=h.get('user-agent','')[:512].lower()
+              browser=next((v for k,v in [('edg','edge'),('opr/','opera'),('firefox/','firefox'),('fxios/','firefox'),('chrome/','chrome'),('crios/','chrome'),('safari/','safari')] if k in ua),'other')
+              osname=next((v for k,v in [('android','android'),('iphone','ios'),('ipad','ios'),('windows','windows'),('macintosh','mac'),('linux','linux')] if k in ua),'other')
+              device='mobile' if any(k in ua for k in ('mobile','iphone','ipad','android')) else 'other'
+              lang=h.get('accept-language','')[:12].lower().split(',')[0].split('-')[0]
+              flags=['shared','browser_'+browser,'os_'+osname,'device_'+device,'language_'+(lang if lang in ('en','fr') else 'other')]
+              if choice!='none':flags.append('area_'+choice)
+              try:flags.append('ipv'+str(ipaddress.ip_address(event['requestContext']['http']['sourceIp']).version))
+              except (ValueError,KeyError,TypeError):pass
+              return flags
+          def visitor_total(event,kind,increment,values):
+              # One shared public number. It is independent of the private, expiring page mix.
+              table=os.environ.get('VISITORS')
+              if not table:return
+              host=event['requestContext'].get('domainName','').lower()
+              if host not in ('gabrielisntcrazy.com','www.gabrielisntcrazy.com'):return
+              req=dict(TableName=table,Key={'site':{'S':'gee'}})
+              try:
+                  if increment and kind in ('entry','help'):
+                      result=totals.update_item(**req,UpdateExpression='ADD visits :one',
+                          ExpressionAttributeValues={':one':{'N':'1'}},ReturnValues='UPDATED_NEW')
+                      value=result['Attributes']['visits']['N']
+                  else:
+                      result=totals.get_item(**req,ConsistentRead=True,ProjectionExpression='visits')
+                      value=result.get('Item',{}).get('visits',{}).get('N','0')
+                  return format(int(value),',')
+              except Exception:
+                  values['CounterFailures']=1
+                  print('Visitor total unavailable')
+          def count(event,kind,now,values,restore=False):
+              # A counter failure must never affect a reader or trigger a second increment.
+              try:
+                  if not os.environ.get('COUNTS'):return
+                  host=event['requestContext'].get('domainName','').lower()
+                  if host not in ('gabrielisntcrazy.com','www.gabrielisntcrazy.com'):return
+                  if kind not in set(routes.values())|{'entries'}:return
+                  edition='com_'
+                  attrs=[edition+kind]
+                  if os.environ.get('VISITORS') and kind in ('entry','help'):attrs.append('withFooter')
+                  if restore:attrs.append(edition+'restores')
+                  elif kind!='entries':
+                      attrs.extend(aggregate_signals(event,kind,edition))
+                      attrs.extend(optional(event,settings(event)))
+                  day=now//86400
+                  names={'#c'+str(i):a for i,a in enumerate(attrs)}
+                  totals.update_item(TableName=os.environ['COUNTS'],Key={'day':{'N':str(day)}},
+                      UpdateExpression='SET #expiry = :expires ADD '+', '.join(k+' :one' for k in names),
+                      ExpressionAttributeNames=dict(names,**{'#expiry':'expires'}),
+                      ExpressionAttributeValues={':expires':{'N':str((day+30)*86400)},':one':{'N':'1'}})
+              except Exception:
+                  values['DailyFailures']=1
+                  print('Public aggregate unavailable')
+          def choice_cookie(value=None):
+              return preference+'='+('v1-'+value if value else '')+'; Path=/; Max-Age='+('3600' if value else '0')+'; Secure; HttpOnly; SameSite=Strict'
+          def preferences(event,host,reply,headers,restore,now,values):
+              h=event.get('headers',{})
+              if not host or h.get('origin')!='https://'+host or h.get('content-type','').split(';')[0]!='application/x-www-form-urlencoded':
+                  return reply(403,'Request denied')
+              try:
+                  raw=event.get('body','')
+                  if len(raw)>256:raise ValueError()
+                  if event.get('isBase64Encoded'):raw=base64.b64decode(raw,validate=True).decode()
+                  fields=parse_qs(raw,keep_blank_values=True,strict_parsing=True,max_num_fields=4,errors='strict')
+                  if restore:
+                      page=fields['page'][0]
+                      if page not in routes.values() or fields!={'page':[page]}:raise ValueError()
+                      values['PageLoads']=1
+                      count(event,page,now,values,True)
+                      total=visitor_total(event,page,True,values)
+                      if total is not None:return reply(200,total)
+                      return reply(204,'')
+                  choice=None
+                  if fields!={'mode':['off']}:
+                      choice=fields['area'][0]
+                      if settings(event)=='blocked' or choice not in regions or fields!={'mode':['on'],'adult':['yes'],'area':[choice]}:raise ValueError()
+                  headers['Location']='/rights/privacy#statistics'
+                  return dict(reply(303,''),cookies=[choice_cookie(choice)])
+              except (KeyError,ValueError,IndexError):
+                  return reply(400,'Settings unchanged. Go back and try again.')
+          def privacy_options(event):
+              choice=settings(event)
+              label='Optional statistics are off.'
+              if choice in regions:label='Optional statistics are on. Region choice \u2014 '+regions[choice]+'.'
+              if choice=='blocked':label='Your browser privacy signal has paused optional statistics.'
+              options=''.join('<option value="'+k+'"'+(' selected' if choice==k else '')+'>'+v+'</option>' for k,v in regions.items())
+              allow='' if choice=='blocked' else f"""<form method="post" action="/rights/privacy" autocomplete="off">
+                <label for="area">Broad region (optional)</label><select name="area" id="area">{options}</select>
+                <label class="agree"><input required type="checkbox" name="adult" value="yes">I am an adult and choose to share these statistics.</label>
+                <button name="mode" value="on">Allow for one hour</button></form>"""
+              return f"""<div id="statistics">
+              <h3>Page Counts and Your Choices</h3>
+              <p>We count page loads each day to see which resources people use. We keep totals by site and page, without a visitor list. The public Visitor Count keeps a running total of landing and patient sign-in page loads across both sites. Reloads count again. It does not measure unique people. A page load doesn\u2019t tell us who you are or why you visited.</p>
+              <p>To show you the site, Amazon Web Services (AWS) receives your connection address and browser headers. We keep IP addresses, full browser strings, searches, nicknames, form answers and session IDs out of the page counts.</p>
+              <p>We use AWS in Canada. Daily totals expire after 30 days. Removal can take a few more days. Service logs keep request references, times, route groups, response sizes and results for 30 days. When you sign in as a guest, we also record the version of the waiver and, when available, which of our sign-in pages you used. We keep only a page category and site name for the source. We automatically count page sources, signs of automated requests, reloads, browser errors and slow loads to improve navigation and reliability. We compare load times for narrow and wide page layouts without keeping your exact screen size. Daily counts expire after 30 days. Reports contain no messages, search terms, error text, links or visitor IDs. For page requests and guest access, we use short codes for which site served the page, how it opened, whether a browser reported a user action, the HTTP version and signs of automated traffic. We group the source as direct, same site, our other site, external or unknown. We do not keep the referring address or browser string. Do Not Track or Global Privacy Control turns off browser diagnostics and these extra codes.</p>
+              <h3>Optional Statistics</h3>
+              <p>You can help us test browser support and understand regional reach. If you agree, we count browser family, operating system, mobile use, language group and network type (IPv4 or IPv6). You can choose a broad region below. We never ask for GPS or estimate your location from your IP address.</p>
+              <p>Only separate totals reach the private report. Small groups can still be revealing. We hide optional results below five loads. A cookie on this site remembers your choice for up to one hour. Anyone using the same browser during that time could see your choice.</p>
+              <p>Skip this on a shared device. The guide works either way. Turning sharing off or signing out stops future sharing. We can\u2019t pick out one person\u2019s contribution to past totals.</p>
+              <div class="choices"><p role="status"><b>{label}</b></p>
+              <form method="post" action="/rights/privacy"><button name="mode" value="off">Keep optional statistics off</button></form>{allow}</div>
+              <h3>How Gee Measures Replies</h3>
+              <p>To improve Gee, we automatically count each reply, how many checks passed, whether Gee found a match and whether it took at least two seconds. Your browser also checks for an unexpected reply, changed wording or an incorrect source. It sends only a result code. You can rate a reply or report a bug by category. We do not collect screenshots or comments. These counts are separate from optional page statistics.</p>
+              <p>We never send or log your question, reply, topic or nickname for these counts. No cookies or chat identifiers are included. AWS receives normal connection details. The site owner can see ten-second totals in Canadian CloudWatch. A quiet interval may reflect one reply. Older figures are combined and expire within 15 months. We cannot separate individual contributions.</p>
+              <h3>Privacy Questions or Complaints</h3>
+              <p>For access, corrections, deletion requests or complaints, contact the site owner at <a href="mailto:icareaboutyou@gabrielisntcrazy.com">icareaboutyou@gabrielisntcrazy.com</a>. Please leave health details, passwords and records out of email. You can also contact the <a href="https://www.oipc.bc.ca/" rel="noreferrer">B.C. privacy commissioner</a>.</p></div>""".replace('Keep optional statistics off','Turn off and clear my choice' if choice!='off' else 'Keep optional statistics off')
+          def counted_page(event,data,headers,panel,guest,now,values):
+              path=event['rawPath']
+              kind='guide' if guest and not panel else routes.get(path)
+              if not kind:return data
+              if panel=='geePrivacy':
+                  data=data.replace('</style>','#statistics{scroll-margin-top:7rem;overflow-wrap:anywhere}#geePrivacy #statistics p+p{margin-top:.85em}#statistics .choices{padding:1em;margin:1em 0;background:#eff7f6;border:1px solid #c5dfdb;border-radius:16px;color:#103b4c}#statistics form{margin:.8em 0 0}#statistics form+form{border-top:1px solid #bad4d0;padding-top:1em}#statistics button,#statistics select{display:block;white-space:normal;height:auto;min-height:44px;max-width:100%;border:1px solid #397d76;background:#fff;color:#075e55;border-radius:12px;padding:.65em .8em;font:600 .9em/1.35 var(--ui)}#statistics label{display:block;font:500 .93em/1.5 var(--ui);margin-bottom:.5em}#statistics .agree{display:flex;gap:.6em;align-items:flex-start;margin:1em 0}#statistics .agree input{flex:none;width:1.2em;height:1.2em;min-height:0;margin:.17em 0;accent-color:#00695f}#statistics :is(button,select,input):focus-visible{outline:3px solid #037e71;outline-offset:3px}#statistics button:hover{background:#e1f3ef}</style>',1)
+                  at=data.find('</section>',data.find('<section hidden id="geePrivacy"'))
+                  if at!=-1:
+                      data=data[:at]+privacy_options(event)+data[at:]
+                      data=data.replace('<section hidden id="geePrivacy"','<section id="geePrivacy"',1)
+              if 'href="/rights/privacy"' not in data:
+                  data=data.replace('</small></span></footer>',' &middot; <a href="/rights/privacy">Privacy choices</a></small></span></footer>')
+              real='prefetch' not in (event.get('headers',{}).get('sec-purpose','')+event.get('headers',{}).get('purpose','')+event.get('headers',{}).get('x-purpose','')).lower()
+              # Back/Forward cache hits have no GET. Count only persisted restores and omit cookies.
+              if '</body>' in data:
+                  csp=headers['Content-Security-Policy']
+                  match=re.search(r"script-src 'nonce-([^']+)'",csp)
+                  nonce=match[1] if match else secrets.token_urlsafe(24)
+                  data=data.replace('<script nonce="ENTRY_NONCE">','<script nonce="'+nonce+'">')
+                  if not match:csp+="; script-src 'nonce-"+nonce+"'"
+                  headers['Content-Security-Policy']=csp+"; connect-src 'self'"
+                  js="""(()=>{
+                  const count=document.getElementById('visitorCount')
+                  let reading=false
+                  async function sync(restore=false){
+                    if(!restore&&(reading||document.hidden||!navigator.onLine||!count))return
+                    if(!restore)reading=true
+                    try{
+                      const opt={credentials:'omit',mode:'same-origin',cache:'no-store',referrerPolicy:restore?'origin':'no-referrer'}
+                      if(restore)Object.assign(opt,{method:'POST',keepalive:true,body:new URLSearchParams({page:'PAGE'})})
+                      else if(AbortSignal.timeout)opt.signal=AbortSignal.timeout(8000)
+                      const r=await fetch(restore?'/statistics/restore':'/visitor-count',opt)
+                      const v=r.status===200?await r.text():''
+                      if(count&&/^[0-9]{1,3}(,[0-9]{3})*$/.test(v)&&(!count.textContent||Number(v.replaceAll(',',''))>Number(count.textContent.replaceAll(',','')))){count.textContent=v;count.parentNode.classList.add('visitor-total');count.parentNode.hidden=false}
+                    }catch{}finally{if(!restore)reading=false}
+                  }
+                  addEventListener('pageshow',e=>{if(e.persisted)sync(true)})
+                  document.addEventListener('visibilitychange',()=>sync())
+                  addEventListener('online',()=>sync())
+                  setInterval(()=>sync(),5000)
+                  })()"""
+                  # Start before the first stylesheet or image. A failed load still counts even if the retry succeeds.
+                  opening='<script nonce="'+nonce+'">'
+                  boot=opening+ASSET_RECOVERY+(DIAGNOSTICS if real else '')+'})();</script>'
+                  data=data.replace('<link rel="icon" href="/Project-G.svg">',icon_links,1)
+                  if '<link' in data:data=data.replace('<link',boot+'<link',1)
+                  elif '</head>' in data:data=data.replace('</head>',boot+'</head>',1)
+                  else:data=boot+data
+                  data=data.replace('</body>',opening+js.replace('PAGE',kind)+'</script></body>')
+              values['operation']=kind if real else 'preview'
+              if real:
+                  values['PageLoads']=1
+                  count(event,kind,now,values)
+              total=visitor_total(event,kind,real,values)
+              if total is None and os.environ.get('VISITORS') and event['requestContext'].get('domainName','').lower() in ('gabrielisntcrazy.com','www.gabrielisntcrazy.com'):
+                  # Keep the badge hidden until the next successful read.
+                  data=data.replace('Project Gee 2026','Project Gee 2026<span hidden>Visitor Count: <b id="visitorCount"></b></span>',1)
+              if total is not None:
+                  badge='<span class="visitor-total" title="Landing and sign-in page loads, including reloads">Visitor Count: <b id="visitorCount">'+total+'</b></span>'
+                  data=data.replace('Project Gee 2026','Project Gee 2026'+badge,1)
+              return data
+          # Fixed names only. No raw path, headers, address, query, payload, error text or user identifier.
+          SITE='Founder'
+          HOSTS=('gabrielisntcrazy.com','www.gabrielisntcrazy.com')
+          ASSET_RECOVERY=''';(()=>{
+           // Failed loads of these two public assets get a single retry, even when diagnostics are off.
+           let failure='resource'
+           const tried=new Set()
+           addEventListener('error',e=>{
+            const node=e.target
+            if(node===window)return
+            failure='resource'
+            if(!(node instanceof Element))return
+            const css=node.matches('link[rel="stylesheet"][href="/style.css"]')
+            const logo=node.matches('img[src="/Project-G.svg"]')
+            failure=css?'r-css':logo?'r-logo':node.matches('link[rel~="icon"],link[rel="apple-touch-icon"]')?'r-icon':node.matches('img')?'r-image':'resource'
+            if(!(css||logo)||tried.has(failure))return
+            tried.add(failure)
+            setTimeout(()=>{
+             if(!node.isConnected)return
+             if(css&&node.getAttribute('href')==='/style.css')node.href='/style.css?retry=1'
+             if(logo&&node.getAttribute('src')==='/Project-G.svg'&&!node.naturalWidth)node.src='/Project-G.svg?retry=1'
+            },200)
+           },true)
+          '''
+          DIAGNOSTICS=""";(()=>{
+           if(navigator.globalPrivacyControl||navigator.doNotTrack==='1')return
+           // Codes only. Never inspect a message, filename, target address, form or exception.
+           function report(code){
+            try{
+             fetch('/statistics/health',{method:'POST',credentials:'omit',mode:'same-origin',redirect:'error',
+              referrerPolicy:'origin',keepalive:true,headers:{'X-Gee-Health':'1','Content-Type':'text/plain'},body:code}).catch(()=>{})
+            }catch{}
+           }
+           const sent=new Set()
+           function once(code){
+            if(!sent.has(code)){sent.add(code);report(code==='resource'?failure:code)}
+           }
+           addEventListener('error',e=>once(e.target===window?'script':'resource'),true)
+           addEventListener('unhandledrejection',()=>once('promise'))
+           addEventListener('load',()=>setTimeout(()=>{
+            try{
+             const n=performance.getEntriesByType('navigation')[0]
+             if(!n||!n.loadEventEnd)return
+             const paint=performance.getEntriesByName('first-contentful-paint')[0]
+             const kind=n.type==='reload'?'r':n.type==='back_forward'?'b':'n'
+             const flag=(ms,limit)=>ms>0?(ms>=limit?'1':'0'):'x'
+             report('v'+kind+flag(n.responseStart,800)+flag(n.domContentLoadedEventEnd,2000)+flag(n.loadEventEnd,3000)+flag(paint?.startTime,1800)+(matchMedia('(max-width: 760px)').matches?'c':'w'))
+            }catch{}
+           },650),{once:true})
+          })();"""
+          resource_types={'r-css':'StylesheetErrors','r-icon':'IconErrors','r-logo':'LogoErrors','r-image':'ImageErrors'}
+          def speed_totals(code,stats):
+              # Add measurement denominators separately. Missing timing is never counted as fast.
+              if not os.environ.get('COUNTS'):return
+              if code in resource_types:code='resource'
+              if code in ('script','resource','promise'):
+                  keys=[code]
+              else:
+                  if len(code)!=7:return
+                  band='compact' if code[-1]=='c' else 'wide'
+                  keys=['reports',band]
+                  if code[1]=='r':keys.append('reload')
+                  if code[1]=='b':keys.append('history')
+                  for label,flag in zip(('first','dom','load','paint'),code[2:6]):
+                      if flag=='x':continue
+                      keys.append(label)
+                      if flag=='1':keys.append(label+'slow')
+                      if label=='load':
+                          keys.append(band+'known')
+                          if flag=='1':keys.append(band+'slow')
+              try:
+                  prefix='gee_speed_' if SITE=='ProjectGee' else 'com_speed_'
+                  names={'#n'+str(i):prefix+k for i,k in enumerate(keys)}
+                  day=int(time.time())//86400
+                  totals.update_item(TableName=os.environ['COUNTS'],Key={'day':{'N':str(day)}},
+                    UpdateExpression='SET #ttl = :exp ADD '+', '.join(k+' :one' for k in names),
+                    ExpressionAttributeNames=dict(names,**{'#ttl':'expires'}),
+                    ExpressionAttributeValues={':exp':{'N':str((day+30)*86400)},':one':{'N':'1'}})
+              except Exception:
+                  stats['DailyFailures']=1
+
+          def signals(event):
+              headers=event.get('headers',{})
+              ctx=event['requestContext']
+              domain=ctx.get('domainName','').lower()
+              if (domain not in HOSTS or ctx['http']['method']!='POST'
+                  or headers.get('origin')!='https://'+domain or headers.get('x-gee-health')!='1'
+                  or headers.get('sec-fetch-site','same-origin')!='same-origin'
+                  or headers.get('content-type','').split(';')[0]!='text/plain'
+                  or event.get('isBase64Encoded') or event.get('cookies') or headers.get('cookie')
+                  or event.get('rawQueryString') or headers.get('dnt')=='1' or headers.get('sec-gpc')=='1'):
+                  return 403,{}
+              code=event.get('body','')
+              if not isinstance(code,str) or len(code)>8:return 400,{}
+              faults={'script':'ScriptErrors','resource':'AssetErrors','promise':'PromiseErrors'}
+              if code in resource_types:return 204,{'AssetErrors':1,resource_types[code]:1}
+              if code in faults:return 204,{faults[code]:1}
+              if not re.fullmatch('v[nrb][01x]{4}[cw]?',code):return 400,{}
+              stats={'BrowserLoads':1,'Reloads':int(code[1]=='r'),'HistoryNavigations':int(code[1]=='b')}
+              for name,v in zip(('SlowFirstByte','SlowDOM','SlowLoad','SlowPaint'),code[2:]):
+                  if v!='x':stats[name]=100*int(v)
+              return 204,stats
+
+          # Coarse request properties only. No user, URL, network or persistent identifiers.
+          def aggregate_signals(event,kind,prefix):
+              # Two independent histograms. Never join these to optional statistics or keep individual profiles.
+              signal=traffic_hints(event).get('Traffic')
+              if not signal or not any(signal[:6]):return []
+              source,tool,activated=signal[:3]
+              counts=['src'+str(source),'tool'+str(tool)]
+              if activated:counts.append('activation')
+              if kind in ('entry','help'):
+                  counts.append('entrances')
+                  if tool:counts.append('marked_entrances')
+              return [prefix+'traffic_'+key for key in counts]
+
+          def traffic_hints(event):
+              try:
+                  h=event.get('headers') or {}
+                  if h.get('dnt')=='1' or h.get('sec-gpc')=='1':return {}
+                  ctx=event['requestContext']
+                  host=ctx['domainName'].lower()
+                  if host not in ('projectgee.com','www.projectgee.com','gabrielisntcrazy.com','www.gabrielisntcrazy.com'):return {}
+                  source={'none':1,'same-origin':2,'same-site':3,'cross-site':4}.get(h.get('sec-fetch-site'),0)
+                  # Retain neither the referring host nor a path. Only the other Project Gee site has its own bucket.
+                  other='gabrielisntcrazy.com' if host in ('projectgee.com','www.projectgee.com') else 'projectgee.com'
+                  ref=h.get('referer','')[:90].lower()
+                  if source in (0,4) and ref.startswith(('https://'+other+'/','https://www.'+other+'/')):source=5
+                  agent=h.get('user-agent','')[:512].lower()
+                  tools=(('headlesschrome/','headlesschromium/','phantomjs/','playwright/','puppeteer/'),
+                         ('googlebot','bingbot','duckduckbot','applebot','gptbot','oai-searchbot','bytespider','yandexbot','baiduspider','claudebot'),
+                         ('slackbot','discordbot','twitterbot','linkedinbot','facebookexternalhit','whatsapp/','telegrambot','chatgpt-user'),
+                         ('uptimerobot','pingdom','statuscake','amazon route 53 health check','cloudwatchsynthetics','healthchecker','site24x7','lighthouse'),
+                         ('curl/','wget/','python-requests/','python-urllib/','python-httpx/','go-http-client/','postmanruntime/','axios/','node-fetch/'))
+                  marker=next((i for i,group in enumerate(tools,1) if any(key in agent for key in group)),0)
+                  activated=int(h.get('sec-fetch-user')=='?1')
+                  proto={'HTTP/1.0':1,'HTTP/1.1':2,'HTTP/2':3,'HTTP/2.0':3,'HTTP/3':4,'HTTP/3.0':4}.get(ctx.get('http',{}).get('protocol'),0)
+                  mode={'navigate':1,'cors':2,'no-cors':3,'same-origin':4}.get(h.get('sec-fetch-mode'),0)
+                  dest={'document':1,'iframe':2,'frame':2,'empty':3}.get(h.get('sec-fetch-dest'),0)
+                  if not (agent or source or marker or activated or proto or mode or dest):return {}
+                  return {'Traffic':[source,marker,activated,proto,mode,dest,1+int(host.startswith('www.'))]}
+              except (TypeError,AttributeError,ValueError,KeyError):
+                  return {}
+
+          def observe(start,status,group,values,event):
+              try:
+                  values.update(Requests=1,HandlerMs=round((time.perf_counter()-start)*1000,2),
+                                ClientErrors=int(400<=status<500),ServerErrors=int(status>=500))
+                  metrics=[dict(Name=k,Unit='Milliseconds' if k=='HandlerMs' else 'Percent' if k.startswith('Slow') else 'Count') for k in values]
+                  directive=dict(Namespace='ProjectGee/PublicWeb',Dimensions=[['Site']],Metrics=metrics)
+                  emf=dict(Timestamp=int(time.time()*1000),CloudWatchMetrics=[directive])
+                  extra=traffic_hints(event) if (values.get('PageLoads') and group!='restore') or values.get('GuestEntries') else {}
+                  print(json.dumps(dict(_aws=emf,Site=SITE,Operation=group,Status=status,**extra,**values),separators=(',',':')))
+              except Exception:
+                  pass
+
+          def handler(event,context):
+              start=time.perf_counter()
+              status=500
+              route=event.get('rawPath','')
+              group={'/visitor-count':'counter','/statistics/restore':'restore','/statistics/health':'diagnostics',
+                     '/style.css':'asset','/Project-G.svg':'asset'}.get(route,'other')
+              values={}
+              try:
+                  if group=='diagnostics':
+                      status,values=signals(event)
+                      if status==204:speed_totals(event['body'],values)
+                      return {'statusCode':status,'headers':{'cache-control':'no-store','strict-transport-security':'max-age=31536000'},'body':''}
+                  result=serve(event,context,values)
+                  status=result['statusCode']
+                  group=values.pop('operation',group)
+                  if group=='counter':values['CounterReads']=int(status==200)
+                  if group=='restore':values['Restores']=int(status in (200,204))
+                  if status==503:values['Unavailable']=1
+                  return result
+              finally:
+                  values.pop('operation',None)
+                  observe(start,status,group,values,event)
+          def serve(event,context,values):
+              path=event['rawPath']
+              headers={'Content-Type':'text/plain','Strict-Transport-Security':'max-age=31536000','Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",'Referrer-Policy':'same-origin','X-Content-Type-Options':'nosniff','Cache-Control':'no-store','X-Frame-Options':'DENY'}
+              def reply(status,body):
+                  return dict(statusCode=status,headers=headers,body=body)
+              if path in ('/', '/landing/'):
+                  headers['Location']='/landing'
+                  return reply(302,'')
+              method=event['requestContext']['http']['method']
+              host=event['requestContext'].get('domainName','').lower()
+              now=int(time.time())
+              if path in icons and method in ('GET','HEAD'):
+                  mime,encoded=icons[path]
+                  headers.update({'Content-Type':mime,'Cache-Control':'public, max-age=86400'})
+                  values['operation']='asset'
+                  if method=='HEAD':return reply(200,'')
+                  return dict(reply(200,encoded),isBase64Encoded=True)
+              if path=='/visitor-count' and method=='GET' and host in ('gabrielisntcrazy.com','www.gabrielisntcrazy.com'):
+                  # Read only. Never send background refreshes through page analytics.
+                  total=visitor_total(event,None,False,values)
+                  return reply(200,total) if total is not None else reply(204,'')
+              if method=='POST' and path in ('/rights/privacy','/statistics/restore'):
+                  return preferences(event,host,reply,headers,path=='/statistics/restore',now,values)
+              def redirect(location,token=''):
+                  headers['Location']=location
+                  age=3600 if token else 0
+                  return dict(reply(303,''),cookies=[f'{cookie}={token}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Strict'])
+              token=next((part.split('=',1)[1] for c in event.get('cookies',[]) for part in c.split('; ')
+                          if re.fullmatch(cookie+'=[A-Za-z0-9_-]{43}',part)),None)
+              if path=='/rights' and method=='POST':
+                  h=event.get('headers',{})
+                  if not host or h.get('origin')!='https://'+host or h.get('content-type','').split(';')[0]!='application/x-www-form-urlencoded':
+                      return reply(403,'Request denied')
+                  try:
+                      raw=event.get('body','')
+                      if len(raw)>2048: raise ValueError()
+                      if event.get('isBase64Encoded'): raw=base64.b64decode(raw,validate=True).decode()
+                      fields=parse_qs(raw,keep_blank_values=True,strict_parsing=True,max_num_fields=4,errors='strict')
+                      if fields=={'action':['logout']}:
+                          if token:db.delete_item(TableName=os.environ['GUESTS'],Key=guest_key(token))
+                          out=redirect('/landing')
+                          out['cookies'].append(choice_cookie())
+                          return out
+                      nickname=fields.pop('nickname')[0].strip()
+                      if not 1<=len(nickname)<=32 or not nickname.isprintable() or fields!={'role':['3'],'rights':['yes'],'waiver':['2026-12-30.1']}:
+                          raise ValueError()
+                  except (ValueError,KeyError,IndexError):
+                      return redirect('/landing?entry=retry')
+                  if token:db.delete_item(TableName=os.environ['GUESTS'],Key=guest_key(token))
+                  token=secrets.token_urlsafe(32)
+                  db.put_item(TableName=os.environ['GUESTS'],Item={**guest_key(token),'expires':{'N':str(now+3600)},
+                      'waiver':{'S':waiver},'host':{'S':host}},ConditionExpression='attribute_not_exists(pk)')
+                  # Keep just a fixed, same-origin sign-in page category. Discard the URL, query and fragment.
+                  site={'gabrielisntcrazy.com':1,'www.gabrielisntcrazy.com':2}.get(host,0)
+                  ref=h.get('referer','')
+                  source=0
+                  if site and isinstance(ref,str):
+                      base='https://'+host
+                      url=ref.split('?',1)[0].split('#',1)[0]
+                      if url in (base+'/',base+'/landing',base+'/landing/'):source=1
+                      elif url in (base+'/get-help',base+'/get-help/'):source=2
+                  print(json.dumps({'action':'guest-access','waiver':waiver,'request':event['requestContext'].get('requestId'),'site':site,'page':source,**traffic_hints(event)}))
+                  values.update(GuestEntries=1,operation='guest')
+                  count(event,'entries',now,values)
+                  return redirect('/rights',token)
+              direct=path in ('/get-help','/get-help/')
+              if direct:path='/landing'
+              panel=public_pages.get(path)
+              if panel:
+                  if method not in ('GET','HEAD'):return reply(405,'Method not allowed')
+                  path='/rights'
+              signed=False
+              if token and path in ('/rights','/landing','/reflection','/my-story'):
+                  row=db.get_item(TableName=os.environ['GUESTS'],Key=guest_key(token),ConsistentRead=True).get('Item',{})
+                  signed=(row.get('host',{}).get('S')==host and row.get('waiver',{}).get('S')==waiver
+                          and int(row.get('expires',{}).get('N','0'))>now)
+              if direct and signed:
+                  headers['Location']='/rights'
+                  return reply(302,'')
+              guest=path=='/rights' or (path=='/landing' and signed)
+              if guest:
+                  if not signed and not panel:return redirect('/landing')
+                  path='/landing'
+              reflection=path=='/reflection'
+              story=path=='/my-story'
+              if reflection or story:path='/landing'
+              if path not in files:return reply(404,'Page unavailable')
+              key,mime=files[path]
+              try:
+                  data=s3.get_object(Bucket=os.environ['BUCKET'],Key=key)['Body'].read().decode()
+              except Exception:
+                  print('Public object unavailable',key)
+                  return reply(503,'Temporarily unavailable')
+              story_html=''
+              guide=''
+              if path=='/landing':
+                  prefix,found,remainder=data.partition('<template id="storyPage">')
+                  if found:
+                      story_html,closing,suffix=remainder.partition('</template>')
+                      if not closing:return reply(503,'Story unavailable')
+                      data=prefix+suffix
+              if path=='/landing':
+                  before,marker,rest=data.partition('<template id="rightsGuide">')
+                  if marker:
+                      guide,closing,tail=rest.partition('</template>')
+                      if not closing:return reply(503,'Guide unavailable')
+                      data=before+tail
+              if guest:
+                  if '<!--entry-->' not in data or '<!--end-entry-->' not in data:return reply(503,'Please try again later.')
+                  start=data.split('<!--entry-->',1)[0]
+                  end=data.split('<!--end-entry-->',1)[1]
+                  data=start+'<h1>Patient rights</h1>'+end
+                  if panel:
+                      try:guide=public_panel(guide,panel)
+                      except (IndexError,ValueError):return reply(503,'Page unavailable')
+                  if guide:
+                      nonce=secrets.token_urlsafe(24)
+                      headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self'; style-src 'self'",f"img-src 'self' data:; style-src 'self' 'nonce-{nonce}'; script-src 'nonce-{nonce}'")
+                      head=start.split('<main class="publicHome">',1)[0].replace('class="signedout"','class="guest"')
+                      data=head+'<main>'+guide.replace('BOOK_NONCE',nonce)+'</main><footer>'+end.split('<footer>',1)[1]
+                  data=data.replace(' without signing in (PDF)',' (PDF)').replace('<title>Project Gee</title>','<title>Patient Rights | Project Gee</title>')
+
+              elif path=='/landing':
+                  before,marker,tail=data.partition('<article class="reflection"')
+                  if story:
+                      if not story_html:return reply(404,'Page unavailable')
+                      headers['Content-Security-Policy']=headers['Content-Security-Policy'].replace("img-src 'self';","img-src 'self' data:;")
+                      data=before.split('<!--entry-->',1)[0]+story_html+'</section></main>'+data.split('</main>',1)[1]
+                      data=data.replace('<title>Project Gee</title>','<title>My Story. My Mission. | Project Gee</title>')
+                  elif reflection:
+                      if not marker:return reply(404,'Page unavailable')
+                      data=before.split('<!--entry-->',1)[0]+marker+tail
+                      data=data.replace('<title>Project Gee</title>','<title>The Things We Remember | Project Gee</title>')
+                  elif marker:
+                      data=before+tail.split('</article>',1)[1]
+              if direct:
+                  start,entry,end=data.partition('<!--entry-->')
+                  form='<div class="advocacy" id="advocacy">'
+                  if not entry or form not in end:return reply(503,'Sign-in unavailable')
+                  data=(start+'<h1>Patient sign-in</h1><form id="auth" method="post" action="/rights" autocomplete="off">'
+                        +'<input type="hidden" name="role" value="3">'+form+end.split(form,1)[1])
+                  data=data.replace('<title>Project Gee</title>','<title>Patient sign-in | Project Gee</title>')
+              if signed:
+                  data=data.replace('<nav id=nav></nav>','<nav id=nav><form method="post" action="/rights"><button id=logout name=action value=logout>Sign out</button></form></nav>')
+              elif path=='/landing' and not reflection and (event.get('queryStringParameters') or {}).get('entry')=='retry':
+                  data=data.replace('<!--entry-->','<p role="alert">Enter a nickname, select Yes and accept the waiver to continue.</p>')
+              headers['Content-Type']=mime+'; charset=utf-8'
+              if method=='GET' and mime=='text/html':
+                  data=counted_page(event,data,headers,panel,guest,now,values)
+              return reply(200,data if method=='GET' else '')
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Handler
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/*'
+  Target:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Handler.Arn
+      PayloadFormatVersion: '2.0'
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [AnswerRoute, BrowserHealth]
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: {ThrottlingBurstLimit: 40, ThrottlingRateLimit: 20, DetailedMetricsEnabled: true}
+      RouteSettings:
+        'POST /statistics/health': {ThrottlingBurstLimit: 15, ThrottlingRateLimit: 5, DetailedMetricsEnabled: true}
+        'POST /answer-metrics': {ThrottlingBurstLimit: 12, ThrottlingRateLimit: 5, DetailedMetricsEnabled: true}
+      AccessLogSettings:
+        DestinationArn: !GetAtt AccessLog.Arn
+        Format: '{"id":"$context.requestId","time":"$context.requestTimeEpoch","route":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency","bytes":"$context.responseLength","backendMs":"$context.integrationLatency","backendStatus":"$context.integrationStatus"}'
+  Root:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Properties: {ApiId: !Ref Api, DomainName: !Ref Apex, Stage: !Ref Stage}
+  Alias:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Properties: {ApiId: !Ref Api, DomainName: !Ref Www, Stage: !Ref Stage}
+  GuestEntry:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /rights'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  GETHome:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  GETLanding:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /landing'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  GETFallback:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /{proxy+}'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  GETLogo:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /Project-G.svg'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  GETStyle:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'GET /style.css'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HEADHome:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'HEAD /'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HEADLanding:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'HEAD /landing'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HEADFallback:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'HEAD /{proxy+}'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HEADLogo:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'HEAD /Project-G.svg'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HEADStyle:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'HEAD /style.css'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  VisitorTotal:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: site, AttributeType: S}]
+      KeySchema: [{AttributeName: site, KeyType: HASH}]
+      SSESpecification: {SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !GetAtt Key.Arn}
+  DashboardClient:
+    Type: AWS::IAM::User
+    Properties:
+      Path: /project-gee/
+      Policies:
+        - PolicyName: ViewPublicActivityOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt TotalsWidget.Arn
+                Condition:
+                  Bool: {aws:SecureTransport: 'true'}
+  PageTotals:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: day, AttributeType: N}]
+      KeySchema: [{AttributeName: day, KeyType: HASH}]
+      SSESpecification: {SSEEnabled: true, SSEType: KMS, KMSMasterKeyId: !GetAtt Key.Arn}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  TotalsLog:
+    Type: AWS::Logs::LogGroup
+    Properties: {LogGroupName: /project-g/public/totals-reader, KmsKeyId: !GetAtt Key.Arn, RetentionInDays: 30}
+  TotalsReader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadOnlyTotals
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: logs:FilterLogEvents
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/project-g/public/http:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/project-g/public/gee-com-http:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/project-g/public/static:*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/project-g/public/gee-com-web:*'
+              - Effect: Allow
+                Action: dynamodb:BatchGetItem
+                Resource: !GetAtt PageTotals.Arn
+              - Effect: Allow
+                Action: dynamodb:GetItem
+                Resource: !GetAtt VisitorTotal.Arn
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:DescribeKey]
+                Resource: !GetAtt Key.Arn
+                Condition:
+                  StringEquals: {kms:ViaService: !Sub 'dynamodb.${AWS::Region}.amazonaws.com'}
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt TotalsLog.Arn
+  TotalsWidget:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt TotalsReader.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 22
+      MemorySize: 512
+      LoggingConfig: {LogGroup: !Ref TotalsLog}
+      Environment:
+        Variables: {COUNTS: !Ref PageTotals, VISITORS: !Ref VisitorTotal}
+      Code:
+        ZipFile: |
+          import boto3,os,time,datetime
+          db=boto3.client('dynamodb')
+          pages={'entry':'Landing','help':'Patient sign-in','guide':'Rights guide','story':'Founder\u2019s story',
+                 'reflection':'Reflection','about':'Why Gee','contract':'AI contract','sources':'Data Sources (KB)','privacy':'Privacy'}
+          groups={
+              'Browser':{'browser_'+key:name for key,name in [('edge','Edge'),('firefox','Firefox'),('chrome','Chrome'),('safari','Safari'),('opera','Opera'),('other','Other')]},
+              'Operating system':{'os_'+key:name for key,name in [('mac','macOS'),('ios','iOS'),('android','Android'),('windows','Windows'),('linux','Linux'),('other','Other')]},
+              'Device':{'device_mobile':'Phone or tablet','device_other':'Other'},
+              'Language':{'language_en':'English','language_fr':'French','language_other':'Other'},
+              'Network':{'ipv4':'IPv4','ipv6':'IPv6'},
+              'Shared region':{'area_bc':'British Columbia','area_canada':'Elsewhere in Canada','area_other':'Outside Canada'}}
+          # Last hour of public web telemetry. These four log groups and field numbers are fixed.
+          # There is no user supplied filter, group name, timestamp or free text in the output.
+          import json, math, concurrent.futures
+          from botocore.config import Config
+          web_groups=('gee-com-http','http','gee-com-web','static')
+          web_routes={'$default':0,'POST /answer-metrics':1,'POST /rights':2,'POST /rights/privacy':3,
+                      'POST /statistics/restore':4,'POST /statistics/health':5}
+          for verb in ('GET ','HEAD '):
+              for path in ('/','/landing','/{proxy+}','/Project-G.svg','/style.css'):
+                  web_routes[verb+path]=0 if path=='/{proxy+}' else 6 if path in ('/','/landing') else 7
+          web_kinds='other entry help guide story reflection about contract sources privacy guest restore counter diagnostics asset preview how'.split()
+          web_counts='PageLoads GuestEntries Restores CounterReads BrowserLoads Reloads HistoryNavigations DailyFailures CounterFailures Unavailable ScriptErrors AssetErrors PromiseErrors'.split()
+          web_slow='SlowFirstByte SlowPaint SlowDOM SlowLoad'.split()
+
+          def web_int(x,lo,hi):
+              if type(x)==str and len(x)<=15 and x.isascii() and x.isdecimal():x=int(x)
+              if type(x)!=int or not lo<=x<=hi:raise ValueError()
+              return x
+
+          def traffic_fields(m):
+              if 'Traffic' not in m:return []
+              values=m['Traffic']
+              if not isinstance(values,list) or len(values)!=7:raise ValueError()
+              return [[web_int(v,int(i==6),limit) for i,(v,limit) in enumerate(zip(values,[5,5,1,4,4,3,2]))]]
+
+          def traffic_split(rows):
+              # Preserve the existing row width for installed read-only clients.
+              return [row.pop() if len(row)==10 else None for row in rows]
+
+          def web_event(event,index,start,end):
+              raw=event['message']
+              if not isinstance(raw,str) or len(raw)>8192:raise ValueError()
+              m=json.loads(raw)
+              if index<2:
+                  def optional(name,limit):
+                      v=m.get(name)
+                      return None if v in (None,'','-') else web_int(v,0,limit)
+                  stamp=web_int(m['time'],0,10**14)
+                  if stamp<10**11:stamp*=1000
+                  return [web_int(stamp,start,end-1),web_routes.get(m['route'],8),web_int(m['status'],100,599),
+                          optional('latency',120000),optional('bytes',100000000),optional('backendMs',120000),optional('backendStatus',599)]
+              if m['Site']!=('ProjectGee','Founder')[index-2] or m['Requests']!=1:raise ValueError()
+              aws=m['_aws']
+              if aws['CloudWatchMetrics'][0]['Namespace']!='ProjectGee/PublicWeb':raise ValueError()
+              ms=m['HandlerMs']
+              if type(ms) not in (int,float) or not math.isfinite(ms) or not 0<=ms<=120000:raise ValueError()
+              mask=sum(web_int(m.get(k,0),0,1)<<i for i,k in enumerate(web_counts))
+              flags=[None if k not in m else (0,100).index(web_int(m[k],0,100)) for k in web_slow]
+              return [web_int(aws['Timestamp'],start,end-1),web_kinds.index(m['Operation']),web_int(m['Status'],100,599),round(ms,2),mask,*flags,*traffic_fields(m)]
+
+          def web_read(client,index,end):
+              # Retrieve recent events first, including every page with a continuation token.
+              start=end-3600000
+              rows=[]
+              partial=False
+              budget=24
+              try:
+                  for left,right in ((end-300000,end),(start,end-300000)):
+                      args=dict(logGroupName='/project-g/public/'+web_groups[index],startTime=left,endTime=right,
+                                filterPattern='{ $.status = * }' if index<2 else '{ $.Site = * }')
+                      seen=set()
+                      while budget:
+                          page=client.filter_log_events(**args)
+                          budget-=1
+                          for item in page['events']:
+                              try:rows.append(web_event(item,index,start,end))
+                              except (KeyError,ValueError,TypeError,IndexError,OverflowError,RecursionError):partial=True
+                          token=page.get('nextToken')
+                          if not token:break
+                          if token in seen or len(rows)>8000:
+                              partial=True
+                              budget=0
+                              break
+                          seen.add(token)
+                          args['nextToken']=token
+                      if not budget:
+                          partial=True
+                          break
+              except Exception:
+                  if not rows:return [2,[]]
+                  partial=True
+              rows.sort(key=lambda r:r[0],reverse=True)
+              return [int(partial or len(rows)>8000),rows[:8000]]
+
+          def web_hour():
+              client=boto3.client('logs',config=Config(connect_timeout=1,read_timeout=3,retries={'total_max_attempts':2}))
+              now=int(time.time())
+              with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                  groups=list(pool.map(lambda i:web_read(client,i,now*1000),range(4)))
+              traffic=[traffic_split(g[1]) for g in groups[2:]]
+              return {'version':2,'at':now,'streams':groups,'traffic':traffic}
+
+          # Use only the public counter period. Earlier test sign-ins predate the page totals table.
+          def guest_records(client,idx,start,end,deadline):
+              result=[]
+              name,pattern=(('static','{ $.action = "guest-access" }'),('http','{ $.route = "POST /rights" }'))[idx]
+              seen=set()
+              partial=False
+              request=dict(logGroupName='/project-g/public/'+name,startTime=start,endTime=end,filterPattern=pattern)
+              for _ in range(100):
+                  if time.monotonic()>deadline:break
+                  try:batch=client.filter_log_events(**request)
+                  except Exception:
+                      if not result:return 2,[]
+                      break
+                  for event in batch['events']:
+                      try:
+                          raw=event['message']
+                          if not isinstance(raw,str) or len(raw)>4096:raise ValueError()
+                          m=json.loads(raw)
+                          stamp=web_int(event['timestamp'],start,end-1)
+                          key=m['id' if idx else 'request']
+                          if not isinstance(key,str) or not 1<=len(key)<=128:raise ValueError()
+                          if idx:
+                              if m['route']!='POST /rights':raise ValueError()
+                              projected=web_event(event,1,start-1000,end)
+                              result.append((key,stamp,projected[2:]))
+                          else:
+                              if m['action']!='guest-access':raise ValueError()
+                              ver=int(m.get('waiver')=='2026-12-30.1')
+                              site=web_int(m.get('site',0),0,2)
+                              source=web_int(m.get('page',0),0,2)
+                              result.append((key,stamp,[site,source,ver,*traffic_fields(m)]))
+                      except (ValueError,TypeError,KeyError,IndexError,RecursionError,AttributeError):partial=True
+                  token=batch.get('nextToken')
+                  if not token:return int(partial),result
+                  if token in seen or len(result)>5000:break
+                  seen.add(token)
+                  request['nextToken']=token
+              return 1,result
+
+          def guest_report():
+              # Match the two sides of one successful request in memory and discard its reference.
+              now=int(time.time())
+              start=max(1798700879685,(now//86400-29)*86400000)
+              deadline=time.monotonic()+15
+              client=boto3.client('logs',config=Config(connect_timeout=1,read_timeout=3,retries={'total_max_attempts':2}))
+              with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                  (sf,success),(af,http)=pool.map(lambda i:guest_records(client,i,start,now*1000,deadline),range(2))
+              if sf==2:raise RuntimeError('Sign-in report unavailable')
+              pairs={}
+              for key,stamp,fields in http:
+                  pairs[key]=None if key in pairs else (stamp,fields)
+              rows=[]
+              for key,stamp,details in success:
+                  hit=pairs.get(key)
+                  if hit and abs(hit[0]-stamp)<30000:values=hit[1]
+                  else:
+                      values=[None]*5
+                      af=1
+                  rows.append([stamp,*details[:3],*values,*details[3:]])
+              rows.sort(key=lambda row:row[0],reverse=True)
+              limited=rows[:1000]
+              traffic=traffic_split(limited)
+              return {'version':3,'at':now,'incomplete':bool(sf or af or len(rows)>1000),'rows':limited,'traffic':traffic}
+
+          def handler(event,context):
+              if 'describe' in event:return 'Project Gee public page counts. All dates are UTC. No visitor records.'
+              if event=={'report':'advocacy-guests-v1'}:return guest_report()
+              if event.get('report')=='advocacy-guests-v1':raise ValueError()
+              if event=={'report':'advocacy-web-v1'}:return web_hour()
+              if event.get('report')=='advocacy-web-v1':raise ValueError()
+              now=int(time.time())
+              day=now//86400
+              table=os.environ['COUNTS']
+              keys=[{'day':{'N':str(day-n)}} for n in range(30)]
+              request={table:{'Keys':keys,'ConsistentRead':True}}
+              data={}
+              for attempt in range(3):
+                  reply=db.batch_get_item(RequestItems=request)
+                  for item in reply['Responses'].get(table,[]):
+                      key=int(item['day']['N'])
+                      if 0<=day-key<30 and int(item['expires']['N'])>now:
+                          data[day-key]={k:int(v['N']) for k,v in item.items() if 'N' in v}
+                  request=reply.get('UnprocessedKeys')
+                  if not request:break
+                  time.sleep(.08*(attempt+1))
+              if request:raise RuntimeError('Incomplete daily totals')
+              def value(key,days=30):
+                  return sum(row.get(key,0) for offset,row in data.items() if offset<days)
+              def total(key,n=30):
+                  return value('com_'+key,n)+value('gee_'+key,n)
+              def views(n):return sum(total(k,n) for k in pages)
+              if event=={'report':'advocacy-v1'}:
+                  cumulative=db.get_item(TableName=os.environ['VISITORS'],Key={'site':{'S':'gee'}},
+                                         ConsistentRead=True,ProjectionExpression='visits')
+                  visitors=int(cumulative.get('Item',{}).get('visits',{}).get('N','0'))
+                  # Periods preserve the nine original page buckets for installed readers.
+                  traffic='src0 src1 src2 src3 src4 src5 tool0 tool1 tool2 tool3 tool4 tool5 activation entrances marked_entrances'.split()
+                  speed='reports compact compactknown compactslow wide wideknown wideslow reload history first firstslow dom domslow load loadslow paint paintslow script resource promise'.split()
+                  def insights(prefix,n):
+                      return ([value(prefix+'traffic_'+k,n) for k in traffic]+
+                              [value(prefix+'speed_'+k,n) for k in speed])
+                  return {'version':1,'at':now,'visitors':visitors,
+                      'trends':[[insights(prefix,n) for prefix in ('com_','gee_')] for n in (1,7,30)],
+                      'how':[value('gee_how',n) for n in (1,7,30)],
+                      'periods':[{'loads':views(n),'guests':total('entries',n),'restores':total('restores',n),
+                          'pages':[[value('com_'+k,n),value('gee_'+k,n)] for k in pages]} for n in (1,7,30)],
+                      'groups':[[value(k) if value(k)>=5 else None for k in options] for options in groups.values()]}
+              def line(label,*counts):
+                  return '<tr><td>'+label+'</td>'+''.join(f'<td style="text-align:right">{v:,}</td>' for v in counts)+'</tr>'
+              cards=[('Today',views(1)),('Last 7 days',views(7)),('Last 30 days',views(30)),('Guest entries \xb7 30 days',total('entries'))]
+              stamp=datetime.datetime.fromtimestamp(now,datetime.timezone.utc).strftime('%d %b %Y \xb7 %H:%M UTC')
+              html='<div style="padding:10px 16px"><h2>Advocacy \xb7 Public activity</h2><p>'+stamp+' \xb7 Page loads include reloads, automated requests and browser-reported restores. Counts do not measure unique readers.</p>'
+              html+='<div style="display:flex;flex-wrap:wrap;gap:12px">'+''.join(f'<div style="flex:1;min-width:125px;color:#074946;background:#e8f5f2;padding:14px;border-radius:10px">{label}<br><b style="font-size:26px">{n:,}</b></div>' for label,n in cards)+'</div>'
+              html+='<h3>Page loads by site</h3><table style="width:100%"><thead><tr><th>Page</th><th>Today</th><th>7 days</th><th>Founder \xb7 30 days</th><th>Project Gee \xb7 30 days</th><th>All \xb7 30 days</th></tr></thead><tbody>'
+              for k,label in pages.items():html+=line(label,total(k,1),total(k,7),value('com_'+k),value('gee_'+k),total(k))
+              html+='</tbody></table><p>Includes '+str(total('restores'))+' reported history restores in 30 days. Founder covers gabrielisntcrazy.com and Project Gee covers projectgee.com. Both include www.</p>'
+              html+='<h3>Optional statistics \xb7 Last 30 days</h3><p>Each group counts consenting page requests independently. Values below five are hidden.</p>'
+              for label,options in groups.items():
+                  cells=[name+' '+str(value(key)) for key,name in options.items() if value(key)>=5]
+                  html+='<p><b>'+label+'</b> &nbsp; '+(' &nbsp; \xb7 &nbsp; '.join(cells) or 'No reportable counts yet')+'</p>'
+              return html+'</div>'
+  AdvocacyActivity:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: ProjectGee-PublicActivity
+      DashboardBody: !Sub |
+        {"widgets":[{"type":"custom","x":0,"y":0,"width":24,"height":24,"properties":{
+          "title":"Project Gee | Advocacy","endpoint":"${TotalsWidget.Arn}",
+          "updateOn":{"refresh":true,"resize":false,"timeRange":false},
+          "params":{},"region":"${AWS::Region}"}},{"type":"metric","x":0,"y":24,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","PageLoads","Site","Founder",{"stat":"Sum","label":"Loads \u00b7 Founder"}],["ProjectGee/PublicWeb","PageLoads","Site","ProjectGee",{"stat":"Sum","label":"Loads \u00b7 Gee"}],["ProjectGee/PublicWeb","Restores","Site","Founder",{"stat":"Sum","label":"Restores \u00b7 Founder"}],["ProjectGee/PublicWeb","Restores","Site","ProjectGee",{"stat":"Sum","label":"Restores \u00b7 Gee"}],["ProjectGee/PublicWeb","Reloads","Site","Founder",{"stat":"Sum","label":"Browser reloads \u00b7 Founder"}],["ProjectGee/PublicWeb","Reloads","Site","ProjectGee",{"stat":"Sum","label":"Browser reloads \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"Page loads and history returns","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}},{"type":"metric","x":12,"y":24,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","Requests","Site","Founder",{"stat":"Sum","label":"Total \u00b7 Founder"}],["ProjectGee/PublicWeb","Requests","Site","ProjectGee",{"stat":"Sum","label":"Total \u00b7 Gee"}],["ProjectGee/PublicWeb","CounterReads","Site","Founder",{"stat":"Sum","label":"Counter reads \u00b7 Founder"}],["ProjectGee/PublicWeb","CounterReads","Site","ProjectGee",{"stat":"Sum","label":"Counter reads \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"Web requests including counter refreshes","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}},{"type":"metric","x":0,"y":31,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","HandlerMs","Site","Founder",{"stat":"p50","label":"Median \u00b7 Founder"}],["ProjectGee/PublicWeb","HandlerMs","Site","ProjectGee",{"stat":"p50","label":"Median \u00b7 Gee"}],["ProjectGee/PublicWeb","HandlerMs","Site","Founder",{"stat":"p95","label":"95th percentile \u00b7 Founder"}],["ProjectGee/PublicWeb","HandlerMs","Site","ProjectGee",{"stat":"p95","label":"95th percentile \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"Web handler response time in milliseconds","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}},{"type":"metric","x":12,"y":31,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","ClientErrors","Site","Founder",{"stat":"Sum","label":"4xx \u00b7 Founder"}],["ProjectGee/PublicWeb","ClientErrors","Site","ProjectGee",{"stat":"Sum","label":"4xx \u00b7 Gee"}],["ProjectGee/PublicWeb","ServerErrors","Site","Founder",{"stat":"Sum","label":"5xx \u00b7 Founder"}],["ProjectGee/PublicWeb","ServerErrors","Site","ProjectGee",{"stat":"Sum","label":"5xx \u00b7 Gee"}],["ProjectGee/PublicWeb","DailyFailures","Site","Founder",{"stat":"Sum","label":"Daily count failures \u00b7 Founder"}],["ProjectGee/PublicWeb","DailyFailures","Site","ProjectGee",{"stat":"Sum","label":"Daily count failures \u00b7 Gee"}],["ProjectGee/PublicWeb","CounterFailures","Site","Founder",{"stat":"Sum","label":"Visitor count failures \u00b7 Founder"}],["ProjectGee/PublicWeb","CounterFailures","Site","ProjectGee",{"stat":"Sum","label":"Visitor count failures \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"HTTP errors and counter failures","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}},{"type":"metric","x":0,"y":38,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","SlowFirstByte","Site","Founder",{"stat":"Average","label":"First byte \u2265800 ms \u00b7 Founder"}],["ProjectGee/PublicWeb","SlowFirstByte","Site","ProjectGee",{"stat":"Average","label":"First byte \u2265800 ms \u00b7 Gee"}],["ProjectGee/PublicWeb","SlowPaint","Site","Founder",{"stat":"Average","label":"First paint \u22651.8 s \u00b7 Founder"}],["ProjectGee/PublicWeb","SlowPaint","Site","ProjectGee",{"stat":"Average","label":"First paint \u22651.8 s \u00b7 Gee"}],["ProjectGee/PublicWeb","SlowDOM","Site","Founder",{"stat":"Average","label":"DOM \u22652 s \u00b7 Founder"}],["ProjectGee/PublicWeb","SlowDOM","Site","ProjectGee",{"stat":"Average","label":"DOM \u22652 s \u00b7 Gee"}],["ProjectGee/PublicWeb","SlowLoad","Site","Founder",{"stat":"Average","label":"Load \u22653 s \u00b7 Founder"}],["ProjectGee/PublicWeb","SlowLoad","Site","ProjectGee",{"stat":"Average","label":"Load \u22653 s \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"Slow loads as a percentage of browser reports","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}},{"type":"metric","x":12,"y":38,"width":12,"height":7,"properties":{"region":"${AWS::Region}","metrics":[["ProjectGee/PublicWeb","BrowserLoads","Site","Founder",{"stat":"Sum","label":"Loads \u00b7 Founder"}],["ProjectGee/PublicWeb","BrowserLoads","Site","ProjectGee",{"stat":"Sum","label":"Loads \u00b7 Gee"}],["ProjectGee/PublicWeb","ScriptErrors","Site","Founder",{"stat":"Sum","label":"Script \u00b7 Founder"}],["ProjectGee/PublicWeb","ScriptErrors","Site","ProjectGee",{"stat":"Sum","label":"Script \u00b7 Gee"}],["ProjectGee/PublicWeb","PromiseErrors","Site","Founder",{"stat":"Sum","label":"Async code \u00b7 Founder"}],["ProjectGee/PublicWeb","PromiseErrors","Site","ProjectGee",{"stat":"Sum","label":"Async code \u00b7 Gee"}],["ProjectGee/PublicWeb","AssetErrors","Site","Founder",{"stat":"Sum","label":"Resources \u00b7 Founder"}],["ProjectGee/PublicWeb","AssetErrors","Site","ProjectGee",{"stat":"Sum","label":"Resources \u00b7 Gee"}]],"period":300,"view":"timeSeries","title":"Browser reliability reports","yAxis":{"left":{"min":0}},"legend":{"position":"bottom"}}}]}
+  BrowserHealth:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /statistics/health'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  StatsChoices:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /rights/privacy'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  HistoryRestore:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /statistics/restore'
+      Target: !Join ['/', [integrations, !Ref Target]]
+  AnswerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AnswerCountsOnly
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: '*'
+                Condition:
+                  StringEquals: {cloudwatch:namespace: ProjectGee/PROD}
+  AnswerGateway:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt AnswerRole.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 6
+      MemorySize: 128
+      Code:
+        ZipFile: |
+          import boto3,re,time
+          from botocore.config import Config
+          cw=boto3.client('cloudwatch',config=Config(connect_timeout=1,read_timeout=2,retries={'total_max_attempts':1}))
+          hosts={'gabrielisntcrazy.com','www.gabrielisntcrazy.com','projectgee.com','www.projectgee.com'}
+          def handler(event,context):
+              def reply(code):
+                  return dict(statusCode=code,headers={'Cache-Control':'no-store'},body='')
+              ctx=event.get('requestContext',{})
+              host=ctx.get('domainName','')
+              h=event.get('headers',{})
+              mode=h.get('x-gee-metrics')
+              if (host not in hosts or h.get('origin')!='https://'+host or mode not in ('1','check')
+                  or h.get('sec-fetch-site','same-origin')!='same-origin'
+                  or h.get('cookie') or event.get('cookies') or h.get('authorization')):
+                  return reply(403)
+              body=event.get('body')
+              if (ctx.get('http',{}).get('method')!='POST' or event.get('rawPath')!='/answer-metrics'
+                  or event.get('rawQueryString') or event.get('isBase64Encoded') or not isinstance(body,str)
+                  or h.get('content-type','').split(';')[0]!='text/plain' or not re.fullmatch('a[0-4][01][01](?:[0-5](?:7(?:[1-6]{0,12}|[89]))?)?|r[01]|b[0-3]',body)):
+                  return reply(400)
+              if body[0]=='a':
+                  score,miss,slow=map(int,body[1:4])
+                  # Old pages have no fifth digit. They cannot imply a pass.
+                  check=int(body[4]) if len(body)>=5 else 0
+                  failed=check in (2,3,4)
+                  values=dict(Answers=1,Confidence=25*score,LowConfidence=int(score<=2),
+                              NoMatch=miss,SlowAnswer=slow,Friction=miss|slow,
+                              AutoPass=int(check==1),AutoWrongAnswer=int(failed),
+                              AutoUngraded=int(check in (0,5)),AutoCheckError=int(check==5),
+                              IntentMismatch=int(check==2),WordingMismatch=int(check==3),
+                              SourceMismatch=int(check==4),HighConfidenceMismatch=int(score==4 and failed))
+                  if len(body)>5:
+                      # The order of claims and all subjects stay on the device.
+                      marks=body[6:]
+                      if marks!=''.join(sorted(marks)):return reply(400)
+                      if marks!='8' and not ((check==0 and not marks) or
+                          (check==1 and marks and set(marks)=={'1'}) or
+                          (failed and (marks=='9' or any(v in marks for v in '23456')))):return reply(400)
+                      values.update(ClaimAudits=1,ClaimsSupported=marks.count('1'),ClaimsContradicted=marks.count('2'),
+                          ClaimsUnsubstantiated=marks.count('3'),ClaimsMissingCondition=marks.count('4'),
+                          ClaimsWrongNumber=marks.count('5'),ClaimsInvalidEvidence=marks.count('6'),
+                          ClaimAuditIncomplete=int(marks=='8'),NoFactualClaim=int(not marks),
+                          ClaimRepliesPassed=int(check==1 and marks!='8'),ClaimRepliesBlocked=int(failed and marks!='8'),
+                          ClaimsPresented=len(marks) if check==1 and marks!='8' else 0,
+                          ClaimRouteBlocked=int(marks=='9'))
+              elif body[0]=='b':
+                  values=dict(BugReports=1,BugAnswer=int(body=='b0'),BugSource=int(body=='b1'),
+                              BugInterface=int(body=='b2'),BugOther=int(body=='b3'))
+              else:
+                  vote=int(body[1])
+                  values=dict(RatedAnswer=1,CorrectAnswer=vote,WrongAnswer=1-vote)
+              suite='LiveAnswers' if mode=='1' else 'LiveValidation'
+              dims=[dict(Name='Service',Value='GeeGateway'),dict(Name='Suite',Value=suite)]
+              stamp=int(time.time())//10*10
+              data=[dict(MetricName=k,Value=v,Dimensions=dims,Timestamp=stamp,StorageResolution=1,
+                         Unit='Percent' if k=='Confidence' else 'Count') for k,v in values.items()]
+              try:
+                  cw.put_metric_data(Namespace='ProjectGee/PROD',MetricData=data)
+              except Exception:
+                  return reply(503)
+              return reply(204)
+  AnswerInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AnswerGateway
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/POST/answer-metrics'
+  AnswerTarget:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt AnswerGateway.Arn
+      PayloadFormatVersion: '2.0'
+  AnswerRoute:
+    Type: AWS::ApiGatewayV2::Route
+    DependsOn: AnswerInvoke
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: 'POST /answer-metrics'
+      Target: !Sub integrations/${AnswerTarget}
+Outputs:
+  Endpoint: {Value: !GetAtt Api.ApiEndpoint}
+  Bucket: {Value: !Ref Website}
+  KeyArn: {Value: !GetAtt Key.Arn}
+  ApexTarget: {Value: !GetAtt Apex.RegionalDomainName}
+  WwwTarget: {Value: !GetAtt Www.RegionalDomainName}

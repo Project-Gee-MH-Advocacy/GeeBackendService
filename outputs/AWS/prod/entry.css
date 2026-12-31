@@ -1,0 +1,102 @@
+
+/* Public patient entry. Keep the direct sign-in and guest guide separate. */
+body:has(#guest).signedout main .login #advocacy .rights legend{text-wrap:balance}
+body:has(#guest).signedout main .login #advocacy .rights{margin:18px 0 0}
+body:has(#guest).signedout .login #advocacy .rights label{cursor:pointer}
+body:has(#guest) .login #advocacy .rights label:has(:focus-visible),body.signedout .login #advocacy :is(.change,.open-pdf,summary):focus-visible,body:has(#guest) .login #advocacy .waiver:has(:focus-visible),body:has(#guest) .login #advocacy .rights:focus-visible{outline:3px solid #14789b;outline-offset:3px;border-radius:10px}
+body.signedout .login #advocacy .alternative{margin:20px 0 0;padding:18px 18px 8px;border:1px solid #d2e5e8;border-radius:14px;background:#f1f7f8;color:#133c52;text-align:left}
+body.signedout .alternative p{font:440 17px/1.5 system-ui;letter-spacing:-.012em;text-wrap:pretty;margin:0 0 15px}
+body.signedout .login #advocacy .alternative .open-pdf{display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:10px 12px;text-align:center;background:#006c61;border:1px solid #005e56;box-shadow:0 3px 5px #007a6017;border-radius:10px;color:white;text-decoration:none;font:590 17px/1.4 system-ui;letter-spacing:-.012em}
+body.signedout .login #advocacy .alternative .open-pdf:hover{background:#045850}
+body.signedout .open-pdf svg{width:18px;height:18px;min-width:0;flex:none}
+body.signedout .login #advocacy .alternative .change{display:flex;align-items:center;justify-content:center;margin:5px auto 0;min-height:44px;height:auto;width:fit-content;font:520 15px/1.35 system-ui;letter-spacing:-.008em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;color:#005f58;border:0;background:none;box-shadow:none;padding:6px 14px}
+@media(max-width:760px){
+ body.signedout main .login #advocacy .alternative{padding:16px 15px 6px}
+ body.signedout main .login #advocacy .alternative p{text-wrap:balance;line-height:1.45}
+}
+body:has(#guest).signedout .login #advocacy .alternative p{text-wrap:pretty}
+body.signedout #auth [hidden]{display:none!important}
+body.signedout main .login.role-entry #advocacy:not([hidden]){padding-top:0;border:0}
+body.signedout .login #advocacy #guest{margin:0}
+body.signedout .login #guest .nickline{display:flex;align-items:center;justify-content:space-between;gap:3px 10px;flex-wrap:wrap}
+body.signedout .login #advocacy .nickline label{font:620 17px/1.4 system-ui;margin:0}
+#guest .nickline svg,.guide-strip svg{width:17px;height:17px;min-width:0;flex:none}
+body.signedout .login #advocacy #nickhelp{margin:3px 0 9px;color:#38566b;font:400 15px/1.45 system-ui}
+body.signedout main .login #guest #nickname{font:450 17px/1.4 system-ui}
+body.signedout main section.login.role-entry .entry-sky{margin-bottom:24px}
+body.signedout main section.login.role-entry #auth .roleboxes legend{display:block}
+body.signedout main section.login.role-entry #auth .roleGroups label{cursor:pointer}
+body.signedout main section.login.role-entry #auth .roleGroups label>span{height:100%;min-height:54px}
+body.signedout main section.login.role-entry #auth .unavailable{border-radius:12px;border-left:4px solid #16796c;margin:16px 0;color:#103b4c}
+body.signedout main section.login.role-entry #auth #advocacy[hidden]{display:none}
+body.signedout main section.login.role-entry #auth{margin-bottom:24px}
+@media(max-width:760px){
+ body.signedout main section.login.role-entry .entry-sky{margin-bottom:18px}
+ body.signedout main section.login.role-entry #auth .roleGroups svg{flex:none}
+}
+body.signedout .login.role-entry .guide-strip{display:flex;align-items:center;gap:13px;color:#103f54;text-decoration:none;background:#f0f7f8;padding:13px var(--entry-space);margin:0 calc(-1 * var(--entry-space)) 18px;border-block:1px solid #d4e4e7;font:500 16px/1.35 system-ui}
+.guide-strip b{font-weight:635}.guide-strip span span{display:block;font-size:14px;color:#3d5b6d}
+.guide-strip svg:first-child{width:24px;height:24px}.guide-strip svg:last-child{margin-left:auto}
+body.signedout main .role-entry .guide-strip+.gee-launch{width:100%}
+body.signedout main .login.role-entry a.guide-strip{font:500 16px/1.4 system-ui}
+body.signedout main .login.role-entry a.guide-strip b{font-weight:650}
+body.signedout main .login.role-entry .alternative p {font-size:16px;margin:0 0 15px}
+body.signedout main .login.role-entry #nickhelp strong{display:block;text-align:left;margin:0;font:600 15px/1.45 system-ui;letter-spacing:-.01em;color:#17394b}
+body.signedout main .login.role-entry #guest #nickname{width:100%}
+
+.publicHome .login:has(.guide-strip) > .official,
+.publicHome .login:has(#auth [value=no]:checked) > .official,
+.publicHome #auth:not(:has([value=no]:checked)) .alternative,
+.publicHome #auth:has([value=no]:checked) :is(details,.waiver) {display:none}
+.publicHome .guide-strip:focus-visible {outline:3px solid #14789b;outline-offset:-3px}
+
+/* Direct patient sign-in only. */
+body.signedout main section.login.direct-entry .entry-sky{min-height:164px;padding-block:20px;margin-bottom:13px}
+body.signedout main section.login.direct-entry h1{font-size:46px}
+body.signedout main section.login.direct-entry .entry-sky p{color:#f7fcff;max-width:44%;font:440 17px/1.38 system-ui;text-wrap:balance;margin:9px 0 0}
+body.signedout main section.login.direct-entry .entry-sky:before{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#081e36f0 0,#081e36c9 38%,#081e3600 64%)}
+body.signedout main .login.direct-entry #advocacy:not([hidden]){border:none;padding-top:0}
+body.signedout .login.direct-entry #advocacy .nickline{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap;min-height:40px}
+body.signedout .login.direct-entry #advocacy .nickline a{display:flex;gap:5px;align-items:center;font:530 14px/1.3 system-ui;min-height:44px;color:#00665d;text-underline-offset:3px;letter-spacing:-.012em}
+.direct-entry #advocacy .nickline svg{width:17px;height:17px;min-width:0;flex:none}
+body.signedout main .login.direct-entry #nickhelp strong{display:block;text-align:left;margin:0;font:600 15px/1.45 system-ui;letter-spacing:-.01em;color:#17394b}
+body.signedout main .login.direct-entry #nickname{width:100%}
+body.signedout .login.direct-entry .official{margin:16px auto 0;font:500 15px/1.5 system-ui;text-wrap:balance}
+body.signedout .login.direct-entry .official a{display:block;min-height:44px;padding-top:5px}
+@media(max-width:760px){
+ body.signedout main section.login.direct-entry .entry-sky{min-height:143px;padding:20px var(--entry-space) 32px;margin-bottom:10px}
+ body.signedout main section.login.direct-entry .entry-sky .moon-inlet{width:119%}
+ body.signedout main section.login.direct-entry .entry-sky h1{font-size:clamp(26px,8.2vw,32px);max-width:100%}
+ body.signedout main section.login.direct-entry .entry-sky p{font-size:15px;max-width:60%}
+}
+/* Allow longer headings and privacy text to wrap inside the same tap areas. */
+@media(max-width:760px){
+ body.signedout main section.login.direct-entry .entry-sky{padding-block:10px 22px}
+}
+@media(min-width:360px) and (max-width:760px){
+ body.signedout .login.direct-entry #advocacy .nickline{display:grid;grid-template-columns:auto minmax(0,1fr)}
+ body.signedout .login.direct-entry #advocacy .nickline a{justify-self:end;min-width:0;text-wrap:balance}
+}
+
+/* Separate waiver acceptance on direct sign-in. */
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy details{margin:20px 0 0;padding:0;border:1px solid #c8dfe0;background:#fff;border-radius:12px}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy details summary{list-style:none;padding:14px 16px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:18px;background:#eff7f6;border-radius:11px;color:#085f56;font:610 17px/1.4 system-ui;text-wrap:balance;letter-spacing:-.012em}
+body .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy summary::-webkit-details-marker{display:none}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy details[open] summary{border-radius:11px 11px 0 0;border-bottom:1px solid #d6e6e5}
+body .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy summary:after{content:'';flex:none;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:translate(-3px,-2px) rotate(45deg)}
+body .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy details[open] summary:after{transform:translate(-3px,2px) rotate(225deg)}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice{font:400 17px/1.56 system-ui;letter-spacing:-.008em;color:#203e50;padding:20px 22px 22px;border:0;background:#fff;border-radius:0 0 12px 12px;margin:0}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice h3{font:635 18px/1.3 system-ui;letter-spacing:-.016em;color:#103448;margin:0 0 8px}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice h3:not(:first-child){border-top:1px solid #dfebeb;margin-top:20px;padding-top:20px}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice p{margin:0;text-wrap:pretty}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice p+p{margin-top:13px}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .waiver{cursor:pointer;align-items:flex-start;margin:16px 0 0;padding:14px 16px;gap:12px;border-radius:11px;border:1px solid #b8ced6;color:#153a4c;font:520 16px/1.48 system-ui;background:#fcfefe;letter-spacing:-.006em;text-wrap:pretty}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .waiver:has(input:checked){border-color:#007469;background:#e5f6f1}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .waiver input{width:22px;height:22px;min-height:0;flex:none;margin:1px 0}
+body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .primary{margin-top:16px}
+body .login.direct-entry #advocacy .validation{margin:8px 0 0;font:530 15px/1.45 system-ui;color:#942e28}
+body .login.direct-entry #advocacy [aria-invalid=true]{outline:2px solid #ad3b31;outline-offset:2px}
+@media(max-width:760px){
+ body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .notice{padding:18px 16px 20px;line-height:1.55}
+ body.signedout main .login.direct-entry:has(.rights [value="yes"]:checked) #advocacy .waiver{padding:14px 12px;font-size:16px}
+}

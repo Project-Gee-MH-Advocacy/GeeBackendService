@@ -2,8 +2,26 @@
 
 **Project Gee · Private repository**
 
-This repository contains the development launcher, synthetic test service and AWS SAM template.
-The original website and records application stay in your authorized source checkout.
+This repository contains the private application under [outputs](outputs/), a local simulator and the AWS SAM development template.
+Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) to contribute with fictional data.
+
+## Release verification
+
+Push a branch, open a pull request or select **Run workflow** in [Project Gee local development](../../actions/workflows/local-development.yml).
+Merge queue entries also run the checks. The private release job runs the shared contracts and the 54 release commands on this checkout.
+Only a successful release job on a push to the default branch retains the nine verified files in a private artifact for seven days.
+The workflow has no deployment credentials and does not publish either site.
+
+The initial private import came from the shared development revision `4f82b75851d55887674e2e93ea1c2089e650643b`.
+The original Git tree was `f1cf259c5cf5ead178ef1f112046dd2529669177`. Image metadata was removed from test copies and
+the preview browser runs offline. Keep the originals and attribution for publication. Review each new source path individually.
+The ignore rule for `outputs/` protects untracked files such as local records and generated data. Never add that entire directory.
+
+[Production preview](../../actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
+It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
+offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
+GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
+
 
 ## Local development
 
@@ -35,7 +53,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach cb03378c2b9bee8b29eb0c411263a1713ef428c9
+git -C GeeTestingPlatform switch --detach 50ed45c52bc6103473f68cc094439e16e2e752e4
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -107,13 +125,13 @@ Run `./gee check` for offline coverage. Use `./gee local --smoke` to exercise HT
 
 ## Run both websites and test records
 
-Maintainers with the original checkout can use its existing public builders and records application.
+Maintainers can run the public builders and records application from the tracked source in this repository.
 Set `GEE_SOURCE` to the directory containing `server.mjs`, `AWS/` and `tests/`. Use a trusted checkout. On macOS the [launcher](Start-Project-Gee-Dev.command) also detects an outputs directory at this repository’s root. Run it with GEE_SOURCE set when the source lives elsewhere.
 The builders require Python 3 and unzip. They are called as separate commands. The development launcher
 never launches the original database or changes its files.
 
 ```bash
-export GEE_SOURCE="/absolute/path/to/outputs"
+export GEE_SOURCE="$PWD/outputs"
 ./gee check
 ./gee local
 ```
@@ -209,8 +227,8 @@ checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS s
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/cb03378c2b9bee8b29eb0c411263a1713ef428c9)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/50ed45c52bc6103473f68cc094439e16e2e752e4)
 using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
-Both have read-only repository access and use no deployment secrets.
+All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.

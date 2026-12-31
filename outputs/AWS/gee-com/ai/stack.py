@@ -1,0 +1,190 @@
+"""Package the public rights index and verified B.C. source edition."""
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC = json.loads((ROOT/'public.json').read_text())
+import base64,lzma
+raw=(ROOT/'sources.json').read_bytes()
+assert hashlib.sha256(raw).hexdigest()=='b0b8faea45231f1e49e1c2c13a997dee71fa9c075b5d9c9578d0a333635e3fff'
+LAWS=json.loads(raw)
+assert all(url.startswith('https://') for _,url,_,_ in LAWS.values())
+assert all(key in LAWS for _,_,refs in PUBLIC['terms'] for key in refs)
+CONFIG=dict(PUBLIC,terms=[[k,r] for k,_,r in PUBLIC['terms']])
+# Focus broad public topics on the most relevant provision. Only retrieval hints:
+# an independent check still has to support every claim against the pinned edition.
+# Canonical term -> source, most relevant passage, reading focus, question for staff.
+# With a different intent or combined topics the full search results remain available.
+FOCUS={
+    'involuntary admission criteria':('A22', 4, 'Give one requirement for the medical certificate, including an examination. Do not present it as the whole test. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the admission criteria?'),
+    'medical certificates under section 22':('A22', 4, 'Describe the examination requirement for a medical certificate. No timing or list of criteria. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the certificate requirements?'),
+    'whether signing Form 13.1 is optional':('reason', 4, 'Say only whether signing the notice is optional. Do not put a number in the answer. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain my options for signing?'),
+    'booking rights advice on extended leave':('book', 3, 'Identify the separate booking instructions for extended leave. Do not guess any steps. One short sentence on this point alone. Keep necessary conditions.', 'Could you show me where to find booking information?'),
+    'delivering a review hearing request':('R6', 3, 'Identify the recipient of a request for a review hearing. Do not assume eligibility or a deadline. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the hearing request process?'),
+    'access to documents for a review hearing':('A24.3', 1, 'Focus only on the ability of a review panel to order production of documents before its decision. Do not promise access. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain how to ask about documents?'),
+    'giving evidence at a review hearing':('A25', 7, 'Preserve the panel’s test of material interest or relevant knowledge. No guarantee for relatives. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain how to ask about giving evidence?'),
+    'help with a review hearing application':('form', 1, 'Describe only the option to request representation. Do not assume form-filling help is available. One short sentence on this point alone. Keep necessary conditions.', 'Who could I ask for help with the application?'),
+    'court review of detention':('A33', 3, 'Describe applying to court when the patient believes a certificate lacks legal authority. No promise of release. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain my options for court review?'),
+    'authorization for recall from leave':('R9', 3, 'Explain only how a director can authorize a physician to recall a patient on leave. Include written authorization. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain what conditions apply to recall?'),
+    'the definition of an approved home':('A1', 1, 'Define approved home using only its definition in the first entry. No section number. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain what an approved home is?'),
+    'a transfer involving someone detained in another province':('A42', 1, 'Identify the written request needed from the other province’s appropriate mental health authority. Never say transfer is automatic. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain what a transfer would involve?'),
+    'notice to a near relative after discharge':('A34.2', 2, 'Describe notice to a known near relative immediately after discharge. Do not promise notice to every family member. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain who might receive notice?'),
+    'voluntary admission of minors':('A20', 1, 'State just who may request voluntary admission for a child under sixteen. Say under sixteen. Do not describe approval or any second step. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the admission process for a minor?'),
+    'review of admission for a young patient':('A21', 1, 'For a patient under sixteen admitted at an eligible adult’s request, include the child asking to leave and no eligible adult asking for discharge. Say under sixteen without age units or duration. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the conditions for a review?'),
+    'access to part of a record':('P4', 2, 'Explain reasonable separation of exempt information and release of the remainder. No absolute promise. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain how to ask about partial access?'),
+    'notice after a record correction':('P29', 3, 'Name the categories of past recipients. Say the time restriction applies. The interface shows the precise time limit. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain who may be notified?'),
+    'filing a discrimination complaint':('H21', 1, 'Describe how a person alleging a Human Rights Code violation may file with the tribunal in a form it accepts. Do not decide the claim. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain how to ask about filing a complaint?'),
+    'secure room seclusion standards':('secure', 2, 'Give one standard about food or fluids in a secure room. Say it is guidance. Do not give clinical instructions. One short sentence on this point alone. Keep necessary conditions.', 'Could you explain the seclusion standards?'),
+    'a review hearing request on a patient’s behalf':('A25',1,'Say who can request a review hearing for a detained patient. No filing instructions.','Could you explain my options?'),
+    'whether a second opinion requires a treatment change':('A31',2,'Explain the duty to consider changes after a second opinion. Never promise a change.','Could you explain what happens after a second opinion?'),
+    'rights advice without signing Form 13.1':('reason',5,'Address the reader as you. Say whether signing is necessary to request a meeting with a Rights Advisor.','How could I ask for a meeting?'),
+    'a second opinion':('A31',1,'Describe the purpose of requesting a second opinion for eligible patients, with the once-per-period limit.','How can I find out if I can request another opinion now?'),
+    'rights advice':('advice',1,'Explain the role of an independent rights advisor.','How could I speak with a rights advisor?'),
+    'review hearings':('A25',3,'Explain the purpose of a review panel hearing.','Could you explain what a review panel considers?'),
+    'representation and legal help':('form',1,'Name the form and the review panel hearing. Say request, never promise a lawyer.','Who can help me explore representation for a review hearing?'),
+    'extended leave':('A39',1,'Explain what leave itself does not change about authority to detain.','Could you explain how leave affects detention?'),
+    'transfer between hospitals':('A35',1,'Describe ordinary transfers under section 35(1) only. Include benefit to the patient and agreement of both directors.','Who could explain whether a transfer is possible for me?'),
+    'complaints about care':('Q3',1,'Locate the complaint office by where care was provided or requested, not where the person lives.','How do I find the right complaint office?'),
+    'interpreter or language support':('book',2,'Mention the setting in the answer: booking a rights advice meeting.','How can I ask for language support for a rights advice meeting?'),
+    'correcting personal information':('P29',1,'Describe asking the head of the public body for a correction, never promise a change.','How can I submit a correction request?'),
+    'access to medical records':('P5',1,'Explain how to request your own records. Include enough detail, writing and the public body believed to hold them.','What details should I include if I write a request?'),
+}
+assert all(any(title==t and k in keys for t,keys in CONFIG['terms']) for title,(k,*_) in FOCUS.items())
+CONFIG['focus']=FOCUS
+# Closed, public concepts. Keep all legal conditions and the matching quotations together.
+graw=(ROOT/'guide.json').read_bytes()
+assert hashlib.sha256(graw).hexdigest()=='9d317399715d27ed4601cea27cdabf376b5315b2a1268d0a8a549982ff4f7c91'
+guide=json.loads(graw)
+assert not LAWS.keys() & guide['sources'].keys()
+LAWS.update(guide['sources'])
+assert all(url.startswith('https://') for _,url,_,_ in LAWS.values())
+START=len(PUBLIC['terms'])
+VERIFIED=[]
+CONFIG['plans']={}
+GENERAL="Could you explain my options in plain language?"
+for label,signals,facts,ask in guide['goals']:
+    index=len(PUBLIC['terms'])
+    assert 1<=len(facts)<=6 and ask.endswith('?') and len(ask)<195
+    assert all(q and q in LAWS[key][3] and t.endswith('.') for t,key,q in facts)
+    answer=' '.join(t for t,_,_ in facts)
+    cite=list(dict.fromkeys(k for _,k,_ in facts))
+    proof=[[i,k,q] for i,(_,k,q) in enumerate(facts,1)]
+    choices=[ask,GENERAL]
+    CONFIG['plans'][str(index)]=[facts,choices]
+    CONFIG['terms'].append([label,cite])
+    PUBLIC['terms'].append([label,[],cite])
+    def seal(values):
+        return hashlib.sha256(json.dumps(values,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+    VERIFIED.append([signals,[seal([answer,cite,proof,prompt]) for prompt in choices]])
+INDEX={k:[label,text] for k,(label,_,_,text) in LAWS.items()}
+# Include the fixed prompts as data with the source index to keep the stack
+# small for a versioned CloudFormation TemplateURL. Only string literals enter the bundle.
+import ast
+src=(ROOT/'answer.py').read_text()
+rules={}
+for node in ast.parse(src).body:
+    if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id in ('SYSTEM','CHECK'):
+        key=node.targets[0].id
+        rules[key]=ast.literal_eval(node.value)
+        src=src.replace(ast.get_source_segment(src,node),key+"=RULES['"+key+"']")
+assert set(rules)=={'SYSTEM','CHECK'}
+# The reader and the answer gateway use one pinned public contract.
+import html
+app=(ROOT.parents[2]/'app.js').read_text()
+heading='# Gee operating contract\n\nv 1.26'
+closing='**End of Gee operating contract · v 1.26**'
+assert app.count(heading)==app.count(closing)==1
+contract=html.unescape(heading+app.split(heading,1)[1].split(closing,1)[0]+closing)+'\n'
+assert hashlib.sha256(contract.encode()).hexdigest()=='1ec211b2519aa6a4041545a74ff9202c7553ffc323faa7c562bf1307453f0f27'
+rules['contract']=contract.split('## 8. Examples')[0].rstrip()
+rules['public_channel']=('Public rights channel. The browser has already screened the message locally. '
+    'Only approved general topics and reference excerpts are provided. The application owns turn labels, controls, '
+    'and citation display. Use only this request’s supplied evidence, never the worked examples. '
+    'Distinguish the purpose of a form from authority to file it. Preserve eligibility conditions. '
+    'Never infer a filing destination, timing, outcome or system capability. Use one complete plain line per field. '
+    'The answer_rights schema below controls this channel.')
+probe=(ROOT/'synthetic126.json').read_bytes()
+assert hashlib.sha256(probe).hexdigest()=='c282c83d1d87bb82ca6840913bfc09cffb2c3eb108755e2fa0ddfbf516f97fad'
+rules['fixtures']=json.loads(probe)
+assert len(rules['fixtures'])==132
+channel=(ROOT.parents[2]/'tests/gee_contract/nova_channel.py').read_text()
+BUNDLE=base64.b85encode(lzma.compress(json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode(),preset=9))
+# Keep the inline package small. Verify that removing comments, blank lines and
+# redundant indentation preserves every statement, expression and string.
+compact='\n'.join(' '*((len(line)-len(line.lstrip()))//4)+line.lstrip()
+    for line in src.splitlines() if line.strip() and not line.lstrip().startswith('#'))
+assert ast.dump(ast.parse(src))==ast.dump(ast.parse(compact))
+src=compact
+src+='\n'+channel.split('def raw_issues(',1)[0]
+SOURCE=src.replace('BUNDLE',repr(BUNDLE))
+VERSION=hashlib.sha256(SOURCE.encode()+raw+(ROOT/'public.json').read_bytes()).hexdigest()[:16]
+SOURCE = SOURCE.replace('VERSION = None  # packaged by stack.py','VERSION = '+repr(VERSION))
+assert 'packaged by stack.py' not in SOURCE
+
+def template():
+    resources = {}
+    def add(name,kind,**props):
+        resources[name] = dict(Type='AWS::'+kind,Properties=props)
+    def ref(name):
+        return {'Ref':name}
+    def arn(name):
+        return {'Fn::GetAtt':[name,'Arn']}
+    def sub(text):
+        return {'Fn::Sub':text}
+    def policy(*statements):
+        return dict(Version='2012-10-17',Statement=statements)
+    def allow(actions, resource, **kwargs):
+        return dict(Effect='Allow',Action=actions.split(),Resource=resource,**kwargs)
+    def permissions(key, destinations):
+        profile = sub('arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/'+key)
+        models = ['arn:aws:bedrock:'+region+'::foundation-model/'+key[3:] for region in destinations]
+        return (allow('bedrock:GetInferenceProfile bedrock:InvokeModel',profile),
+                allow('bedrock:InvokeModel',models,Condition={'StringEquals':{'bedrock:InferenceProfileArn':profile}}))
+    ca = ['ca-central-1','ca-west-1']
+    nova = ['ca-central-1','us-east-1','us-east-2','us-west-2']
+    add('Log','Logs::LogGroup',LogGroupName='/project-g/public/gee-com-answers',
+        KmsKeyId=ref('KeyArn'),RetentionInDays=14)
+    add('Counts','DynamoDB::Table',BillingMode='PAY_PER_REQUEST',
+        AttributeDefinitions=[dict(AttributeName='pk',AttributeType='S')],
+        KeySchema=[dict(AttributeName='pk',KeyType='HASH')],
+        TimeToLiveSpecification=dict(AttributeName='expires',Enabled=True),
+        SSESpecification=dict(SSEEnabled=True,SSEType='KMS',KMSMasterKeyId=ref('KeyArn')))
+    role = policy(
+        allow('logs:CreateLogStream logs:PutLogEvents',arn('Log')),
+        allow('dynamodb:GetItem dynamodb:PutItem dynamodb:UpdateItem',arn('Counts')),
+        allow('kms:Decrypt kms:Encrypt kms:GenerateDataKey kms:DescribeKey',ref('KeyArn'),
+              Condition={'StringEquals':{'kms:ViaService':'dynamodb.ca-central-1.amazonaws.com'}}),
+        allow('servicequotas:GetServiceQuota bedrock:GetFoundationModelAvailability','*',
+              Condition={'StringEquals':{'aws:RequestedRegion':'ca-central-1'}}),
+        allow('bedrock:GetModelInvocationLoggingConfiguration','*',
+              Condition={'StringEquals':{'aws:RequestedRegion':sorted(set(ca+nova))}}),
+        *permissions('ca.anthropic.claude-sonnet-5-5',ca),
+        *permissions('us.amazon.nova-2-lite-v1:0',nova))
+    add('Role','IAM::Role',AssumeRolePolicyDocument=policy(
+        dict(Effect='Allow',Action='sts:AssumeRole',Principal={'Service':'lambda.amazonaws.com'})),
+        Policies=[dict(PolicyName='PublicQuestions',PolicyDocument=role)])
+    add('Answer','Lambda::Function',Role=arn('Role'),Runtime='python3.13',Handler='index.handler',
+        Timeout=25,MemorySize=256,Environment={'Variables':{'TABLE':ref('Counts')}},
+        LoggingConfig=dict(LogGroup=ref('Log'), LogFormat='JSON',ApplicationLogLevel='FATAL',SystemLogLevel='WARN'),
+        Code={'ZipFile':SOURCE})
+    add('Invoke','Lambda::Permission',Action='lambda:InvokeFunction',FunctionName=ref('Answer'),
+        Principal='apigateway.amazonaws.com',
+        SourceArn=sub('arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/$default/POST/gee-answer'))
+    add('Target','ApiGatewayV2::Integration',ApiId=ref('Gateway'),IntegrationType='AWS_PROXY',
+        IntegrationUri=arn('Answer'),PayloadFormatVersion='2.0',TimeoutInMillis=27000)
+    add('Route','ApiGatewayV2::Route',ApiId=ref('Gateway'),RouteKey='POST /gee-answer',AuthorizationType='NONE',
+        Target=sub('integrations/${Target}'))
+    resources['Route']['DependsOn'] = 'Invoke'
+    add('Probe','Events::Rule',ScheduleExpression='rate(30 minutes)',State='ENABLED',
+        Targets=[dict(Arn=arn('Answer'),Id='Fictional',Input='{"check":"fictional"}',
+                      RetryPolicy={'MaximumRetryAttempts':0})])
+    add('CheckPermission','Lambda::Permission',Action='lambda:InvokeFunction',FunctionName=ref('Answer'),
+        Principal='events.amazonaws.com', SourceArn=arn('Probe'))
+    return dict(AWSTemplateFormatVersion='2010-09-09',Description='No-login Project Gee public-question assistant, Canada and US',
+                Parameters={'Gateway':dict(Type='String'),'KeyArn':dict(Type='String')},
+                Resources=resources,Outputs={'Function':{'Value':ref('Answer')},'Revision':{'Value':VERSION}})
+
+if __name__ == '__main__':
+    print(json.dumps(template(),separators=(',',':')))
+

@@ -1,0 +1,79 @@
+{
+  "174D3BBD": {
+    "pageCount": 1,
+    "pageUIDs": [],
+    "pages": [
+      "FICTIONAL DEV RECORD\n\nAlex delivered a blue folder to the training desk at 10:15.\nNo actual event or person is described."
+    ],
+    "needsOCR": false,
+    "kind": "text",
+    "turns": []
+  },
+  "6FD5F655": {
+    "pageUIDs": [],
+    "duration": 2.0,
+    "references": [
+      0
+    ],
+    "kind": "audio",
+    "turns": []
+  },
+  "994B68D5": {
+    "pageCount": 1,
+    "pageUIDs": [],
+    "pages": [],
+    "needsOCR": true,
+    "kind": "image",
+    "turns": []
+  },
+  "A5D3FAC1": {
+    "pageUIDs": [],
+    "duration": 2.01,
+    "references": [
+      0
+    ],
+    "kind": "audio",
+    "turns": []
+  },
+  "765BB0BB": {
+    "pageUIDs": [],
+    "duration": 2.0,
+    "references": [
+      0
+    ],
+    "kind": "video",
+    "turns": []
+  },
+  "CC4AEE71": {
+    "pageCount": 1,
+    "pageUIDs": [],
+    "pages": [
+      "PERSONAL ACCOUNT ASSET ID: C47E5A10     /     SEQ: 0\nDATE CREATED: 2026-12-30     /     DATE OF OCCURRENCE: 2026-12-18 LAST UPDATED: 2026-12-30 18:15:00 UTC\nFICTIONAL RECORD    /    FOR TESTING ONLY\nThe missing sketchbook\nI left a blue sketchbook on a bench at the winter garden. When I returned\nthat afternoon, the bench was empty. I asked at the information desk.\nSam handed me the book after I described the paper crane tucked inside.\nI checked the first page and recognized my drawing of the greenhouse.\nTimeline\n10:15 I stopped to sketch by the fountain.\n13:40 I noticed the sketchbook was missing.\n14:05 I collected the sketchbook from Sam.\nFile verification\nCheck phrase: silver lantern  /  4827. All people and events are fictional.\nPRIVATE & CONFIDENTIAL - DO NOT SHARE OR REDISTRIBUTE 1 of 1"
+    ],
+    "needsOCR": false,
+    "kind": "text",
+    "turns": []
+  },
+  "502BC98F": {
+    "pageUIDs": [],
+    "duration": 9.72,
+    "references": [
+      0
+    ],
+    "kind": "video",
+    "turns": [
+      {
+        "speaker": "Speaker 1",
+        "start": 0.009,
+        "end": 4.199,
+        "text": "This is the fictional training desk. Did you receive the blue folder this morning?"
+      },
+      {
+        "speaker": "Speaker 2",
+        "start": 4.449,
+        "end": 9.55,
+        "text": "Yes, I received the blue folder at 10:15. It is now in the training room."
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "region": "ca-central-1",
+  "modelId": "ca.anthropic.claude-sonnet-5-5",
+  "targetTokensPerMinute": 100000,
+  "enabled": false,
+  "awsActivation": true
+}

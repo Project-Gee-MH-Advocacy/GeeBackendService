@@ -1,0 +1,133 @@
+from pathlib import Path
+import base64,sys
+base=Path(__file__).parent
+import runpy
+
+public=runpy.run_path(str(base.parent/'prod/public.py'))
+
+def story_document(frame):
+ # Use the approved public article and photographs, without a second copy of the text.
+ root=base.parents[1]
+ article=public['public_story']()
+ article=article.replace('href="/landing"','href="/"')
+ reading=(base.parent/'prod/reading.js').read_text()
+ # Text size on the patient site lasts only as long as the page.
+ reading='\n'.join(line for line in reading.splitlines() if 'localStorage.' not in line)
+ reading=reading.replace('href="/landing"','href="/"')
+ styles=(root/'style.css').read_text()
+ shared=styles.split('/* Shared story begins */')[1:]
+ assert len(shared)==5 and all('/* Shared story ends */' in part for part in shared)
+ css='\n'.join(part.split('/* Shared story ends */',1)[0] for part in shared)
+ css=css.replace('href="/landing"','href="/"')+(base/'essay.css').read_text()
+ if '</style' in css.lower() or '</script' in reading.lower():raise ValueError('Invalid story assets')
+ before,_,_,_,after=frame.split('<!--GEE_PAGE-->')
+ before=before.replace('<body id="top">','<body id="top" class="signedout reading">')
+ before=before.replace('Project Gee | Help for involuntary patients in B.C.','My Story. My Mission. | Project Gee')
+ before=before.replace('</style>',css+'</style>')
+ after=after.replace('</script>','\n;'+reading+'\n</script>')
+ result=before+article+after
+ assert result.count('GEE_NONCE')==2 and result.count('VISITORS')==1 and result.count('<h1')==1
+ assert all(x not in result for x in ['<form','auth/','href="/login','href="/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
+ return result
+
+def build(*,offline=False):
+ import hashlib
+ folder=Path(__file__).resolve().parents[1]
+ evidence=(folder/'evidence.json').read_bytes()
+ if hashlib.sha256(evidence).hexdigest()!='47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c':
+  raise ValueError('Recheck source passages and conditions before changing the edition')
+ policy=(folder/'check-evidence.js').read_bytes()
+ if hashlib.sha256(policy).hexdigest()!='5ec68d45d732a8d55b7470f19b2bc0d8ba22c4c4574b07dcf0e2974028649a4f':
+  raise ValueError('Check each rule against the evidence before approving a new policy')
+ checker=policy.decode().replace('__APPROVED_PUBLIC_EVIDENCE__',evidence.decode())
+ if '</script' in checker.lower():raise ValueError('Unexpected evidence markup')
+ review=(base/'reviewed.json').read_bytes()
+ if hashlib.sha256(review).hexdigest()!='dd2e3e44ec4b95b1fb89c3fec3fd64cf1ee03b8c9124f54330dd2f05822134e2':
+  raise ValueError('Review all public suggestions and nonfactual replies')
+ h=(base/'index.html').read_text()
+ # Extract exactly the public catalogue. The other guide and account panels stay separate.
+ app=(folder.parent/'app.js').read_text()
+ styles=(folder.parent/'style.css').read_text()
+ def public_piece(text,start,end):
+  if text.count(start)!=1 or text.count(end)!=1:raise ValueError('Shared KB section missing or duplicated')
+  return start+text.split(start,1)[1].split(end,1)[0]+end
+ js=public_piece(app,' /* Shared source browser */',' /* End shared source browser */')
+ css=public_piece(styles,'/* Project Gee public catalogue */','/* End Project Gee public catalogue */')
+ data=public_piece(app,'<div id="kb-catalogue" hidden>[',']</div>\n<ul id="results"').split(' hidden>',1)[1].split('</div>',1)[0]
+ if '<' in data or '</script' in js.lower() or '</style' in css.lower():raise ValueError('Unexpected KB markup')
+ import json
+ entries=json.loads(data)
+ if len(entries)<229 or not all(row.get('note') for row in entries) or not all(row['url'].startswith('https://') for row in entries):raise ValueError('Incomplete public catalogue')
+ if h.count('__PUBLIC_KB_INDEX__')!=1:raise ValueError('Missing KB placeholder')
+ # Only the catalogue page needs these records. Use the browser's built-in streaming decoder.
+ import zlib
+ packed=zlib.compress(data.encode('utf-8'),9)
+ assert zlib.decompress(packed).decode('utf-8')==data
+ h=h.replace('__PUBLIC_KB_INDEX__',base64.b64encode(packed).decode('ascii'))
+ for key,fn in [('STYLES','style.css'),('WHY_GEE','story.html'),('SCRIPTS','site.js'),('SIGNATURE','signature.svg')]:
+  assert h.count(key)==1
+  text=(base/fn).read_text()
+  if key=='STYLES':
+   anchor='\n.source-kind{display:inline-block'
+   if text.count(anchor)!=1:raise ValueError('Unexpected source styles')
+   text=text.replace(anchor,'\n'+css+'\n'+anchor)
+  if key=='SCRIPTS':
+   if text.count('/* INSERT_SHARED_KB */')!=1:raise ValueError('Unexpected KB script')
+   text=text.replace('/* INSERT_SHARED_KB */',js)
+   mount="if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))"
+   assert text.count(mount)==1
+   text=text.replace(mount,'''if($('.knowledge')){
+ const index=$('#kb-catalogue')
+ const bytes=Uint8Array.from(atob(index.textContent),c=>c.charCodeAt(0))
+ async function loadCatalogue(){
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+  index.textContent=await new Response(stream).text()
+  mountKnowledgeBase($('#kb-browser'))
+ }
+ loadCatalogue().catch(()=>{index.hidden=false;index.textContent='The source list could not load. Please try a current browser.'})
+}''')
+   import json
+   conf=runpy.run_path(str(base/'ai/stack.py'))
+   data=conf['PUBLIC']
+   core=next(i for i,t in enumerate(data['terms']) if t[0].startswith('Mental Health Act section '))
+   catalog=json.dumps(dict(**data,core=core,verified=conf["VERIFIED"],start=conf["START"],sources={k:v[:3] for k,v in conf['LAWS'].items()},version=conf['VERSION']),separators=(',',':'))
+   assert '<' not in catalog
+   bridge=(base/'ai/bridge.js').read_text().replace('GEE_PUBLIC_AI',catalog)
+   text=checker+'\n;'+bridge+'\n;'+public['practical_script']()+'\n;'+(base/'ask.js').read_text().replace('__REVIEWED_SURFACES__',review.decode())+'\n;'+text
+  if key=='STYLES':text+=public['PRACTICAL_CSS']
+  h=h.replace(key,text)
+ for old,fn,m in [('PAINTING','inlet.webp','image/webp'),('SHIELD','Project-G.svg','image/svg+xml')]:
+  h=h.replace(old,'data:'+m+';base64,'+base64.b64encode((base/fn).read_bytes()).decode())
+ assert h.count("<!--GEE_PAGE-->")==4 and "PAINTING" not in h
+ assert len(h)<900000 and h.count('GEE_NONCE')==2 and h.count('VISITORS')==1
+ assert all(x not in h for x in ['<form','auth/','/login','/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
+ if not offline:
+  h=public['admin_footer'](h).replace('</style>',public['ADMIN_CSS']+'</style>',1)
+ essay=story_document(h)
+ assert len(essay.encode())<4000000
+ return h+'<!--GEE_ESSAY-->'+essay
+if __name__=='__main__':
+ data=build(offline='--offline' in sys.argv)
+ dest=Path(sys.argv[1])
+ if '--offline' in sys.argv:
+  data=data.replace('VISITORS','').replace(' nonce="GEE_NONCE"','')
+  data,essay=data.split('<!--GEE_ESSAY-->')
+  before,home,guide,kb,after=data.split('<!--GEE_PAGE-->')
+  pages={
+   '/':(dest.name,home,''), '/my-story':('Project-Gee-Story.html',essay,None),
+   '/rights':('Project-Gee-Rights.html',guide,'Know your rights'),
+   '/rights/data-sources':('Project-Gee-Sources.html',kb,'Data Sources (KB)'),
+   '/rights/how-it-works':('How-the-Agent-works.html',home,'How the Agent works'),
+   '/rights/privacy':('Privacy.html',home,'Privacy'), '/rights/why-gee':('Why-G.html',home,'Why "G"?'),
+   '/get-help':('Find-an-advocate.html',home,'Find an advocate')}
+  for route,(name,body,title) in pages.items():
+   page=body if title is None else before+body+after
+   if title:page=page.replace('Project Gee | Help for involuntary patients in B.C.',title+' | Project Gee')
+   for old,(new,_,_) in pages.items():
+    for suffix in ('"','#','?'):
+     page=page.replace('href="'+old+suffix,'href="'+new+suffix)
+   page=page.replace("rightsURL='/rights'","rightsURL='Project-Gee-Rights.html'")
+   page=page.replace("const servicePath=location.pathname", "const servicePath="+repr(route))
+   page=page.replace("back.href='/rights/how-it-works'", "back.href='How-the-Agent-works.html'").replace("single?rightsURL:'/'","single?rightsURL:"+repr(dest.name))
+   (dest.parent/name).write_text(page)
+ else:dest.write_text(data)

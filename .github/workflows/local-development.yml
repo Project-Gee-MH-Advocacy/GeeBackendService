@@ -10,9 +10,14 @@ permissions:
 
 jobs:
   contributor:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@cb03378c2b9bee8b29eb0c411263a1713ef428c9
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@50ed45c52bc6103473f68cc094439e16e2e752e4
     with:
-      tests_sha: cb03378c2b9bee8b29eb0c411263a1713ef428c9
+      tests_sha: 50ed45c52bc6103473f68cc094439e16e2e752e4
+
+  release:
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@50ed45c52bc6103473f68cc094439e16e2e752e4
+    with:
+      tests_sha: 50ed45c52bc6103473f68cc094439e16e2e752e4
 
   local:
     runs-on: ubuntu-24.04
@@ -25,13 +30,19 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: cb03378c2b9bee8b29eb0c411263a1713ef428c9
+          ref: 50ed45c52bc6103473f68cc094439e16e2e752e4
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Run the Java 17 agent consumer contract
+        working-directory: GeeTestingPlatform
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash agent/test.sh
       - name: Verify simulator, CLI checks and local HTTP
         working-directory: GeePrivateBackend
         run: |

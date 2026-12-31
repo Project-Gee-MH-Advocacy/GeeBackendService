@@ -15,5 +15,7 @@ cdk.out/
 __pycache__/
 reports/
 
-# Local source checkout and generated application data
+# Track reviewed application files only. Ignore new files here until individually approved.
 /outputs/
+/work/
+/site/

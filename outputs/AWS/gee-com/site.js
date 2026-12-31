@@ -1,0 +1,353 @@
+(()=>{
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const rightsURL='/rights'
+const html=document.documentElement,zoom=$('#zoom'),sizes=$('#sizes'),box=$('dialog'),panel=$('#panel'),count=$('#visitorCount')
+if(['/', '/landing', '/my-story'].includes(location.pathname))document.body.classList.add('show-visitor-count')
+if(!box.show)return
+document.querySelector('main').after(box)
+document.querySelector('header').append(sizes)
+const baseTitle=document.title
+let startY=0
+function finish(){
+ if(box.open)box.close()
+ clear()
+ document.title=baseTitle
+ if(opener?.isConnected)opener.focus({preventScroll:true})
+ window.scrollTo(0,startY)
+}
+addEventListener('popstate',()=>{
+ if(box.open)finish()
+ const key=location.hash.slice(1)
+ if(history.state?.geePanel===key)display(key,true)
+})
+addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&box.open&&sizes.hidden&&!event.defaultPrevented)close()
+})
+document.body.classList.add('ready')
+function menus(which=''){
+ const big=which==='font'&&sizes.hidden
+ sizes.hidden=!big
+ zoom.setAttribute('aria-expanded',String(big))
+}
+zoom.onclick=()=>menus('font')
+for(const btn of all('[data-size]'))btn.onclick=()=>{
+ html.dataset.size=btn.dataset.size;html.classList.toggle('enlarged',btn.dataset.size!=='100')
+ for(const sz of all('[data-size]'))sz.setAttribute('aria-pressed',sz===btn)
+ menus();zoom.focus()
+}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sizes.hidden){e.preventDefault();menus();zoom.focus()}})
+let prev,opener,expiry
+function fitKeyboard(){
+ if(!window.visualViewport||!box.querySelector('[data-panel=gee]'))return
+ const v=window.visualViewport
+ box.style.setProperty('--visible-height',v.height+'px')
+ box.style.setProperty('--visible-top',v.offsetTop+'px')
+}
+window.visualViewport?.addEventListener('resize',fitKeyboard)
+window.visualViewport?.addEventListener('scroll',fitKeyboard)
+function wipeDraft(){
+ panel.querySelector('[data-panel=gee]')?.dispatchEvent(new Event('gee-close'))
+ const field=panel.querySelector("textarea");if(field)field.value=""}
+function clear(){wipeDraft();clearTimeout(expiry);panel.replaceChildren();prev=null}
+function close(){
+ if(!box.open)return
+ finish()
+ if(history.state?.geePanel)history.back()
+ else if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
+}
+$('#close').onclick=close;box.addEventListener('cancel',e=>{e.preventDefault();close()})
+box.addEventListener('click',e=>{if(e.target===box){let r=box.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}})
+function display(id,back=false){
+ const source=document.getElementById(id)
+ if(!source||source.closest('#library')===null)return
+ const page=source.cloneNode(true);page.removeAttribute('id');page.dataset.panel=id
+ let h=page.querySelector('h2');h.id='heading';h.tabIndex=-1
+ if(prev&&!back&&prev!==id){const rtn=document.createElement('button'),last=prev;rtn.id='return';rtn.textContent='← Back to '+(last==='gee'?'Gee':document.querySelector('#'+last+' h2').textContent);rtn.onclick=()=>display(last,true);page.prepend(rtn)}
+ wipeDraft();prev=id;clearTimeout(expiry);panel.replaceChildren(page)
+ if(id==='story'){
+  for(const el of page.querySelectorAll('svg [id]'))el.id='open-'+el.id
+  for(const el of page.querySelectorAll('svg *'))for(const a of el.getAttributeNames()){
+    const v=el.getAttribute(a);if(v.includes('url(#'))el.setAttribute(a,v.replaceAll('url(#','url(#open-'))
+  }
+ }
+ if(id==='gee'||id==='practice')practise(page)
+ if(id==='support')showSupport(page)
+ if(!box.open){
+  startY=window.scrollY
+  box.show()
+ }
+ if(location.hash!=='#'+id){
+  const method=history.state?.geePanel?'replaceState':'pushState'
+  history[method]({geePanel:id},'','#'+id)
+ }
+ document.title=h.textContent.trim()+' | Project Gee'
+ box.scrollIntoView({block:'start'})
+ fitKeyboard();box.scrollTop=0;h.focus({preventScroll:true})
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.type'))menus()
+ const a=e.target.closest('[data-open]')
+ if(!a)return
+ e.preventDefault();if(!box.open)opener=a;display(a.dataset.open);if(a.dataset.law)panel.querySelector('[data-help=law]').click()
+ if(a.dataset.opinion){
+  const field=panel.querySelector('textarea')
+  field.value='Can I get a second opinion?';field.dataset.suggested=field.value
+  field.dispatchEvent(new Event('input'));field.focus()
+ }
+})
+addEventListener('pagehide',()=>{if(box.open)finish()})
+function practise(page){
+  const production=['projectgee.com','www.projectgee.com'].includes(location.host)&&location.protocol==='https:'
+  // One numeric report per displayed reply. Never use chat text, account data or persistent storage.
+  async function report(code){
+   if(!production||!(/^(a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])|r[01]|b[0-3])$/).test(code))return false
+   try{
+    const response=await fetch('/answer-metrics',{method:'POST',body:code,headers:{'X-Gee-Metrics':'1'},
+     credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',keepalive:true})
+    return response.status===204
+   }catch{return false}
+  }
+  function installBugReport(host,anchor){
+   if(!production)return
+   const button=document.createElement('button')
+   button.type='button';button.className='gp-report';button.textContent='Report a bug'
+   host.insertBefore(button,anchor)
+   button.onclick=()=>{
+    const box=document.createElement('dialog')
+    box.className='gp-issue';box.setAttribute('aria-label','Report a bug')
+    box.innerHTML='<h2>Report a bug</h2><p>Only the category goes to Gee. No chat text, screenshot or contact details are sent. This report won’t reach a care team.</p>'+
+     '<label>What went wrong?<select><option value="">Choose a category</option><option value="b0">Wrong or unrelated answer</option><option value="b1">Source or link problem</option><option value="b2">Something didn’t work</option><option value="b3">Other problem</option></select></label>'+
+     '<p role="status"></p><div><button type="button">Cancel</button><button type="button" disabled>Send report</button></div>'
+    const select=box.querySelector('select'),note=box.querySelector('[role=status]')
+    const [cancel,submit]=box.querySelectorAll('button')
+    let busy=false
+    select.onchange=()=>{submit.disabled=busy||!select.value}
+    box.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();box.close()}}
+    box.onclose=()=>{button.disabled=false;box.remove();if(button.isConnected)button.focus({preventScroll:true})}
+    cancel.onclick=()=>{box.close();box.remove();button.disabled=false;button.focus()}
+    submit.onclick=async()=>{
+     if(busy||!box.open||!/^b[0-3]$/.test(select.value))return
+     busy=true;select.disabled=true;submit.disabled=true;note.textContent='Sending…'
+     const ok=await report(select.value)
+     if(!box.isConnected||!box.open)return
+     cancel.textContent='Close'
+     if(ok){
+      note.textContent='Report sent. Thank you.'
+      submit.remove();select.parentElement.remove();cancel.focus()
+     }else{
+      note.textContent='Couldn’t confirm delivery. You can try again.'
+      busy=false;select.disabled=false;submit.disabled=false;submit.textContent='Try again'
+     }
+    }
+    button.disabled=true
+    if(host.matches('.gp-bar,.chat-tools'))host.after(box)
+    else host.append(box)
+    box.show();select.focus()
+   }
+  }
+  if(page.dataset.panel==='gee'){
+   installBugReport(page.querySelector('.chat-tools'),page.querySelector('.erase'))
+   startQuestions(page,countAnswer,()=>{clearTimeout(expiry);expiry=setTimeout(close,900000)})
+   return
+  }
+  installBugReport(page,page.querySelector('.response'))
+  // Match the displayed suggestion to the chosen control using a separate, fixed reference.
+  const approved=[["It can be hard to take everything in at once. You can start with one question.","Could you tell me in plain language why I have to stay?","Could we look at the certificate together? I want to understand what it says."],["It hurts to feel left out of a conversation about your own life. What do you most want them to hear?","I’d like a minute to tell you what happened in my own words.","Before we decide what comes next, could you tell me what you heard me say?"],["You can ask for help with the first step. Saying this here doesn’t file a request.","I’d like a review hearing. Could you help me get Form 7?","Could we go through the review application and the dates together?"],["It can be hard to ask for company when you’re feeling scared. A few words are enough.","I’m scared. Could you sit with me for a little while?","Could you help me call someone I trust?"]]
+  function assessPractice(button,index,alternate,reply){
+   try{
+    const labels=['I don’t know why I’m here.','I feel like no one is listening.','I want to ask for a review.','I’m scared and I feel alone.']
+    const wanted=labels.indexOf(button.textContent.trim())
+    if(wanted<0)return 2
+    if(wanted!==index||button.dataset.topic!==String(wanted)||button.getAttribute('aria-pressed')!=='true')return 2
+    const item=approved[wanted]
+    if(reply.querySelector('p')?.textContent!==item[0]||reply.querySelector('blockquote')?.textContent!=='“'+item[alternate?2:1]+'”')return 3
+    const links=reply.querySelectorAll('a')
+    if(links.length!==1||links[0].getAttribute('href')!==(wanted===3?'#support':'/rights'))return 4
+    // Suggested questions are not assertions of fact. Check the Form 7 reference
+    // in this prompt without turning a practice exercise into an accuracy pass.
+    if(wanted===2&&!alternate){
+     const verdict=geeEvidence('practiceReview',reply.querySelector('blockquote').textContent,
+      [['397F25A9',0,'46FCB668','https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=18']])
+     if(verdict!==1)return 4
+    }
+    return 0
+   }catch{return 5}
+  }
+  async function countAnswer(container,passed,miss,slow,result,audit=[]){
+   if(!production)return
+   if([2,3,4].includes(result)){
+    const caution=document.createElement('p')
+    caution.className='gp-check-warning'
+    caution.textContent='I withheld the original reply because a check failed. '+geeReasons(audit)
+    container.append(caution)
+   }
+   const controls=document.createElement('div')
+   controls.className='gp-vote'
+   container.append(controls)
+   const counted=await report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+   if(!controls.isConnected)return
+   if(!counted){controls.remove();return}
+   const message=document.createElement('span')
+   message.setAttribute('role','status')
+   message.textContent='Rate this answer (optional)'
+   controls.append(message)
+   let used=false
+   for(const [label,code] of [['Correct','r1'],['Wrong','r0']]){
+    const button=document.createElement('button')
+    button.type='button';button.textContent=label
+    button.onclick=async()=>{
+     if(used||!controls.isConnected)return
+     used=true;controls.replaceChildren(message);message.textContent='Sending rating…'
+     const sent=await report(code)
+     if(controls.isConnected)message.textContent=sent?'Rating shared.':'Couldn’t confirm your rating.'
+    }
+    controls.append(button)
+   }
+  }
+
+ const choices=[
+ ['It can be hard to take everything in at once. You can start with one question.','Could you tell me in plain language why I have to stay?','Could we look at the certificate together? I want to understand what it says.'],
+ ['It hurts to feel left out of a conversation about your own life. What do you most want them to hear?','I’d like a minute to tell you what happened in my own words.','Before we decide what comes next, could you tell me what you heard me say?'],
+ ['You can ask for help with the first step. Saying this here doesn’t file a request.','I’d like a review hearing. Could you help me get Form 7?','Could we go through the review application and the dates together?'],
+ ['It can be hard to ask for company when you’re feeling scared. A few words are enough.','I’m scared. Could you sit with me for a little while?','Could you help me call someone I trust?']]
+ const response=page.querySelector('.response'),buttons=[...page.querySelectorAll('[data-topic]')]
+ function reset(){clearTimeout(expiry);expiry=setTimeout(close,900000)}
+ reset()
+ buttons.forEach((btn,i)=>btn.onclick=()=>{
+  const start=performance.now()
+  reset();buttons.forEach(el=>el.setAttribute('aria-pressed',el===btn))
+  const [intro,line,other]=choices[i];let alt=false
+  let words=document.createElement('blockquote'),phrase=document.createElement('button'),help=document.createElement('a')
+  words.textContent='“'+line+'”';phrase.textContent='Try another way'
+  if(i===3){help.dataset.open='support';help.href='#support'}else help.href=rightsURL;help.textContent=i===3?'Find support':'Read about my rights'
+  response.replaceChildren(document.createElement('p'),words,phrase,help);response.firstChild.textContent=intro
+  const score=document.createElement('details'),summary=document.createElement('summary'),note=document.createElement('p')
+  const ratings=document.createElement('div')
+  note.textContent='This reply uses prepared wording, matches your choice and has a length check. It has no direct citation. Checks cannot tell you whether it is true.'
+  score.append(summary,note);response.append(score,ratings)
+  function displayed(start){
+   // A preset always matches and uses prepared wording. No direct source is attached.
+   const length=intro.length+words.textContent.length
+   const passed=2+Number(length>0&&length<=4000)
+   summary.textContent='Confidence · '+passed+'/4 checks'
+   ratings.replaceChildren()
+   response.scrollIntoView({block:'nearest'})
+   const verdict=assessPractice(btn,i,alt,response)
+   if(verdict>1)response.replaceChildren(document.createTextNode('I couldn’t check that suggestion. Try another question.'),ratings)
+   void countAnswer(ratings,passed,false,performance.now()-start>=2000,verdict)
+  }
+  phrase.onclick=()=>{
+   const start=performance.now()
+   reset();alt=!alt;words.textContent='“'+(alt?other:line)+'”'
+   displayed(start)
+  }
+  displayed(start)
+ })
+}
+function showSupport(page){
+ const choices=page.querySelectorAll('[data-help]')
+ function pick(which){
+  choices.forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.help===which))
+  page.querySelector('.law').hidden=which!=='law'
+  page.querySelector('.advice').hidden=which!=='advice'
+ }
+ choices.forEach(btn=>btn.onclick=()=>pick(btn.dataset.help))
+ pick('advice')
+}
+function guideChoices(){
+ const choices=all('[data-path]'),steps=all('.qa>details'),reset=$('.all-paths')
+ geePractical.guide(steps,false)
+ const actions=[
+  ['Explore your options with a rights advisor','support'],
+  ['Practise asking staff to explain','practice'],
+  ['Find a hearing advocate','support','law'],
+  ['Ask Gee about a second opinion','gee','opinion'],
+  ['See how to request a meeting','support'],
+  ['Talk to an independent rights advisor','support']
+ ]
+ steps.forEach((step,i)=>{
+  const [label,target,mode]=actions[i]
+  const action=document.createElement('a')
+  action.className='next-action'
+  action.href='#'+target
+  action.dataset.open=target
+  if(mode)action.dataset[mode]='1'
+  action.textContent=label+' →'
+  step.append(action)
+ })
+ function pick(index){
+  choices.forEach((btn,n)=>btn.setAttribute('aria-pressed',n===index))
+  steps.forEach((step,n)=>{step.hidden=index!==-1&&index!==n;step.open=index===n||index===-1&&n===0})
+  reset.hidden=index===-1
+  if(index!==-1){
+   steps[index].querySelector('summary').focus({preventScroll:true})
+   steps[index].scrollIntoView({block:'nearest'})
+  }
+ }
+ choices.forEach((btn,n)=>btn.onclick=()=>pick(n))
+ reset.onclick=()=>{pick(-1);choices[0].focus()}
+ pick(-1)
+}
+
+/* INSERT_SHARED_KB */
+if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))
+if($('.guide'))guideChoices()
+const servicePath=location.pathname
+const entry={'/get-help':'support','/rights/privacy':'privacy','/rights/why-gee':'story','/rights/how-it-works':'how-it-works'}[servicePath]
+const topic=servicePath==='/rights'&&new URLSearchParams(location.search).get('topic')
+const single=topic==='hearing'||topic==='complaints'
+const nav=$('header nav')
+const parentPage=['/rights/privacy','/rights/data-sources'].includes(servicePath)
+const active=nav.querySelector('a[href="'+(single?'/rights?topic='+topic:parentPage?'/rights/how-it-works':servicePath)+'"]')
+if(active){
+ nav.querySelectorAll('[aria-current]').forEach(a=>a.removeAttribute('aria-current'))
+ active.setAttribute('aria-current',parentPage?'location':'page')
+}
+if(entry||single){
+ const page=document.createElement('article')
+ page.className='reader service-page'
+ const back=document.createElement('a')
+ back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All six questions':'← Back to Project Gee'
+ const title=document.createElement('h1')
+ if(entry==='privacy'){back.href='/rights/how-it-works';back.textContent='← How the Agent works'}
+ if(single){
+  const hearing=topic==='hearing'
+  const step=$('.qa > details:nth-child('+(hearing?3:6)+')')
+  title.textContent=hearing?'Review hearings':'Make a complaint'
+  const question=step.querySelector('summary')
+  question.remove()
+  page.append(...step.childNodes,$('.guide .note'))
+ }else{
+  const source=document.getElementById(entry)
+  page.dataset.panel=entry
+  title.textContent=source.querySelector('h2').textContent
+  source.querySelector('h2').remove()
+  page.append(...source.childNodes)
+  if(entry==='support')showSupport(page)
+ }
+ page.prepend(back,title)
+ $('main').replaceChildren(page)
+ document.title=title.textContent+' | Project Gee'
+}
+else if(!$('.knowledge')&&['#story','#privacy','#support','#words','#gee','#gee-preview'].includes(location.hash))display(location.hash.slice(1).replace('gee-preview','gee'))
+else if(location.hash==='#rights'&&!$('.guide'))location.replace(rightsURL)
+else if(location.hash==='#sources'&&!$('.knowledge'))location.replace($('a[href$="/rights/data-sources"],a[href="Project-Gee-Sources.html"]').href)
+if(/^\d[\d,]*$/.test(count.textContent))count.parentNode.hidden=false
+if(location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.hostname)){
+ let reading=false
+ async function sync(restore=false){
+  if(!restore&&(reading||document.hidden||!navigator.onLine))return
+  if(!restore)reading=true
+  try{
+   const r=await fetch(restore?'/statistics/restore':'/visitor-count',{method:restore?'POST':'GET',credentials:'omit',referrerPolicy:restore?'same-origin':'no-referrer',cache:'no-store',mode:'same-origin',signal:restore?undefined:AbortSignal.timeout?.(8000)})
+   if(!r.ok)return
+   const v=await r.text()
+   if(/^[0-9]{1,3}(,[0-9]{3})*$/.test(v)&&(!count.textContent||Number(v.replaceAll(',',''))>Number(count.textContent.replaceAll(',','')))){count.textContent=v;count.parentNode.hidden=false}
+  }catch{}finally{if(!restore)reading=false}
+ }
+ addEventListener('pageshow',e=>{if(e.persisted)sync(['/', '/landing', '/get-help'].includes(location.pathname))})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ addEventListener('online',()=>sync())
+ setInterval(()=>sync(),5000)
+}
+})()

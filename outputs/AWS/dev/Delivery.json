@@ -1,0 +1,612 @@
+{
+  "Resources": {
+    "BuildKey": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Resource": "*",
+              "Action": [
+                "kms:*"
+              ],
+              "Principal": {
+                "AWS": {
+                  "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:root"
+                }
+              }
+            },
+            {
+              "Effect": "Allow",
+              "Resource": "*",
+              "Action": [
+                "kms:Encrypt",
+                "kms:Decrypt",
+                "kms:GenerateDataKey*",
+                "kms:ReEncrypt*",
+                "kms:DescribeKey"
+              ],
+              "Principal": {
+                "Service": "logs.ca-central-1.amazonaws.com"
+              },
+              "Condition": {
+                "ArnEquals": {
+                  "kms:EncryptionContext:aws:logs:arn": {
+                    "Fn::Sub": "arn:aws:logs:ca-central-1:${AWS::AccountId}:log-group:/aws/codebuild/project-g-synthetic-dev"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Artifacts": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "BlockPublicAcls": true,
+          "RestrictPublicBuckets": true
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "aws:kms",
+                "KMSMasterKeyID": {
+                  "Fn::GetAtt": [
+                    "BuildKey",
+                    "Arn"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Status": "Enabled",
+              "ExpirationInDays": 30,
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Private": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "Artifacts"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Action": "s3:*",
+              "Principal": "*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "Artifacts",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${Artifacts.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Source": {
+      "Type": "AWS::CodeCommit::Repository",
+      "Properties": {
+        "RepositoryName": "project-g-synthetic-dev",
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "BuildKey",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "Log": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/aws/codebuild/project-g-synthetic-dev",
+        "RetentionInDays": 30,
+        "KmsKeyId": {
+          "Fn::GetAtt": [
+            "BuildKey",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "Runner": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "codebuild.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SyntheticDevOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Artifacts",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "s3:GetBucketVersioning",
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketAcl"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  },
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion",
+                    "s3:PutObject"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "BuildKey",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "kms:GenerateDataKey",
+                    "kms:Decrypt",
+                    "kms:Encrypt",
+                    "kms:DescribeKey",
+                    "kms:ReEncrypt*"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Log",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Tests": {
+      "Type": "AWS::CodeBuild::Project",
+      "Properties": {
+        "Name": "project-g-synthetic-dev",
+        "Source": {
+          "Type": "CODEPIPELINE",
+          "BuildSpec": "outputs/AWS/dev/buildspec.yml"
+        },
+        "Artifacts": {
+          "Type": "CODEPIPELINE"
+        },
+        "ServiceRole": {
+          "Fn::GetAtt": [
+            "Runner",
+            "Arn"
+          ]
+        },
+        "EncryptionKey": {
+          "Fn::GetAtt": [
+            "BuildKey",
+            "Arn"
+          ]
+        },
+        "TimeoutInMinutes": 20,
+        "Environment": {
+          "Type": "LINUX_CONTAINER",
+          "ComputeType": "BUILD_GENERAL1_SMALL",
+          "Image": "aws/codebuild/standard:7.0",
+          "PrivilegedMode": false
+        },
+        "LogsConfig": {
+          "CloudWatchLogs": {
+            "Status": "ENABLED",
+            "GroupName": {
+              "Ref": "Log"
+            }
+          }
+        }
+      }
+    },
+    "Orchestrator": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "codepipeline.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SyntheticDevOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Artifacts",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "s3:GetBucketVersioning",
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketAcl"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Sub": "${Artifacts.Arn}/*"
+                  },
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:GetObjectVersion",
+                    "s3:PutObject"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "BuildKey",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "kms:GenerateDataKey",
+                    "kms:Decrypt",
+                    "kms:Encrypt",
+                    "kms:DescribeKey",
+                    "kms:ReEncrypt*"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Source",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "codecommit:CancelUploadArchive",
+                    "codecommit:GetBranch",
+                    "codecommit:GetCommit",
+                    "codecommit:GetUploadArchiveStatus",
+                    "codecommit:UploadArchive"
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Tests",
+                      "Arn"
+                    ]
+                  },
+                  "Action": [
+                    "codebuild:StartBuild",
+                    "codebuild:BatchGetBuilds"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Delivery": {
+      "Type": "AWS::CodePipeline::Pipeline",
+      "Properties": {
+        "Name": "project-g-synthetic-dev",
+        "RoleArn": {
+          "Fn::GetAtt": [
+            "Orchestrator",
+            "Arn"
+          ]
+        },
+        "ArtifactStore": {
+          "Type": "S3",
+          "Location": {
+            "Ref": "Artifacts"
+          },
+          "EncryptionKey": {
+            "Type": "KMS",
+            "Id": {
+              "Fn::GetAtt": [
+                "BuildKey",
+                "Arn"
+              ]
+            }
+          }
+        },
+        "Stages": [
+          {
+            "Name": "Source",
+            "Actions": [
+              {
+                "Name": "Source",
+                "ActionTypeId": {
+                  "Category": "Source",
+                  "Owner": "AWS",
+                  "Provider": "CodeCommit",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "RepositoryName": {
+                    "Fn::GetAtt": [
+                      "Source",
+                      "Name"
+                    ]
+                  },
+                  "BranchName": "dev",
+                  "PollForSourceChanges": "false"
+                },
+                "OutputArtifacts": [
+                  {
+                    "Name": "Snapshot"
+                  }
+                ],
+                "InputArtifacts": []
+              }
+            ]
+          },
+          {
+            "Name": "Verify",
+            "Actions": [
+              {
+                "Name": "Verify",
+                "ActionTypeId": {
+                  "Category": "Build",
+                  "Owner": "AWS",
+                  "Provider": "CodeBuild",
+                  "Version": "1"
+                },
+                "Configuration": {
+                  "ProjectName": {
+                    "Ref": "Tests"
+                  }
+                },
+                "OutputArtifacts": [
+                  {
+                    "Name": "VerifiedDevBundle"
+                  }
+                ],
+                "InputArtifacts": [
+                  {
+                    "Name": "Snapshot"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "Trigger": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SyntheticDevOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:codepipeline:ca-central-1:${AWS::AccountId}:${Delivery}"
+                  },
+                  "Action": [
+                    "codepipeline:StartPipelineExecution"
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Changes": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "EventPattern": {
+          "source": [
+            "aws.codecommit"
+          ],
+          "detail-type": [
+            "CodeCommit Repository State Change"
+          ],
+          "resources": [
+            {
+              "Fn::GetAtt": [
+                "Source",
+                "Arn"
+              ]
+            }
+          ],
+          "detail": {
+            "event": [
+              "referenceCreated",
+              "referenceUpdated"
+            ],
+            "referenceType": [
+              "branch"
+            ],
+            "referenceName": [
+              "dev"
+            ]
+          }
+        },
+        "Targets": [
+          {
+            "Id": "Verify",
+            "Arn": {
+              "Fn::Sub": "arn:aws:codepipeline:ca-central-1:${AWS::AccountId}:${Delivery}"
+            },
+            "RoleArn": {
+              "Fn::GetAtt": [
+                "Trigger",
+                "Arn"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Accounts": {
+      "Type": "AWS::Cognito::UserPool",
+      "Properties": {
+        "UserPoolName": "project-g-synthetic-dev",
+        "UsernameAttributes": [
+          "email"
+        ],
+        "UsernameConfiguration": {
+          "CaseSensitive": false
+        },
+        "AdminCreateUserConfig": {
+          "AllowAdminCreateUserOnly": true,
+          "InviteMessageTemplate": {
+            "EmailSubject": "Project G DEV invitation",
+            "EmailMessage": "Use {username} and the temporary password {####} to finish setup. Change it at first sign-in. Your access code is delivered separately."
+          }
+        },
+        "MfaConfiguration": "ON",
+        "EnabledMfas": [
+          "SOFTWARE_TOKEN_MFA"
+        ],
+        "Policies": {
+          "PasswordPolicy": {
+            "MinimumLength": 15,
+            "RequireUppercase": true,
+            "RequireLowercase": true,
+            "RequireNumbers": true,
+            "RequireSymbols": true,
+            "TemporaryPasswordValidityDays": 1
+          }
+        },
+        "AccountRecoverySetting": {
+          "RecoveryMechanisms": [
+            {
+              "Name": "admin_only",
+              "Priority": 1
+            }
+          ]
+        }
+      }
+    },
+    "AccountClient": {
+      "Type": "AWS::Cognito::UserPoolClient",
+      "Properties": {
+        "UserPoolId": {
+          "Ref": "Accounts"
+        },
+        "ClientName": "project-g-synthetic-dev",
+        "ExplicitAuthFlows": [
+          "ALLOW_ADMIN_USER_PASSWORD_AUTH",
+          "ALLOW_REFRESH_TOKEN_AUTH"
+        ],
+        "EnableTokenRevocation": true,
+        "PreventUserExistenceErrors": "ENABLED",
+        "AccessTokenValidity": 15,
+        "IdTokenValidity": 15,
+        "RefreshTokenValidity": 8,
+        "TokenValidityUnits": {
+          "AccessToken": "minutes",
+          "IdToken": "minutes",
+          "RefreshToken": "hours"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "Pool": {
+      "Value": {
+        "Ref": "Accounts"
+      }
+    },
+    "Client": {
+      "Value": {
+        "Ref": "AccountClient"
+      }
+    }
+  }
+}

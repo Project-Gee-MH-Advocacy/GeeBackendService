@@ -1,0 +1,77 @@
+import os, hashlib, textwrap, io, re
+from unittest.mock import patch,MagicMock
+from build import base,build
+page=build().encode()
+# The default stage and route use two path components, with no HTTP method.
+gateway=(base/'Site.yml').read_text()
+assert 'RouteKey: $default' in gateway and 'StageName: $default' in gateway
+assert ':${Api}/$default/$default' in gateway and ':${Api}/*/*/*' not in gateway
+
+code=textwrap.dedent((base/'Site.yml').read_text().split('ZipFile: |\n')[1].split('\n  Invoke:')[0])
+ns={}
+s3,db=MagicMock(),MagicMock()
+with patch('boto3.client',side_effect=[s3,db]):exec(code,ns)
+os.environ.update(PAGE='gee-com/'+hashlib.sha256(page).hexdigest()+'.html',BUCKET='demo',VISITORS='combined',COUNTS='daily')
+s3.get_object.return_value={'Body':io.BytesIO(page)}
+db.get_item.return_value={'Item':{'visits':{'N':'999'}}}
+db.update_item.return_value={'Attributes':{'visits':{'N':'1000'}}}
+def request(path='/',method='GET',host='projectgee.com',**headers):
+ return ns['handler'](dict(rawPath=path,requestContext=dict(domainName=host,http=dict(method=method)),headers=headers),None)
+for host in ['projectgee.com','www.projectgee.com']:
+ db.reset_mock()
+ a=request(host=host)
+ assert a['statusCode']==200 and 'id="visitorCount">1,000<' in a['body']
+ assert db.update_item.call_count==2
+ second,first=db.update_item.call_args_list
+ assert first.kwargs['TableName']=='combined' and first.kwargs['Key']=={'site':{'S':'gee'}}
+ assert 'gee_entry' in second.kwargs['UpdateExpression']
+ assert 'set-cookie' not in a['headers'] and 'cookies' not in a
+ nonces=re.findall(r'nonce="([^"]+)"',a['body'])
+ assert len(nonces)==3 and len(set(nonces))==1 and nonces[0] in a['headers']['content-security-policy']
+ assert a['body'].index("let failure='resource'")<a['body'].index('<link rel="icon"')
+ assert 'href="/apple-touch-icon.png"' in a['body'] and 'href="/favicon.ico"' in a['body']
+ preview=request(host=host,**{'sec-purpose':'prefetch'})['body']
+ assert 'let retried=false' in preview and '/statistics/health' not in preview
+ assert db.update_item.call_count==2
+ assert request('/favicon.ico',method='POST',host=host)['statusCode']==405
+ assert request('/apple-touch-icon.png',host='not-allowed.test')['statusCode']==404
+ guide=request('/rights',host=host)['body']
+ assert request('/rights/how-it-works',method='HEAD',host=host)['statusCode']==200
+ kb=request('/rights/data-sources',host=host)['body']
+ assert nonces[0] not in guide
+ assert 'href="/rights">Explore my rights' in a['body'] and 'class="reader guide"' not in a['body']
+ assert '<title>Know your rights | Project Gee</title>' in guide and 'class="reader guide"' in guide
+ assert '<title>Data Sources (KB) | Project Gee</title>' in kb and 'id="results"' in kb
+ assert all('class="hero"' not in doc for doc in [guide,kb])
+ assert all(doc.count('<h1')==1 and '<!--GEE_PAGE-->' not in doc for doc in [a['body'],guide,kb])
+ assert 'class="story-action" href="/my-story">My Personal Journey</a>' in a['body']
+ story=request('/my-story',host=host)
+ assert story['statusCode']==200 and not story.get('cookies')
+ assert 'I began this story with five words.' in story['body'] and 'Help us spread the word.' in story['body']
+ assert 'id="visitorCount">999<' in story['body'] and 'class="story-contact"' in story['body']
+ assert 'localStorage' not in story['body'] and '<form' not in story['body']
+ assert story['body'].count('src="data:image/jpeg;base64,')==5
+ assert all('<!--GEE_ESSAY-->' not in item and 'class="gee-story"' not in item for item in (a['body'],guide,kb))
+ assert request('/my-story',method='HEAD',host=host)['body']==''
+ assert 'setInterval(()=>sync(),5000)' in story['body']
+ for _ in range(3):
+  current=request('/visitor-count',host=host)
+  assert current['body']=='999' and current['headers']['cache-control']=='no-store'
+  assert db.get_item.call_args.kwargs['ConsistentRead']
+ assert db.update_item.call_count==5
+ assert request('/',method='HEAD',host=host)['body']==''
+ assert request('/',host=host,purpose='prefetch')['statusCode']==200
+ assert request('/statistics/restore','POST',host,origin='https://example.org')['statusCode']==403
+ assert request('/','POST',host)['statusCode']==405
+ assert request(host='not-allowed.test')['statusCode']==404
+ for path in ('/login','/admin','/legal','/auth','/api','/rights/private'):
+  assert request(path,host=host)['statusCode']==404
+ assert db.update_item.call_count==5
+ assert request('/statistics/restore','POST',host,origin='https://'+host)['body']=='1,000'
+ assert db.update_item.call_count==7 and 'gee_restores' in db.update_item.call_args_list[-2].kwargs['UpdateExpression']
+db.update_item.side_effect=RuntimeError()
+assert 'You deserve' in request()['body']
+ns['page']=None
+s3.get_object.return_value={'Body':io.BytesIO(b'wrong')}
+assert request()['statusCode']==503
+print('Both hosts, shared counts, CSP, denied routes, error handling passed')

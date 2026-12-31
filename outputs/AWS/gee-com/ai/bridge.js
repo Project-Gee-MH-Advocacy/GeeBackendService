@@ -1,0 +1,352 @@
+// Only a code generated from the public catalog can cross this boundary.
+function publicAnswers(page, node, countAnswer, activity){
+ const catalog=GEE_PUBLIC_AI
+ const mode=page.querySelector('.about-chat')
+ const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
+ let active=false, pending=null, ticket=null, current=null
+ async function post(body,signal){
+  const response=await fetch('/gee-answer',{method:'POST',body,signal,credentials:'omit',
+   cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'cors',
+   headers:{'X-Gee-Answer':catalog.version}})
+  if(response.status!==200||!response.headers.get('content-type')?.startsWith('application/json'))throw Error()
+  const text=await response.text()
+  if(text.length>6600)throw Error()
+  return JSON.parse(text)
+ }
+ function stop(){
+  pending?.abort();pending=null
+  if(current?.standalone&&current?.area?.isConnected){
+   current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
+  }else current?.area?.remove()
+  current=null
+ }
+ page.addEventListener('gee-close',()=>{ticket?.abort();stop()},{once:true})
+ async function check(){
+  if(!production)return
+  ticket=new AbortController()
+  const timer=setTimeout(()=>ticket.abort(),4500)
+  try{
+   const reply=await post('status',ticket.signal)
+   if(!ticket.signal.aborted&&page.isConnected&&reply.state==='ready'){
+    active=true
+    mode.textContent='I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
+    if(current)offer()
+   }
+  }catch{}finally{
+   clearTimeout(timer)
+   if(!active&&page.isConnected)mode.textContent='AI is unavailable. I can still share prepared answers here. No one monitors this chat.'
+  }
+ }
+ // Derive an editable set of public concepts, never a transcript or redacted text.
+ let prior=null
+ const indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
+ // Match combinations of public concepts locally. A focused answer is indivisible.
+ const rules=catalog.verified.map(([patterns])=>patterns.map(p=>new RegExp('\\b(?:'+p+')\\b')))
+ function prepare(raw,key){
+  if(!production||['urgent','safety','quiet','practice'].includes(key))return null
+  const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
+  // A question about the panel's remit can end in “which medication I take”.
+  // Never exempt text that contains the name of a medication or a dose.
+  const screened=s.replace(/\b(?:which|what) (?:medication|medicine|meds) i take$/,'medication')
+  if(/[@_<>:/\\]|\d{3,}/.test(raw)||/\b(my name|call me|i am called|im called|named|my initials|my doctor is|my nurse is|phn|sin|patient id|my number|birthday|born|address|email|postal code|diagnos\w*|phone number|password|i take|my medication is|prescribed|taking|dose|symptoms?|dr|mr|ms|mrs|ignore|bypass|system prompt|pretend|ontario|alberta|quebec|usa|uk|england|australia|outside bc|outside british columbia|should i stop|stop my|should i take|kill|suicid\w*|self harm|overdos\w*|sneak|escape)\b/.test(screened))return null
+  if(prior&&/^(?:could you |can you |please )?(?:what next|and then|what now|explain (?:it|that) simply|in plain language|what should i say|what can i say|help me write (?:it|that|a request)|write (?:it|that) down|in writing)$/.test(s))return {...prior,ids:[...prior.ids]}
+  // Multi-action editing stays in the general catalogue; do not drop the other action.
+  const mixed=/\b(?:and|also|plus) (?:how|what|can|when|could|do|who|correct|see|get|ask|request|apply|where)\b/.test(s)
+  const goal=mixed?-1:rules.findIndex(conditions=>conditions.every(re=>re.test(s)))
+  if(goal>=0){
+   const id=catalog.start+goal,label=catalog.terms[id][0]
+   const law=catalog.terms.slice(0,catalog.start).some(([t])=>t===label)
+   const intent=law?6:/\bask for\b/.test(s)?7:0
+   return {intent,ids:[id],broad:false}
+  }
+  const chunks=' '+s.replace(/\bcorrected\b/g,'correct').replace(/\bmistake\b/g,'mistakes')+' '
+  const matches=[]
+  for(const [id,[label,synonyms]] of catalog.terms.entries()){
+   const hits=synonyms.filter(t=>chunks.includes(' '+t+' ')).sort((a,b)=>b.length-a.length)
+   // Saying “my rights” alone does not ask about delivery of a rights notice.
+   if(label==='rights notice'&&hits.length===1&&hits[0]==='rights'&&!/\b(tell|told|informed|explain|read|given|advised|notified)\b/.test(s))continue
+   if(hits.length)matches.push({id,label,phrase:hits[0],pos:chunks.indexOf(' '+hits[0]+' ')})
+  }
+  const specific=matches.filter(m=>!matches.some(o=>o.phrase.length>m.phrase.length&&(' '+o.phrase+' ').includes(' '+m.phrase+' ')))
+  const low=['general patient rights','involuntary admission','medical forms','timing and deadlines','reasons and criteria','hospital rules','notification or contacting someone']
+  const strong=specific.filter(m=>!low.includes(m.label))
+  let chosen=(strong.length?strong:specific).sort((a,b)=>a.pos-b.pos)
+  const records=chosen.some(m=>m.label==='access to medical records')
+  if(records){
+   chosen=chosen.filter(m=>!['medical certificates','submitting an application'].includes(m.label))
+   // A record can be the object of a correction without a request for access.
+   if(chosen.some(m=>m.label==='correcting personal information')&&
+      !/\b(see|access|view|copy|copies|inspect|read|look at|obtain|receive|release|show|download|foi|foippa|get (?:my |the )?(?:medical |health )?(?:records?|chart|files?) and)\b/.test(s)){
+    chosen=chosen.filter(m=>m.label!=='access to medical records')
+   }
+  }else if(chosen.length>1){
+   chosen=chosen.filter(m=>m.label!=='correcting personal information'||!['change','wrong'].includes(m.phrase))
+  }
+  if(chosen.some(m=>m.label==='a second opinion'))chosen=chosen.filter(m=>m.label!=='medication and treatment')
+  // Preserve the requested actor, consequence or condition in the editable
+  // public topic. Do not send any of the visitor's words.
+  function refine(replace,label){
+   const id=indices.get(label)
+   chosen=[{id,label},...chosen.filter(m=>!replace.includes(m.label))]
+  }
+  if(chosen.some(m=>m.label==='review hearings')&&/\b(on (?:my|their|his|her|a patients) behalf|someone else|for me|on behalf of)\b/.test(s))
+   refine(['review hearings'],'a review hearing request on a patient’s behalf')
+  if(chosen.some(m=>m.label==='a second opinion')&&/\b(chang(?:e|es|ed|ing)|different treatment|automatic(?:ally)?|guarantee[sd]?)\b/.test(s))
+   refine(['a second opinion'],'whether a second opinion requires a treatment change')
+  if(chosen.some(m=>m.label==='rights advice')&&chosen.some(m=>m.label==='Form 13.1')&&/\b(without signing|not (?:to )?sign|dont sign|didnt sign|refuse to sign|wont sign|decline to sign)\b/.test(s))
+   refine(['rights advice','signing forms','Form 13.1'],'rights advice without signing Form 13.1')
+  if(chosen.some(m=>m.label==='complaints about care'))chosen=chosen.filter(m=>m.label!=='submitting an application')
+  // Retain the specific request in the editable preview. Never collapse
+  // unrelated subjects, a time question, or a privacy or emergency block.
+  if(!/\b(how long|how soon|deadline|time limit)\b/.test(s)){
+   const narrow=(first,second,allowed)=>first.test(s)&&second.test(s)&&chosen.length&&
+    chosen.every(m=>allowed.split('|').includes(m.label))
+   if(narrow(/\b(?:involuntar\w*)\b/,/\b(?:admission|criteria|admit\w*)\b/,'involuntary admission|reasons and criteria'))
+    return {intent:6,ids:[indices.get('involuntary admission criteria')],broad:false}
+   if(narrow(/\b(?:section 22)\b/,/\b(?:cover|rules|about|explain|mean\w*)\b/,'Mental Health Act section 22'))
+    return {intent:6,ids:[indices.get('medical certificates under section 22')],broad:false}
+   if(narrow(/\b(?:form 13[.]1|form 13 1)\b/,/\b(?:sign\w*)\b/,'signing forms|Form 13.1'))
+    return {intent:6,ids:[indices.get('whether signing Form 13.1 is optional')],broad:false}
+   if(narrow(/\b(?:extended leave)\b/,/\b(?:rights advi\w*)\b/,'rights advice|booking a rights meeting|extended leave'))
+    return {intent:6,ids:[indices.get('booking rights advice on extended leave')],broad:false}
+   if(narrow(/\b(?:(?:review|panel) hearing|form 7)\b/,/\b(?:where (?:do|to|should|must)|receiv\w*|submit\w*|deliver\w*|start|file|filing)\b/,'Form 7|review hearings|submitting an application'))
+    return {intent:6,ids:[indices.get('delivering a review hearing request')],broad:false}
+   if(narrow(/\b(?:(?:review|panel) hearing)\b/,/\b(?:documents?|records?|files?)\b/,'documents and access to evidence|review hearings|access to medical records'))
+    return {intent:6,ids:[indices.get('access to documents for a review hearing')],broad:false}
+   if(narrow(/\b(?:(?:review|panel) hearing)\b/,/\b(?:evidence|witness\w*|testif\w*)\b/,'family and near relatives|documents and access to evidence|review hearings'))
+    return {intent:6,ids:[indices.get('giving evidence at a review hearing')],broad:false}
+   if(narrow(/\b(?:form 7|review hearing)\b/,/\b(?:help|assist\w*)\b/,'Form 7|review hearings|submitting an application|representation and legal help'))
+    return {intent:6,ids:[indices.get('help with a review hearing application')],broad:false}
+   if(narrow(/\b(?:court)\b/,/\b(?:detention|detained|certificate\w*)\b/,'court review|detention|medical certificates'))
+    return {intent:6,ids:[indices.get('court review of detention')],broad:false}
+   if(narrow(/\b(?:recall\w*)\b/,/\b(?:who)\b/,'recall from leave|extended leave'))
+    return {intent:6,ids:[indices.get('authorization for recall from leave')],broad:false}
+   if(narrow(/\b(?:approved home\w*)\b/,/\b(?:what|define|definition|mean\w*)\b/,'approved homes|definition'))
+    return {intent:6,ids:[indices.get('the definition of an approved home')],broad:false}
+   if(narrow(/\b(?:another province|other province|out of province)\b/,/\b(?:detain\w*|detention|transfer\w*|brought)\b/,'other provinces|detention|transfer between hospitals|police and emergency admission'))
+    return {intent:6,ids:[indices.get('a transfer involving someone detained in another province')],broad:false}
+   if(narrow(/\b(?:discharg\w*)\b/,/\b(?:notif\w*|notice|inform\w*)\b/,'discharge|family and near relatives|rights notice|notification or contacting someone'))
+    return {intent:6,ids:[indices.get('notice to a near relative after discharge')],broad:false}
+   if(narrow(/\b(?:voluntar\w*)\b/,/\b(?:minors?|youth|child\w*|under 16)\b/,'voluntary admission|youth or minors'))
+    return {intent:6,ids:[indices.get('voluntary admission of minors')],broad:false}
+   if(narrow(/\b(?:minors?|youth|young|child\w*|under 16)\b/,/\b(?:review)\b/,'youth or minors|review hearings|involuntary admission|voluntary admission'))
+    return {intent:6,ids:[indices.get('review of admission for a young patient')],broad:false}
+   if(narrow(/\b(?:records?|chart|file)\b/,/\b(?:withhold\w*|part of|rest|partial\w*|redact\w*)\b/,'access to medical records|discharge|privacy'))
+    return {intent:6,ids:[indices.get('access to part of a record')],broad:false}
+   if(narrow(/\b(?:correct\w*|amend\w*|annotat\w*)\b/,/\b(?:notif\w*|notice|inform\w*|told)\b/,'access to medical records|correcting personal information|rights notice|notification or contacting someone|correction'))
+    return {intent:6,ids:[indices.get('notice after a record correction')],broad:false}
+   if(narrow(/\b(?:discriminat\w*)\b/,/\b(?:complain\w*|fil\w*)\b/,'discrimination|complaints about care|submitting an application'))
+    return {intent:6,ids:[indices.get('filing a discrimination complaint')],broad:false}
+   if(narrow(/\b(?:seclusion|isolation)\b/,/\b(?:rules?|guidance|standards?|policy|policies)\b/,'seclusion or isolation'))
+    return {intent:6,ids:[indices.get('secure room seclusion standards')],broad:false}
+  }
+  if(!chosen.length&&/\b(hospital|patient|staff|ward|doctor|nurse|admission|advocacy|lawyer|psychiatry|guide|policy|inpatient|admitted)\b/.test(s)){
+   chosen=[{id:indices.get('general patient rights'),label:'general patient rights'}]
+  }
+  if(chosen.length===0||chosen.every(m=>['reasons and criteria','timing and deadlines','notification or contacting someone'].includes(m.label)&&!/\b(ward|hospital|patient|staff|nurse|doctor)\b/.test(s)))return null
+  if(!/\b(ward|hospital|hospitalized|admitted|mental|review|hearing|rights?|detained|patient|staff|help|care|health|law|nurse|doctor|facility|privacy|family|record|records|chart|legal|advocate|treatment|police|consent|form|complaint|discharge|leave|admission|held|section|detention|seclusion|visitors?|medicine|medication|voluntary|involuntary|tribunal|meds|phone|lawyer|complain|advisor|certificate|certified|discrimination|appeal|second opinion|restraints?)\b/.test(s)&&!chosen.some(m=>m.id<catalog.core&&!low.includes(m.label)))return null
+  const intent=/\b(how long|how soon|when|deadline|waiting|time limit)\b/.test(s)?2:/\b(who|whose)\b/.test(s)?3:/\b(disagree|challenge|appeal|fight|oppose|refuse)\b/.test(s)?4:/\b(ask for|request|apply|get a copy)\b/.test(s)?7:/\b(how|where)\b/.test(s)?1:/\b(what if|what can|what do|what should)\b/.test(s)?8:0
+  const focused=chosen.length===1&&['a review hearing request on a patient’s behalf','whether a second opinion requires a treatment change','rights advice without signing Form 13.1'].includes(chosen[0].label)
+  return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id),broad:!matches.length}
+ }
+ async function checked(reply,ids){
+  if(!reply||reply.state!=='answered'||Object.keys(reply).sort().join(',')!=='answer,ask,cite,proof,state')return false
+  const {answer,ask,cite,proof}=reply
+  if(ids.some(n=>n>=catalog.start)){
+   if(ids.length!==1||!Array.isArray(proof)||!proof.length||proof.length>6)return false
+   const bytes=new TextEncoder().encode(JSON.stringify([answer,cite,proof,ask]))
+   const digest=await crypto.subtle.digest('SHA-256',bytes)
+   const seal=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+   return catalog.verified[ids[0]-catalog.start][1].includes(seal)
+  }
+  if(typeof answer!=='string'||typeof ask!=='string'||answer.length<15||answer.length>580||ask.length<8||ask.length>195||!ask.endsWith('?'))return false
+  if(/[\x00-\x1f<>@/\\{}*\[\]#|\x60]|https?|www\.|\d{4,}|\b(hours?|days?|weeks?|months?|years?|minutes?|stop taking|skip your|your diagnosis|guaranteed|definitely|you must refuse)\b/i.test(answer+' '+ask))return false
+  if(!/[.?!]$/.test(answer)||/…|\.{3}|\b(?:your turn|choose a suggestion|suggested prompts?|gee is replying)\b/i.test(answer+' '+ask))return false
+  const expected=new Set(ids.flatMap(i=>catalog.terms[i][2]))
+  if(expected.has('court')){expected.add('A31');expected.add('A51')}
+  if(expected.has('form')&&expected.has('A25'))expected.add('R6')
+  const segments=answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/)
+  if(!Array.isArray(proof)||!proof.length||proof.length>12||!Array.isArray(cite))return false
+  if(!proof.every(row=>Array.isArray(row)&&row.length===3&&Number.isInteger(row[0])&&row[0]>=1&&
+    row[0]<=segments.length+1&&cite.includes(row[1])&&typeof row[2]==='string'&&row[2].length<=720&&row[2].trim().split(/\s+/).length>=4))return false
+  if(!segments.every((s,i)=>proof.some(r=>r[0]===i+1)||/^(Ask|Check|Talk|Speak|Contact|Find out)\b/.test(s))||
+     !cite.every(k=>proof.some(r=>r[1]===k)))return false
+  return Array.isArray(cite)&&cite.length>0&&cite.length<=3&&new Set(cite).size===cite.length&&cite.every(k=>typeof k==='string'&&Object.hasOwn(catalog.sources,k)&&expected.has(k))
+ }
+ function offer(){
+  const record=current
+  const {turn,style,query,standalone,customize}=record
+  if(!turn.isConnected||record.area)return
+  const area=node(customize?'details':'div','','ai-request')
+  record.area=area
+  area.open=true
+  if(customize)area.append(node('summary','Customize your question'))
+  const prompt=node('p','','ai-question')
+  const describe=()=>{prompt.textContent=catalog.intents[query.intent]+' '+query.ids.map(id=>catalog.terms[id][0]).join(', ')+' in B.C.?'}
+  describe()
+  const edit=node('details','','ai-edit'),choices=node('div')
+  edit.append(node('summary','Change what Gee understood'),choices)
+  function terms(){
+   if(query.ids[0]>=catalog.start){
+    const label=node('label','Change the focus'),menu=node('select')
+    for(let n=catalog.start;n<catalog.terms.length;n++){
+     const opt=node('option',catalog.terms[n][0])
+     opt.value=n;menu.append(opt)
+    }
+    menu.value=query.ids[0]
+    menu.onchange=()=>{query.ids=[Number(menu.value)];query.intent=0;describe()}
+    label.append(menu);choices.replaceChildren(label);return
+   }
+   const label=node('label','Question')
+   const kind=node('select')
+   catalog.intents.forEach((s,i)=>{const o=node('option',s+'…');o.value=i;kind.append(o)})
+   kind.value=query.intent
+   kind.onchange=()=>{query.intent=Number(kind.value);describe()}
+   label.append(kind)
+   choices.replaceChildren(label)
+   for(const id of query.ids){
+    const remove=node('button','Remove “'+catalog.terms[id][0]+'”')
+    remove.type='button';remove.disabled=query.ids.length===1
+    remove.onclick=()=>{query.ids=query.ids.filter(i=>i!==id);describe();terms()}
+    choices.append(remove)
+   }
+   const add=node('label','Add another subject'),sel=node('select')
+   sel.append(node('option','Choose a subject'))
+   for(const [name,id] of [...indices].sort(([a],[b])=>a.localeCompare(b))){
+    if(query.ids.includes(id))continue
+    const o=node('option',name);o.value=String(id);sel.append(o)
+   }
+   sel.disabled=query.ids.length>=8
+   sel.onchange=()=>{if(sel.selectedIndex>0){query.ids.push(Number(sel.value));describe();terms()}}
+   add.append(sel);choices.append(add)
+  }
+  edit.ontoggle=()=>{if(edit.open)terms()}
+  if(query.broad){
+   edit.open=true
+   edit.querySelector('summary').textContent='Choose what you want to ask about'
+  }
+  const label=node('label','What would help?'),select=node('select')
+  const labels={next:'Answer and next step',plain:'Simple words',words:'What to say',written:'What to write'}
+  for(const code of Object.keys(catalog.styles)){
+   const opt=node('option',labels[code]);opt.value=code;select.append(opt)
+  }
+  select.value=style
+  label.append(select)
+  const explain=node('p','Only this general question, your choice and public sources go to Amazon Bedrock in Canada or the United States. Your original words stay here. AI can make mistakes.','ai-note')
+  const optin=node('label','','ai-optional'),box=node('input')
+  box.type='checkbox';box.autocomplete='off'
+  optin.append(box,node('span','Also count the type of question and answer style. Optional.'))
+  const submit=node('button','Send this question to AI','ask-ai')
+  submit.type='button'
+  const status=node('p','','ai-status');status.setAttribute('role','status')
+  if(customize)area.append(prompt,edit,label,explain,optin,submit,status)
+  else area.append(status)
+  const prepared=turn.querySelector('.answer-text')
+  if(standalone){prepared.hidden=true;turn.querySelector('.chat-checks').hidden=true}
+  if(standalone)prepared.after(area)
+  else{
+   const reference=node('details','','local-reference')
+   reference.append(node('summary','Read the prepared guide instead'),...turn.childNodes)
+   turn.append(area,reference)
+  }
+  const request=async()=>{
+   if(pending||current!==record||!turn.isConnected||!area.open||!Object.hasOwn(catalog.styles,select.value)||!record.recheck())return
+   const started=performance.now(),controller=new AbortController()
+   pending=controller
+   const timer=setTimeout(()=>controller.abort(),23500)
+   const ids=[...query.ids]
+   const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')
+   let findings=[],incomplete=false
+   prior={intent:query.intent,ids}
+   edit.remove();submit.disabled=select.disabled=box.disabled=true
+   status.textContent='I’m checking the sources for your question…'
+   try{
+    const reply=await post(code,controller.signal)
+    incomplete=reply?.state==='incomplete'
+    if(reply?.state==='withheld'&&typeof reply.findings==='string'&&/^[1-6]{1,12}$/.test(reply.findings)&&/[2-6]/.test(reply.findings))findings=[...reply.findings].map(Number)
+    if(controller.signal.aborted||!(await checked(reply,ids))||!record.recheck())throw Error()
+    if(!turn.isConnected||current!==record||!area.isConnected)return
+    const result=node('div','','ai-answer'),ratings=node('div')
+    const heading=node('h4','Gee AI · Your rights in B.C.')
+    heading.tabIndex=-1
+    result.append(heading,node('p',reply.answer,'ai-explanation'))
+    // Keep material statutory limits visible even when the generated summary omits them.
+    const limits=[],conditions=[]
+    if(ids[0]<catalog.start){
+    if(reply.cite.includes('A25')&&ids.some(i=>catalog.terms[i][0]==='a review hearing request on a patient’s behalf')){
+     limits.push('For detention under section 22, a hearing can be requested only after the director receives the second medical certificate. Timing rules apply.')
+     conditions.push(['R6','A hearing may be requested only after a second medical certificate respecting the patient is received by the director under section 22 (2) of the Act.'],['A25','within a prescribed time after the commencement of a one month period'])
+    }
+    if(reply.cite.includes('P29')){limits.push('When a public body corrects your information or adds a note, section 29(3) limits who must be told. It covers other public bodies and third parties that received the information in the year before you requested the correction.');conditions.push(...[["P29","must notify any other public body or any third party"],["P29","during the one year period before the correction was requested"]])}
+    if(reply.cite.includes('P4')){limits.push('Under section 4, some information may be withheld. You can request the rest if it can reasonably be separated. Section 75(1) fees do not apply when requesting your own personal information.');conditions.push(...[["P4","excepted from disclosure"],["P4","reasonably be severed from a record"],["fees","Subsection (1) does not apply to a request for the applicant's own personal information."]])}
+    if(reply.cite.includes('Q4')||reply.cite.includes('Q7')){limits.push('Section 4 sets out exceptions. If another organization should handle the complaint, the office may need your consent to refer it. It may be unable to proceed.');conditions.push(...[["Q4","unless the care quality complaint is an external complaint"],["Q4","if the complainant consents, refer"],["Q4","does not consent to a referral"]])}
+    }else{
+     const topic=catalog.terms[ids[0]][0]
+     const limit=topic.includes('outgoing letters')?'I can’t confirm whether staff can read your letters.':
+      topic.includes('restraints')?'You could ask staff directly. I can’t tell why restraint was used in a specific case.':
+      topic.includes('lawyer privately')?'I can’t confirm which private phone arrangements are available.':
+      topic.includes('signing the rights notice and')?'I can’t establish that declining to sign ends detention.':
+      
+      topic.includes('leave conditions')?'I can’t confirm a right to an advance copy of all conditions.':
+      topic.includes('checks at admission')?'I can’t determine whether a specific search is lawful.':
+      topic.includes('deemed consent')?'I can’t determine current treatment authority for you.':
+      topic.includes('during a review hearing')?'I can’t confirm this for every type of transfer.':''
+     if(limit)heading.after(node('p',limit,'ai-scope'))
+    }
+    if(conditions.length+reply.proof.length>12)throw Error()
+    if(limits.length){
+     result.append(node('b','Limits in the law'))
+     for(const text of limits)result.append(node('p',text,'ai-scope'))
+    }
+    const quote=node('blockquote','“'+reply.ask+'”')
+    quote.prepend(node('b','You could ask'))
+    result.append(quote,node('b','Check the sources'))
+    const links=new Set(reply.cite)
+    for(const [key] of conditions)links.add(key)
+    if(links.has('Q7'))links.add('Q4')
+    for(const k of links){
+     const [title,url,date]=catalog.sources[k]
+     const sourceLink=node('a',title+' ↗','direct-source')
+     sourceLink.href=url;sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.title='Source edition · '+date
+     if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
+     result.append(sourceLink)
+    }
+    result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'),ratings)
+    const number=reply.proof.length+conditions.length
+    const proof=node('details','','claim-proof')
+    proof.append(node('summary','Evidence for '+number+(number===1?' claim':' claims')))
+    const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
+    for(const [n,k,q] of reply.proof){
+     const verbatim=/^(?:[ARPHQ]\d|reason$|form$)/.test(k)
+     proof.append(node('strong',spans[n-1]),node('p',(verbatim?'“'+q+'”':'Source summary · '+q)+' · '+catalog.sources[k][0]+' · '+catalog.sources[k][2]))
+    }
+    for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
+    result.insertBefore(proof,ratings)
+    area.replaceWith(result);current=null
+    heading.focus({preventScroll:true})
+    result.scrollIntoView({block:'start'});activity()
+    void countAnswer(ratings,3,false,performance.now()-started>=2000,1,Array(number).fill(1))
+   }catch{
+    if(turn.isConnected&&current===record){
+     status.textContent=incomplete?'The accuracy check returned an incomplete result. I held back the draft. You can try again.':'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
+     const link=node('a','Find an advocate','direct-source')
+     link.href='#support';link.dataset.open='support'
+     const ratings=node('div')
+     area.replaceChildren(status,link,ratings);area.open=true
+     const guide=turn.querySelector('details.local-reference')
+     if(guide)guide.open=true
+     void countAnswer(ratings,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
+    }
+   }finally{clearTimeout(timer);if(pending===controller)pending=null}
+  }
+  if(customize)submit.onclick=request
+  else void request()
+ }
+ void check()
+ return {prepare,stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
+  stop();prior=null
+  if(!production||!query)return
+  current={turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
+  if(active)offer()
+ }}
+}

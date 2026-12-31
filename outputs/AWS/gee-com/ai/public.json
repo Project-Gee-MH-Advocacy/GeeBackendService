@@ -1,0 +1,2945 @@
+{
+ "terms": [
+  [
+   "voluntary admission",
+   [
+    "voluntary",
+    "voluntarily",
+    "informal",
+    "self admit"
+   ],
+   [
+    "A20",
+    "A21"
+   ]
+  ],
+  [
+   "involuntary admission",
+   [
+    "involuntary",
+    "involuntarily",
+    "admitted",
+    "admission",
+    "admit",
+    "committed",
+    "certified",
+    "certification"
+   ],
+   [
+    "A22",
+    "A34"
+   ]
+  ],
+  [
+   "detention",
+   [
+    "detained",
+    "detention",
+    "hold",
+    "held",
+    "kept",
+    "locked",
+    "confined",
+    "confinement",
+    "keep",
+    "staying",
+    "stay"
+   ],
+   [
+    "A22",
+    "A23",
+    "A24"
+   ]
+  ],
+  [
+   "reasons and criteria",
+   [
+    "criteria",
+    "grounds",
+    "reason",
+    "reasons",
+    "why",
+    "basis",
+    "requirements",
+    "conditions"
+   ],
+   [
+    "A22",
+    "reason"
+   ]
+  ],
+  [
+   "medical certificates",
+   [
+    "certificate",
+    "certificates",
+    "papers",
+    "assessment",
+    "paperwork"
+   ],
+   [
+    "A22",
+    "reason"
+   ]
+  ],
+  [
+   "renewing detention",
+   [
+    "renew",
+    "renewal",
+    "renewed",
+    "renewals",
+    "extension",
+    "recertification",
+    "recertified",
+    "recertify"
+   ],
+   [
+    "A24",
+    "A23",
+    "R11"
+   ]
+  ],
+  [
+   "detention length",
+   [
+    "long",
+    "duration",
+    "days",
+    "hours",
+    "weeks",
+    "months",
+    "limit",
+    "maximum",
+    "forever",
+    "expire",
+    "expired",
+    "expiry",
+    "expires",
+    "expiration",
+    "length"
+   ],
+   [
+    "A23",
+    "A24",
+    "A22"
+   ]
+  ],
+  [
+   "discharge",
+   [
+    "leave hospital",
+    "discharge",
+    "discharged",
+    "get out",
+    "go home",
+    "release",
+    "released",
+    "leaving",
+    "leave here",
+    "let me go",
+    "let me out"
+   ],
+   [
+    "A36",
+    "A25",
+    "A33"
+   ]
+  ],
+  [
+   "rights notice",
+   [
+    "rights",
+    "notice",
+    "notified",
+    "notification",
+    "explained",
+    "read aloud"
+   ],
+   [
+    "A34",
+    "reason"
+   ]
+  ],
+  [
+   "signing forms",
+   [
+    "sign",
+    "signing",
+    "signature",
+    "signed"
+   ],
+   [
+    "reason",
+    "R11"
+   ]
+  ],
+  [
+   "a second opinion",
+   [
+    "second opinion",
+    "another opinion",
+    "opinions",
+    "different doctor",
+    "independent doctor",
+    "new doctor"
+   ],
+   [
+    "A31",
+    "R8"
+   ]
+  ],
+  [
+   "medication and treatment",
+   [
+    "medication",
+    "medications",
+    "meds",
+    "medicine",
+    "injection",
+    "injections",
+    "drugs",
+    "forced",
+    "medicate",
+    "medicated",
+    "treatment",
+    "treated",
+    "ect",
+    "electroshock"
+   ],
+   [
+    "court",
+    "A31",
+    "R8"
+   ]
+  ],
+  [
+   "consent or refusal",
+   [
+    "consent",
+    "refuse",
+    "refusal",
+    "refusing",
+    "refused",
+    "decline",
+    "object",
+    "force",
+    "forced",
+    "unwilling",
+    "without permission",
+    "say no",
+    "against my will"
+   ],
+   [
+    "court",
+    "A51",
+    "A31"
+   ]
+  ],
+  [
+   "deemed consent decision",
+   [
+    "deemed consent",
+    "court ruling",
+    "charter ruling",
+    "consent ruling",
+    "ccd"
+   ],
+   [
+    "court"
+   ]
+  ],
+  [
+   "rights advice",
+   [
+    "advisor",
+    "advisors",
+    "adviser",
+    "advisers",
+    "iras",
+    "rights advice",
+    "independent advice",
+    "advocacy",
+    "advocate",
+    "advocates"
+   ],
+   [
+    "advice",
+    "A34.3",
+    "A49",
+    "A51"
+   ]
+  ],
+  [
+   "booking a rights meeting",
+   [
+    "appointment",
+    "book",
+    "booking",
+    "arrange",
+    "meeting",
+    "meet",
+    "schedule"
+   ],
+   [
+    "book",
+    "A34.3"
+   ]
+  ],
+  [
+   "interpreter or language support",
+   [
+    "interpreter",
+    "translation",
+    "language",
+    "translator",
+    "english",
+    "accessibility",
+    "accessible",
+    "communicate"
+   ],
+   [
+    "book",
+    "A48"
+   ]
+  ],
+  [
+   "private communication",
+   [
+    "private space",
+    "speak privately",
+    "confidential meeting",
+    "confidentially",
+    "private conversation"
+   ],
+   [
+    "A48",
+    "A49"
+   ]
+  ],
+  [
+   "review hearings",
+   [
+    "panel",
+    "hearing",
+    "hearings",
+    "review board",
+    "challenge",
+    "contest",
+    "appeal",
+    "overturn",
+    "hearing date"
+   ],
+   [
+    "A25",
+    "R6",
+    "form"
+   ]
+  ],
+  [
+   "submitting an application",
+   [
+    "apply",
+    "applied",
+    "application",
+    "submitted",
+    "submit",
+    "filed",
+    "filing",
+    "file"
+   ],
+   [
+    "form",
+    "R11"
+   ]
+  ],
+  [
+   "representation and legal help",
+   [
+    "represent",
+    "representation",
+    "representative",
+    "lawyer",
+    "counsel",
+    "legal aid",
+    "legal help",
+    "solicitor"
+   ],
+   [
+    "form",
+    "charter",
+    "A25"
+   ]
+  ],
+  [
+   "cost or fees",
+   [
+    "free",
+    "cost",
+    "pay",
+    "fees",
+    "fee",
+    "charge",
+    "charges",
+    "afford",
+    "money"
+   ],
+   [
+    "A9",
+    "R4"
+   ]
+  ],
+  [
+   "documents and access to evidence",
+   [
+    "disclosure",
+    "witness",
+    "witnesses",
+    "documents",
+    "evidence",
+    "subpoena",
+    "testimony"
+   ],
+   [
+    "A24.3",
+    "R6"
+   ]
+  ],
+  [
+   "correcting a panel decision",
+   [
+    "amend",
+    "amendment",
+    "reconsider",
+    "reconsideration",
+    "clerical",
+    "mistake",
+    "panel error"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "court review",
+   [
+    "court",
+    "judge",
+    "judicial",
+    "supreme court",
+    "lawsuit",
+    "sue"
+   ],
+   [
+    "A33",
+    "R10"
+   ]
+  ],
+  [
+   "family and near relatives",
+   [
+    "family",
+    "relative",
+    "relatives",
+    "spouse",
+    "parent",
+    "parents",
+    "partner",
+    "mom",
+    "dad",
+    "mother",
+    "father",
+    "sister",
+    "brother",
+    "wife",
+    "husband",
+    "friend",
+    "siblings",
+    "next of kin"
+   ],
+   [
+    "A34.2",
+    "A1"
+   ]
+  ],
+  [
+   "notification or contacting someone",
+   [
+    "notify",
+    "notification",
+    "notified",
+    "inform",
+    "informed",
+    "tell",
+    "told",
+    "contact",
+    "call",
+    "contacted",
+    "contacting"
+   ],
+   [
+    "A34.2",
+    "A49"
+   ]
+  ],
+  [
+   "youth or minors",
+   [
+    "child",
+    "children",
+    "teenager",
+    "youth",
+    "teen",
+    "kid",
+    "minor",
+    "minors",
+    "son",
+    "daughter",
+    "guardian",
+    "young",
+    "underage",
+    "under sixteen"
+   ],
+   [
+    "A20",
+    "A21",
+    "A34.1"
+   ]
+  ],
+  [
+   "extended leave",
+   [
+    "extended leave",
+    "on leave",
+    "pass",
+    "temporary leave",
+    "leave conditions",
+    "community leave",
+    "day pass"
+   ],
+   [
+    "A37",
+    "A39",
+    "R9",
+    "R7"
+   ]
+  ],
+  [
+   "recall from leave",
+   [
+    "recall",
+    "recalled",
+    "called back",
+    "brought back",
+    "return",
+    "returns",
+    "revoke",
+    "revoked",
+    "stay out"
+   ],
+   [
+    "A39",
+    "R9"
+   ]
+  ],
+  [
+   "approved homes",
+   [
+    "approved home",
+    "group home"
+   ],
+   [
+    "A38",
+    "A39"
+   ]
+  ],
+  [
+   "transfer between hospitals",
+   [
+    "transfer",
+    "transfers",
+    "transferred",
+    "move",
+    "moved",
+    "relocate",
+    "switch",
+    "hospitals",
+    "another hospital",
+    "different hospital"
+   ],
+   [
+    "A35",
+    "A34"
+   ]
+  ],
+  [
+   "police and emergency admission",
+   [
+    "police",
+    "apprehend",
+    "apprehension",
+    "arrest",
+    "custody",
+    "ambulance",
+    "warrant",
+    "emergency",
+    "taken",
+    "brought"
+   ],
+   [
+    "A28",
+    "R10"
+   ]
+  ],
+  [
+   "absence without leave",
+   [
+    "absent",
+    "absence",
+    "awol",
+    "unauthorized absence",
+    "missing",
+    "leave without"
+   ],
+   [
+    "A41"
+   ]
+  ],
+  [
+   "other provinces",
+   [
+    "province",
+    "provincial",
+    "another province",
+    "out of province"
+   ],
+   [
+    "A42"
+   ]
+  ],
+  [
+   "transport",
+   [
+    "transport",
+    "transportation",
+    "transported"
+   ],
+   [
+    "A15"
+   ]
+  ],
+  [
+   "criminal proceedings",
+   [
+    "criminal",
+    "criminal code",
+    "inmate",
+    "prisoner",
+    "jail",
+    "prison",
+    "corrections"
+   ],
+   [
+    "A29",
+    "A30"
+   ]
+  ],
+  [
+   "complaints about care",
+   [
+    "complain",
+    "complaint",
+    "complaints",
+    "concern",
+    "concerns",
+    "mistreatment",
+    "mistreated",
+    "wrongdoing",
+    "staff behaviour",
+    "file a report",
+    "care quality",
+    "pclo",
+    "pcqo",
+    "ignored",
+    "poor care",
+    "report staff"
+   ],
+   [
+    "Q3",
+    "Q4",
+    "Q7"
+   ]
+  ],
+  [
+   "complaint escalation",
+   [
+    "escalate",
+    "escalation",
+    "unresolved",
+    "dissatisfied",
+    "unhappy",
+    "quality review board",
+    "complaint review",
+    "appeal complaint"
+   ],
+   [
+    "Q13",
+    "Q14",
+    "Q7"
+   ]
+  ],
+  [
+   "privacy",
+   [
+    "privacy",
+    "confidentiality",
+    "confidential",
+    "personal information",
+    "confidential information"
+   ],
+   [
+    "P30",
+    "P32",
+    "A52"
+   ]
+  ],
+  [
+   "sharing information",
+   [
+    "share",
+    "sharing",
+    "shared",
+    "disclose",
+    "disclosed",
+    "disclosure",
+    "release information",
+    "tell family"
+   ],
+   [
+    "A34.2",
+    "A52",
+    "P32"
+   ]
+  ],
+  [
+   "access to medical records",
+   [
+    "record",
+    "records",
+    "chart",
+    "charts",
+    "files",
+    "notes",
+    "file notes",
+    "medical file",
+    "health file",
+    "foippa",
+    "foi",
+    "paperwork",
+    "copy",
+    "copies",
+    "access to information"
+   ],
+   [
+    "P4",
+    "P5",
+    "P6"
+   ]
+  ],
+  [
+   "correcting personal information",
+   [
+    "correcting",
+    "correct",
+    "corrections",
+    "change",
+    "amend",
+    "amended",
+    "delete",
+    "erase",
+    "inaccurate",
+    "wrong",
+    "errors",
+    "mistakes",
+    "error",
+    "fix",
+    "inaccurate notes"
+   ],
+   [
+    "P29",
+    "P28"
+   ]
+  ],
+  [
+   "privacy breach",
+   [
+    "breach",
+    "leaked",
+    "exposed",
+    "privacy violation"
+   ],
+   [
+    "P36.3",
+    "P30"
+   ]
+  ],
+  [
+   "discrimination",
+   [
+    "discrimination",
+    "discriminate",
+    "discriminated",
+    "discriminatory",
+    "racism",
+    "racist",
+    "disability",
+    "disabilities",
+    "religion",
+    "religious",
+    "race",
+    "culture",
+    "gender",
+    "sex",
+    "identity",
+    "orientation",
+    "indigenous",
+    "accommodation",
+    "equality",
+    "unfairly",
+    "unequal",
+    "human rights"
+   ],
+   [
+    "H8",
+    "H21",
+    "H22"
+   ]
+  ],
+  [
+   "retaliation",
+   [
+    "retaliate",
+    "retaliation",
+    "punished",
+    "punishment",
+    "reprisal",
+    "threatened retaliation"
+   ],
+   [
+    "H43",
+    "Q3"
+   ]
+  ],
+  [
+   "seclusion or isolation",
+   [
+    "isolation",
+    "seclusion",
+    "secluded",
+    "isolated",
+    "secure room",
+    "solitary",
+    "locked room",
+    "quiet room",
+    "alone in room"
+   ],
+   [
+    "secure"
+   ]
+  ],
+  [
+   "physical restraints",
+   [
+    "restraint",
+    "restraints",
+    "restrained",
+    "restrain",
+    "tied down",
+    "straps",
+    "belts",
+    "physical force"
+   ],
+   [
+    "secure",
+    "Q3"
+   ]
+  ],
+  [
+   "visitors",
+   [
+    "visit",
+    "visits",
+    "visitor",
+    "visitors",
+    "visiting",
+    "visitation",
+    "see family",
+    "see friends",
+    "see my family",
+    "see my kids"
+   ],
+   [
+    "unit",
+    "advice",
+    "Q3"
+   ]
+  ],
+  [
+   "telephone or internet access",
+   [
+    "telephone",
+    "phone",
+    "phones",
+    "cellphone",
+    "cellphones",
+    "mobile",
+    "smartphone",
+    "device",
+    "computer",
+    "video",
+    "internet",
+    "wifi",
+    "laptop",
+    "call",
+    "calls"
+   ],
+   [
+    "unit",
+    "advice",
+    "Q3"
+   ]
+  ],
+  [
+   "belongings",
+   [
+    "property",
+    "belongings",
+    "clothing",
+    "clothes",
+    "personal items",
+    "possessions",
+    "wallet",
+    "confiscate",
+    "confiscated",
+    "take away"
+   ],
+   [
+    "unit",
+    "advice",
+    "Q3"
+   ]
+  ],
+  [
+   "searches",
+   [
+    "searched",
+    "searches",
+    "search",
+    "bag",
+    "bags",
+    "strip search",
+    "security",
+    "camera",
+    "cameras",
+    "surveillance"
+   ],
+   [
+    "advice",
+    "Q3"
+   ]
+  ],
+  [
+   "recording conversations",
+   [
+    "recording",
+    "audio",
+    "film",
+    "filming",
+    "photograph",
+    "photos",
+    "record a conversation",
+    "staff",
+    "record my"
+   ],
+   [
+    "unit",
+    "advice",
+    "Q3"
+   ]
+  ],
+  [
+   "communication and mail",
+   [
+    "communication",
+    "mail",
+    "letters",
+    "message",
+    "messages",
+    "email",
+    "correspondence"
+   ],
+   [
+    "advice",
+    "A48"
+   ]
+  ],
+  [
+   "religion and culture",
+   [
+    "cultural",
+    "spiritual",
+    "faith",
+    "pray",
+    "ceremony",
+    "worship",
+    "prayer"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "food and drinking water",
+   [
+    "food",
+    "meals",
+    "water",
+    "fluids",
+    "eat",
+    "drink",
+    "hungry",
+    "dietary",
+    "diet"
+   ],
+   [
+    "secure",
+    "Q3"
+   ]
+  ],
+  [
+   "care and safety",
+   [
+    "standards",
+    "dignity",
+    "hygiene",
+    "respectful",
+    "respect",
+    "bathroom",
+    "shower",
+    "sleep",
+    "outdoors",
+    "outside",
+    "exercise",
+    "fresh air"
+   ],
+   [
+    "A8",
+    "Q3"
+   ]
+  ],
+  [
+   "medical forms",
+   [
+    "form",
+    "forms"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "hospital rules",
+   [
+    "rules",
+    "policy",
+    "policies",
+    "restriction",
+    "restrictions",
+    "privileges",
+    "ban",
+    "allowed",
+    "forbidden",
+    "unit",
+    "ward",
+    "hospital rules"
+   ],
+   [
+    "A32",
+    "advice"
+   ]
+  ],
+  [
+   "timing and deadlines",
+   [
+    "when",
+    "deadline",
+    "deadlines",
+    "how soon",
+    "wait",
+    "waiting",
+    "delay",
+    "delayed",
+    "time",
+    "period",
+    "times"
+   ],
+   [
+    "A24",
+    "R6"
+   ]
+  ],
+  [
+   "already applied",
+   [
+    "already submitted",
+    "already applied",
+    "after applying",
+    "already filed"
+   ],
+   [
+    "R6"
+   ]
+  ],
+  [
+   "Charter rights",
+   [
+    "charter",
+    "constitutional",
+    "constitution",
+    "habeas"
+   ],
+   [
+    "charter",
+    "A34"
+   ]
+  ],
+  [
+   "general patient rights",
+   [
+    "rights",
+    "right",
+    "law",
+    "options",
+    "entitled",
+    "allowed",
+    "legal",
+    "illegal",
+    "lawful",
+    "unlawful"
+   ],
+   [
+    "A34",
+    "A51",
+    "advice"
+   ]
+  ],
+  [
+   "Mental Health Act section 1",
+   [
+    "section 1",
+    "s 1"
+   ],
+   [
+    "A1"
+   ]
+  ],
+  [
+   "Mental Health Act section 6",
+   [
+    "section 6",
+    "s 6"
+   ],
+   [
+    "A6"
+   ]
+  ],
+  [
+   "Mental Health Act section 8",
+   [
+    "section 8",
+    "s 8"
+   ],
+   [
+    "A8"
+   ]
+  ],
+  [
+   "Mental Health Act section 9",
+   [
+    "section 9",
+    "s 9"
+   ],
+   [
+    "A9"
+   ]
+  ],
+  [
+   "Mental Health Act section 15",
+   [
+    "section 15",
+    "s 15"
+   ],
+   [
+    "A15"
+   ]
+  ],
+  [
+   "Mental Health Act section 18",
+   [
+    "section 18",
+    "s 18"
+   ],
+   [
+    "A18"
+   ]
+  ],
+  [
+   "Mental Health Act section 19",
+   [
+    "section 19",
+    "s 19"
+   ],
+   [
+    "A19"
+   ]
+  ],
+  [
+   "Mental Health Act section 20",
+   [
+    "section 20",
+    "s 20"
+   ],
+   [
+    "A20"
+   ]
+  ],
+  [
+   "Mental Health Act section 21",
+   [
+    "section 21",
+    "s 21"
+   ],
+   [
+    "A21"
+   ]
+  ],
+  [
+   "Mental Health Act section 22",
+   [
+    "section 22",
+    "s 22"
+   ],
+   [
+    "A22"
+   ]
+  ],
+  [
+   "Mental Health Act section 23",
+   [
+    "section 23",
+    "s 23"
+   ],
+   [
+    "A23"
+   ]
+  ],
+  [
+   "Mental Health Act section 24",
+   [
+    "section 24",
+    "s 24"
+   ],
+   [
+    "A24"
+   ]
+  ],
+  [
+   "Mental Health Act section 24.1",
+   [
+    "section 24.1",
+    "s 24.1"
+   ],
+   [
+    "A24.1"
+   ]
+  ],
+  [
+   "Mental Health Act section 24.3",
+   [
+    "section 24.3",
+    "s 24.3"
+   ],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "Mental Health Act section 25",
+   [
+    "section 25",
+    "s 25"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "Mental Health Act section 25.1",
+   [
+    "section 25.1",
+    "s 25.1"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "Mental Health Act section 28",
+   [
+    "section 28",
+    "s 28"
+   ],
+   [
+    "A28"
+   ]
+  ],
+  [
+   "Mental Health Act section 29",
+   [
+    "section 29",
+    "s 29"
+   ],
+   [
+    "A29"
+   ]
+  ],
+  [
+   "Mental Health Act section 30",
+   [
+    "section 30",
+    "s 30"
+   ],
+   [
+    "A30"
+   ]
+  ],
+  [
+   "Mental Health Act section 31",
+   [
+    "section 31",
+    "s 31"
+   ],
+   [
+    "A31"
+   ]
+  ],
+  [
+   "Mental Health Act section 32",
+   [
+    "section 32",
+    "s 32"
+   ],
+   [
+    "A32"
+   ]
+  ],
+  [
+   "Mental Health Act section 33",
+   [
+    "section 33",
+    "s 33"
+   ],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "Mental Health Act section 34",
+   [
+    "section 34",
+    "s 34"
+   ],
+   [
+    "A34"
+   ]
+  ],
+  [
+   "Mental Health Act section 34.1",
+   [
+    "section 34.1",
+    "s 34.1"
+   ],
+   [
+    "A34.1"
+   ]
+  ],
+  [
+   "Mental Health Act section 34.2",
+   [
+    "section 34.2",
+    "s 34.2"
+   ],
+   [
+    "A34.2"
+   ]
+  ],
+  [
+   "Mental Health Act section 34.3",
+   [
+    "section 34.3",
+    "s 34.3"
+   ],
+   [
+    "A34.3"
+   ]
+  ],
+  [
+   "Mental Health Act section 35",
+   [
+    "section 35",
+    "s 35"
+   ],
+   [
+    "A35"
+   ]
+  ],
+  [
+   "Mental Health Act section 36",
+   [
+    "section 36",
+    "s 36"
+   ],
+   [
+    "A36"
+   ]
+  ],
+  [
+   "Mental Health Act section 37",
+   [
+    "section 37",
+    "s 37"
+   ],
+   [
+    "A37"
+   ]
+  ],
+  [
+   "Mental Health Act section 38",
+   [
+    "section 38",
+    "s 38"
+   ],
+   [
+    "A38"
+   ]
+  ],
+  [
+   "Mental Health Act section 39",
+   [
+    "section 39",
+    "s 39"
+   ],
+   [
+    "A39"
+   ]
+  ],
+  [
+   "Mental Health Act section 40",
+   [
+    "section 40",
+    "s 40"
+   ],
+   [
+    "A40"
+   ]
+  ],
+  [
+   "Mental Health Act section 41",
+   [
+    "section 41",
+    "s 41"
+   ],
+   [
+    "A41"
+   ]
+  ],
+  [
+   "Mental Health Act section 42",
+   [
+    "section 42",
+    "s 42"
+   ],
+   [
+    "A42"
+   ]
+  ],
+  [
+   "Mental Health Act section 44",
+   [
+    "section 44",
+    "s 44"
+   ],
+   [
+    "A44"
+   ]
+  ],
+  [
+   "Mental Health Act section 45",
+   [
+    "section 45",
+    "s 45"
+   ],
+   [
+    "A45"
+   ]
+  ],
+  [
+   "Mental Health Act section 46",
+   [
+    "section 46",
+    "s 46"
+   ],
+   [
+    "A46"
+   ]
+  ],
+  [
+   "Mental Health Act section 47",
+   [
+    "section 47",
+    "s 47"
+   ],
+   [
+    "A47"
+   ]
+  ],
+  [
+   "Mental Health Act section 48",
+   [
+    "section 48",
+    "s 48"
+   ],
+   [
+    "A48"
+   ]
+  ],
+  [
+   "Mental Health Act section 49",
+   [
+    "section 49",
+    "s 49"
+   ],
+   [
+    "A49"
+   ]
+  ],
+  [
+   "Mental Health Act section 50",
+   [
+    "section 50",
+    "s 50"
+   ],
+   [
+    "A50"
+   ]
+  ],
+  [
+   "Mental Health Act section 51",
+   [
+    "section 51",
+    "s 51"
+   ],
+   [
+    "A51"
+   ]
+  ],
+  [
+   "Mental Health Act section 52",
+   [
+    "section 52",
+    "s 52"
+   ],
+   [
+    "A52"
+   ]
+  ],
+  [
+   "Mental Health Act section 53",
+   [
+    "section 53",
+    "s 53"
+   ],
+   [
+    "A53"
+   ]
+  ],
+  [
+   "Form 1",
+   [
+    "form 1"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 2",
+   [
+    "form 2"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 3",
+   [
+    "form 3"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 4.1",
+   [
+    "form 4.1"
+   ],
+   [
+    "R11",
+    "A22"
+   ]
+  ],
+  [
+   "Form 4.2",
+   [
+    "form 4.2"
+   ],
+   [
+    "R11",
+    "A22"
+   ]
+  ],
+  [
+   "Form 5",
+   [
+    "form 5"
+   ],
+   [
+    "R11",
+    "court"
+   ]
+  ],
+  [
+   "Form 6",
+   [
+    "form 6"
+   ],
+   [
+    "R11",
+    "A24"
+   ]
+  ],
+  [
+   "Form 7",
+   [
+    "form 7"
+   ],
+   [
+    "R11",
+    "form",
+    "A25"
+   ]
+  ],
+  [
+   "Form 8",
+   [
+    "form 8"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 9",
+   [
+    "form 9"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 10",
+   [
+    "form 10"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 11",
+   [
+    "form 11"
+   ],
+   [
+    "R11",
+    "A31"
+   ]
+  ],
+  [
+   "Form 12",
+   [
+    "form 12"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 13.1",
+   [
+    "form 13.1"
+   ],
+   [
+    "R11",
+    "reason",
+    "A34"
+   ]
+  ],
+  [
+   "Form 14.1",
+   [
+    "form 14.1"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 15",
+   [
+    "form 15"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 16.2",
+   [
+    "form 16.2"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 16.1",
+   [
+    "form 16.1"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 17",
+   [
+    "form 17"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 18",
+   [
+    "form 18"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 18.1",
+   [
+    "form 18.1"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 19",
+   [
+    "form 19"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 20",
+   [
+    "form 20"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 21",
+   [
+    "form 21"
+   ],
+   [
+    "R11"
+   ]
+  ],
+  [
+   "Form 22",
+   [
+    "form 22"
+   ],
+   [
+    "R11",
+    "book"
+   ]
+  ],
+  [
+   "adjudicator",
+   [
+    "adjudicator"
+   ],
+   [
+    "P7"
+   ]
+  ],
+  [
+   "admissible",
+   [
+    "admissible"
+   ],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "affirmation",
+   [
+    "affirmation"
+   ],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "agency",
+   [
+    "agency"
+   ],
+   [
+    "Q7",
+    "Q13",
+    "Q14"
+   ]
+  ],
+  [
+   "agent",
+   [
+    "agent"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "ancestry",
+   [
+    "ancestry"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "annotate",
+   [
+    "annotate"
+   ],
+   [
+    "P29"
+   ]
+  ],
+  [
+   "annotation",
+   [
+    "annotation"
+   ],
+   [
+    "P29"
+   ]
+  ],
+  [
+   "applicants",
+   [
+    "applicants"
+   ],
+   [
+    "P6"
+   ]
+  ],
+  [
+   "appropriateness",
+   [
+    "appropriateness"
+   ],
+   [
+    "A31"
+   ]
+  ],
+  [
+   "approval",
+   [
+    "approval"
+   ],
+   [
+    "A35"
+   ]
+  ],
+  [
+   "arithmetical",
+   [
+    "arithmetical"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "arrangements",
+   [
+    "arrangements"
+   ],
+   [
+    "P30",
+    "unit"
+   ]
+  ],
+  [
+   "assistance",
+   [
+    "assistance"
+   ],
+   [
+    "A41",
+    "Q13"
+   ]
+  ],
+  [
+   "attend",
+   [
+    "attend"
+   ],
+   [
+    "A24.3",
+    "A33",
+    "form"
+   ]
+  ],
+  [
+   "attendance",
+   [
+    "attendance"
+   ],
+   [
+    "A25",
+    "A52"
+   ]
+  ],
+  [
+   "attorney",
+   [
+    "attorney"
+   ],
+   [
+    "A44",
+    "A45"
+   ]
+  ],
+  [
+   "autonomy",
+   [
+    "autonomy"
+   ],
+   [
+    "A51"
+   ]
+  ],
+  [
+   "availability",
+   [
+    "availability"
+   ],
+   [
+    "form"
+   ]
+  ],
+  [
+   "benefit",
+   [
+    "benefit"
+   ],
+   [
+    "A37",
+    "A38",
+    "H43"
+   ]
+  ],
+  [
+   "cancel",
+   [
+    "cancel"
+   ],
+   [
+    "R7"
+   ]
+  ],
+  [
+   "capable",
+   [
+    "capable"
+   ],
+   [
+    "A34",
+    "A34.1"
+   ]
+  ],
+  [
+   "capacity",
+   [
+    "capacity"
+   ],
+   [
+    "A20"
+   ]
+  ],
+  [
+   "caregiver",
+   [
+    "caregiver"
+   ],
+   [
+    "A1"
+   ]
+  ],
+  [
+   "changes",
+   [
+    "changes"
+   ],
+   [
+    "A31",
+    "court"
+   ]
+  ],
+  [
+   "clarification",
+   [
+    "clarification"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "clarify",
+   [
+    "clarify"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "coerce",
+   [
+    "coerce"
+   ],
+   [
+    "H43"
+   ]
+  ],
+  [
+   "collect",
+   [
+    "collect"
+   ],
+   [
+    "A52"
+   ]
+  ],
+  [
+   "collection",
+   [
+    "collection"
+   ],
+   [
+    "P30",
+    "P36.3"
+   ]
+  ],
+  [
+   "colour",
+   [
+    "colour"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "commissioner",
+   [
+    "commissioner"
+   ],
+   [
+    "P7",
+    "P10",
+    "P36.3"
+   ]
+  ],
+  [
+   "committee",
+   [
+    "committee"
+   ],
+   [
+    "A1"
+   ]
+  ],
+  [
+   "communications",
+   [
+    "communications"
+   ],
+   [
+    "A48"
+   ]
+  ],
+  [
+   "companion",
+   [
+    "companion"
+   ],
+   [
+    "A1"
+   ]
+  ],
+  [
+   "compel",
+   [
+    "compel"
+   ],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "complains",
+   [
+    "complains"
+   ],
+   [
+    "H43"
+   ]
+  ],
+  [
+   "compliance",
+   [
+    "compliance"
+   ],
+   [
+    "A24",
+    "A25",
+    "A33"
+   ]
+  ],
+  [
+   "conduct",
+   [
+    "conduct"
+   ],
+   [
+    "A24.1",
+    "A25",
+    "R6"
+   ]
+  ],
+  [
+   "consents",
+   [
+    "consents"
+   ],
+   [
+    "Q4",
+    "P10"
+   ]
+  ],
+  [
+   "constable",
+   [
+    "constable"
+   ],
+   [
+    "A28"
+   ]
+  ],
+  [
+   "consult",
+   [
+    "consult"
+   ],
+   [
+    "Q13",
+    "P10"
+   ]
+  ],
+  [
+   "consultation",
+   [
+    "consultation"
+   ],
+   [
+    "A24.1"
+   ]
+  ],
+  [
+   "contravene",
+   [
+    "contravene"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "correction",
+   [
+    "correction"
+   ],
+   [
+    "P29"
+   ]
+  ],
+  [
+   "correctional",
+   [
+    "correctional"
+   ],
+   [
+    "A29",
+    "A35"
+   ]
+  ],
+  [
+   "damage",
+   [
+    "damage"
+   ],
+   [
+    "P36.3"
+   ]
+  ],
+  [
+   "definition",
+   [
+    "definition"
+   ],
+   [
+    "A1",
+    "R2",
+    "Q4"
+   ]
+  ],
+  [
+   "deposit",
+   [
+    "deposit"
+   ],
+   [
+    "P7"
+   ]
+  ],
+  [
+   "detain",
+   [
+    "detain"
+   ],
+   [
+    "A22",
+    "A35",
+    "A39"
+   ]
+  ],
+  [
+   "deterioration",
+   [
+    "deterioration"
+   ],
+   [
+    "A22",
+    "A33",
+    "R9"
+   ]
+  ],
+  [
+   "directives",
+   [
+    "directives"
+   ],
+   [
+    "A8"
+   ]
+  ],
+  [
+   "discipline",
+   [
+    "discipline"
+   ],
+   [
+    "A32"
+   ]
+  ],
+  [
+   "exclusion",
+   [
+    "exclusion"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "expenses",
+   [
+    "expenses"
+   ],
+   [
+    "R8"
+   ]
+  ],
+  [
+   "financial",
+   [
+    "financial"
+   ],
+   [
+    "P36.3"
+   ]
+  ],
+  [
+   "insurance",
+   [
+    "insurance"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "justice",
+   [
+    "justice"
+   ],
+   [
+    "A28",
+    "R10"
+   ]
+  ],
+  [
+   "opportunity",
+   [
+    "opportunity"
+   ],
+   [
+    "R8"
+   ]
+  ],
+  [
+   "origin",
+   [
+    "origin"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "participation",
+   [
+    "participation"
+   ],
+   [
+    "A52"
+   ]
+  ],
+  [
+   "payment",
+   [
+    "payment"
+   ],
+   [
+    "A20",
+    "P4",
+    "P7"
+   ]
+  ],
+  [
+   "penalty",
+   [
+    "penalty"
+   ],
+   [
+    "H43"
+   ]
+  ],
+  [
+   "pension",
+   [
+    "pension"
+   ],
+   [
+    "R4"
+   ]
+  ],
+  [
+   "physicians",
+   [
+    "physicians"
+   ],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "possession",
+   [
+    "possession"
+   ],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "prejudice",
+   [
+    "prejudice"
+   ],
+   [
+    "H22"
+   ]
+  ],
+  [
+   "premiums",
+   [
+    "premiums"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "presence",
+   [
+    "presence"
+   ],
+   [
+    "A49"
+   ]
+  ],
+  [
+   "prisoners",
+   [
+    "prisoners"
+   ],
+   [
+    "A29"
+   ]
+  ],
+  [
+   "proceedings",
+   [
+    "proceedings"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "professional",
+   [
+    "professional"
+   ],
+   [
+    "A8",
+    "R7",
+    "P36.3"
+   ]
+  ],
+  [
+   "proof",
+   [
+    "proof"
+   ],
+   [
+    "P5"
+   ]
+  ],
+  [
+   "psychiatrist",
+   [
+    "psychiatrist"
+   ],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "psychiatry",
+   [
+    "psychiatry"
+   ],
+   [
+    "A33",
+    "unit"
+   ]
+  ],
+  [
+   "recalls",
+   [
+    "recalls"
+   ],
+   [
+    "A39"
+   ]
+  ],
+  [
+   "receipt",
+   [
+    "receipt"
+   ],
+   [
+    "A22",
+    "A31",
+    "A34.2"
+   ]
+  ],
+  [
+   "recovery",
+   [
+    "recovery"
+   ],
+   [
+    "A29"
+   ]
+  ],
+  [
+   "referral",
+   [
+    "referral"
+   ],
+   [
+    "Q4"
+   ]
+  ],
+  [
+   "rehabilitation",
+   [
+    "rehabilitation"
+   ],
+   [
+    "A1",
+    "A44",
+    "R9"
+   ]
+  ],
+  [
+   "removal",
+   [
+    "removal"
+   ],
+   [
+    "A29"
+   ]
+  ],
+  [
+   "reopen",
+   [
+    "reopen"
+   ],
+   [
+    "A25.1"
+   ]
+  ],
+  [
+   "resident",
+   [
+    "resident"
+   ],
+   [
+    "A1",
+    "A6",
+    "R2"
+   ]
+  ],
+  [
+   "risks",
+   [
+    "risks"
+   ],
+   [
+    "P30"
+   ]
+  ],
+  [
+   "sexual",
+   [
+    "sexual"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "specialist",
+   [
+    "specialist"
+   ],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "statement",
+   [
+    "statement"
+   ],
+   [
+    "A22"
+   ]
+  ],
+  [
+   "status",
+   [
+    "status"
+   ],
+   [
+    "H8"
+   ]
+  ],
+  [
+   "submissions",
+   [
+    "submissions"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "support",
+   [
+    "support"
+   ],
+   [
+    "A37"
+   ]
+  ],
+  [
+   "surgeons",
+   [
+    "surgeons"
+   ],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "suspend",
+   [
+    "suspend"
+   ],
+   [
+    "H43"
+   ]
+  ],
+  [
+   "theft",
+   [
+    "theft"
+   ],
+   [
+    "P36.3"
+   ]
+  ],
+  [
+   "threaten",
+   [
+    "threaten"
+   ],
+   [
+    "P19",
+    "P36.3"
+   ]
+  ],
+  [
+   "timelines",
+   [
+    "timelines"
+   ],
+   [
+    "A51"
+   ]
+  ],
+  [
+   "tribunal",
+   [
+    "tribunal"
+   ],
+   [
+    "H21"
+   ]
+  ],
+  [
+   "trustee",
+   [
+    "trustee"
+   ],
+   [
+    "A34.2"
+   ]
+  ],
+  [
+   "unfit",
+   [
+    "unfit"
+   ],
+   [
+    "A30"
+   ]
+  ],
+  [
+   "unreasonable",
+   [
+    "unreasonable"
+   ],
+   [
+    "A28",
+    "P8",
+    "P36.3"
+   ]
+  ],
+  [
+   "valid",
+   [
+    "valid"
+   ],
+   [
+    "A22"
+   ]
+  ],
+  [
+   "welfare",
+   [
+    "welfare"
+   ],
+   [
+    "A1",
+    "A35"
+   ]
+  ],
+  [
+   "withdraw",
+   [
+    "withdraw"
+   ],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "a review hearing request on a patient’s behalf",
+   [],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "whether a second opinion requires a treatment change",
+   [],
+   [
+    "A31"
+   ]
+  ],
+  [
+   "rights advice without signing Form 13.1",
+   [],
+   [
+    "reason"
+   ]
+  ],
+  [
+   "involuntary admission criteria",
+   [],
+   [
+    "A22"
+   ]
+  ],
+  [
+   "medical certificates under section 22",
+   [],
+   [
+    "A22"
+   ]
+  ],
+  [
+   "whether signing Form 13.1 is optional",
+   [],
+   [
+    "reason"
+   ]
+  ],
+  [
+   "booking rights advice on extended leave",
+   [],
+   [
+    "book"
+   ]
+  ],
+  [
+   "delivering a review hearing request",
+   [],
+   [
+    "R6"
+   ]
+  ],
+  [
+   "access to documents for a review hearing",
+   [],
+   [
+    "A24.3"
+   ]
+  ],
+  [
+   "giving evidence at a review hearing",
+   [],
+   [
+    "A25"
+   ]
+  ],
+  [
+   "help with a review hearing application",
+   [],
+   [
+    "form"
+   ]
+  ],
+  [
+   "court review of detention",
+   [],
+   [
+    "A33"
+   ]
+  ],
+  [
+   "authorization for recall from leave",
+   [],
+   [
+    "R9"
+   ]
+  ],
+  [
+   "the definition of an approved home",
+   [],
+   [
+    "A1"
+   ]
+  ],
+  [
+   "a transfer involving someone detained in another province",
+   [],
+   [
+    "A42"
+   ]
+  ],
+  [
+   "notice to a near relative after discharge",
+   [],
+   [
+    "A34.2"
+   ]
+  ],
+  [
+   "voluntary admission of minors",
+   [],
+   [
+    "A20"
+   ]
+  ],
+  [
+   "review of admission for a young patient",
+   [],
+   [
+    "A21"
+   ]
+  ],
+  [
+   "access to part of a record",
+   [],
+   [
+    "P4"
+   ]
+  ],
+  [
+   "notice after a record correction",
+   [],
+   [
+    "P29"
+   ]
+  ],
+  [
+   "filing a discrimination complaint",
+   [],
+   [
+    "H21"
+   ]
+  ],
+  [
+   "secure room seclusion standards",
+   [],
+   [
+    "secure"
+   ]
+  ]
+ ],
+ "styles": {
+  "next": "Explain the answer and a practical next step.",
+  "plain": "Explain it in very simple words.",
+  "words": "Answer first, then give me words to say.",
+  "written": "Answer first, then help me write a request."
+ },
+ "intents": [
+  "What are the rules about",
+  "How can someone get help with",
+  "What are the time limits for",
+  "Who can decide about",
+  "What can someone do if they disagree about",
+  "What privacy protections apply to",
+  "What does the law say about",
+  "How can someone ask for",
+  "What can someone do about"
+ ]
+}

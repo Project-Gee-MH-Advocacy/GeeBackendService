@@ -1,0 +1,372 @@
+const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
+ try {
+ const [static,essay]=fs.readFileSync(process.argv[2],'utf8').replaceAll('GEE_NONCE','ZmFrZV90ZXN0').replaceAll('VISITORS','1,234').split('<!--GEE_ESSAY-->')
+ const errors=[]
+ for (const width of [1440,390,320,768,1024]){
+   const p=await browser.newPage({viewport:{width,height:880},reducedMotion:'reduce'})
+   p.setDefaultTimeout(5000)
+   p.on('pageerror',e=>errors.push(e.message))
+   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
+   const counts=[]
+   await p.route('**/*',async r=>{
+     const u=new URL(r.request().url())
+     if(u.href==='https://projectgee.com/gee-answer'){
+       assert.equal(r.request().postData(),'status')
+       return r.fulfill({json:{state:'offline'}})
+     }
+     if(u.href==='https://projectgee.com/answer-metrics'){
+       const h=await r.request().allHeaders()
+       if(h.cookie||h.referer||h.origin!==u.origin||h['x-gee-metrics']!=='1'||r.request().method()!=='POST')errors.push('invalid metric')
+       counts.push(r.request().postData())
+       return r.fulfill({status:204})
+     }
+     const [before,home,guide,kb,after]=static.split('<!--GEE_PAGE-->')
+     const page={'/my-story':essay,'/':home,'/get-help':home,'/rights/how-it-works':home,'/rights/privacy':home,'/rights/why-gee':home,'/rights':guide,'/rights/data-sources':kb}[u.pathname]
+     // Mirror Site.yml's active-page rewrite, including inline CSS in the header.
+     const header=u.pathname==='/rights'?before.replaceAll('href="/rights"','href="/rights" aria-current="page"'):before
+     if(u.origin==='https://projectgee.com'&&page)return r.fulfill({contentType:'text/html',body:page===essay?essay:header+page+after,headers:{'content-security-policy':"default-src 'none'; script-src 'nonce-ZmFrZV90ZXN0'; style-src 'nonce-ZmFrZV90ZXN0'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}})
+     if(u.href==='https://projectgee.com/visitor-count')return r.fulfill({body:'1,235'})
+     errors.push(u.href.slice(0,80));return r.abort()
+   })
+   await p.goto('https://projectgee.com/my-story')
+   assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
+   assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
+   assert.equal(await p.locator('.story-share strong').evaluate(el=>getComputedStyle(el).display),'inline')
+   assert.match(await p.locator('.story-share').innerText(),/recorded 1,234\svisits\./)
+   assert.match(await p.locator('.story-funding').innerText(),/privately funded by its founder/)
+   assert(await p.locator('.story-funding p').first().isVisible())
+   assert.match(await p.locator('main .gee-story').innerText(),/almost all sense of agency, almost all sovereignty over my own life/)
+   assert.equal(await p.locator('.story-contact a').getAttribute('href'),'mailto:icareaboutyou@gabrielisntcrazy.com')
+   assert.equal(await p.locator('main .gee-story .story-photo').count(),4)
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+   await p.goto('https://projectgee.com/')
+   assert.deepEqual(errors,[])
+   assert(await p.locator('#visitorCount').isVisible())
+   const signed=p.locator('.signed')
+   const titleBox=await p.locator('#pledge').boundingBox()
+   const ink=await signed.locator('svg').boundingBox()
+   const levelInk=await signed.locator('svg path').last().evaluate(path=>{
+    const matrix=path.getScreenCTM()
+    const start=path.getPointAtLength(0).matrixTransform(matrix)
+    const end=path.getPointAtLength(path.getTotalLength()).matrixTransform(matrix)
+    return Math.abs(matrix.b)<0.0001 && Math.abs(start.y-end.y)<0.25
+   })
+   assert(levelInk,'The signature and underline must be level at '+width+'px')
+   const pen=await signed.locator('svg path').first().evaluate(el=>{
+     const css=getComputedStyle(el)
+     return [css.stroke,parseFloat(css.strokeWidth)]
+   })
+   assert.deepEqual(pen,['rgb(0, 72, 63)',2.65],'Pledge handwriting must override the default icon stroke')
+   const letter=await p.locator('.letter').boundingBox()
+   assert(Math.abs(ink.x-titleBox.x)<1 && ink.y>=titleBox.y+titleBox.height && ink.width>=230)
+   assert(letter.x>=ink.x+ink.width || letter.y>=(await signed.boundingBox()).y+(await signed.boundingBox()).height)
+   assert.equal(await signed.locator('strong').innerText(),'Gabriel Xu Henderson')
+   assert.equal(await signed.locator('span').innerText(),'Founder of Project Gee')
+   assert.equal(await signed.locator('em').innerText(),'I’m an involuntary patient, too. I built Project Gee to help you find the words when it’s hardest to speak up.')
+   assert(await signed.evaluate(el=>{
+     const lines=Array.from(el.children,n=>n.getBoundingClientRect())
+     return lines.every((line,i)=>line.right<=innerWidth && (!i || line.top>=lines[i-1].bottom))
+   }))
+   const paths=p.locator('.help .choices > a')
+   assert.equal(await paths.count(),3)
+   assert(await paths.evaluateAll(links=>links.every(a=>{
+    const r=a.getBoundingClientRect()
+    return r.height>=44 && r.left>=0 && r.right<=innerWidth+1 && a.scrollWidth<=a.clientWidth+1
+   })),'All three help choices must fit at '+width)
+   if(width>850)assert(await paths.evaluateAll(links=>new Set(links.map(a=>Math.round(a.querySelector('b').getBoundingClientRect().top))).size===1),'Align the bottom actions')
+   const personal=p.locator('.actions .story-action')
+   assert.equal(await personal.getAttribute('href'),'/my-story')
+   assert.equal(await personal.getAttribute('target'),null)
+   assert(await personal.isVisible())
+   assert.equal(await personal.innerText(),'My Personal Journey')
+   assert.equal(await personal.locator('svg').count(),0)
+   assert.equal(await personal.getAttribute('aria-label'),null)
+   const [rights,story,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
+   assert.equal(rights.height,story.height)
+   if(width>820)assert.equal(story.height,chat.height)
+   assert(rights.right<=story.left && (width<=820 ? chat.top>=story.bottom : story.right<=chat.left))
+   assert.equal(await p.locator('.actions .secondary small').innerText(),'AI')
+   const footer=p.locator('footer')
+   const owner=p.locator('footer a.mac-admin')
+   assert.equal(await owner.isVisible(),width>960)
+   assert(await owner.locator('..').locator('code').isVisible())
+   if(width<=960){
+    assert.equal(await owner.evaluate(a=>getComputedStyle(a).display),'none')
+   }else{
+    assert(await owner.isVisible())
+    assert.deepEqual(await owner.evaluate(a=>[a.href,a.target,a.rel,a.referrerPolicy,a.offsetHeight>=44&&a.scrollWidth<=a.clientWidth+1]),
+      ['http://127.0.0.1:46921/admin#prod-telemetry','_blank','noopener noreferrer','no-referrer',true])
+    assert.equal(await owner.innerText(),'Admin Login')
+    assert(await owner.evaluate(a=>{
+      const block=a.closest('footer').querySelector(':scope > span')
+      return Math.abs(block.getBoundingClientRect().right-a.getBoundingClientRect().right)<=1
+    }),'Admin Login must align with the footer edge at '+width)
+   }
+   assert(await owner.evaluate(el=>getComputedStyle(el).boxShadow==='none' && !el.querySelector('svg') && el.parentElement.querySelector('code').textContent.match(/^v[a-f0-9]{7}$/)!==null))
+   assert.equal(await footer.locator('.crisis-help a').count(),2)
+   assert.equal(await footer.locator('a').count(),3)
+   assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
+   const inline=p.locator('header nav > a')
+   assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
+   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How the Agent works'])
+   assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
+   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,7)
+   assert(await inline.evaluateAll((links,w)=>{
+     const nav=links[0].parentElement
+     const rows=new Set(links.map(a=>a.offsetTop)).size
+     return rows===(w<=680?4:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
+       const r=a.getBoundingClientRect()
+       return r.left>=-0.5&&r.right<=w+0.5&&r.height>=44&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
+     })
+   },width),'All seven navigation links must fit without swiping at '+width)
+   assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
+   assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
+   assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
+   assert.match(await footer.innerText(),/Canada · 24\/7/)
+   for(const scheme of ['tel','sms']){
+     const button=footer.locator('a[href^="'+scheme+':988"]')
+     assert(await button.evaluate(a=>a.offsetHeight>=44 && getComputedStyle(a,'::before').top==='5px'))
+   }
+   assert.equal(await p.locator('form,[type=password],a[href*=login]').count(),0)
+   assert(!/log in|login|sign in|sign up/i.test((await p.locator('body').innerText()).replace(await owner.innerText(),'')))
+   const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('dialog[open]')].every(d=>d.scrollWidth<=d.clientWidth+1)),width+' overflow')
+   const mast=await p.locator('.masthead').boundingBox()
+   const bannerHeight=width<=960?46:61
+   assert((await p.locator('.masthead .brand').boundingBox()).height>=44,'Brand tap area at '+width)
+   assert(Math.abs(mast.height-bannerHeight)<0.1,'Shared banner height at '+width)
+   assert.equal(await p.locator('.masthead .mission-link b').textContent(),'Our mission')
+   const logo=await p.locator('.masthead .brand img').boundingBox()
+   assert(Math.abs(logo.y+logo.height/2-mast.y-(bannerHeight-1)/2)<1)
+   assert.equal(await p.locator('.masthead .hosting').isVisible(),width>960)
+   const mark=await p.locator('.masthead .wordmark').boundingBox()
+   const gap=width<=960?12:width<=1140?14:18
+   assert(Math.abs(mark.x-logo.x-logo.width-gap)<0.1,'Shield gap at '+width)
+   await fit()
+   if(process.env.SNAPS)await p.screenshot({path:'work/landing-'+width+'.png',fullPage:true})
+   assert.equal(await p.locator('.eyebrow').textContent(),'Involuntary patient advocacy')
+   assert.equal(await p.locator('.actions .secondary').getAttribute('aria-label'),'Chat with Gee AI')
+   assert.deepEqual(await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/rights','/my-story','#gee'])
+   assert.equal(await p.locator('header nav a[href*="#"]').count(),0)
+   for(const key of ['gee','words','support']){
+     const trigger=p.locator('main [data-open="'+key+'"]').last()
+     await trigger.click()
+     assert.equal(await p.locator(':modal').count(),0)
+     assert.equal(await p.locator('main').isVisible(),false)
+     assert.equal(new URL(p.url()).hash,'#'+key)
+     assert(await p.locator('dialog [data-panel="'+key+'"]').isVisible())
+     await fit()
+     if(key==='gee'){
+       const chatPanel=p.locator('dialog [data-panel=gee]')
+       assert.doesNotMatch(await chatPanel.innerText(),/preview/i)
+       assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
+       assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
+       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
+
+       assert(await p.locator('body>dialog[open]').evaluate(el=>{
+         const r=el.getBoundingClientRect()
+         const expected=matchMedia('(max-width:900px),(max-height:620px)').matches?innerWidth:innerWidth*.9
+         return Math.abs(r.width-expected)<2 && Math.abs(r.left+r.right-innerWidth)<2 &&
+           el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
+       }),'Chat must follow the viewport and keep the composer visible')
+       const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+       const draft=async s=>{await input.fill(s);await send.click();await p.waitForFunction(()=>[...document.querySelectorAll('.gee-turn')].at(-1)?.querySelector('.gp-vote button'));assert.equal(await input.inputValue(),'')}
+       const last=p.locator('.gee-turn').last()
+       const check=async (q,expected)=>{await draft(q);assert.match(await last.innerText(),expected,q);await fit()}
+       assert(await input.isVisible());assert(await send.isDisabled())
+       const reportButton=p.locator('.chat-tools .gp-report')
+       assert(await p.locator('body>dialog[open]').evaluate(dialog=>{
+         const banner=dialog.querySelector('.chat-tools'),r=banner.getBoundingClientRect()
+         const controls=['.chat-identity span','#heading','.gp-report','.erase','#close']
+         return Math.abs(r.top-dialog.getBoundingClientRect().top)<1 && r.height<=(innerWidth>700?80:120) &&
+           getComputedStyle(banner).backgroundImage.includes('gradient') &&
+           controls.every(selector=>{
+             const el=banner.querySelector(selector)||dialog.querySelector(selector),b=el.getBoundingClientRect()
+             return b.width>0 && b.height>0 && b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom &&
+               (!el.matches('button') || (b.height>=44 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))))
+           })
+       }),'Chat identity, title and controls must fit together in one banner')
+       assert(await reportButton.isVisible())
+       await reportButton.click()
+       assert.equal(await p.locator(':modal').count(),0)
+       assert(await p.locator('dialog.gp-issue').isVisible())
+       assert.equal(await p.locator('.gp-issue :is(input,textarea)').count(),0)
+       await p.locator('.gp-issue button').first().click()
+       await p.locator('.gp-issue').waitFor({state:'detached'})
+       assert.equal(counts.length,0)
+       assert(await input.isVisible())
+       if(width===320)await p.setViewportSize({width,height:568})
+       if(process.env.SNAPS)await p.screenshot({path:'work/ask-start-'+width+'.png'})
+       const question=p.locator('dialog .chat-prompts button').first()
+       await question.click();assert.equal(await input.inputValue(),'Why can’t I leave?')
+       assert.equal(counts.length,0)
+       await input.fill('Can I ask for a review hearing?')
+       await input.press('End');await input.press('Enter')
+       assert.equal(counts.length,0)
+       await input.press('Control+Enter')
+       await p.waitForSelector('.gee-turn .gp-vote button')
+       assert.match(await last.innerText(),/section 22/)
+       assert.equal(await last.locator('.direct-source').count(),2)
+       assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
+       if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
+       await check('What next?',/Form 7 is/)
+       await check('I would like a second opinion about my treatment',/another medical opinion/)
+       await check('How do I get an independent rights advisor?',/independent of your care team/)
+       await check('Can I get an advocate for my hearing?',/1-888-685-6222/)
+       await check('What is the capital of Peru?',/reliable answer/)
+       await check('My name is TestExample, PHN 9230123481. What are my rights?',/personal details private/)
+       await check('My name is TestExample and I can’t breathe',/call button now/)
+       assert(!/TestExample|9230123481|Peru/.test(await p.locator('dialog').innerText()))
+       assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
+       assert.equal(counts.length,8)
+       assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
+       assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
+       await p.click('.erase');assert.equal(await p.locator('.gee-turn').count(),0)
+       await input.fill('draft to clear')
+       await p.keyboard.press('Escape')
+       await p.click('.actions .secondary')
+       assert.equal(await input.inputValue(),'')
+       if(width===320)await p.setViewportSize({width,height:880})
+       await p.click('dialog [data-open=practice]')
+       assert(await p.locator('dialog [data-panel=practice]').isVisible())
+       counts.length=0
+
+       for(const btn of await p.locator('dialog [data-topic]').all()){
+         await btn.click();const words=p.locator('dialog blockquote'),before=await words.textContent()
+         await p.waitForSelector('dialog .gp-vote button')
+         assert.equal(await p.locator('dialog .response summary').innerText(),'Confidence · 3/4 checks')
+         await p.getByRole('button',{name:'Try another way'}).click();assert.notEqual(await words.textContent(),before)
+         await p.waitForSelector('dialog .gp-vote button')
+         await fit()
+       }
+       await p.locator('dialog .gp-vote button').first().evaluate(b=>{b.click();b.click()})
+       await p.getByText('Rating shared.',{exact:true}).waitFor()
+       await p.locator('dialog .gp-report').click()
+       await p.selectOption('.gp-issue select','b1')
+       await p.locator('.gp-issue button').last().click()
+       await p.getByText('Report sent. Thank you.',{exact:true}).waitFor()
+       await p.locator('.gp-issue button').click()
+       assert.deepEqual(counts,[...Array(8).fill('a30007'),'r1','b1'])
+     }
+     await p.keyboard.press('Escape');assert(!await p.locator('dialog').isVisible())
+   }
+   for(const path of ['/rights/why-gee','/rights/how-it-works','/get-help','/rights?topic=hearing','/rights?topic=complaints']){
+     await p.click('header nav a[href="'+path+'"]')
+     await p.waitForURL('https://projectgee.com'+path)
+     assert(await p.locator('main .service-page h1').isVisible())
+     assert.equal(await p.locator('.hero,dialog[open]').count(),0)
+     if(path==='/rights/how-it-works'){
+       assert.equal(await p.locator('main h1').innerText(),'How the Agent works')
+       assert.deepEqual(await p.locator('.service-page .how-topics summary').allTextContents(),['How Gee answers','Testing','Assurance','Telemetry'])
+       for(const el of await p.locator('.service-page .how-topics summary').all()){await el.click();await fit()}
+       await p.click('.service-page .how-links a[href="/rights/privacy"]')
+       await p.waitForURL('https://projectgee.com/rights/privacy')
+       assert.equal(await p.locator('main h1').innerText(),'Privacy and page counts')
+       await p.click('main .back')
+       await p.click('.service-page .how-links a[href="/rights/data-sources"]')
+       await p.waitForURL('https://projectgee.com/rights/data-sources')
+       assert(await p.locator('#search').isVisible())
+     }
+     if(path==='/rights/why-gee'){
+       assert.equal(await p.locator('main h1').innerText(),'Why "G"?')
+       const h=(await p.locator('main .origin-cover').boundingBox()).height
+       assert(Math.abs(h-Math.max(60,Math.min(90,.055*width)))<1)
+     }
+     if(path.endsWith('complaints'))assert.equal(await p.locator('main .complaint-links a').count(),3)
+     await fit()
+     await p.goto('https://projectgee.com/')
+   }
+   await p.click('.actions .primary')
+   await p.waitForURL('https://projectgee.com/rights')
+   assert.equal(await p.locator('main h1').innerText(),'Know your rights')
+   const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
+   assert.equal(icons.length,7)
+   assert(icons.every(icon=>icon.includes('data:image/svg+xml')),'Each navigation link needs its SVG mask on the active rights page')
+   assert.equal(await p.locator('dialog[open],.hero').count(),0)
+   assert.equal(await p.locator('.qa>details').count(),6)
+   assert.equal(await p.locator('.practical-group > details').count(),18)
+   assert.equal(await p.locator('.practical-group .practical-proof').count(),18)
+   await fit()
+   if(process.env.SNAPS)await p.screenshot({path:'work/guide-'+width+'.png',fullPage:true})
+   assert.equal(await p.locator('[data-path]').count(),6)
+   for(let n=0;n<6;n++){
+    await p.click('[data-path="'+n+'"]')
+    assert.equal(await p.locator('.qa>details:visible').count(),1)
+    assert(await p.locator('.qa>details').nth(n).locator('blockquote').isVisible())
+    await fit()
+   }
+   await p.click('[data-path="2"]')
+   await p.click('.qa>details:visible .next-action')
+   assert(await p.locator('dialog .law a[href="tel:+18886856222"]').isVisible())
+   await p.click('dialog [data-help="advice"]')
+   assert(await p.locator('dialog .advice a[href="tel:+16046814070"]').isVisible())
+   await p.click('button#close');await p.click('.all-paths')
+   assert.equal(await p.locator('.qa>details:visible').count(),6)
+   await p.click('.companion .primary');await p.click('button#close')
+   await p.click('.qa>details:nth-child(3) summary')
+   await p.click('.qa>details:nth-child(3) a')
+   await p.waitForURL('https://projectgee.com/rights/data-sources#hearing')
+   const entries=p.locator('#results li:visible')
+   assert.equal(await entries.count(),52)
+   assert(await entries.evaluateAll(rows=>rows.every(r=>r.dataset.topics.split(' ').includes('hearing'))))
+   await p.click('#clear-search');await fit()
+   assert.equal(await entries.count(),229)
+   assert.equal(await p.locator('#results li:has(.source-kind)').count(),229)
+   assert.equal(await p.locator('#results .kb-ids').evaluateAll(els=>new Set(els.flatMap(el=>el.querySelector('.kb-parts')?.textContent.match(/[0-9A-F]{8}/g)||[])).size),283)
+   assert.equal(await p.locator('#results a').evaluateAll(els=>els.every(a=>a.protocol==='https:'&&a.target==='_blank'&&a.relList.contains('noreferrer'))),true)
+   assert.equal(await p.locator('main h1').innerText(),'Data Sources (KB)')
+   if(process.env.SNAPS)await p.screenshot({path:'work/kb-'+width+'.png'})
+   for(const [q,n] of [['BC Mental Health Act',63],['zzzzzzz',0],['8EDD9463',2],['46FCB668',1],['',229]]){
+    await p.fill('#search',q)
+    assert.equal(await entries.count(),n,q)
+   }
+   for(const [q,prefix] of [['Form 7','Form 7'],['7','Form 7'],['Form 13.1','Form 13.1'],['section 22(5)','Section 22'],['Can I leave?','']]){
+    await p.fill('#search',q)
+    assert(await entries.count()>0,q)
+    assert((await entries.first().locator('h2').textContent()).startsWith(prefix),q)
+   }
+   await p.click('#clear-search')
+   await p.click('.kb-quick [data-tag=forms]');assert.equal(await entries.count(),39)
+   await p.click('.kb-toggle');await p.fill('.kb-tag-search','case law')
+   assert.equal(await p.locator('.kb-options button:visible').count(),1)
+   await p.click('.kb-options button:visible')
+   assert.equal(await entries.count(),0)
+   await p.click('.kb-done')
+   await p.click('.kb-quick [data-tag=forms]')
+   assert.equal(await entries.count(),10)
+   await p.click('#clear-search');await p.click('#results li:first-child summary')
+   assert(await p.locator('#results li:first-child small').isVisible())
+
+   const choices=p.getByRole('combobox',{name:'Browse by question'})
+   assert.equal(await choices.locator('option').count(),13)
+   assert.equal(await p.locator('#results .kb-note').count(),229)
+   await choices.selectOption('prepare')
+   assert.equal(await entries.count(),13)
+   await p.fill('#search','translator')
+   assert((await entries.count())>0)
+   await p.click('#clear-search')
+   await p.fill('#search','Burnaby hospital records')
+   assert((await entries.first().textContent()).includes('Fraser Health'))
+   await p.click('#clear-search');assert.equal(await entries.count(),229)
+   await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+   await p.click('.knowledge .back');await p.waitForURL('https://projectgee.com/rights')
+   await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+   await p.click('.guide .back');await p.waitForURL('https://projectgee.com/')
+   await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+   if(width===1440){
+    for(const resized of [1920,961,1024,1100,1280,1440]){
+     await p.setViewportSize({width:resized,height:880})
+     assert(await inline.evaluateAll(links=>links.every(a=>{
+      const range=document.createRange()
+      range.selectNodeContents(a)
+      const box=a.getBoundingClientRect()
+      return [...range.getClientRects()].every(r=>r.top>=box.top-1&&r.bottom<=box.bottom+1)
+     })), 'Navigation text clipped at 200% after resizing to '+resized)
+    }
+   }
+   assert.deepEqual(errors,[]);console.log('PASS',width,mast.height)
+   await p.close()
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
