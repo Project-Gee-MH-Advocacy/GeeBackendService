@@ -892,7 +892,7 @@ final class Answer {
             Map.entry("w", "a short note in my voice. State what I need, then ask one practical question about getting started. No extra requests."),
             Map.entry("h", "one concrete action to get started, only from the passage, without a sample script"),
             Map.entry("n", "a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures."),
-            Map.entry("d", "one friendly question asking for an update on my earlier request. Include the word request. No new request."),
+            Map.entry("d", "one short question asking for an update on my earlier request. Ask about progress only."),
             Map.entry("r", "supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights"),
             Map.entry("o", "one open question asking what alternatives might be possible without proposing or promising specific services"),
             Map.entry("p", "the central idea in very simple everyday language, without jargon"),
@@ -1074,10 +1074,10 @@ final class Answer {
         if ("sw".contains(move) && topic.contains("delivering a review hearing request")) {
             goal += " Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.";
         }
-        if ("sw".contains(move) && topic.contains("booking rights advice")) goal = "a brief request to meet with a rights advisor. Only ask how to arrange a meeting. No reason or other service.";
+        if ("sw".contains(move) && topic.contains("booking rights advice")) goal = move.equals("w") ? "a short note asking for a meeting with a rights advisor and a reply." : "a direct request to meet a rights advisor. No other service.";
         if (move.equals("w") && topic.contains("second opinion")) goal = "a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.";
         if (move.equals("s")) {
-            if (topic.equals("an interpreter at a review hearing")) goal = "a direct request to arrange an interpreter for my review hearing. Mention both. No cost or timing.";
+            if (topic.equals("an interpreter at a review hearing")) goal = "one question requesting an interpreter at my review hearing only. No other tasks.";
             if (topic.equals("applications for review hearings")) goal = "a spoken request for help starting my review hearing application. Make the action clear. No forms or other services.";
             if (topic.contains("second opinion")) goal = "a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.";
             if (topic.equals("copies of your records")) goal = "a direct question asking for a copy of my records. Do not name any place, institution, role or process.";
@@ -1158,7 +1158,7 @@ final class Answer {
         for (String key : shorter ? List.of("alternative", field) : List.of(field, "alternative")) {
             String candidate = cleanCandidate(draft.get(key), goal, topic, selected, explain);
             if (candidate != null && candidate.toLowerCase(Locale.ROOT).contains(anchor)
-                    && !(script && has("your (earlier )?request|would you like|help me (say|phrase|word)|^ask me", candidate))) {
+                    && !(script && has("your (earlier )?request|would you like|help me (say|phrase|word)|^ask me|hearing and the hearing|interpreter.*documents", candidate))) {
                 int end = candidate.indexOf('?');
                 if ("sw".contains(move) && !anchor.isEmpty() && end > 0
                         && candidate.substring(0, end).toLowerCase(Locale.ROOT).contains(anchor)
