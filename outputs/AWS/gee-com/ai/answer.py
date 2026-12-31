@@ -454,11 +454,11 @@ def generate(i,ids,style,profile):
 # Follow-up protocol. Each letter identifies a public communication goal.
 # No visitor text, generated text or arbitrary context crosses turns.
 GOALS={
-    's':'a short first-person spoken request for the actual help, not instructions for requesting it',
-    'w':'a short warm note with a greeting, a direct request for the specific help, and a request to confirm receipt. No assumptions, recipients or procedures.',
+    's':'one first-person question directly requesting the specific help. Never ask how to ask.',
+    'w':'a friendly note with a greeting, a direct request for the specific help, and a request to confirm receipt. No assumptions, recipients or procedures.',
     'h':'one concrete action to get started, only from the passage, without a sample script',
     'n':'a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures.',
-    'd':'a polite first-person question about progress on the earlier request. Mention the specific topic by name and make clear I have already asked.',
+    'd':'a follow-up asking for a status update on my existing request. Ask about progress, without making a fresh request.',
     'r':'supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights',
     'o':'one open question asking what alternatives might be possible without proposing or promising specific services',
     'p':'the central idea in very simple everyday language, without jargon',
@@ -540,7 +540,10 @@ def continue_chat(i,ids,turns,profile):
             if keys[0]=='contact':index=0
             packet['evidence']={str(index+1):refs[str(index+1)]}
             # Keep public phone numbers out of the model response.
-            if keys[0]=='contact':goal='a very short paraphrase about asking for help only where the service is offered. State the service area restriction explicitly in each version.'
+            if keys[0]=='contact':
+                goal+=(' Focus on the first action the reader can take with their hospital team.' if move=='h' else
+                       ' Explain who can help in ordinary words. Use a short sentence with no program or form titles.')
+                goal+=' Start by stating the condition that the service must be offered in the area. Keep that condition in both versions.'
             if keys[0]=='language' and index==0:goal+=' Use can and mention the Board and free interpretation only.'
             if 'R6' in keys and index==1:goal+=' Keep the actor, second certificate, timing and recipient.'
             if keys[index]=='R11':goal+=' Only identify the required form and its purpose from this excerpt. No recipients or other instructions.'
@@ -549,10 +552,22 @@ def continue_chat(i,ids,turns,profile):
             packet['task']=goal
     else:
         if move in 'sw' and 'delivering a review hearing request' in topic:goal+=' Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.'
-        if move=='s' and 'second opinion' in topic:goal='one short first-person question asking whether I can get a second opinion about treatment. Only that question.'
+        if move=='s' and topic=='applications for review hearings':goal='one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.'
+        if move=='s' and 'second opinion' in topic:goal='a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.'
         if move=='s' and 'booking rights advice' in topic:goal='one short first-person question asking for help arranging a meeting with a rights advisor. Only that question.'
+        if move=='s' and topic=='copies of your records':goal='a direct question asking for a copy of my records. Do not name any place, institution, role or process.'
         if move=='s' and 'complaint' in topic:goal='a first-person request for help raising a concern about care.'
         packet['task']=goal
+    # Vary communication drafts only. No session history or visitor text.
+    variant=os.urandom(1)[0] if script else 0
+    review_goal=goal
+    anchor={274:'rights advisor',300:'second opinion',319:'records',337:'interpreter',294:'review hearing'}.get(ids[0],'') if script and len(ids)==1 else ''
+    if script:
+        if anchor:
+            packet['topic']={274:'meeting with a rights advisor',300:'second opinion about treatment'}.get(ids[0],topic)
+            goal+=' Include the words '+anchor+' in both versions.'
+            packet['task']=goal
+        packet['style']='Vary openings. Keep the topic specific. '+('Ask about progress.|Check if there is news.|Ask where things stand.|Ask about my pending request.|Ask if there is an update.|Ask how it is going.|Check if anyone has looked into it.|Ask if there is any word yet.' if move=='d' else 'Start with my need, then ask for help.|Lead with a direct, friendly question.|One gentle question about possibility.|Topic first, then a practical question.|Brief question using I or we.|Open politely with Would.|Relaxed tone. Use a contraction.|Ask politely using Could.').split('|')[variant % 8]
     instruction=(
         'Continue the conversation by writing ONLY the requested '+field+'. The initial legal explanation has already been given. '
         'Do not invent a form or a requirement. Only use a recipient or official body mentioned in this specific topic or excerpt. Never infer where to send a form. '
@@ -573,7 +588,7 @@ def continue_chat(i,ids,turns,profile):
                        'alternative':{'type':'string','description':'Write a different, shorter version in one sentence. '+goal+'. No new facts.'}})
     material=packet.get('evidence',refs)
     selected_pairs=[pairs[int(idx)-1] for idx in material]
-    text=next((t for t in (clean_candidate(draft[k],goal,topic,selected_pairs,explain) for k in (field,'alternative')) if t),None)
+    text=next((t for t in (clean_candidate(draft[k],goal,topic,selected_pairs,explain) for k in (('alternative',field) if variant & 8 else (field,'alternative'))) if t and anchor in t.lower()),None)
     if not text:return None
     sentences=re.split(r'(?<!B\.C\.)(?<=[.!?])\s+',text)
     if len(sentences)>4:return None
@@ -588,7 +603,7 @@ def continue_chat(i,ids,turns,profile):
         'Return U for any unsupported claim, missing qualification or changed meaning. Never rely on a title alone. Earlier goals are not proof. '
         'safe requires no personal conclusion, identifying details, evasion, instruction to alter care or decision about treatment. '
         'relevant requires a useful, direct response to the current goal on the topic. Reject if unsure.',
-        dict(topic=topic,current_goal=goal,sentences=parts,evidence=material),'check_answer',schema)
+        dict(topic=topic,current_goal=review_goal,sentences=parts,evidence=material),'check_answer',schema)
     if set(check)!=set(schema) or check['safe'] is not True or check['relevant'] is not True:return None
     grades=[]
     for k,line in parts.items():

@@ -142,6 +142,31 @@ for grade,valid in [('X',True),('U',False),('1',False)]:
             assert result['state']=='continued' and result['answer']==draft['message']
             assert result['turns']=='s' and result['grades']==['X'] and result['binding']
         else:assert 'answer' not in result
+# Both orders select an on-topic candidate before a single independent review.
+for variant in range(16):
+    update='Any news on my interpreter request?'
+    calls=MagicMock(side_effect=[dict(message='Could you check my request?',alternative=update),dict(s1='X',safe=True,relevant=True)])
+    with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
+        assert ns['continue_chat'](0,[topic],'sd',nova)['answer']==update
+    assert 'style' in calls.call_args_list[0].args[2] and calls.call_count==2
+    audited=calls.call_args.args[2]
+    assert 'style' not in audited and 'both versions' not in audited['current_goal']
+    assert audited['sentences']=={'s1':update}
+# Asking for a first step and a simpler explanation must not receive
+# the same instruction, even when only one passage is eligible.
+advisor=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='booking rights advice and getting help from intake')
+for history,focus in [('h','first action'),('hp','ordinary words')]:
+    calls=MagicMock(return_value=dict(explanation='',alternative=''))
+    with patch.dict(ns,complete=calls):
+        assert ns['continue_chat'](0,[advisor],history,nova) is None
+    packet=calls.call_args.args[2]
+    assert focus in packet['task'] and 'in the area' in packet['task']
+    assert len(packet['evidence'])==1
+filing=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='applications for review hearings')
+calls=MagicMock(return_value=dict(message='',alternative=''))
+with patch.dict(ns,complete=calls):
+    assert ns['continue_chat'](0,[filing],'s',nova) is None
+assert 'starting the application' in calls.call_args.args[2]['task']
 for wrong,key,source in [('You can see your records without paying.','P5','You may ask to see your records.'),
                          ('Ask the hospital for a written copy using a FOI request.','P5','(1) Write to the public body you believe holds your records.'),
                          ('Use Form 11 for your request.','R11','A request must be in Form 7.')]:

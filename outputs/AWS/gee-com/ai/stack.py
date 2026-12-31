@@ -209,10 +209,10 @@ assert len(rules['fixtures'])==132
 channel=(ROOT.parents[2]/'tests/gee_contract/nova_channel.py').read_text()
 # Store long static instructions in the existing data bundle. Never execute the data.
 # All replacements are literal strings with exactly the same value as in answer.py.
-for f in ast.parse(src).body:
-    if isinstance(f,ast.FunctionDef) and f.name=='grounded':
+for f in reversed(ast.parse(src).body):
+    if isinstance(f,ast.FunctionDef) and f.name in ('grounded','generate'):
         for node in sorted(ast.walk(f),key=lambda n:-getattr(n,"lineno",0)):
-            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>200:
+            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>100:
                 old=ast.get_source_segment(src,node)
                 assert old and src.count(old)==1 and ast.literal_eval('('+old+')')==node.value
                 key='instruction'+str(node.lineno)
@@ -228,10 +228,10 @@ assert expr.startswith('f"""') and expr.endswith('"""') and re.findall(r'{[^}]+}
 rules['channel']=ast.literal_eval(expr[1:])
 channel=channel.replace(expr,"RULES['channel'].format(URGENT=URGENT,PRIVATE=PRIVATE)")
 # Store static instruction text alongside the other checked prompts.
-for f in ast.parse(channel).body:
-    if isinstance(f,ast.FunctionDef) and f.name=='instruction':
+for f in reversed(ast.parse(channel).body):
+    if isinstance(f,ast.FunctionDef) and f.name in ('instruction','tool','packet'):
         for node in sorted(ast.walk(f),key=lambda n:-getattr(n,'lineno',0)):
-            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>200:
+            if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>100:
                 literal=ast.get_source_segment(channel,node)
                 assert channel.count(literal)==1 and ast.literal_eval(literal)==node.value
                 key='channel'+str(node.lineno)
@@ -242,7 +242,8 @@ for f in ast.parse(channel).body:
 tree=ast.parse(src)
 goals=next(n for n in tree.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='GOALS')
 func=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='continue_chat')
-literals=[node for node in ast.walk(func) if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>64]
+clean=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='clean_candidate')
+literals=[node for fn in (func,clean) for node in ast.walk(fn) if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>64]
 for node in sorted(literals,key=lambda n:(n.lineno,n.col_offset),reverse=True):
     literal=ast.get_source_segment(src,node)
     assert src.count(literal)==1 and ast.literal_eval('('+literal+')')==node.value
