@@ -444,6 +444,11 @@ async function checkNewTabIcons(page){
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
+       const bubbles=await chatPanel.locator('.chat-exchange :is(.chat-question,.gee-turn)').evaluateAll(
+         nodes=>nodes.map(node=>getComputedStyle(node).backgroundImage))
+       assert.equal(bubbles.length,2)
+       assert(bubbles.every(fill=>fill.startsWith('linear-gradient(150deg')))
+       assert.notEqual(bubbles[0],bubbles[1])
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
