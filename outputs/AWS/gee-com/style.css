@@ -363,7 +363,7 @@ dialog.gp-issue :focus-visible,button.gp-report:focus-visible{outline:3px solid 
 .choose-path button:hover,.help-tabs button:hover{box-shadow:0 0 0 2px #33887d45}
 .path-links,.help-tabs{display:flex;gap:5px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .path-links a,.path-links button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px;font-size:.94em}
-.path-links button[hidden],.qa details[hidden],.chat-about[hidden]{display:none}
+.path-links button[hidden],.qa details[hidden]{display:none}
 .path-links{margin:9px 0 -6px}
 .qa .next-action{display:block;margin-top:8px;min-height:44px;padding:.55em 0}
 .help-tabs{gap:6px;margin:1em 0}
@@ -386,9 +386,7 @@ body>dialog:has([data-panel=gee]) #panel{flex:1;min-height:0}
 @media(max-height:650px){.chat-hello p:not(.about-chat){display:none}}
 .chat-prompts{display:grid}
 .chat-prompts button{display:flex;align-items:center;background:white;border:1px solid;gap:.78em;text-align:left;text-wrap:pretty}
-.chat-links{display:flex;flex-wrap:wrap;align-items:center}
-.chat-links a{min-height:44px;display:inline-flex;align-items:center}
-.chat-about,.chat-checks,.chat-log .source-details{font-size:.9em}
+.chat-checks,.chat-log .source-details{font-size:.9em}
 .source-details summary{padding:6px 0}
 .ask-area{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;background:white}
 .ask-area textarea{font:inherit;display:block;color:#123e4b;width:100%;min-width:0;resize:none}
@@ -772,7 +770,7 @@ body>dialog:has([data-panel=gee]) #close svg{width:22px;height:22px}
 body>dialog:has([data-panel=gee]) #close:hover,[data-panel=gee] .chat-tools button:hover{background:#ffffff26}
 body>dialog:has([data-panel=gee]) #close:focus-visible,[data-panel=gee] .chat-tools button:focus-visible{outline:3px solid white;outline-offset:1px}
 [data-panel=gee] .chat-prompts button:is(:hover,:focus-visible){border-color:#07756a;background:#e2f6ef}
-[data-panel=gee] :is(.gee-turn p,.gee-turn li,.chat-about p,.gee-turn blockquote){max-width:72ch}
+[data-panel=gee] :is(.gee-turn p,.gee-turn li,.gee-turn blockquote){max-width:72ch}
 @media(min-width:901px) and (min-height:621px){
  html:not(.enlarged) [data-panel=gee] .chat-prompts{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.1vw,22px)}
 }
@@ -856,26 +854,9 @@ header>#sizes button{width:auto;min-height:44px}
 .chat-prompts button:first-child{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.25 9a2.8 2.8 0 1 1 4.3 2.35Q12 12.2 12 14m0 3v.1'/%3E%3C/svg%3E")}
 .chat-prompts button:nth-child(2){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='16' rx='3'/%3E%3Cpath d='M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4'/%3E%3C/svg%3E")}
 .chat-prompts button:nth-child(3){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10' cy='7.5' r='3.5'/%3E%3Cpath d='M3 20v-1a7 5 0 0 1 14 0v1m-1-16a3.5 3.5 0 0 1 0 7m2 3q3 1 3 5'/%3E%3C/svg%3E")}
-[data-panel=gee] .chat-links{gap:0 1.45em;margin:.75em 0 0;font-size:.93em}
-[data-panel=gee] .chat-links a{text-underline-offset:.26em;text-decoration-color:#89b5b0}
-[data-panel=gee] .chat-about{border:0;padding:0;color:#304e59}
-[data-panel=gee] .chat-about summary{min-height:44px;display:flex;align-items:center;gap:.55em;padding:0}
-[data-panel=gee] .chat-about summary::after{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:translateY(-2px) rotate(45deg)}
-[data-panel=gee] .chat-about[open] summary::after{transform:translateY(2px) rotate(225deg)}
-[data-panel=gee] .chat-about p{margin:.5em 0}
 [data-panel=gee] .ask-area textarea::placeholder{color:#52716f}
 [data-panel=gee] .ask-area .send-question:not(:disabled){background:linear-gradient(115deg,#006b61,#00574f)}
 [data-panel=gee] .ask-area .send-question:not(:disabled):hover{background:#074743}
-
-@media(min-width:901px) and (min-height:621px){
- [data-panel=gee] .chat-links{float:left;margin-right:1.5em}
- [data-panel=gee] .chat-about{margin-top:.775em}
- [data-panel=gee] .chat-about>summary{width:fit-content}
- [data-panel=gee] .chat-about>p:first-of-type{clear:both}
-}
-@media(max-width:480px){
- [data-panel=gee] .chat-links{font-size:.88em;column-gap:1em}
-}
 
 .gee-reconnect{min-height:44px;background:#00675f;color:white;border-radius:6px;padding:.6em 1em}
 
@@ -896,7 +877,7 @@ body>dialog[open]:has([data-panel=gee]){
  --left:max(var(--edge),calc(env(safe-area-inset-left,0px) + 8px));
  --right:max(var(--edge),calc(env(safe-area-inset-right,0px) + 8px));
  --top:calc(env(safe-area-inset-top,0px) + 7px);
- --bottom:calc(env(safe-area-inset-bottom,0px) + 9px);
+ --bottom:calc(env(safe-area-inset-bottom,0px) + clamp(12px,2dvh,20px));
  --line:max(0px,calc(50% - 370px));
  background:#f6faf8
 }
@@ -920,11 +901,16 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 .chat-more summary{letter-spacing:2px;font-size:17px}
 .chat-more summary::-webkit-details-marker,.chat-more summary:after{display:none}
 .chat-more summary:focus-visible{outline:2px solid white}
-.chat-more>div{position:absolute;right:-44px;top:calc(100% + 4px);padding:5px;width:192px;border-radius:6px;background:#103b49;box-shadow:0 10px 32px #0c304533;max-height:calc(var(--visible-height,100dvh) - var(--top) - 64px);overflow:auto}
+.chat-more>div{position:absolute;right:-44px;top:calc(100% + 4px);padding:5px;width:min(252px,calc(100vw - var(--left) - var(--right)));border-radius:6px;background:#103b49;box-shadow:0 10px 32px #0c304533;max-height:calc(var(--visible-height,100dvh) - var(--top) - 64px);overflow:auto}
+[data-panel=gee] .chat-more label{
+ display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;padding:8px 14px;
+ font-size:min(.91rem,17px);line-height:1.35;font-weight:600;border-bottom:1px solid #ffffff30
+}
+.chat-more .customize-gee{flex:none;width:18px;height:18px;margin:0;accent-color:#b2f5e0}
 [data-panel=gee] .chat-more button{width:100%;justify-content:flex-start;padding:0 14px;min-height:48px;background:none}
 [data-panel=gee] .chat-more button:hover{background:#ffffff17}
 [data-panel=gee] .chat-stream{
- overflow-anchor:none;padding:18px max(var(--right),var(--line)) 20px max(var(--left),var(--line));
+ overflow-anchor:none;padding:18px max(var(--right),var(--line)) 36px max(var(--left),var(--line));
  background:linear-gradient(#edf6f3,#f9faf6 68%)
 }
 [data-panel=gee] .chat-hello{
@@ -934,6 +920,7 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 }
 [data-panel=gee] .chat-hello h3{font:400 clamp(30px,2.1rem,44px)/1.09 Georgia,serif;letter-spacing:-.045em;color:#123d43}
 [data-panel=gee] .chat-hello p{width:85%;max-width:35ch;font-size:1rem;line-height:1.42;color:#163c43}
+[data-panel=gee] .about-chat a{text-underline-offset:.18em;text-decoration-thickness:1px}
 [data-panel=gee] .chat-hello .about-chat{font-size:.86rem;line-height:1.42;max-width:44ch;color:#284a4c}
 [data-panel=gee] .chat-prompts{gap:9px;margin-top:16px}
 [data-panel=gee] .chat-prompts button{
@@ -991,11 +978,12 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 [data-panel=gee].has-replies .chat-prompts button{font-size:.92em;font-weight:500;box-shadow:none;min-height:44px;border-radius:6px;background:transparent;border-color:#bfd7d2;padding:.55em .8em}
 [data-panel=gee].has-replies .chat-prompts button:hover{background:#e2f6ef}
 [data-panel=gee] .ask-area{
- flex:none;padding:10px max(var(--right),var(--line)) var(--bottom) max(var(--left),var(--line));
- gap:6px 9px;border-top:1px solid #daebe7;box-shadow:0 -6px 24px #193f4506
+ flex:none;padding:clamp(14px,2.5dvh,24px) max(var(--right),var(--line)) var(--bottom) max(var(--left),var(--line));
+ gap:9px 12px;border-top:1px solid #daebe7;box-shadow:0 -6px 24px #193f4506
 }
 [data-panel=gee] .ask-area textarea{
- margin:0;height:48px;min-height:48px;max-height:max(48px,min(124px,calc(var(--visible-height,100dvh) * .22)));
+ /* Use the five native rows unless the keyboard or a short screen limits the conversation. */
+ margin:0;min-height:48px;max-height:calc(var(--visible-height,100dvh) * .25);
  padding:11px 17px;background:#f4f8f6;border:1px solid #c2d8d3;border-radius:6px;
  font-size:max(16px,1rem);line-height:1.45;overflow-y:auto
 }
@@ -1007,7 +995,7 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 @media(max-width:540px){
  [data-panel=gee] .chat-hello{background-image:linear-gradient(104deg,#fffaf0fa 8%,#fffaf0ed 53%,#fffaf09e),var(--landscape)}
  [data-panel=gee] .chat-hello p{width:95%}
- [data-panel=gee] .chat-stream{padding-block:14px}
+ [data-panel=gee] .chat-stream{padding-block:14px 28px}
 }
 @media(max-width:360px){
  [data-panel=gee] .chat-identity svg{display:none}
@@ -1018,7 +1006,7 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 body>dialog[data-short]:has([data-panel=gee]){--top:env(safe-area-inset-top,0px);--bottom:max(4px,env(safe-area-inset-bottom,0px))}
 [data-short] [data-panel=gee] .chat-tools{padding-bottom:0}
 [data-short] [data-panel=gee] .ask-area{padding-top:4px;row-gap:3px}
-[data-short] [data-panel=gee] .chat-stream{padding-block:6px}
+[data-short] [data-panel=gee] .chat-stream{padding-block:6px 12px}
 
 @media screen and (max-width:760px){
  body>footer{display:none!important}

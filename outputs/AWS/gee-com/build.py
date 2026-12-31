@@ -16,6 +16,11 @@ class StoryRecord(public['Check']):
 
 HOW = '<!--GEE_HOW_IT_WORKS-->'
 
+def check_contract_link(page):
+ link='href="https://gabrielisntcrazy.com/rights/operating-contract" rel="noreferrer" target="_blank"'
+ if page.count(link)!=1 or 'https://gabrielisntcrazy.com' in page.replace(link,''):
+  raise ValueError('Expected only the public operating contract link')
+
 def story_document(frame, load_catalogue):
  # Use the approved public article and photographs, without a second copy of the text.
  root=base.parents[1]
@@ -61,7 +66,8 @@ def story_document(frame, load_catalogue):
  after=after.replace('</script>','\n;'+reading+'\n</script>')
  result=before+article+after
  assert result.count('GEE_NONCE')==2 and result.count('VISITORS')==1 and result.count('<h1')==1
- assert all(x not in result for x in ['<form','auth/','href="/login','href="/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
+ check_contract_link(result)
+ assert all(x not in result for x in ['<form','auth/','href="/login','href="/admin','localStorage','sessionStorage','document.cookie'])
  return result
 
 def build(*,offline=False):
@@ -178,7 +184,8 @@ def build(*,offline=False):
   h=h.replace(old,'data:'+m+';base64,'+base64.b64encode((base/fn).read_bytes()).decode())
  assert h.count("<!--GEE_PAGE-->")==4 and "PAINTING" not in h
  assert len(h)<900000 and h.count('GEE_NONCE')==2 and h.count('VISITORS')==1
- assert all(x not in h for x in ['<form','auth/','/login','/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
+ check_contract_link(h)
+ assert all(x not in h for x in ['<form','auth/','/login','/admin','localStorage','sessionStorage','document.cookie'])
  if not offline:
   h=public['admin_footer'](h)
  # The statistics view shares the How Gee works route. It needs no new API or tracking.

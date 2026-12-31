@@ -19,7 +19,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   if(!Array.isArray(decoded.terms)||decoded.version!==undefined)throw Error()
   return {...decoded,version:data.version}
  }
- const mode=page.querySelector('.about-chat')
+ const notice=page.querySelector('.about-chat'),mode=notice.querySelector('.chat-status')
  const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
  let active=false, pending=null, ticket=null, current=null
  // Refresh only public data. Never execute downloaded markup or persist a chat.
@@ -56,7 +56,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
  }
  function stop(){
   current?.cancel?.()
-  mode.after(retry)
+  notice.after(retry)
   pending?.abort();pending=null
   if(current?.standalone&&current?.area?.isConnected){
    current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
@@ -68,7 +68,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
  retry.type='button'
  retry.hidden=true
  retry.onclick=()=>void check()
- mode.after(retry)
+ notice.after(retry)
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
@@ -104,7 +104,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     ticket=null
     active=true
     mode.textContent='AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
-    if(current){mode.after(retry);offer()}
+    if(current){notice.after(retry);offer()}
     return
    }
    if(!attempt){

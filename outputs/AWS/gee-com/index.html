@@ -199,25 +199,21 @@
   <svg aria-hidden="true"><use href="#chat"/></svg>
   <h2>Chat with Gee <small>AI</small></h2>
  </div>
+ <label><input class="customize-gee" type="checkbox" autocomplete="off"> Review before sending</label>
  <button class="erase">Clear chat</button>
 </div>
 <div class="chat-stream" tabindex="0" aria-label="Conversation">
 <div class="chat-hello">
-<h3>Hi, I’m Gee.</h3>
+<h3>Hi, I’m Gee <span aria-hidden="true">👋</span></h3>
 <p>I can explain your rights in B.C. and help you ask for what you need.</p>
-<p class="about-chat">I’m checking whether AI is available. No one monitors this chat. I can’t contact anyone for you.</p>
+<p class="about-chat"><span class="chat-status">I’m checking whether AI is available. No one monitors this chat. I can’t contact anyone for you.</span> My <a href="https://gabrielisntcrazy.com/rights/operating-contract" rel="noreferrer" target="_blank">operating contract</a>.</p>
 </div>
 <div class="chat-log response" role="log" aria-label="Gee’s answers" aria-live="polite" aria-relevant="additions"></div>
 <p class="follow-label">Related questions</p>
 <div class="chat-prompts" role="group" aria-label="Suggested questions"></div>
-<div class="chat-links"><a href="#support" data-open="support">Find an advocate</a><a href="#practice" data-open="practice">Practise a conversation</a></div>
-<details class="chat-about"><summary>How Gee answers</summary>
-<p>Your device turns supported questions into general topics. Send uses Amazon Nova 2 Lite through Amazon Bedrock in Canada or the United States when available. Your original words stay here. Gee checks its draft against public sources. AI can still be wrong. Gee isn’t a person, doctor or lawyer.</p>
-<label><input class="customize-gee" type="checkbox" autocomplete="off"> Customize topics and answer style before sending</label><p>Your words stay in this page. We count replies and checks automatically. If you report a bug, we receive only the category. Clear chat, close this window or leave the chat to remove your answers and draft. It closes after 15 minutes of inactivity.</p>
-<a href="/rights/how-it-works">How Gee works</a> · <a href="#privacy" data-open="privacy">Privacy and page counts</a></details>
 </div>
 <div class="ask-area">
-<label><span>Ask Gee</span><textarea rows="1" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask Gee a question…"></textarea></label>
+<label><span>Ask Gee</span><textarea rows="5" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask Gee a question…"></textarea></label>
 <button type="button" class="send-question" disabled aria-label="Send"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
 <small class="ask-hint">Questions may use AI in Canada or the US. Leave out personal details.</small>
 <span class="draft-status" role="status"></span>
@@ -232,7 +228,7 @@
 <p class="how-lead">You can <a href="/rights">read the guide</a> without using AI or giving your name. If you chat, leave out names, health numbers and medical details.</p>
 <h2>What leaves my device?</h2>
 <p>Opening chat checks whether AI is available. That check sends no question. Your original words and chat history stay in the tab.</p>
-<p>For supported questions, Send can immediately send codes for the topic, question type, answer style and your counting choice. A topic may reveal a sensitive interest. Open <strong>How Gee answers</strong> to turn on topic review before sending.</p>
+<p>For supported questions, Send can immediately send codes for the topic, question type, answer style and your counting choice. A topic may reveal a sensitive interest. To check the topic first, open <strong>Chat options (•••)</strong> and select <strong>Review before sending</strong>.</p>
 <p>Amazon Bedrock may process a general question, style, public sources and draft answer in Canada or the United States.</p>
 <h2>What gets counted?</h2>
 <dl class="how-list">
