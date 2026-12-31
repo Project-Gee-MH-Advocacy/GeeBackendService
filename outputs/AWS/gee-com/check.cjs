@@ -7,6 +7,41 @@ async function checkSuggestionIcons(panel){
  }))
  assert(valid,'Use one decorative Cloudscape icon for each same-tab suggestion')
 }
+async function checkButtonIcons(page){
+ // Exercise native submit targets and controls using window.open without opening a tab.
+ const counts=await page.evaluate(async()=>{
+   const fixture=document.createElement('div')
+   fixture.innerHTML=`<form id="test-new-tab" target="_blank">
+     <button>Submit</button><button formtarget="_self">Here</button>
+     <button type="button" data-new-tab>Preview</button><button type="button">Stay</button>
+     <button formtarget="_BLANK">Open</button></form>
+     <button form="test-new-tab">Outside form</button>
+     <a role="button" href="/rights" target="_blank">Guide</a>
+     <header><button data-new-tab>Header</button></header>
+     <footer><button data-new-tab>Footer</button></footer>`
+   document.body.append(fixture)
+   const buttons=[...fixture.querySelectorAll('button,a')]
+   const icons=async()=>{
+     await new Promise(requestAnimationFrame)
+     return buttons.map(b=>b.querySelectorAll('svg.gee-external[aria-label="Opens in a new tab"]').length)
+   }
+   const first=await icons()
+   fixture.querySelector('form').target='_self'
+   buttons[1].formTarget='_blank'
+   buttons[2].removeAttribute('data-new-tab')
+   buttons[4].type='button'
+   buttons[6].target='_self'
+   const second=await icons()
+   fixture.remove()
+   return [first,second]
+ })
+ assert.deepEqual(counts,[[1,0,1,0,1,1,1,0,0],[0,1,0,0,0,0,0,0,0]])
+}
+async function checkVisibleButton(page,selector){
+ const icon=page.locator(selector+' > svg.gee-external[aria-label="Opens in a new tab"]')
+ assert.equal(await icon.count(),1,selector)
+ assert(await icon.isVisible(),selector)
+}
 async function checkNewTabIcons(page){
  const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
    const external=link.target.toLowerCase()==='_blank'&&!link.closest('header,footer,[role="banner"],[role="contentinfo"]')
@@ -58,6 +93,9 @@ async function checkNewTabIcons(page){
    })
    await p.goto('https://projectgee.com/my-story')
    await checkNewTabIcons(p)
+   await checkVisibleButton(p,'main a.story-code')
+   await checkVisibleButton(p,'main .story-guide a')
+   await checkButtonIcons(p)
    assert.match(await p.locator('main .gee-story').innerText(),/Alexa was already in people’s homes when I joined Amazon[\s\S]*Alexa’s artifacts/)
    assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
    assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
@@ -551,6 +589,7 @@ async function checkNewTabIcons(page){
      await p.waitForURL('https://projectgee.com'+path)
      assert(await p.locator('main .service-page h1').isVisible())
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
+     if(path==='/get-help')await checkVisibleButton(p,'main .advice a.primary')
      if(path==='/rights/how-it-works'){
        const guideBar=p.locator('main .how-nav')
        const verifyGuide=async (label,title)=>{
