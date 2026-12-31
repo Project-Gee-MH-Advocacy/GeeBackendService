@@ -3,15 +3,22 @@
 // The scheduled event never supplies a URL, headers, a query or a question.
 const { inflateSync } = require('node:zlib');
 const ORIGIN = 'https://projectgee.com';
+const COUNTERS = {
+  visitors: ORIGIN,
+  visitorsWWW: 'https://www.projectgee.com',
+  founder: 'https://gabrielisntcrazy.com',
+  founderWWW: 'https://www.gabrielisntcrazy.com'
+};
 
 class Failure extends Error {}
 
-async function request(path, version) {
+async function request(path, version, origin = ORIGIN) {
   const status = Boolean(version);
-  const type = status ? 'application/json' : 'text/html';
-  const limit = status ? 1024 : 1024 * 1024;
+  const counter = path === '/visitor-count';
+  const type = counter ? 'text/plain' : status ? 'application/json' : 'text/html';
+  const limit = counter ? 64 : status ? 1024 : 1024 * 1024;
   const signal = AbortSignal.timeout(8000);
-  const response = await fetch(ORIGIN + path, {
+  const response = await fetch(origin + path, {
     method: status ? 'POST' : 'GET',
     body: status ? 'status' : undefined,
     signal, redirect: 'error', cache: 'no-store', credentials: 'omit',
@@ -31,6 +38,10 @@ async function request(path, version) {
     throw new Failure(response.status !== 200 ? 'http-' + response.status : 'mime');
   }
   if (!response.body) throw new Failure('empty');
+  if (counter && !response.headers.get('cache-control')?.toLowerCase().split(',').some(s => s.trim() === 'no-store')) {
+    await response.body.cancel();
+    throw new Failure('cache');
+  }
   const chunks = [];
   let bytes = 0;
   for await (const chunk of response.body) {
@@ -66,7 +77,18 @@ async function home() {
     }
   }
   if (!Array.isArray(data.terms) || !data.terms.length) throw new Failure('catalog');
-  return version;
+  return { version, badge: html.match(/<b id="visitorCount">([^<]{0,64})<\/b>/)?.[1] };
+}
+
+function count(value) {
+  if (!/^(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(value)) throw new Failure('count');
+  return BigInt(value.replaceAll(',', ''));
+}
+
+async function visitorCount(origin, minimum) {
+  // A quiet site is healthy. A later consistent read can be higher, never lower.
+  const total = count(await request('/visitor-count', undefined, origin));
+  if (minimum !== undefined && total < minimum) throw new Failure('regressed');
 }
 
 async function rights() {
@@ -95,9 +117,15 @@ async function check(action) {
 
 exports.handler = async event => {
   const [page, guide] = await Promise.all([check(home), check(rights)]);
-  const api = page.value ? await check(() => answer(page.value)) :
-    { summary: { result: 'skipped', ms: 0 } };
-  const checks = { home: page.summary, rights: guide.summary, answer: api.summary };
+  const skipped = { summary: { result: 'skipped', ms: 0 } };
+  const badge = page.value ? await check(() => count(page.value.badge)) : skipped;
+  // All independent second-stage requests share the same eight-second window.
+  const [api, ...counters] = await Promise.all([
+    page.value ? check(() => answer(page.value.version)) : skipped,
+    ...Object.values(COUNTERS).map(origin => check(() => visitorCount(origin, badge.value)))
+  ]);
+  const checks = { home: page.summary, rights: guide.summary, answer: api.summary, badge: badge.summary };
+  Object.keys(COUNTERS).forEach((key, i) => { checks[key] = counters[i].summary; });
   const ok = Object.values(checks).every(c => c.result === 'ok');
   const scheduled = typeof event?.tick === 'string' ? Date.parse(event.tick) : NaN;
   const tick = Number.isFinite(scheduled) ? scheduled : null;

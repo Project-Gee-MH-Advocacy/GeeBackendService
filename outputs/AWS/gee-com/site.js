@@ -1,5 +1,50 @@
 (()=>{
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const count=$('#visitorCount')
+if(count)watchVisits()
+function watchVisits(){
+ const valid=v=>/^(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/.test(v)
+ const number=v=>BigInt(v.replaceAll(',',''))
+ let last=valid(count.textContent)?number(count.textContent):null
+ count.parentNode.hidden=last===null
+ if(location.protocol!=='https:'||!['projectgee.com','www.projectgee.com'].includes(location.hostname))return
+ let pending
+ function unavailable(){
+  // Keep the high-water mark in memory. Story and Stats observe this same element.
+  count.parentNode.hidden=true
+  if(count.textContent)count.textContent=''
+  delete count.dataset.checked
+ }
+ async function sync(restore=false){
+  if(!restore&&(pending||document.hidden))return
+  if(!restore&&navigator.onLine===false){unavailable();return}
+  pending?.abort()
+  const request=pending=new AbortController()
+  const timeout=setTimeout(()=>request.abort(),8000)
+  try{
+   const r=await fetch(restore?'/statistics/restore':'/visitor-count',{
+    method:restore?'POST':'GET',credentials:'omit',referrerPolicy:restore?'same-origin':'no-referrer',
+    cache:'no-store',mode:'same-origin',signal:request.signal
+   })
+   const v=r.status===200?await r.text():''
+   if(request!==pending)return
+   if(!valid(v)||(last!==null&&number(v)<last)){unavailable();return}
+   last=number(v)
+   if(count.textContent!==v)count.textContent=v
+   count.parentNode.hidden=false
+   count.dataset.checked=new Date().toLocaleTimeString()
+  }catch{if(request===pending)unavailable()}
+  finally{clearTimeout(timeout);if(request===pending)pending=null}
+ }
+ function stop(){pending?.abort();pending=null}
+ addEventListener('pagehide',stop)
+ addEventListener('pageshow',e=>{if(e.persisted)sync(['/', '/landing', '/get-help'].includes(location.pathname))})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ addEventListener('offline',()=>{stop();unavailable()})
+ addEventListener('online',()=>sync())
+ setInterval(()=>sync(),5000)
+ if(last===null||navigator.onLine===false)sync()
+}
 {
 const links=document.querySelector('header nav[aria-label="Main"]')
 const phone=matchMedia('(max-width:680px)')
@@ -24,7 +69,7 @@ if(!button.contains(e.target)&&!links.contains(e.target))setOpen(false)
 window.addEventListener('pageshow',e=>{if(e.persisted)setOpen(false)})
 }
 const rightsURL='/rights'
-const html=document.documentElement,zoom=$('#zoom'),sizes=$('#sizes'),box=$('dialog'),panel=$('#panel'),count=$('#visitorCount')
+const html=document.documentElement,zoom=$('#zoom'),sizes=$('#sizes'),box=$('dialog'),panel=$('#panel')
 if(['/', '/landing', '/my-story'].includes(location.pathname))document.body.classList.add('show-visitor-count')
 if(!box.show)return
 document.querySelector('main').after(box)
@@ -441,23 +486,5 @@ window.scrollTo(0,0)
 }
 renderGuide()
 if(views.length)addEventListener('hashchange',renderGuide)
-}
-if(/^\d[\d,]*$/.test(count.textContent))count.parentNode.hidden=false
-if(location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.hostname)){
- let reading=false
- async function sync(restore=false){
-  if(!restore&&(reading||document.hidden||!navigator.onLine))return
-  if(!restore)reading=true
-  try{
-   const r=await fetch(restore?'/statistics/restore':'/visitor-count',{method:restore?'POST':'GET',credentials:'omit',referrerPolicy:restore?'same-origin':'no-referrer',cache:'no-store',mode:'same-origin',signal:restore?undefined:AbortSignal.timeout?.(8000)})
-   if(!r.ok)return
-   const v=await r.text()
-   if(/^[0-9]{1,3}(,[0-9]{3})*$/.test(v)&&(!count.textContent||Number(v.replaceAll(',',''))>Number(count.textContent.replaceAll(',','')))){count.textContent=v;count.parentNode.hidden=false}
-  }catch{}finally{if(!restore)reading=false}
- }
- addEventListener('pageshow',e=>{if(e.persisted)sync(['/', '/landing', '/get-help'].includes(location.pathname))})
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
- addEventListener('online',()=>sync())
- setInterval(()=>sync(),5000)
 }
 })()
