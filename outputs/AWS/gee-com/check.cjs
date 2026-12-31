@@ -207,20 +207,20 @@ async function checkNewTabIcons(page){
      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
    }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How Gee works','Our Stats'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Your rights','Find an advocate','Review hearings','Complaints','Knowledge Base','Why "G"?','How Gee works','Our Stats'])
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
-   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,8)
+   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,9)
    assert(await inline.evaluateAll((links,w)=>{
      const nav=links[0].parentElement
      const rows=new Set(links.map(a=>a.offsetTop)).size
-     return rows===(w<=680?4:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
+     return rows===(w<=680?5:w<=960?3:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
        const r=a.getBoundingClientRect()
        const label=document.createRange()
        label.selectNodeContents(a)
        const fits=r.height>=44 && (w>680 || label.getClientRects().length===1)
        return r.left>=-0.5&&r.right<=w+0.5&&fits&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
      })
-   },width),'All eight navigation links must fit without swiping at '+width)
+   },width),'All nine navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
    assert(await p.locator('header nav a[href="/rights/how-it-works?view=stats"]').isVisible())
    if(width<=680){
@@ -498,9 +498,9 @@ async function checkNewTabIcons(page){
          assert.deepEqual(await guideBar.locator('a').allTextContents(),['Overview','Answer checks','Testing','Privacy','Data Sources (KB)'])
          assert.equal(await guideBar.locator('[aria-current=page]').innerText(),label)
          assert.equal(await p.locator('main h1').innerText(),title)
-         assert.equal(await inline.count(),8)
+         assert.equal(await inline.count(),9)
          assert.equal(await p.title(),title+' | Project Gee')
-         assert.equal(await p.locator('header nav [aria-current]').textContent(),'How Gee works')
+         assert.equal(await p.locator('header nav [aria-current]').textContent(),label==='Data Sources (KB)'?'Knowledge Base':'How Gee works')
          assert.equal(await p.locator('dialog[open]').count(),0)
          await fit()
        }
@@ -555,7 +555,7 @@ async function checkNewTabIcons(page){
    await p.waitForURL('https://projectgee.com/rights')
    assert.equal(await p.locator('main h1').innerText(),'Know your rights')
    const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
-   assert.equal(icons.length,8)
+   assert.equal(icons.length,9)
    assert(icons.every(icon=>icon.includes('data:image/svg+xml')),'Each navigation link needs its SVG mask on the active rights page')
    assert.equal(await p.locator('dialog[open],.hero').count(),0)
    assert.equal(await p.locator('.qa>details').count(),6)

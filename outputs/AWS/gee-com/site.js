@@ -399,7 +399,7 @@ const entry=isStats?null:{'/get-help':'support','/rights/privacy':'privacy','/ri
 const topic=servicePath==='/rights'&&new URLSearchParams(location.search).get('topic')
 const single=topic==='hearing'||topic==='complaints'
 const nav=$('header nav')
-const parentPage=['/rights/privacy','/rights/data-sources'].includes(servicePath)
+const parentPage=servicePath==='/rights/privacy'
 const currentPath=single?rightsURL+'?topic='+topic:parentPage?'/rights/how-it-works':servicePath
 const active=isStats?nav.querySelector('.stats-link'):nav.querySelector('a[href="'+currentPath+'"]')
 if(active){
@@ -439,7 +439,7 @@ document.title=title.textContent+' | Project Gee'
 else if(!$('.knowledge')&&['#story','#privacy','#support','#words','#gee','#gee-preview'].includes(location.hash))display(location.hash.slice(1).replace('gee-preview','gee'))
 else if(location.hash==='#rights'&&!$('.guide'))location.replace(rightsURL)
 else if(location.hash==='#sources'&&!$('.knowledge'))location.replace($('a[href$="/rights/data-sources"],a[href="Project-Gee-Sources.html"]').href)
-if(entry==='how-it-works'||parentPage){
+if(entry==='how-it-works'||parentPage||servicePath==='/rights/data-sources'){
 const bar=$('.how-nav')
 $('main').prepend(bar)
 const links=[...bar.children]
