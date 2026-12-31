@@ -1,6 +1,6 @@
 function installGeePreview(){
  const liveLink=document.createElement('template')
- liveLink.innerHTML='<a href="https://projectgee.com/#gee" target="_blank" rel="noopener noreferrer">Start a new AI chat on Project Gee ↗</a>'
+ liveLink.innerHTML='<a href="https://projectgee.com/#gee" target="_blank" rel="noopener noreferrer">Start a new AI chat on Project Gee</a>'
  const key='projectGee.nickname.v1'
  const valid=name=>typeof name==='string'&&/^[\p{L}\p{M}0-9_’-]{1,32}$/u.test(name)
  function saved(){

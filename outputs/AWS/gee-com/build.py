@@ -102,8 +102,12 @@ def build(*,offline=False):
    shared=public['PRACTICAL_CSS']+public['ORACLE_CSS']
    if not offline:shared+=public['ADMIN_CSS'].removeprefix(public['PRACTICAL_CSS'])
    assert text.count('/* INSERT_PUBLIC_STYLES */')==1
-   text=text.replace('/* INSERT_PUBLIC_STYLES */',shared+'/* INSERT_STORY_STYLES */')
+   icons=public_piece(styles,'/* Shared new-tab icons */','/* End new-tab icons */')
+   if '</style' in icons.lower():raise ValueError('Unexpected style terminator')
+   text=text.replace('/* INSERT_PUBLIC_STYLES */',shared+'/* INSERT_STORY_STYLES */')+icons
   if key=='SCRIPTS':
+   assert chr(96) not in text and chr(92)+chr(10) not in text
+   text='\n'.join(line.lstrip() for line in text.splitlines() if not line.lstrip().startswith('//'))
    if text.count('/* INSERT_SHARED_KB */')!=1:raise ValueError('Unexpected KB script')
    text=text.replace('/* INSERT_SHARED_KB */',js)
    mount="if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))"
@@ -154,6 +158,7 @@ def build(*,offline=False):
    checker=policy.decode().replace('__APPROVED_PUBLIC_EVIDENCE__',compact+'\n')
    assert '</script' not in checker.lower()
    text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+practical+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
+   text+=public['new_tab_icons'](app)
   h=h.replace(key,text)
  # Site.yml serves its own icons. Keep just one inline shield for the masthead.
  icon='<link rel="icon" href="SHIELD">'

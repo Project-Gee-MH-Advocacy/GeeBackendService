@@ -1,4 +1,14 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
+async function checkNewTabIcons(page){
+ const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
+   const external=link.target.toLowerCase()==='_blank'&&!link.closest('header,footer,[role="banner"],[role="contentinfo"]')
+   const icons=link.querySelectorAll('svg.gee-external')
+   return icons.length!==Number(external)||link.textContent.includes('↗')||
+     getComputedStyle(link,'::after').content.includes('↗')||
+     (external&&!icons[0].matches('[role="img"][aria-label="Opens in a new tab"][viewBox="0 0 16 16"]'))
+ }).map(link=>link.textContent.trim()))
+ assert.deepEqual(mismatches,[])
+}
 (async()=>{
  const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
  try {
@@ -38,6 +48,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      errors.push(u.href.slice(0,80));return r.abort()
    })
    await p.goto('https://projectgee.com/my-story')
+   await checkNewTabIcons(p)
    assert.match(await p.locator('main .gee-story').innerText(),/Alexa was already in people’s homes when I joined Amazon[\s\S]*Alexa’s artifacts/)
    assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
    assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
@@ -363,6 +374,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
        await sources.click()
        assert.equal(await last.locator('.direct-source').count(),2)
+       await checkNewTabIcons(p)
        assert(await last.locator('.direct-source').first().isVisible())
        assert(await last.locator('.oracle-confidence').isVisible())
        assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
@@ -570,6 +582,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    await p.click('.qa>details:nth-child(3) a')
    await p.waitForURL('https://projectgee.com/rights/data-sources#hearing')
    await p.locator('#results .kb-entry').first().waitFor({state:'attached'})
+   await checkNewTabIcons(p)
    const entries=p.locator('#results li:visible')
    assert.equal(await entries.count(),56)
    assert(await entries.evaluateAll(rows=>rows.every(r=>r.dataset.topics.split(' ').includes('hearing'))))

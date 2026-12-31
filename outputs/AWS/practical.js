@@ -909,7 +909,7 @@ const geePractical=(()=>{
   box.append(el('p',answer,'answer-text'),next)
   for(const id of ids){
    const [label,url,where,source,passage,type,text]=sources[id]
-   const link=el('a',label+' ↗','direct-source')
+   const link=el('a',label,'direct-source')
    link.href=url;link.target='_blank';link.rel='noopener noreferrer'
    const entry=el('div','','practical-entry')
    entry.append(el('strong',label),el('p',where),el('p',type+' · Asset '+source+' · SEQ 0 · Part '+passage),
@@ -984,7 +984,7 @@ const geePractical=(()=>{
     answer.length+step.length<=4000&&ids.length&&links.length===ids.length&&entries.length===ids.length&&
     ids.every((id,i)=>{
      const [label,url,where,asset,part,type,text]=sources[id]
-     return links[i].href===url&&links[i].textContent===label+' ↗'&&url.startsWith('https://')&&
+     return links[i].href===url&&links[i].textContent===label&&url.startsWith('https://')&&
       entries[i].textContent===label+where+type+' · Asset '+asset+' · SEQ 0 · Part '+part+(id.startsWith('96288')?'Act excerpt · ':'Summary · ')+text
     })
    clear(false)

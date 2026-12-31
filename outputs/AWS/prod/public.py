@@ -38,12 +38,12 @@ def enable_preview(markup):
     if markup.count(old)!=1:raise ValueError('Missing preview launcher')
     return (markup.replace(old,'<button class="gee-launch" type="button">')
             .replace('AI Powered Chat Bot','Ask about your rights in B.C. Gee drafts an answer and checks it against public sources.<span class="gee-mode">Opens ProjectGee.com in a new tab</span>')
-            .replace('>Coming Soon</span>','>Gee AI ↗</span>'))
+            .replace('>Coming Soon</span>',' data-new-tab>Gee AI</span>'))
 
 def practical_script():
     import hashlib
     raw=(root/'AWS/practical.js').read_bytes()
-    if hashlib.sha256(raw).hexdigest()!='1bdad33e48a1bd024b068a0e417a32b3ffc884948518188f1ef207de580e9fdf' or b'</script' in raw.lower():
+    if hashlib.sha256(raw).hexdigest()!='ceedae12d5b614d864a3d634b5866b57ff89a4518a3d09e42b7ef27773c13c58' or b'</script' in raw.lower():
         raise ValueError('Check the practical answers against the cited source edition')
     return raw.decode()
 
@@ -52,7 +52,15 @@ ORACLE_CSS=(root/'AWS/oracle.css').read_text()
 if '</script' in ORACLE_JS.lower() or '</style' in ORACLE_CSS.lower():raise ValueError('Unexpected Oracle markup')
 PRACTICAL_CSS=(root/'AWS/practical.css').read_text()
 
-def preview_script():
+def new_tab_icons(app):
+    start,end='/* Shared new-tab icons */','/* End new-tab icons */'
+    if app.count(start)!=1 or app.count(end)!=1 or app.index(start)>=app.index(end):
+        raise ValueError('Expected one shared new-tab icon script')
+    icons=app.split(start,1)[1].split(end,1)[0]
+    if '</script' in icons.lower():raise ValueError('Unexpected script terminator')
+    return icons
+
+def preview_script(app):
     import hashlib
     folder=Path(__file__).resolve().parents[1]
     evidence=(folder/'evidence.json').read_bytes()
@@ -74,7 +82,7 @@ def preview_script():
     if '</script' in checker.lower():raise ValueError('Unexpected evidence markup')
     js=checker+'\n;'+ORACLE_JS+'\n;'+practical_script()+';'+"document.addEventListener('DOMContentLoaded',()=>{\n const chapters=document.querySelectorAll('.book-pages > details.chapter')\n if(chapters.length===6&&location.pathname==='/rights')geePractical.guide(chapters,true)\n})\n"+';'+Path(__file__).with_name('gee-preview.js').read_text()
     if '</script' in js.lower():raise ValueError('Unexpected script terminator')
-    return '(function(){'+js+'})();\n'
+    return '(function(){'+js+'})();\n'+new_tab_icons(app)
 
 def guest_book(app,notice):
     start='<section class="advocacy guest-home book">'
@@ -104,7 +112,7 @@ def guest_book(app,notice):
     if 'url(' in css.lower().replace('url(data:image/jpeg;base64,','') or '@import' in css.lower() or '</style' in css.lower():
         raise ValueError('Unexpected style')
     start='function setupRightsBook(book){'
-    js=preview_script()+start+re.split(r'(?m)^}$',app.split(start,1)[1],maxsplit=1)[0].rstrip()+'\n}\ndocument.addEventListener("DOMContentLoaded",()=>setupRightsBook(document.querySelector(".book")))'
+    js=preview_script(app)+start+re.split(r'(?m)^}$',app.split(start,1)[1],maxsplit=1)[0].rstrip()+'\n}\ndocument.addEventListener("DOMContentLoaded",()=>setupRightsBook(document.querySelector(".book")))'
     if '</script' in js.lower():raise ValueError('Unexpected controls')
     return f'<template id="rightsGuide"><style nonce="BOOK_NONCE">{css}{PRACTICAL_CSS}{ORACLE_CSS}</style>{book}<script nonce="BOOK_NONCE">{js}</script></template>'
 
@@ -154,10 +162,6 @@ body>footer:has(.release-meta)>span>small{display:flex;align-items:center;flex-w
 body dialog.gp-issue[open]{position:static;inset:auto;box-sizing:border-box;width:100%;max-width:720px;max-height:none;margin:12px auto;box-shadow:none}
 body dialog.gp-issue[open]{max-width:440px;margin:0 auto;overflow:auto;min-height:0}
 :is(.gp-bar,.chat-tools):has(+.gp-issue[open])~:not(.gp-issue){display:none!important}
-body a.mac-admin[target="_blank"]::after,header a.hosting[target="_blank"]::after,
-body :is(.gee-story,.service-page[data-panel="story"]) a[target="_blank"]:not(.direct-source):not([href*="one_pager_involuntary_patients"])::after{
- content:"↗" / "opens in a new tab";display:inline-block;font:600 .9em/1 system-ui;margin-inline-start:.23em
-}
 @media print{body>footer .release-meta{display:none}}
 """
 
@@ -193,7 +197,7 @@ def package():
 <meta name="robots" content="noindex,nofollow"><link rel="icon" href="/Project-G.svg"><link rel="privacy-policy" href="/rights/privacy"><link rel="stylesheet" href="/style.css"><title>Project Gee</title></head>
 <body class="signedout">{header}<div class="entry-info" role="navigation" aria-label="About Gee"><a href="/rights/why-gee"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-3 6-6 3 3-6z" fill="#b4e4db"/></svg>Why Gee?</a><a href="/rights/operating-contract"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7M8 14h8M8 18h5"/></svg>AI contract</a><a href="/rights/data-sources"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Data Sources (KB)</a><a href="/rights/privacy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2Q7 5 3.5 5.5V11q0 7 8.5 11 8.5-4 8.5-11V5.5Q17 5 12 2Z" fill="#d8f1eb"/><path d="m8.5 12 2.5 2.5 5-5"/></svg>Privacy</a></div><main class="publicHome"><section class="pad login">
 <!--entry--><div class="entry-sky"><a class="story-link" href="/my-story" target="_blank" rel="noopener noreferrer" aria-label="My Story. My Mission. (opens in a new tab)"><span>My Story. My Mission.</span></a><h1>Sign in</h1>{scene}</div>
-<a class="guide-strip" tabindex="0" href="{guide}" target="_blank" rel="noopener noreferrer"><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"></path></svg><span><b>Official B.C. rights guide</b><span>No sign-in required · PDF</span></span><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"></path></svg></a>
+<a class="guide-strip" tabindex="0" href="{guide}" target="_blank" rel="noopener noreferrer"><svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6"></path></svg><span><b>Official B.C. rights guide</b><span>No sign-in required · PDF</span></span></a>
 
 {launch_button}
 <form id="auth" method="post" action="/rights" autocomplete="off">
@@ -212,12 +216,12 @@ def package():
 </fieldset>
 <div class="alternative">
  <p role="status">You can still read the official guide without signing in.</p>
- <a class="open-pdf" tabindex="0" href="{guide}" target="_blank" rel="noopener noreferrer">Open the official PDF <svg class="symbol" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"></path></svg></a>
+ <a class="open-pdf" tabindex="0" href="{guide}" target="_blank" rel="noopener noreferrer">Open the official PDF</a>
  <button class="change" type="button" tabindex="0" hidden>Change my answer</button></div>
 <details><summary>Important information and liability waiver</summary>{notice}</details>
 <label class="waiver"><input type="checkbox" name="waiver" value="2026-12-30.1" required>I have read and agree to the liability waiver above.</label>
 <button class="wide primary" type="submit">Continue</button></div></form><!--end-entry-->
-<p class="official"><a href="{guide}" rel="noreferrer">Open the official B.C. rights guide without signing in (PDF) ↗</a></p>
+<p class="official"><a href="{guide}" rel="noreferrer">Open the official B.C. rights guide without signing in (PDF)</a></p>
 {reflection}
 <template id="storyPage">{story}</template>
 </section></main><footer>{support}{copyright}</footer></body></html>'''
@@ -246,7 +250,7 @@ body.signedout main.publicHome{width:min(94%,920px);margin:clamp(18px,4vh,42px) 
     if '</script' in essay.lower() or reflection.count('</article>')!=1 or html.count(reflection)!=1:
         raise ValueError('Unexpected reflection markup')
     html=html.replace(reflection,reflection.replace('</article>','<script nonce="ENTRY_NONCE">'+essay+'</script></article>'),1)
-    reading=Path(__file__).with_name('reading.js').read_text()
+    reading=Path(__file__).with_name('reading.js').read_text()+new_tab_icons(app)
     if '</script' in reading.lower():raise ValueError('Unexpected story script')
     html=html.replace('</article></template>','</article><script nonce="ENTRY_NONCE">'+reading+'</script></template>',1)
     html=html.replace('</body>',guest_book(app,notice)+'</body>')
@@ -299,7 +303,7 @@ body.signedout main.publicHome{width:min(94%,920px);margin:clamp(18px,4vh,42px) 
  addEventListener('resize',()=>{if(percent!==100){cancelAnimationFrame(frame);frame=requestAnimationFrame(resize)}})
 });
 '''+entry
-    html=html.replace('<!--end-entry-->', '<script nonce="ENTRY_NONCE">'+entry+'\n'+preview_script()+'</script><!--end-entry-->')
+    html=html.replace('<!--end-entry-->', '<script nonce="ENTRY_NONCE">'+entry+'\n'+preview_script(app)+'</script><!--end-entry-->')
     return {'index.html':html.encode(),'style.css':css.encode(),'Project-G.svg':svg.encode()}
 if __name__=='__main__':
     with ZipFile(sys.argv[1],'w',ZIP_DEFLATED) as z:
