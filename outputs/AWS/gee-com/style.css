@@ -518,13 +518,19 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
 }
 .hero .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}
 /* Primary action, reading and conversation */
-.hero .actions .primary{--tones:#f3f9f9,#dcebed;--ink:#123849;--edge:#91afb6}
-.hero .actions .story-action{--tones:#266472,#194e5b;--ink:#fff;--edge:#194e5b}
-.hero .actions .secondary{--tones:#193d54,#0b263a;--ink:#fff;--edge:#0b263a}
-.hero .actions a{
+.hero .actions .primary,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:first-child{--tones:#f3f9f9,#dcebed;--ink:#123849;--edge:#91afb6}
+.hero .actions .story-action,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:nth-child(2){--tones:#266472,#194e5b;--ink:#fff;--edge:#194e5b}
+.hero .actions .secondary,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:last-child{--tones:#193d54,#0b263a;--ink:#fff;--edge:#0b263a}
+.hero .actions a,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button{
  background:linear-gradient(150deg,var(--tones));color:var(--ink);border:1px solid var(--edge)
 }
-.hero .actions a:hover{background-image:linear-gradient(#001b2912,#001b2912),linear-gradient(150deg,var(--tones))}
+.hero .actions a:hover,
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button:hover{background-image:linear-gradient(#001b2912,#001b2912),linear-gradient(150deg,var(--tones))}
+[data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button > svg.gee-external{color:currentColor}
 [data-panel=gee] .chat-prompts button:focus-visible{outline:3px solid #0e5069;outline-offset:3px}
 .hero .story-action svg{width:18px;height:18px;flex:none}
 .hero .actions .secondary svg{width:28px;height:28px;flex:none;color:#dcebee}
