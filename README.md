@@ -37,6 +37,12 @@ Only the four website assets reach the stage buckets. The worker bundle, reports
 
 Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the returned pages with simulated handlers. Gamma's load test measures S3 reads with three workers and at most four starts per second. It sends no traffic to either public site or a live model.
 
+### Enable AWS stages
+
+Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
+
+Provision both roles as described below before setting the variable in GitHub Actions. The next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
+
 ### Release a reviewed revision
 
 1. Open the successful **Project Gee local development** push on main and copy its numeric run ID. Review the exact SHA and the media rights. Verify that the current production settings support this release.

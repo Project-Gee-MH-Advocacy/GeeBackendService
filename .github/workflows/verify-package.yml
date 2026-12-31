@@ -44,6 +44,7 @@ jobs:
     timeout-minutes: 8
     outputs:
       digest: ${{ steps.verify.outputs.digest }}
+      mode: ${{ steps.mode.outputs.mode }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -63,8 +64,28 @@ jobs:
           python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
             --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
 
+      - name: Select deployment mode once for both stages
+        id: mode
+        env:
+          ENABLED: ${{ vars.GEE_TEST_STAGES_ENABLED }}
+          RELEASE_APPROVAL: ${{ inputs.approval }}
+        run: |
+          set -euo pipefail
+          case "$ENABLED" in
+            true) echo 'mode=AWS' >> "$GITHUB_OUTPUT" ;;
+            false|'')
+              echo 'mode=rehearsal' >> "$GITHUB_OUTPUT"
+              echo '## Rehearsal only' >> "$GITHUB_STEP_SUMMARY"
+              echo 'AWS deployment is disabled. Storage reads use Moto. This run cannot promote to production.' >> "$GITHUB_STEP_SUMMARY"
+              if [[ -n "$RELEASE_APPROVAL" ]]; then
+                echo '::error::Production requires both AWS test stages.'
+                exit 1
+              fi ;;
+            *) echo '::error::Expected true or false for GEE_TEST_STAGES_ENABLED.'; exit 1 ;;
+          esac
+
   alpha:
-    name: Alpha · Unit and integration
+    name: Alpha · Unit and integration · ${{ needs.verify.outputs.mode }}
     needs: verify
     permissions:
       contents: read
@@ -102,7 +123,15 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
           "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Rehearse alpha storage in memory without AWS
+        if: needs.verify.outputs.mode == 'rehearsal'
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'moto[s3]==5.2.7'
+          python -B ci/rehearse.py alpha --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
+            --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Use short-lived alpha credentials for this deployment step
+        if: needs.verify.outputs.mode == 'AWS'
         id: aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
@@ -115,6 +144,7 @@ jobs:
           output-env-credentials: false
           retry-max-attempts: 3
       - name: Deploy the four assets and verify all four readbacks
+        if: needs.verify.outputs.mode == 'AWS'
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
@@ -137,7 +167,7 @@ jobs:
           python -B outputs/tests/public_resources.py "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
 
   gamma:
-    name: Gamma · Harness and load
+    name: Gamma · Harness and load · ${{ needs.verify.outputs.mode }}
     needs: [verify, alpha]
     permissions:
       contents: read
@@ -175,7 +205,15 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
           "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Rehearse gamma storage in memory without AWS
+        if: needs.verify.outputs.mode == 'rehearsal'
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'moto[s3]==5.2.7'
+          python -B ci/rehearse.py gamma --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
+            --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Use short-lived gamma credentials for this deployment step
+        if: needs.verify.outputs.mode == 'AWS'
         id: aws
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
         with:
@@ -188,6 +226,7 @@ jobs:
           output-env-credentials: false
           retry-max-attempts: 3
       - name: Deploy identical bytes and measure 24 paced private GETs
+        if: needs.verify.outputs.mode == 'AWS'
         env:
           AWS_ACCESS_KEY_ID: ${{ steps.aws.outputs.aws-access-key-id }}
           AWS_SECRET_ACCESS_KEY: ${{ steps.aws.outputs.aws-secret-access-key }}
@@ -210,7 +249,7 @@ jobs:
   prod:
     name: Prod · Approved website release
     needs: [verify, gamma]
-    if: github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == format('PUBLISH {0}', github.sha)
+    if: needs.verify.outputs.mode == 'AWS' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == format('PUBLISH {0}', github.sha)
     environment: prod
     permissions:
       contents: read
