@@ -3,6 +3,9 @@ Description: Project Gee website release access. Does not publish a page or modi
 
 # Read these values from the existing stacks in ca-central-1. Use full IDs so
 # that a replacement stack cannot silently inherit permission to publish.
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 Parameters:
   PatientStackId:
     Type: String
@@ -51,6 +54,12 @@ Resources:
 
   SwitchRole:
     Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: CloudFormation uses the switch role to update the existing patient page and resolve its log group ARN.
+        must:
+          - Limit log group discovery to CloudFormation in the deployment region.
+          - Keep page update permissions separate from the GitHub release role.
     Properties:
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
@@ -101,6 +110,15 @@ Resources:
             PolicyDocument:
               Version: '2012-10-17'
               Statement:
+                # CloudFormation resolves Log.Arn while updating the Reader policy for PageKey.
+                - Sid: ResolveReaderLogGroup
+                  Effect: Allow
+                  Action: logs:DescribeLogGroups
+                  Resource: '*'
+                  Condition:
+                    StringEquals:
+                      aws:CalledViaLast: cloudformation.amazonaws.com
+                      aws:RequestedRegion: !Ref AWS::Region
                 - Effect: Allow
                   Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags, iam:PutRolePolicy]
                   Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${ReaderRoleName}'
