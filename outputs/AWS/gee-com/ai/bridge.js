@@ -1,5 +1,5 @@
 // Only a code generated from the public catalog can cross this boundary.
-function publicAnswers(page, node, countAnswer, activity){
+function publicAnswers(page, node, countAnswer, activity, reveal){
  const catalog=GEE_PUBLIC_AI
  // Only JSON data, never downloaded code. Retain version matching on renewal.
  async function unpack(data){
@@ -72,7 +72,8 @@ function publicAnswers(page, node, countAnswer, activity){
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
-  if(!production||closed||ticket||active)return
+  if(!production){mode.textContent='You’re using prepared answers. No one monitors this chat. I can’t contact anyone for you.';return}
+  if(closed||ticket||active)return
   retry.hidden=true
   current?.checking?.()
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
@@ -102,8 +103,8 @@ function publicAnswers(page, node, countAnswer, activity){
    if(ready){
     ticket=null
     active=true
-    mode.textContent='I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
-    if(current){current.waiting?.();offer()}
+    mode.textContent='AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
+    if(current){mode.after(retry);offer()}
     return
    }
    if(!attempt){
@@ -345,7 +346,7 @@ function publicAnswers(page, node, countAnswer, activity){
   const record=current
   const {turn,style,query,standalone,customize}=record
   if(!turn.isConnected||record.area)return
-  const area=node(customize?'details':'div','','ai-request')
+  let area=node(customize?'details':'div','','ai-request')
   record.area=area
   area.open=true
   if(customize)area.append(node('summary','Customize your question'))
@@ -409,16 +410,20 @@ function publicAnswers(page, node, countAnswer, activity){
   const status=node('p','','ai-status');status.setAttribute('role','status')
   if(customize)area.append(prompt,edit,label,explain,optin,submit,status)
   else area.append(status)
-  const prepared=turn.querySelector('.answer-text')
+  const waiting=turn.querySelector('.ai-waiting')
   if(standalone){
+   const prepared=turn.querySelector('.answer-text')
    prepared.hidden=true
-   turn.querySelector('.chat-checks').hidden=true
-   turn.querySelector('.oracle-confidence').hidden=true
-  }
-  if(standalone)prepared.after(area)
-  else{
+   turn.querySelector('.answer-label').hidden=true
+   turn.querySelector('.answer-sources').hidden=true
+   if(waiting)waiting.replaceWith(area)
+   else prepared.after(area)
+  }else if(waiting){
+   // Keep the guide and its one-time open listener intact through the readiness check.
+   waiting.replaceWith(area)
+  }else{
    const reference=node('details','','local-reference')
-   reference.append(node('summary','Read the prepared guide instead'),...turn.childNodes)
+   reference.append(node('summary','Read the prepared guide'),...turn.childNodes)
    turn.append(area,reference)
   }
   let retried=false
@@ -438,7 +443,7 @@ function publicAnswers(page, node, countAnswer, activity){
    let findings=[],state='offline'
 
    edit.remove();submit.disabled=select.disabled=box.disabled=true
-   status.textContent='Gee is writing your answer. Oracle will check it against the sources…'
+   status.textContent='Writing your answer and checking sources…'
    try{
     if(ids.includes(-1)){state='changed';throw Error()}
     const catalog=target
@@ -456,11 +461,9 @@ function publicAnswers(page, node, countAnswer, activity){
      state='repeated'
      throw Error()
     }
-    const result=node('div','','ai-answer'),ratings=node('div')
-    const heading=node('h4','Gee AI · Your rights in B.C.')
-    heading.tabIndex=-1
-    result.append(heading,node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'),
-     geeOracle.meter(reply.confidence??'missing','generated'))
+    const result=node('div','','ai-answer')
+    const heading=node('h3','Gee’s answer','answer-label')
+    result.append(heading,node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'))
     // Keep material statutory limits visible even when the generated summary omits them.
     const limits=[],conditions=[]
     if(ids[0]<catalog.start){
@@ -482,7 +485,7 @@ function publicAnswers(page, node, countAnswer, activity){
       topic.includes('checks at admission')?'I can’t determine whether a specific search is lawful.':
       topic.includes('deemed consent')?'I can’t determine current treatment authority for you.':
       topic.includes('during a review hearing')?'Check which transfer provision applies to your move.':''
-     if(limit)heading.after(node('p',limit,'ai-scope'))
+     if(limit)result.append(node('p',limit,'ai-scope'))
     }
     if(conditions.length+reply.proof.length>12)throw Error()
     if(limits.length){
@@ -492,10 +495,10 @@ function publicAnswers(page, node, countAnswer, activity){
     if(!turns){
     const quote=node('blockquote','“'+reply.ask+'”')
     quote.prepend(node('b',select.value==='written'?'You could write':'You could ask'))
-    if(select.value==='written'||select.value==='words')heading.after(quote)
-    else result.append(quote)
+    result.append(quote)
     }
-    result.append(node('b','Check the sources'))
+    const sources=node('details','','answer-sources')
+    sources.append(node('summary','Sources and checks'))
     const links=new Set(reply.cite)
     for(const [key] of conditions)links.add(key)
     if(links.has('Q7'))links.add('Q4')
@@ -504,14 +507,14 @@ function publicAnswers(page, node, countAnswer, activity){
      const sourceLink=node('a',title+' ↗','direct-source')
      sourceLink.href=url;sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';sourceLink.title='Source edition · '+date
      if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
-     result.append(sourceLink)
+     sources.append(sourceLink)
     }
     if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
      const help=node('a','Hospital, doctor and nurse complaint routes ↗','direct-source')
      help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'
      result.append(help)
     }
-    result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'),ratings)
+    result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'))
     const number=(turns?reply.grades.length:reply.proof.length)+conditions.length
     const proof=node('details','','claim-proof')
     proof.append(node('summary',turns?'How this reply was checked':'Evidence for '+number+(number===1?' claim':' claims')))
@@ -522,23 +525,28 @@ function publicAnswers(page, node, countAnswer, activity){
      proof.append(node('strong',spans[n-1]),node('p',(verbatim?'“'+q+'”':'Source summary · '+q)+' · '+catalog.sources[k][0]+' · '+catalog.sources[k][2]))
     }
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
-    result.insertBefore(proof,ratings)
     if(turns){
      const more=node('details','','claim-proof')
      more.append(node('summary','Review the original answer'),node('p',past.opening,'checked-answer'))
-     result.insertBefore(more,proof)
+     result.append(more)
     }
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
+    sources.append(proof,geeOracle.meter(reply.confidence??'missing','generated'))
+    result.append(sources)
+    // Replacing a tall customization form can put the start of the answer off screen.
+    // Don't move someone reading an older reply, using the guide or typing a new draft.
+    const stream=page.querySelector('.chat-stream').getBoundingClientRect(),field=page.querySelector('textarea')
+    const requestBox=area.getBoundingClientRect()
+    const reading=requestBox.top<stream.bottom&&requestBox.bottom>stream.top&&
+     !turn.querySelector('.local-reference')?.open&&document.activeElement!==field&&!field.value
     area.replaceWith(result);current=null
-    const stream=page.querySelector('.chat-stream')
-    const offset=turn.getBoundingClientRect().top-stream.getBoundingClientRect().top
-    if(offset>=-10&&offset<stream.clientHeight&&!page.querySelector('textarea').value)stream.scrollTop+=offset-10
+    if(reading)reveal(turn)
     activity()
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3
-    void countAnswer(ratings,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
+    void countAnswer(result,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
    }catch{
     if(turn.isConnected&&current===record){
      if(turns)prior=past
@@ -554,8 +562,15 @@ function publicAnswers(page, node, countAnswer, activity){
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
-     const ratings=node('div')
-     area.replaceChildren(status,geeOracle.meter('unavailable'),link,ratings);area.open=true
+     const checks=node('details','','answer-sources')
+     checks.append(node('summary','Answer checks'),geeOracle.meter('unavailable'))
+     // A failed customization form no longer needs a disclosure or its controls.
+     if(customize){
+      const message=node('div','','ai-request')
+      area.replaceWith(message)
+      area=record.area=message
+     }
+     area.replaceChildren(status,link,checks);area.open=true
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&!retried){
       const again=node('button','Try this question again','ask-ai gee-again')
@@ -569,7 +584,7 @@ function publicAnswers(page, node, countAnswer, activity){
       }
       status.after(again)
      }
-     void countAnswer(ratings,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
+     void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
    }finally{clearTimeout(timer);if(pending===controller)pending=null}
   }
@@ -584,13 +599,13 @@ function publicAnswers(page, node, countAnswer, activity){
   current={history,turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
   if(active)offer()
   else{
-   const note=node('p','Checking whether Gee is available…','ai-status')
+   const note=node('p','Checking whether Gee is available…','ai-status ai-waiting')
    const saved=Array.from(turn.children)
    const reference=node('details','','local-reference')
-   reference.append(node('summary','Read the prepared guide instead'),...saved)
+   reference.append(node('summary','Read the prepared guide'),...saved)
    turn.append(note,reference)
+   if(standalone)reference.hidden=true
    current.checking=()=>{note.textContent='Checking the connection…'}
-   current.waiting=()=>{mode.after(retry);note.remove();reference.replaceWith(...saved)}
    note.setAttribute('role','status')
    current.cancel=()=>{note.textContent='This question is closed.'}
    current.offline=()=>{

@@ -68,7 +68,7 @@ function installGeePreview(){
      <h1 tabindex="-1"></h1><p>I’m a guide for involuntary patients in B.C. I can help you understand your rights and practise what to say.</p>
      <details class="gp-stats" hidden>
       <summary>Gee counts each reply. Your words stay here.</summary>
-      <p>To improve Gee, we count checks passed, missed matches and replies taking at least two seconds. Your browser checks replies against prepared wording and sources. Only the outcome is counted. Ratings and bug categories are optional. We never send or log your questions or answers.</p>
+      <p>To improve Gee, we count checks passed, missed matches and replies taking at least two seconds. Your browser checks replies against prepared wording and sources. Only the outcome is counted. You can also report a bug by category. We never send or log your questions or answers.</p>
       <p>AWS in Canada receives connection details. The site owner sees ten-second totals, which may reflect one reply. Older figures are combined and expire within 15 months.</p>
      </details>
      <button type="button" class="gp-forget">Forget nickname</button>
@@ -88,7 +88,7 @@ function installGeePreview(){
   q('.gp-stats').hidden=!production
   // One numeric report per displayed reply. Never use chat text, account data or persistent storage.
   async function report(code){
-   if(!production||!(/^(a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])|r[01]|b[0-3])$/).test(code))return false
+   if(!production||!(/^(a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])|b[0-3])$/).test(code))return false
    try{
     const response=await fetch('/answer-metrics',{method:'POST',body:code,headers:{'X-Gee-Metrics':'1'},
      credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',keepalive:true})
@@ -186,7 +186,7 @@ function installGeePreview(){
     return 1
    }catch{return 5}
   }
-  async function countAnswer(container,passed,miss,slow,result,audit=[]){
+  function countAnswer(container,passed,miss,slow,result,audit=[]){
    if(!production)return
    if([2,3,4].includes(result)){
     const caution=document.createElement('p')
@@ -194,28 +194,16 @@ function installGeePreview(){
     caution.textContent='I withheld the original reply because a check failed. '+geeReasons(audit)
     container.append(caution)
    }
-   const controls=document.createElement('div')
-   controls.className='gp-vote'
-   container.append(controls)
-   const counted=await report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
-   if(!controls.isConnected)return
-   if(!counted){controls.remove();return}
-   const message=document.createElement('span')
-   message.setAttribute('role','status')
-   message.textContent='Rate this answer (optional)'
-   controls.append(message)
-   let used=false
-   for(const [label,code] of [['Correct','r1'],['Wrong','r0']]){
-    const button=document.createElement('button')
-    button.type='button';button.textContent=label
-    button.onclick=async()=>{
-     if(used||!controls.isConnected)return
-     used=true;controls.replaceChildren(message);message.textContent='Sending rating…'
-     const sent=await report(code)
-     if(controls.isConnected)message.textContent=sent?'Rating shared.':'Couldn’t confirm your rating.'
-    }
-    controls.append(button)
-   }
+   return report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+  }
+  // Keep the verified answer intact and move only the supporting nodes.
+  function groupSources(reply,level){
+   const sources=document.createElement('details'),summary=document.createElement('summary')
+   sources.className='gp-sources'
+   summary.textContent=reply.querySelector('a')?'Sources and checks':'Answer checks'
+   const checked=reply.querySelectorAll(':scope > details,.gee-practical > .direct-source,.gee-practical > .practical-proof')
+   sources.append(summary,...checked,geeOracle.meter(level))
+   reply.append(sources)
   }
   function greet(){
    const name=saved()
@@ -275,7 +263,7 @@ function installGeePreview(){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
     const audit=[],ok=practical.reply(local,t,content,audit)
-    content.append(geeOracle.meter(geeOracle.prepared(ok?1:4,audit)))
+    groupSources(content,geeOracle.prepared(ok?1:4,audit))
     card.append(content);log.append(card)
     input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
@@ -328,7 +316,7 @@ function installGeePreview(){
     reply.textContent=k==='help'?'Tell someone nearby you need urgent help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
     topic=''
    }else if(k!=='practice')topic=k||''
-   reply.firstChild.after(geeOracle.meter(geeOracle.prepared(result,audit)))
+   groupSources(reply,geeOracle.prepared(result,audit))
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])

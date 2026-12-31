@@ -7,6 +7,9 @@ class El {
   Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){}}})
  }
  get childNodes(){return this.children}
+ get parentNode(){return this.parent}
+ get parentElement(){return this.parent}
+ blur(){}
  contains(el){return this===el||this.children.some(n=>n.contains(el))}
  get isConnected(){return this.tag==='body'||!!this.parent?.isConnected}
  get textContent(){return this.children.map(x=>x.textContent).join('')+this.text}
@@ -61,13 +64,15 @@ async function main(){
  ctx.startQuestions(page,()=>{},()=>{})
  // The public catalogue must finish streaming and decompressing before a question can be sent.
  const mode=q('.about-chat'),readyUntil=performance.now()+3000
- while(!mode.textContent.includes('Nova 2 Lite')&&performance.now()<readyUntil){
+ while(!mode.textContent.includes('AI can make mistakes.')&&performance.now()<readyUntil){
   await new Promise(resolve=>setTimeout(resolve,5))
  }
- assert.match(mode.textContent,/Nova 2 Lite/)
+ assert.match(mode.textContent,/AI can make mistakes.*No one monitors this chat/)
  function ask(s='How do I challenge my detention?'){
   field.value=s;field.oninput();q('.send-question').onclick()
-  return log.lastElementChild
+  const exchange=log.lastElementChild
+  assert.equal(exchange.className,'chat-exchange')
+  return exchange.querySelector('.gee-turn')
  }
  const rating=n=>n.querySelector('.oracle-grade').textContent
  assert.equal(rating(ask('I feel alone.')),'Not scored')
@@ -110,6 +115,13 @@ async function main(){
  assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'3')
  assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
  assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
+ const answer=turn.querySelector('.ai-answer')
+ assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
+ assert.equal(answer.children[1].className,'ai-explanation')
+ assert(!answer.querySelector('.answer-sources').open)
+ assert(answer.querySelector('.answer-sources').contains(answer.querySelector('.oracle-confidence')))
+ assert.equal(answer.querySelector('.answer-sources').querySelectorAll('.direct-source').length,pass.cite.length)
+ assert.match(answer.querySelector('.claim-proof').querySelector('summary').textContent,/Evidence for 1 claim/)
  for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
   payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))

@@ -75,6 +75,7 @@ class Element {
     return this.parent?.closest(selector) ?? null
   }
   get childNodes() { return this.children }
+  get parentElement() { return this.parent }
   get isConnected() { return this.tag === 'body' || Boolean(this.parent?.isConnected) }
   get textContent() { return this.children.map(child => child.textContent).join('') + this.text }
   set textContent(value) { this.replaceChildren(); this.text = value }
@@ -82,6 +83,8 @@ class Element {
   getAttribute(key) { return this[key] }
   addEventListener() {}
   focus() {}
+  blur() { this.blurred = true }
+  get parentNode() { return this.parent }
   scrollIntoView() {}
   getBoundingClientRect() { return { top: 0 } }
   remove() {
@@ -158,6 +161,7 @@ assert.match(q('.about-chat').textContent, /This development build uses prepared
 field.value = 'How do I ask for a review hearing in BC?'
 field.oninput()
 q('.send-question').onclick()
+assert(field.blurred, 'Release the mobile keyboard after Send')
 await new Promise(resolve => setImmediate(resolve))
 assert.deepEqual(calls, [['/gee-answer', 'status'], ['/gee-answer', 'ask/7/294/next/0']])
 assert(!q('.ai-answer'))

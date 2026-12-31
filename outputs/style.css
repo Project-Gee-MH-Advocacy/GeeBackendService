@@ -1069,9 +1069,19 @@ body.gee-open>.gee-preview{display:flex;flex-direction:column;width:min(96%,860p
 .gp-options,.gp-log,.gp-compose{padding:16px clamp(12px,3vw,32px)}
 .gp-log:empty{display:none}
 .gp-log>div>p,.gp-log>div>div{width:fit-content;max-width:94%;border-radius:22px;padding:14px 19px;margin:12px 0;background:#edf5f3;white-space:pre-line}
-.gp-log>div>p{margin-left:auto;background:#0b5663;color:white}
+.gp-log>div>p{margin-left:auto;background:#d8eee7;color:#194e4c;font-size:.96em}
+.gp-log>div>div{background:#fff;border:1px solid #d6e6e2;max-width:min(100%,40rem);padding-bottom:5px;color:#102f40;font-size:clamp(1.1875rem,1.08rem + .5vw,1.3125rem);line-height:1.5;overflow-wrap:anywhere}
+.gp-log h3{margin:0 0 .4em;color:#466368;font:500 .9rem/1.4 system-ui}
+.gp-log .gee-practical .practical-next{font-size:1rem}
+.gp-log .gee-practical .review-note{font-size:.875rem}
 .gp-log details{margin:10px 0 0;font-size:.92em}
 .gp-log summary{color:#00675c;cursor:pointer;font-weight:600;padding:10px 0}
+.gp-log .gp-sources{font-size:1rem;border-top:1px solid #e1ebe8}
+.gp-log .gp-sources>summary{display:flex;align-items:center;gap:.65em;list-style:none;min-height:44px;color:#46636a;font-size:.875rem;font-weight:500}
+.gp-log .gp-sources>summary::-webkit-details-marker{display:none}
+.gp-log .gp-sources>summary::before{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg)}
+.gp-log .gp-sources[open]>summary::before{transform:rotate(45deg)}
+.gp-log .gp-sources>a{display:block;padding:10px 0;min-height:44px}
 .gp-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .gp-options button{text-align:left;white-space:normal;font-size:.97em}
 .gp-compose{border-top:1px solid #e2ebea}
@@ -1081,11 +1091,13 @@ body.gee-open>.gee-preview{display:flex;flex-direction:column;width:min(96%,860p
 .gp-compose .gp-send:hover{background:#07534b}
 .gp-compose small{display:block;color:#42606d;line-height:1.38;margin-top:8px}
 @media(max-width:680px){
+ /* Leave the text-size control available while the conversation uses the screen. */
+ body.gee-open>.entry-info>a{display:none}
  body.gee-open>.gee-preview{width:100%;height:calc(100dvh - 64px);min-height:330px;margin:0;border:0;border-radius:0;font-size:16px}
  .gp-options{grid-template-columns:1fr;gap:6px}
  .gp-bar,.gp-compose{padding:8px 12px;gap:5px}
  .gp-bar button{padding:5px 9px}
- .gp-compose textarea{height:calc(5.6em + 18px)}
+ .gp-compose textarea{height:calc(2.8em + 18px)}
  .gp-compose .gp-send{padding-inline:12px}
  .gp-scroll{scrollbar-gutter:auto}
 }
@@ -1120,9 +1132,6 @@ body.signedout main section.pad.login .entry-info + button.gee-launch[type=butto
 .gp-intro .gp-stats{max-width:52ch;margin:8px auto 0;font-size:.93em;line-height:1.45}
 .gp-stats summary{cursor:pointer;color:#075f57;font-weight:600;padding:11px 0}
 .gp-intro .gp-stats p{text-align:left;text-wrap:pretty;font-size:1em;margin:0 0 12px}
-.gp-vote{display:flex;flex-wrap:wrap;gap:6px;align-items:center;white-space:normal;font-size:.9em}
-.gp-vote span{color:#365865;flex-basis:100%}
-.gp-vote button{padding:6px 12px}
 /* Let the welcome screen grow with a saved nickname, larger text or expanded notices. */
 body.gee-open>.gee-preview:has(.gp-log:empty){height:auto;min-height:0}
 .gp-scroll:has(.gp-log:empty){flex:none;overflow:visible}

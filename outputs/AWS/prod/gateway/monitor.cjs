@@ -49,7 +49,8 @@ async function run(){
     const begin=performance.now()
     await input.press('Control+Enter')
     const turn=pg.locator('.gp-log>div>div').last()
-    await turn.locator('.gp-confidence').waitFor()
+    await turn.waitFor()
+    await turn.locator('.gp-confidence').waitFor({state:'attached'})
     const ms=Math.round(performance.now()-begin)
     const data=await turn.evaluate(el=>{
      const link=el.querySelector('a'),detail=link?.closest('details')

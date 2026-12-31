@@ -238,30 +238,60 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
-       const draft=async s=>{await input.fill(s);await send.click();await openGuide();await p.waitForFunction(()=>[...document.querySelectorAll('.gee-turn')].at(-1)?.querySelector('.gp-vote button'));assert.equal(await input.inputValue(),'')}
+       const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
-       const openGuide=async()=>{
+       const showReply=async submit=>{
+         const counted=p.waitForResponse('https://projectgee.com/answer-metrics')
+         await submit()
          const guide=last.locator('.local-reference')
-         if(!await guide.count())return
-         assert(!await guide.evaluate(d=>d.open))
-         await guide.locator('summary').first().click()
-         await last.locator('.gp-vote button').first().waitFor()
+         if(await guide.count()){
+           assert(!await guide.evaluate(d=>d.open))
+           await guide.locator('summary').first().click()
+         }
+         await counted
+         await last.locator('.answer-text').waitFor()
+         assert.equal(await last.locator('.gp-vote,.answer-feedback').count(),0)
+         assert.doesNotMatch(await last.textContent(),/Rate (this )?answer/i)
        }
        const check=async (q,expected)=>{await draft(q);assert.match(await last.innerText(),expected,q);await fit()}
        assert(await input.isVisible());assert(await send.isDisabled())
-       const reportButton=p.locator('.chat-tools .gp-report')
+       const options=chatPanel.locator('.chat-more')
+       const menu=options.locator('summary')
+       const reportButton=options.locator('.gp-report')
+       const clearChat=async()=>{
+         await menu.click()
+         await options.locator('.erase').click()
+         assert(!await options.evaluate(d=>d.open))
+         assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
+       }
+       assert.equal(await menu.getAttribute('aria-label'),'Chat options')
+       assert.equal(await send.getAttribute('aria-label'),'Send')
+       assert.equal(await chatPanel.locator('#heading').textContent(),'Chat with Gee AI')
+       assert(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
        assert(await p.locator('body>dialog[open]').evaluate(dialog=>{
          const banner=dialog.querySelector('.chat-tools'),r=banner.getBoundingClientRect()
-         const controls=['.chat-identity span','#heading','.gp-report','.erase','#close']
+         const controls=['#heading','.chat-more summary','#close']
          return Math.abs(r.top-dialog.getBoundingClientRect().top)<1 && r.height<=(innerWidth>700?80:120) &&
            getComputedStyle(banner).backgroundImage.includes('gradient') &&
            controls.every(selector=>{
              const el=banner.querySelector(selector)||dialog.querySelector(selector),b=el.getBoundingClientRect()
              return b.width>0 && b.height>0 && b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom &&
-               (!el.matches('button') || (b.height>=44 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))))
+               (!el.matches('button,summary') || (b.height>=44 && el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))))
            })
        }),'Chat identity, title and controls must fit together in one banner')
+       assert(!await reportButton.isVisible())
+       await menu.press('Enter')
        assert(await reportButton.isVisible())
+       await p.keyboard.press('Escape')
+       assert(await chatPanel.isVisible())
+       assert(!await options.evaluate(d=>d.open))
+       assert(await menu.evaluate(el=>el===document.activeElement))
+       await menu.click()
+       assert(await options.locator('button').evaluateAll(items=>items.length===2&&items.every(el=>{
+         const r=el.getBoundingClientRect()
+         return r.left>=0&&r.right<=innerWidth+1&&r.height>=44&&r.bottom<=innerHeight&&
+           el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+       })),'Both menu actions must be reachable')
        await reportButton.click()
        assert.equal(await p.locator(':modal').count(),0)
        assert(await p.locator('dialog.gp-issue').isVisible())
@@ -273,18 +303,43 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        if(width===320)await p.setViewportSize({width,height:568})
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-start-'+width+'.png'})
        const question=p.locator('dialog .chat-prompts button').first()
-       await question.click();assert.equal(await input.inputValue(),'Why can’t I leave?')
+       assert.equal(await question.innerText(),'Why can’t I leave?')
+       await input.fill('Keep this fictional draft')
+       await question.click()
+       assert.equal(await input.inputValue(),'Keep this fictional draft')
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
        assert.equal(counts.length,0)
+       await input.fill('')
+       await showReply(()=>question.click())
+       assert.equal(await input.inputValue(),'')
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
+       assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
+       assert.equal(counts.length,1)
+       await clearChat()
+       counts.length=0
        await input.fill('Can I ask for a review hearing?')
        await input.press('End');await input.press('Enter')
        assert.equal(counts.length,0)
-       await input.press('Control+Enter')
-       await openGuide()
-       await p.waitForSelector('.gee-turn .gp-vote button')
+       await showReply(()=>input.press('Control+Enter'))
        assert.match(await last.innerText(),/section 22/)
-       assert.equal(await last.locator('.direct-source').count(),2)
-       assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
+       assert(await last.evaluate(el=>{
+         const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()
+         const stream=el.closest('.chat-stream').getBoundingClientRect()
+         const extra=[el.querySelector('blockquote'),el.querySelector('.answer-sources > summary')]
+         return rect.top>=stream.top-1 && rect.top+parseFloat(getComputedStyle(answer).lineHeight)<=stream.bottom &&
+           extra.every(n=>n&&n.getBoundingClientRect().top>=rect.bottom-1&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(answer).fontSize))
+       }),'The reply should lead the suggested wording and checks at '+width)
+       const sources=last.locator('.answer-sources > summary')
+       assert(await last.locator('.direct-source').first().isHidden())
+       assert(await last.locator('.oracle-confidence').isHidden())
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
+       await sources.click()
+       assert.equal(await last.locator('.direct-source').count(),2)
+       assert(await last.locator('.direct-source').first().isVisible())
+       assert(await last.locator('.oracle-confidence').isVisible())
+       assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
+       await sources.click()
+       assert(await last.locator('.oracle-confidence').isHidden())
        await check('What next?',/Form 7 is/)
        await check('I would like a second opinion about my treatment',/another medical opinion/)
        await check('How do I get an independent rights advisor?',/independent of your care team/)
@@ -299,7 +354,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        assert.equal(counts.length,8)
        assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
        assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
-       await p.click('.erase');assert.equal(await p.locator('.gee-turn').count(),0)
+       await clearChat();assert.equal(await p.locator('.gee-turn').count(),0)
        await input.fill('draft to clear')
        await p.keyboard.press('Escape')
        await p.click('.actions .secondary')

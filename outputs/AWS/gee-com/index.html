@@ -191,29 +191,29 @@
 <div class="chat-tools">
  <div class="chat-identity">
   <svg aria-hidden="true"><use href="#chat"/></svg>
-  <span>Project Gee</span>
-  <h2>Chat with Gee AI</h2>
+  <h2>Chat with Gee <small>AI</small></h2>
  </div>
  <button class="erase">Clear chat</button>
 </div>
 <div class="chat-stream" tabindex="0" aria-label="Conversation">
 <div class="chat-hello">
 <h3>Hi, I’m Gee.</h3>
-<p>Being held in hospital can feel overwhelming. I can help you understand your rights in B.C. and find the words to ask for help. What’s on your mind?</p>
+<p>I can explain your rights in B.C. and help you ask for what you need.</p>
 <p class="about-chat">I’m checking whether AI is available. No one monitors this chat. I can’t contact anyone for you.</p>
 </div>
 <div class="chat-log response" role="log" aria-label="Gee’s answers" aria-live="polite" aria-relevant="additions"></div>
+<p class="follow-label">Related questions</p>
 <div class="chat-prompts" role="group" aria-label="Suggested questions"></div>
 <div class="chat-links"><a href="#support" data-open="support">Find an advocate</a><a href="#practice" data-open="practice">Practise a conversation</a></div>
 <details class="chat-about"><summary>How Gee answers</summary>
 <p>Your device turns supported questions into general topics. Send uses Amazon Nova 2 Lite through Amazon Bedrock in Canada or the United States when available. Your original words stay here. Gee checks its draft against public sources. AI can still be wrong. Gee isn’t a person, doctor or lawyer.</p>
-<label><input class="customize-gee" type="checkbox" autocomplete="off"> Customize topics and answer style before sending</label><p>Your words stay in this page. We count replies and checks automatically. Optional feedback sends only a rating or bug category. Clear chat, close this window or leave the chat to remove your answers and draft. It closes after 15 minutes of inactivity.</p>
+<label><input class="customize-gee" type="checkbox" autocomplete="off"> Customize topics and answer style before sending</label><p>Your words stay in this page. We count replies and checks automatically. If you report a bug, we receive only the category. Clear chat, close this window or leave the chat to remove your answers and draft. It closes after 15 minutes of inactivity.</p>
 <a href="/rights/how-it-works">How Gee works</a> · <a href="#privacy" data-open="privacy">Privacy and page counts</a></details>
 </div>
 <div class="ask-area">
-<label>Ask Gee<textarea rows="2" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask a question…"></textarea></label>
-<button type="button" class="send-question" disabled>Send <svg aria-hidden="true"><use href="#arrow"/></svg></button>
-<small class="ask-hint">Send uses AI in Canada or the US for general topics. Leave out personal details.</small>
+<label><span>Ask Gee</span><textarea rows="1" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask Gee a question…"></textarea></label>
+<button type="button" class="send-question" disabled aria-label="Send"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+<small class="ask-hint">Questions may use AI in Canada or the US. Leave out personal details.</small>
 <span class="draft-status" role="status"></span>
 </div>
 </article>
@@ -238,7 +238,7 @@
 <li><strong>Your words stay on this device</strong><p>Gee looks for a topic here, like an interpreter for a hearing. Leave out names, health numbers and medical details.</p></li>
 <li><strong>You decide how to send it</strong><p><strong>Send</strong> can ask AI right away. Gee sends codes for the topic, question type and answer style. Even a topic can be personal.</p>
 <details><summary>How can I review the topic first?</summary><p>Open <strong>How Gee answers</strong> and select <strong>Customize topics and answer style before sending</strong>. Press Send, check the general question and remove anything that doesn’t fit. Choose <strong>Send this question to AI</strong> only if you want to continue.</p></details></li>
-<li><strong>Check the source together</strong><p>Gee drafts a reply from public sources and checks it before showing it. Open the source under the answer. Does it cover your hearing? You can show it to a rights advisor.</p></li>
+<li><strong>Check the source together</strong><p>Gee drafts a reply from public sources and checks it before showing it. Open <strong>Sources and checks</strong> under the answer. Does it cover your hearing? You can show it to a rights advisor.</p></li>
 </ol>
 <p>Gee can’t arrange an interpreter, send a form or contact your care team. <a href="/rights?topic=hearing">Read about review hearings</a>.</p>
 <p class="how-safety"><strong>Need help now?</strong> No one monitors this chat. Use the call button in hospital or tell someone nearby.</p>
@@ -247,7 +247,7 @@
 <section data-view="checks" data-title="Answer checks">
 <p class="how-lead">An answer can sound convincing and still be wrong. Here’s how to check what Gee tells you.</p>
 <h2>Look under the answer</h2>
-<p>Open <strong>Oracle confidence</strong> to see how closely the answer matches the cited material. A high rating can’t tell you if it applies to you.</p>
+<p>Open <strong>Sources and checks</strong>, then <strong>Oracle confidence</strong> to see how closely the answer matches the cited material. A high rating can’t tell you if it applies to you.</p>
 <p>For the interpreter question, open the citation. Check who it covers, what you need to ask for and when. If it describes another kind of hearing, <a href="/get-help">ask an advocate</a> before relying on it.</p>
 <h2>What happens before you see it?</h2>
 <ol class="how-steps">
@@ -285,7 +285,7 @@
 <h2>What gets counted?</h2>
 <dl class="how-list">
 <dt>Automatically</dt><dd>Gee counts replies, alternate wording, checks passed, missed matches and replies taking at least two seconds. These counts omit your words, topics and identifiers. The owner can see ten-second totals, sometimes just one reply. Older totals are grouped and expire within 15 months.</dd>
-<dt>Only if you choose</dt><dd>You can send a rating or bug category. You can separately share counts of question types and answer styles. These totals have no dates, names or individual records.</dd>
+<dt>Only if you choose</dt><dd>You can report a bug by category or rate a suggestion in the practice exercise. You can separately share counts of question types and answer styles. These totals have no dates, names or individual records.</dd>
 <dt>Site visits</dt><dd>Visitor Count combines entry page loads on Project Gee and the founder’s site, including both www addresses. Returning or reloading can count again. Checking the total adds no visit. Daily counts expire after 30 days. We keep the combined total.</dd>
 </dl>
 <details><summary>Connection details and logs</summary><p>AWS in Canada receives connection details to deliver the service. Technical logs keep request references, times, routes and outcomes for 30 days. Other sites have their own privacy policies.</p></details>

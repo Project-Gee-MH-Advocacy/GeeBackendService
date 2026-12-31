@@ -108,6 +108,8 @@ let prev,opener,expiry
 function fitKeyboard(){
  if(!window.visualViewport||!box.querySelector('[data-panel=gee]'))return
  const v=window.visualViewport
+ if(!v.height||v.scale!==1)return
+ box.toggleAttribute('data-short',v.height<340)
  box.style.setProperty('--visible-height',v.height+'px')
  box.style.setProperty('--visible-top',v.offsetTop+'px')
 }
@@ -191,7 +193,7 @@ function practise(page){
     let busy=false
     select.onchange=()=>{submit.disabled=busy||!select.value}
     box.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();box.close()}}
-    box.onclose=()=>{button.disabled=false;box.remove();if(button.isConnected)button.focus({preventScroll:true})}
+    box.onclose=()=>{button.disabled=false;box.remove();if(button.isConnected)(button.closest('.chat-more')?.querySelector('summary')||button).focus({preventScroll:true})}
     cancel.onclick=()=>{box.close();box.remove();button.disabled=false;button.focus()}
     submit.onclick=async()=>{
      if(busy||!box.open||!/^b[0-3]$/.test(select.value))return
@@ -214,7 +216,33 @@ function practise(page){
    }
   }
   if(page.dataset.panel==='gee'){
-   installBugReport(page.querySelector('.chat-tools'),page.querySelector('.erase'))
+   const tools=page.querySelector('.chat-tools'),erase=page.querySelector('.erase')
+   installBugReport(tools,erase)
+   const more=document.createElement('details'),toggle=document.createElement('summary')
+   more.className='chat-more'
+   toggle.textContent='•••'
+   toggle.setAttribute('aria-label','Chat options')
+   const options=document.createElement('div')
+   options.append(...tools.querySelectorAll('button'))
+   more.append(toggle,options)
+   tools.append(more)
+   page.addEventListener('click',e=>{
+    if(!toggle.contains(e.target))more.open=false
+   })
+   page.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&more.open){e.preventDefault();more.open=false;toggle.focus()}
+   })
+   page.addEventListener('focusin',e=>{
+    if(!more.contains(e.target))more.open=false
+   })
+   const field=page.querySelector('textarea')
+   function sizeDraft(){
+    field.style.height='auto'
+    field.style.height=Math.max(48,field.scrollHeight+2)+'px'
+   }
+   field.addEventListener('input',sizeDraft)
+   page.addEventListener('click',()=>{if(!field.value)field.style.removeProperty('height')})
+   field.addEventListener('keyup',()=>{if(!field.value)field.style.removeProperty('height')})
    startQuestions(page,countAnswer,()=>{clearTimeout(expiry);expiry=setTimeout(close,900000)})
    return
   }
@@ -241,7 +269,7 @@ function practise(page){
     return 0
    }catch{return 5}
   }
-  async function countAnswer(container,passed,miss,slow,result,audit=[]){
+  function countAnswer(container,passed,miss,slow,result,audit=[]){
    if(!production)return
    if([2,3,4].includes(result)){
     const caution=document.createElement('p')
@@ -249,10 +277,13 @@ function practise(page){
     caution.textContent='I withheld the original reply because a check failed. '+geeReasons(audit)
     container.append(caution)
    }
+   return report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+  }
+  async function ratePractice(container,passed,slow,verdict){
    const controls=document.createElement('div')
    controls.className='gp-vote'
    container.append(controls)
-   const counted=await report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+   const counted=await countAnswer(container,passed,false,slow,verdict)
    if(!controls.isConnected)return
    if(!counted){controls.remove();return}
    const message=document.createElement('span')
@@ -304,7 +335,7 @@ function practise(page){
    if(verdict>1)response.replaceChildren(document.createTextNode('I couldn’t check that suggestion. Try another question.'),ratings)
    response.querySelector('.oracle-confidence')?.remove()
    ratings.before(geeOracle.meter(verdict===0?'none':'unavailable'))
-   void countAnswer(ratings,passed,false,performance.now()-start>=2000,verdict)
+   if(production)void ratePractice(ratings,passed,performance.now()-start>=2000,verdict)
   }
   phrase.onclick=()=>{
    const start=performance.now()
