@@ -10,14 +10,19 @@ permissions:
 
 jobs:
   contributor:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@aec5ab964ad500842cf7a9be639632b3099afb71
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
     with:
-      tests_sha: aec5ab964ad500842cf7a9be639632b3099afb71
+      tests_sha: 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
+
+  modules:
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
+    with:
+      tests_sha: 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
 
   release:
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@aec5ab964ad500842cf7a9be639632b3099afb71
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
     with:
-      tests_sha: aec5ab964ad500842cf7a9be639632b3099afb71
+      tests_sha: 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
 
   local:
     runs-on: ubuntu-24.04
@@ -30,7 +35,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: aec5ab964ad500842cf7a9be639632b3099afb71
+          ref: 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38

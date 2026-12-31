@@ -59,7 +59,11 @@ With Python 3.12 and an authenticated GitHub CLI, use `python3 ci/dispatch.py --
 
 The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Only the private main branch can access the four allowed release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
 
-Set the `GEE_PROD_ROLE_ARN` environment variable only in a protected `prod` environment restricted to main. The separate role must trust only this repository's prod environment. Configure any required reviewers before enabling access. Without the role the production job stops. Never use the test roles to publish. No workflow stores an AWS key.
+The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
+
+The founder site uses a gateway handoff. The release check pins both the portable Regional template and the exact deployed template after the handoff. A change to either hash requires a separate review. For the patient site the build generates the answer revision from source and compares it with the existing answer service before publication. This workflow never replaces the answer service.
+
+The operator confirms the exact commit in a manual dispatch. This is a single-operator confirmation. Configure required reviewers separately if available. GitHub can write only the release assets and request a patient page change through the pinned function. The function checks the existing stack, template, prior page and encrypted object hash before changing the page key. It reuses the existing template. A gateway or routing change requires separate review.
 
 Review the failed stage before retrying. A post-write failure attempts to restore only object versions and stack changes owned by that operation. If ownership changed or automatic recovery fails, inspect the current versions and stack events with the release operator. Never replay a stale plan.
 
@@ -108,7 +112,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach aec5ab964ad500842cf7a9be639632b3099afb71
+git -C GeeTestingPlatform switch --detach 69f803e2cd0acdbd62d8db94962a4ea71cf59d3d
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -282,8 +286,8 @@ checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS s
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 On pushes, pull requests, merge queues and manual runs, the [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/aec5ab964ad500842cf7a9be639632b3099afb71)
-using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/69f803e2cd0acdbd62d8db94962a4ea71cf59d3d)
+and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 All jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.

@@ -1,7 +1,9 @@
 """Read a website deployment plan or apply its exact, separately approved bytes."""
+from contextlib import closing
 import hashlib
 from http.client import HTTPSConnection
 import json
+import os
 from pathlib import Path
 import re
 import uuid
@@ -13,6 +15,12 @@ PATIENT = "project-gee-com-web"
 FOUNDER = "project-g-regional-prod"
 ANSWERS = "project-gee-com-answers"
 TEMPLATES = {PATIENT: "gee-com/Site.yml", FOUNDER: "prod/Regional.yml"}
+# The reviewed founder handoff disables the default endpoint, switches both
+# domain mappings to the destination gateway and updates the privacy contact.
+# Bind the exact portable source to the exact deployed template. Never strip
+# identifiers or accept a second destination when checking the live stack.
+FOUNDER_SOURCE = "f66e7f7b9dd4baa028a02cddd2f0ff3c2dd572147f72fdc4dd572e2eedc9db80"
+FOUNDER_DEPLOYED = "e69524af799438c1f377493b134479c835d0a084e835b7fa37c951f269fa18c1"
 PAGE = "gee-com.html"
 ASSETS = ("Project-G.svg", "style.css", "index.html")  # HTML last
 MIME = {PAGE: "text/html", "index.html": "text/html", "style.css": "text/css",
@@ -30,12 +38,49 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def matches_template(name, original, source):
+    if not isinstance(original, str):
+        return False
+    if name == FOUNDER:
+        return digest(source) == FOUNDER_SOURCE and digest(original.encode()) == FOUNDER_DEPLOYED
+    return name == PATIENT and original.encode() == source
+
+
 def fingerprint(value):
     return digest(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
 
 
 def page_key(data):
     return "gee-com/" + digest(data) + ".html"
+
+
+def switch_function(account):
+    arn = os.environ.get("GEE_SWITCH_FUNCTION_ARN", "")
+    prefix = f"arn:aws:lambda:{REGION}:{account}:function:project-gee-web-prod-switch:"
+    require(re.fullmatch(re.escape(prefix) + r"[1-9][0-9]*", arn),
+            "Expected a pinned version of the production page switch function")
+    return arn
+
+
+def check_receipt(response, arn, stack_id, token):
+    def unique(pairs):
+        result = dict(pairs)
+        require(len(result) == len(pairs), "Duplicate switch receipt field")
+        return result
+
+    require(response.get("Payload") is not None, "Missing switch receipt")
+    with closing(response["Payload"]) as stream:
+        require(response.get("StatusCode") == 200 and "FunctionError" not in response
+                and response.get("ExecutedVersion") == arn.rsplit(":", 1)[1],
+                "Production page switch invocation failed")
+        raw = stream.read(2049)
+    require(len(raw) <= 2048, "Oversized switch receipt")
+    try:
+        receipt = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError) as exc:
+        raise RuntimeError("Invalid switch receipt") from exc
+    require(receipt == {"accepted": True, "stack_id": stack_id, "token": token}
+            and receipt["accepted"] is True, "Mismatched switch receipt")
 
 
 def validate(files, sha, answer):
@@ -97,6 +142,8 @@ class Targets:
         require(session.region_name == REGION, "Unexpected AWS region")
         self.account = session.client("sts").get_caller_identity()["Account"]
         require(digest(self.account.encode()) == ACCOUNT_HASH, "Unexpected AWS account")
+        self.switch_arn = switch_function(self.account) if PAGE in self.files else None
+        self.broker = session.client("lambda") if self.switch_arn else None
         self.cf, self.s3 = session.client("cloudformation"), session.client("s3")
         self.stacks, self.targets, self.old = {}, {}, {}
         self.token = "GeeWeb-" + uuid.uuid4().hex
@@ -110,7 +157,7 @@ class Targets:
                 "Stack busy or unexpected target")
         if name in TEMPLATES:
             original = self.cf.get_template(StackName=row["StackId"], TemplateStage="Original")["TemplateBody"]
-            require(original == (ROOT / TEMPLATES[name]).read_text(encoding="utf-8"),
+            require(matches_template(name, original, (ROOT / TEMPLATES[name]).read_bytes()),
                     "Live template differs from reviewed checkout. Reconcile it separately.")
         return dict(id=row["StackId"], stamp=str(row.get("LastUpdatedTime", row.get("CreationTime"))),
                     params={p["ParameterKey"]: p["ParameterValue"] for p in row["Parameters"]},
@@ -162,6 +209,7 @@ class Targets:
                                  before_sha256=digest(old["data"]), after_sha256=digest(data),
                                  before_version_hash=fingerprint(old["version"]), changed=old["data"] != data)
         return dict(sha=self.sha, answer_revision=self.answer, region=REGION, account_hash=ACCOUNT_HASH,
+                    switch_hash=fingerprint(self.switch_arn),
                     stacks={k: fingerprint(v) for k, v in self.stacks.items()}, files=changes)
 
     def stable(self):
@@ -173,17 +221,26 @@ class Targets:
         return self.s3.put_object(**opts, Key=key, Body=data, **headers, **guard,
                                   ServerSideEncryption="aws:kms", SSEKMSKeyId=kms, ChecksumAlgorithm="SHA256")
 
+    def last_switch_token(self, stack_id):
+        events = self.cf.describe_stack_events(StackName=stack_id)["StackEvents"]
+        return next((e.get("ClientRequestToken") for e in events
+                     if e.get("PhysicalResourceId") == stack_id
+                     and e.get("ResourceType") == "AWS::CloudFormation::Stack"
+                     and e.get("ResourceStatus") == "UPDATE_COMPLETE"), None)
+
     def switch(self, target, token):
         web = self.stacks[PATIENT]
-        args = [dict(ParameterKey=k, ParameterValue=target) if k == "PageKey"
-                else dict(ParameterKey=k, UsePreviousValue=True) for k in web["params"]]
-        self.cf.update_stack(StackName=web["id"], UsePreviousTemplate=True, Parameters=args,
-                             Capabilities=["CAPABILITY_IAM"], ClientRequestToken=token)
+        request = dict(stack_id=web["id"], previous_key=web["params"]["PageKey"],
+                       page_key=target, token=token)
+        response = self.broker.invoke(FunctionName=self.switch_arn, InvocationType="RequestResponse",
+                                      Payload=json.dumps(request).encode("utf-8"))
+        check_receipt(response, self.switch_arn, web["id"], token)
         self.cf.get_waiter("stack_update_complete").wait(
             StackName=web["id"], WaiterConfig={"Delay": 5, "MaxAttempts": 150})
         current = self.stack(PATIENT)
         require(current == dict(web, stamp=current["stamp"], params=dict(web["params"], PageKey=target)),
                 "Unexpected website configuration after switch")
+        require(self.last_switch_token(web["id"]) == token, "Other publisher owns the stack")
         self.stacks[PATIENT] = current
 
     def patient(self):
@@ -231,11 +288,7 @@ class Targets:
         require(current["id"] == saved["id"] and self.read(PAGE, old) == self.old[PAGE], "Prior page changed")
         if current["params"]["PageKey"] == old:
             return
-        events = self.cf.describe_stack_events(StackName=current["id"])["StackEvents"]
-        latest = next(e for e in events if e.get("PhysicalResourceId") == current["id"]
-                      and e.get("ResourceType") == "AWS::CloudFormation::Stack"
-                      and e.get("ResourceStatus") == "UPDATE_COMPLETE")
-        require(latest.get("ClientRequestToken") == self.token and
+        require(self.last_switch_token(current["id"]) == self.token and
                 current["params"] == dict(saved["params"], PageKey=page_key(self.files[PAGE])),
                 "Other publisher owns the stack")
         self.stacks[PATIENT] = current

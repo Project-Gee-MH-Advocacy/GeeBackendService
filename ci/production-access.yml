@@ -1,0 +1,322 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Project Gee website release access. Does not publish a page or modify either live site.
+
+# Read these values from the existing stacks in ca-central-1. Use full IDs so
+# that a replacement stack cannot silently inherit permission to publish.
+Parameters:
+  PatientStackId:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-gee-com-web/[a-f0-9-]{36}'
+  FounderStackId:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-g-regional-prod/[a-f0-9-]{36}'
+  AnswersStackId:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-gee-com-answers/[a-f0-9-]{36}'
+  PatientBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  FounderBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  PatientKeyArn:
+    Type: String
+    AllowedPattern: 'arn:aws:kms:ca-central-1:436001847949:key/[a-f0-9-]{36}'
+  FounderKeyArn:
+    Type: String
+    AllowedPattern: 'arn:aws:kms:ca-central-1:436001847949:key/[a-f0-9-]{36}'
+  ReaderRoleName:
+    Type: String
+    Description: Physical name of the existing patient stack Reader resource
+    AllowedPattern: 'project-gee-com-web-Reader-[a-zA-Z0-9]+'
+  HandlerName:
+    Type: String
+    Description: Physical name of the existing patient stack Handler resource
+    AllowedPattern: 'project-gee-com-web-Handler-[a-zA-Z0-9]+'
+  StackRoleArn:
+    Type: String
+    Description: Existing patient stack RoleARN, empty when the stack uses caller permissions
+    Default: ''
+    AllowedPattern: '(arn:aws:iam::436001847949:role/[A-Za-z0-9_+=,.@/-]+)?'
+
+Conditions:
+  UsesCaller: !Equals [!Ref StackRoleArn, '']
+
+Resources:
+  SwitchLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/project-gee-web-prod-switch
+      RetentionInDays: 14
+
+  SwitchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CheckAndSwitchPage
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt SwitchLog.Arn
+              - Effect: Allow
+                Action: [cloudformation:DescribeStacks, cloudformation:GetTemplate, cloudformation:UpdateStack]
+                Resource: !Ref PatientStackId
+                Condition:
+                  ArnEquals:
+                    lambda:SourceFunctionArn: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:project-gee-web-prod-switch'
+                  'Null':
+                    cloudformation:TemplateUrl: 'true'
+                    cloudformation:RoleArn: 'true'
+                    cloudformation:StackPolicyUrl: 'true'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref PatientKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+                  StringLike:
+                    kms:EncryptionContext:aws:s3:arn:
+                      - !Sub 'arn:aws:s3:::${PatientBucket}'
+                      - !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
+        # A stack with no service role uses the caller's forwarded identity.
+        # Only CloudFormation may touch the two resources bound to PageKey.
+        # Never assign these permissions to the GitHub role.
+        - !If
+          - UsesCaller
+          - PolicyName: ExistingPatientResources
+            PolicyDocument:
+              Version: '2012-10-17'
+              Statement:
+                - Effect: Allow
+                  Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags, iam:PutRolePolicy]
+                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${ReaderRoleName}'
+                  Condition:
+                    StringEquals:
+                      aws:CalledViaLast: cloudformation.amazonaws.com
+                - Effect: Allow
+                  Action: iam:PassRole
+                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${ReaderRoleName}'
+                  Condition:
+                    StringEquals:
+                      aws:CalledViaLast: cloudformation.amazonaws.com
+                      iam:PassedToService: lambda.amazonaws.com
+                - Effect: Allow
+                  Action:
+                    - lambda:GetFunction
+                    - lambda:GetFunctionConfiguration
+                    - lambda:GetFunctionCodeSigningConfig
+                    - lambda:GetRuntimeManagementConfig
+                    - lambda:GetFunctionConcurrency
+                    - lambda:ListTags
+                    - lambda:UpdateFunctionConfiguration
+                    - lambda:UpdateFunctionCode
+                  Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${HandlerName}'
+                  Condition:
+                    StringEquals:
+                      aws:CalledViaLast: cloudformation.amazonaws.com
+          - !Ref AWS::NoValue
+
+  Switch:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: project-gee-web-prod-switch
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt SwitchRole.Arn
+      Timeout: 45
+      MemorySize: 256
+      LoggingConfig:
+        LogGroup: !Ref SwitchLog
+      Environment:
+        Variables:
+          PATIENT_STACK: !Ref PatientStackId
+          BUCKET: !Ref PatientBucket
+          KEY_ARN: !Ref PatientKeyArn
+          STACK_ROLE: !Ref StackRoleArn
+          OWNER: !Ref AWS::AccountId
+      Code:
+        ZipFile: |
+          """Switch one published page. Never accept a template, role or parameter list."""
+          import hashlib
+          import os
+          import re
+          from contextlib import closing
+
+          import boto3
+
+          # SHA-256 of outputs/AWS/gee-com/Site.yml as deployed, including newlines.
+          TEMPLATE_SHA = "411517bb648dd4c34b642ce1fab2ba0299515ebda502041943d2227ad3d7d1f7"
+          PARAMETERS = {"Website", "KeyArn", "PageKey", "AnswerGatewayArn", "Daily", "Visitors"}
+          STACK = os.environ["PATIENT_STACK"]
+          BUCKET = os.environ["BUCKET"]
+          KEY_ARN = os.environ["KEY_ARN"]
+          OWNER = os.environ["OWNER"]
+          ROLE = os.environ["STACK_ROLE"]
+          PAGE = re.compile(r"gee-com/[0-9a-f]{64}[.]html")
+          TOKEN = re.compile(r"GeeWeb-[0-9a-f]{32}(-restore)?")
+          cf = boto3.client("cloudformation")
+          s3 = boto3.client("s3")
+
+
+          def check(ok):
+              if not ok:
+                  raise ValueError("Release conditions changed or input is invalid")
+
+
+          def snapshot(previous):
+              row = cf.describe_stacks(StackName=STACK)["Stacks"][0]
+              params = {p["ParameterKey"]: p["ParameterValue"] for p in row["Parameters"]}
+              check(row["StackId"] == STACK and row["StackStatus"] in ("CREATE_COMPLETE", "UPDATE_COMPLETE"))
+              check(row.get("RoleARN", "") == ROLE and set(params) == PARAMETERS)
+              check(params["PageKey"] == previous and params["Website"] == BUCKET and params["KeyArn"] == KEY_ARN)
+              return params, row.get("LastUpdatedTime", row["CreationTime"])
+
+
+          def verify_page(key):
+              row = s3.get_object(Bucket=BUCKET, Key=key, ExpectedBucketOwner=OWNER)
+              with closing(row["Body"]) as body:
+                  check(row.get("ServerSideEncryption") == "aws:kms" and row.get("SSEKMSKeyId") == KEY_ARN)
+                  check(row.get("VersionId") not in (None, "", "null") and not row.get("ContentEncoding"))
+                  check(row["ContentType"].split(";")[0] == "text/html" and 0 < row["ContentLength"] <= 6000000)
+                  data = body.read(6000001)
+                  check(len(data) == row["ContentLength"] and key == "gee-com/" + hashlib.sha256(data).hexdigest() + ".html")
+
+
+          def handler(event, context):
+              check(context.function_version.isdigit() and context.function_version != "0")
+              check(isinstance(event, dict) and set(event) == {"stack_id", "previous_key", "page_key", "token"})
+              check(all(type(v) is str for v in event.values()) and event["stack_id"] == STACK)
+              previous, target, token = event["previous_key"], event["page_key"], event["token"]
+              check(previous != target and PAGE.fullmatch(previous) and PAGE.fullmatch(target) and TOKEN.fullmatch(token))
+              before = snapshot(previous)
+              template = cf.get_template(StackName=STACK, TemplateStage="Original")["TemplateBody"]
+              check(isinstance(template, str) and hashlib.sha256(template.encode()).hexdigest() == TEMPLATE_SHA)
+              verify_page(target)
+              check(snapshot(previous) == before)
+              args = [dict(ParameterKey=k, ParameterValue=target) if k == "PageKey"
+                      else dict(ParameterKey=k, UsePreviousValue=True) for k in sorted(PARAMETERS)]
+              result = cf.update_stack(StackName=STACK, UsePreviousTemplate=True, Parameters=args,
+                                       Capabilities=["CAPABILITY_IAM"], ClientRequestToken=token)
+              check(result["StackId"] == STACK)
+              return {"accepted": True, "stack_id": STACK, "token": token}
+
+  # Change the version logical ID when broker code or environment changes.
+  SwitchVersion1:
+    Type: AWS::Lambda::Version
+    Properties:
+      FunctionName: !Ref Switch
+
+  ReleaseRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: project-gee-web-prod
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub 'arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com'
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:repository_id: '1519397221'
+                token.actions.githubusercontent.com:repository_owner_id: '375974457'
+                token.actions.githubusercontent.com:ref: refs/heads/main
+                token.actions.githubusercontent.com:workflow: 'Promote verified websites'
+                token.actions.githubusercontent.com:environment: prod
+                token.actions.githubusercontent.com:sub: 'repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:environment:prod'
+      Policies:
+        - PolicyName: PublishVerifiedWebsites
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: cloudformation:DescribeStacks
+                Resource: [!Ref PatientStackId, !Ref FounderStackId, !Ref AnswersStackId]
+              - Effect: Allow
+                Action: cloudformation:GetTemplate
+                Resource: [!Ref PatientStackId, !Ref FounderStackId]
+              - Effect: Allow
+                Action: cloudformation:DescribeStackEvents
+                Resource: !Ref PatientStackId
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Ref SwitchVersion1
+              - Effect: Allow
+                Action: [s3:GetBucketPublicAccessBlock, s3:GetBucketVersioning]
+                Resource: [!Sub 'arn:aws:s3:::${PatientBucket}', !Sub 'arn:aws:s3:::${FounderBucket}']
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+                    s3:x-amz-server-side-encryption: aws:kms
+                    s3:x-amz-server-side-encryption-aws-kms-key-id: !Ref PatientKeyArn
+                    s3:if-none-match: '*'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource:
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
+                  - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
+                Condition:
+                  StringEquals:
+                    s3:ResourceAccount: !Ref AWS::AccountId
+                    s3:x-amz-server-side-encryption: aws:kms
+                    s3:x-amz-server-side-encryption-aws-kms-key-id: !Ref FounderKeyArn
+                  'Null':
+                    s3:if-match: 'false'
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:GenerateDataKey]
+                Resource: !Ref PatientKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+                  StringLike:
+                    kms:EncryptionContext:aws:s3:arn:
+                      - !Sub 'arn:aws:s3:::${PatientBucket}'
+                      - !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:GenerateDataKey]
+                Resource: !Ref FounderKeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
+                    kms:EncryptionContext:aws:s3:arn:
+                      - !Sub 'arn:aws:s3:::${FounderBucket}'
+                      - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
+                      - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
+                      - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt ReleaseRole.Arn
+  SwitchFunctionArn:
+    Value: !Ref SwitchVersion1
