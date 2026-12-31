@@ -445,6 +445,44 @@ The AWS buildspec declared nine files. The GitHub [candidate buildspec](outputs/
 also lists two Java archives. This execution gives no assurance about those archives, a running DEV service,
 the live model or either public site. Verify any deployment separately against the target stack and artifact.
 
+### AWS DEV deployment after CodeBuild
+
+**There is no verified handoff from CodeBuild to the DEV web application.** In Canada Central on
+31 December 2026, the pipeline ended at `Verify`. The buildspec at the revision used by build #360
+contained no deployment command. The default EventBridge rules showed no matching build or pipeline
+completion trigger. The artifact bucket had no notification configuration. Keep the build output
+private. Do not use the worker ZIP as a web application package.
+
+The deployed resources tell two separate stories. All times below are UTC on 30 December 2026.
+
+| Time | Target | Deployment evidence |
+| --- | --- | --- |
+| 22:12:11–22:13:19 | `project-g-dev` | CloudTrail recorded a browser-initiated CloudFormation `CreateStack`. The deployed template supplies inline `Code.ZipFile` for the Node.js 24 `Web` Lambda. The function URL requires AWS IAM. The stack remained at `CREATE_COMPLETE`. |
+| 23:27:15–23:27:47 | `project-g-synthetic-dev` | An encrypted ZIP appeared in the stack bucket. An AWS CLI `UpdateStack` at 23:27:18 updated the Python 3.12 Text, Image, Audio and Video functions from that S3 key. |
+| 23:28:27–23:28:55 | Synthetic processing roles | A second `UpdateStack` changed four IAM roles. It did not replace the worker code. |
+| 23:43:49 | Synthetic delivery | CodePipeline was created after both deployments. Its artifact cannot be the source of either observed deployment. |
+
+**Read-only verification for a later candidate**
+
+1. Record the pipeline execution, resolved source revision and artifact location as described above.
+   Check CloudTrail for `CreateStack`, `UpdateStack`, `ExecuteChangeSet` and direct Lambda code changes
+   after the build. Correlate the target with CloudFormation stack events. A role update alone is insufficient.
+2. Use `GetTemplate` and `ListStackResources` on the target stack. For `Web`, compare the deployed inline
+   source with the reviewed application revision in a private workspace. Check the function URL authorization
+   separately. The stack template has no input for `VerifiedDevBundle`.
+3. For workers, resolve the template's S3 bucket and key. Check the object with `HeadObject` and compare
+   each function's `GetFunctionConfiguration` result with the intended ZIP digest. Decode `CodeSha256`
+   from Base64 before comparing with hexadecimal SHA-256. All four deployed functions matched
+   `build/b8eb18d516e2fd1ec822b27ad817c886178c847439a1e9578811f2c53576eb00.zip`
+   and reported 78,669,298 bytes, matching the object size. The template pins a key without a version ID.
+4. Confirm `Active` and `Successful` on the affected functions and run an authorized fictional smoke test
+   before declaring application readiness. Without a matching target change, record **build verified,
+   deployment unconfirmed**. This read-only audit did not exercise the application.
+
+A repeatable deployment of the current web candidate still needs a reviewed web template or package
+and an approved change to the target. The historical stack creation is not a release procedure for
+the current websites, the Java agent or the personal SAM sandbox.
+
 ## Website promotion
 
 Reconcile release fixes into `main` before selecting a new candidate. The `production` branch records
