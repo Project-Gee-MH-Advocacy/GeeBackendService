@@ -260,7 +260,10 @@ assert ast.dump(ast.parse(src))==ast.dump(ast.parse(compact))
 src=compact+'\n'+channel.split('def raw_issues(',1)[0]
 
 SOURCE=src.replace('BUNDLE',repr(BUNDLE))
-VERSION=hashlib.sha256(SOURCE.encode()+raw+(ROOT/'public.json').read_bytes()).hexdigest()[:16]
+# Bind the gateway, browser and both worker implementations to the same edition.
+WORKERS=('FindAnswerHandler.java','FactCheckHandler.java','ModelWorker.java','AwsClient.java','Json.java')
+worker_bytes=b'\0'.join((ROOT/'workers'/name).read_bytes() for name in WORKERS)
+VERSION=hashlib.sha256(SOURCE.encode()+raw+(ROOT/'public.json').read_bytes()+worker_bytes).hexdigest()[:16]
 SOURCE = SOURCE.replace('VERSION = None  # packaged by stack.py','VERSION = '+repr(VERSION))
 assert 'packaged by stack.py' not in SOURCE
 
@@ -281,7 +284,7 @@ def template():
     def permissions(key, destinations):
         profile = sub('arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/'+key)
         models = ['arn:aws:bedrock:'+region+'::foundation-model/'+key[3:] for region in destinations]
-        return (allow('bedrock:GetInferenceProfile bedrock:InvokeModel',profile),
+        return (allow('bedrock:InvokeModel',profile),
                 allow('bedrock:InvokeModel',models,Condition={'StringEquals':{'bedrock:InferenceProfileArn':profile}}))
     ca = ['ca-central-1','ca-west-1']
     nova = ['ca-central-1','us-east-1','us-east-2','us-west-2']
@@ -292,8 +295,20 @@ def template():
         KeySchema=[dict(AttributeName='pk',KeyType='HASH')],
         TimeToLiveSpecification=dict(AttributeName='expires',Enabled=True),
         SSESpecification=dict(SSEEnabled=True,SSEType='KMS',KMSMasterKeyId=ref('KeyArn')))
+    profiles = [('ca.anthropic.claude-sonnet-5-5',ca), ('us.amazon.nova-2-lite-v1:0',nova)]
+    trust = policy(dict(Effect='Allow',Action='sts:AssumeRole',Principal={'Service':'lambda.amazonaws.com'}))
+    logs = allow('logs:CreateLogStream logs:PutLogEvents',arn('Log'))
+    logging = dict(LogGroup=ref('Log'),LogFormat='JSON',ApplicationLogLevel='FATAL',SystemLogLevel='WARN')
+    for worker,name in [('FindAnswer','gee-find-answer'),('FactCheck','gee-fact-check')]:
+        scope = policy(logs, *(grant for key,regions in profiles for grant in permissions(key,regions)))
+        add(worker+'Role','IAM::Role',AssumeRolePolicyDocument=trust,
+            Policies=[dict(PolicyName='InvokeApprovedModels',PolicyDocument=scope)])
+        add(worker,'Lambda::Function',FunctionName=name,Role=arn(worker+'Role'),Runtime='java21',
+            Handler=worker+'Handler::handleRequest',Timeout=11,MemorySize=512,LoggingConfig=logging,
+            Environment={'Variables':{'GEE_REVISION':VERSION,'GEE_WORKERS_SHA256':hashlib.sha256(worker_bytes).hexdigest()}},
+            Code=dict(S3Bucket=ref('WorkerBucket'),S3Key=ref('WorkerKey'),S3ObjectVersion=ref('WorkerVersion')))
     role = policy(
-        allow('logs:CreateLogStream logs:PutLogEvents',arn('Log')),
+        logs,
         allow('dynamodb:GetItem dynamodb:PutItem dynamodb:UpdateItem',arn('Counts')),
         allow('kms:Decrypt kms:Encrypt kms:GenerateDataKey kms:DescribeKey',ref('KeyArn'),
               Condition={'StringEquals':{'kms:ViaService':'dynamodb.ca-central-1.amazonaws.com'}}),
@@ -301,14 +316,14 @@ def template():
               Condition={'StringEquals':{'aws:RequestedRegion':'ca-central-1'}}),
         allow('bedrock:GetModelInvocationLoggingConfiguration','*',
               Condition={'StringEquals':{'aws:RequestedRegion':sorted(set(ca+nova))}}),
-        *permissions('ca.anthropic.claude-sonnet-5-5',ca),
-        *permissions('us.amazon.nova-2-lite-v1:0',nova))
-    add('Role','IAM::Role',AssumeRolePolicyDocument=policy(
-        dict(Effect='Allow',Action='sts:AssumeRole',Principal={'Service':'lambda.amazonaws.com'})),
+        allow('bedrock:GetInferenceProfile',[sub('arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/'+key)
+                                             for key,_ in profiles]),
+        allow('lambda:InvokeFunction',[arn('FindAnswer'),arn('FactCheck')]))
+    add('Role','IAM::Role',AssumeRolePolicyDocument=trust,
         Policies=[dict(PolicyName='PublicQuestions',PolicyDocument=role)])
     add('Answer','Lambda::Function',Role=arn('Role'),Runtime='python3.13',Handler='index.handler',
         Timeout=25,MemorySize=256,Environment={'Variables':{'TABLE':ref('Counts')}},
-        LoggingConfig=dict(LogGroup=ref('Log'), LogFormat='JSON',ApplicationLogLevel='FATAL',SystemLogLevel='WARN'),
+        LoggingConfig=logging,
         Code={'ZipFile':SOURCE})
     add('Invoke','Lambda::Permission',Action='lambda:InvokeFunction',FunctionName=ref('Answer'),
         Principal='apigateway.amazonaws.com',
@@ -324,7 +339,10 @@ def template():
     add('CheckPermission','Lambda::Permission',Action='lambda:InvokeFunction',FunctionName=ref('Answer'),
         Principal='events.amazonaws.com', SourceArn=arn('Probe'))
     return dict(AWSTemplateFormatVersion='2010-09-09',Description='No-login Project Gee public-question assistant, Canada and US',
-                Parameters={'Gateway':dict(Type='String'),'KeyArn':dict(Type='String')},
+                Parameters={'Gateway':dict(Type='String'),'KeyArn':dict(Type='String'),
+                            'WorkerBucket':dict(Type='String',MinLength=3,MaxLength=63),
+                            'WorkerKey':dict(Type='String',MinLength=1,MaxLength=1024),
+                            'WorkerVersion':dict(Type='String',AllowedPattern=r'(?!null$)\S+')},
                 Resources=resources,Outputs={'Function':{'Value':ref('Answer')},'Revision':{'Value':VERSION}})
 
 if __name__ == '__main__':

@@ -208,6 +208,7 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee check` | Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected |
 | `./gee local --smoke` | Starts actual HTTP listeners, verifies responses and exits |
 | `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
+| `bash outputs/AWS/gee-com/ai/workers/build.sh --gateway` | Tests both [private answer handlers](outputs/AWS/gee-com/ai/README.md) and replays the gateway requests offline with JDK 21 and boto3 |
 | `GEE_SOURCE="$PWD/outputs" ./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
 | `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
 | `./gee test` | Offline checks followed by the 13 sibling contributor suites |
@@ -279,7 +280,9 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 ## Release verification
 
-The website uses Python on Lambda. The [Java agent](agent/README.md) tests fictional scenarios with
+The website's Python gateway sends drafting to `gee-find-answer` and verification to `gee-fact-check`.
+The two private Java 21 functions require a [versioned worker package](outputs/AWS/gee-com/ai/README.md#package-for-a-release).
+The [Java DEV agent](agent/README.md) tests fictional scenarios with
 a simulated model. The [contributor preview](#start-a-contributor-preview) uses a separate simulator.
 A passing result in one path does not exercise the other two.
 

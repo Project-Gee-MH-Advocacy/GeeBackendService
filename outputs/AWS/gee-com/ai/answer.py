@@ -114,7 +114,7 @@ OPTIONS = Config(connect_timeout=2, read_timeout=3, retries={'total_max_attempts
 # Cache SDK clients only, never requests, content or gate decisions.
 @lru_cache(maxsize=10)
 def client(service, region=REGION):
-    config = OPTIONS if service != 'bedrock-runtime' else OPTIONS.merge(Config(read_timeout=9))
+    config = OPTIONS if service != 'lambda' else OPTIONS.merge(Config(read_timeout=11))
     return boto3.client(service, region_name=region, config=config)
 
 def ready(profile):
@@ -177,12 +177,26 @@ def task(i,ids):
 
 class IncompleteCheck(ValueError):pass
 
+def invoke_worker(profile, **request):
+    # Only a server-built tool can select a private worker. Never retry a failed review as a draft.
+    tool = request['toolConfig']['toolChoice']['tool']['name']
+    target = {'answer_rights':'gee-find-answer', 'submit_body':'gee-find-answer',
+              'check_answer':'gee-fact-check'}[tool]
+    event = dict(version=VERSION, profile=profile, request=request)
+    result = client('lambda').invoke(FunctionName=target, InvocationType='RequestResponse',
+                                     Payload=json.dumps(event,ensure_ascii=False).encode())
+    if result['StatusCode'] != 200 or 'FunctionError' in result:raise IncompleteCheck()
+    reply = json.loads(result['Payload'].read())
+    if (set(reply) != {'version','route','response'} or reply['version'] != VERSION
+            or reply['route'] != target or not isinstance(reply['response'],dict)):raise IncompleteCheck()
+    return reply['response']
+
 def complete(profile,system,payload,name,properties):
     schema={'type':'object','properties':properties,'required':list(properties),'additionalProperties':False}
     tool={'name':name,'description':'Return the result in the required fields.', 'inputSchema':{'json':schema}}
     config={'maxTokens':384 if 'claim1' in properties and name=='answer_rights' else MAX_OUTPUT}
     if profile==PROFILE:config['temperature']=0.0
-    out=client('bedrock-runtime').converse(modelId=profile,system=[{'text':system}],
+    out=invoke_worker(profile,system=[{'text':system}],
         messages=[{'role':'user','content':[{'text':json.dumps(payload,ensure_ascii=False)}]}],
         toolConfig={'tools':[{'toolSpec':tool}],'toolChoice':{'tool':{'name':name}}},inferenceConfig=config)
     # A malformed tool call is an incomplete response, not a connectivity failure.
@@ -657,7 +671,7 @@ def contract_probe(index):
         return {'state':'offline'}
     question,route=RULES['fixtures'][index]
     system=RULES['contract']+'\n\n'+INSTRUCTION+instruction(route)
-    response=client('bedrock-runtime').converse(modelId=PROFILE,toolConfig=tool(),system=[{'text':system}],
+    response=invoke_worker(PROFILE,toolConfig=tool(),system=[{'text':system}],
         messages=[{'role':'user','content':[{'text':packet(question,route)}]}],
         inferenceConfig={'temperature':0.0,'maxTokens':MAX_OUTPUT})
     return dict(model=PROFILE,version=VERSION,release='1.26',index=index,stopReason=response['stopReason'],

@@ -1,15 +1,41 @@
 """No network or live prompts. Use the exact function CloudFormation will deploy."""
-from unittest.mock import MagicMock
-import json,os
+from unittest.mock import MagicMock,patch
+import io,json,os,sys
 from stack import template,VERSION,PUBLIC,SOURCE,LAWS
 
 ns = {}
 exec(template()['Resources']['Answer']['Properties']['Code']['ZipFile'],ns)
-db,bed,quota,run = (MagicMock() for _ in range(4))
+db,bed,quota,run,workers = (MagicMock() for _ in range(5))
+FIND='gee-find-answer'
+CHECK='gee-fact-check'
+# The optional build.sh pipe carries only these offline fixtures to the packaged Java handlers.
+replay=os.fdopen(3,'wb') if sys.argv[1:]==['--worker-replay'] else None
+def private_worker(*,FunctionName,InvocationType,Payload):
+    assert InvocationType=='RequestResponse' and isinstance(Payload,bytes)
+    packet=json.loads(Payload)
+    assert set(packet)=={'version','profile','request'} and packet['version']==VERSION
+    assert packet['profile'] in ns['ROUTES']
+    model_request=packet['request']
+    assert set(model_request)=={'system','messages','toolConfig','inferenceConfig'}
+    config=model_request['toolConfig']
+    name=config['toolChoice']['tool']['name']
+    assert [t['toolSpec']['name'] for t in config['tools']]==[name]
+    assert FunctionName=={'answer_rights':FIND,'submit_body':FIND,'check_answer':CHECK}[name]
+    if replay:replay.write(FunctionName.encode()+b'\t'+Payload+b'\n')
+    response=run.converse(modelId=packet['profile'],**model_request)
+    envelope=dict(version=VERSION,route=FunctionName,response=response)
+    return dict(StatusCode=200,Payload=io.BytesIO(json.dumps(envelope).encode()))
+workers.invoke.side_effect=private_worker
+def assert_routes(*expected):
+    # Check all attempts outside the handler, which catches worker failures.
+    assert [c.kwargs['FunctionName'] for c in workers.invoke.call_args_list]==list(expected)
+def model_inputs():
+    return [json.loads(c.kwargs['messages'][0]['content'][0]['text']) for c in run.converse.call_args_list[-2:]]
 os.environ['TABLE']='mock-table'
 def client(service,region='ca-central-1'):
     assert any(region in regions for regions in ns['ROUTES'].values())
-    return {'dynamodb':db,'bedrock':bed,'service-quotas':quota,'bedrock-runtime':run}[service]
+    if service=='lambda':assert region=='ca-central-1'
+    return {'dynamodb':db,'bedrock':bed,'service-quotas':quota,'lambda':workers}[service]
 ns['client']=client
 check={'check':'fictional'}
 handler=ns['handler']
@@ -34,7 +60,7 @@ for bad in [dict(headers={}),dict(cookies=['x']),dict(rawQueryString='abc'),dict
             dict(headers={**event()['headers'],'origin':'https://www.projectgee.com'})]:
     assert handler({**event(),**bad},None)['statusCode']==403
 assert handler(event(host='other.invalid'),None)['statusCode']==403
-assert not run.converse.called and not quota.get_service_quota.called
+assert not workers.invoke.called and not run.converse.called and not quota.get_service_quota.called
 assert VERSION != '91658ab764815971'
 assert request(headers={**event()['headers'],'x-gee-answer':'91658ab764815971'})[0]==403
 q={'Value':0,'QuotaAppliedAtLevel':'ACCOUNT'}
@@ -71,6 +97,7 @@ good={'answer':'A review hearing examines whether detention should continue.','s
 proof={'i':1,'d':'S','k':'A25:3'}
 audit={'rows':[proof],'ask':'X','relevant':True,'safe':True}
 def structured(obj=good,flags=audit,stop='tool_use'):
+    workers.invoke.reset_mock()
     def result(**kw):
         name=kw['toolConfig']['toolChoice']['tool']['name']
         assert kw['modelId'] in (nova,sonnet) and kw['inferenceConfig']['maxTokens']==(384 if 'claim1' in kw['toolConfig']['tools'][0]['toolSpec']['inputSchema']['json']['properties'] and kw['toolConfig']['toolChoice']['tool']['name']=='answer_rights' else 192)
@@ -121,38 +148,63 @@ db.update_item.reset_mock()
 db.get_item.return_value={'Item':db.put_item.call_args.kwargs['Item']}
 assert set(db.get_item.return_value['Item'])=={'pk','model','version'}
 run.reset_mock()
+workers.invoke.reset_mock()
 assert state('status')=='ready' and handler(check,None)['state']=='verified' and not run.converse.called
+assert_routes()
 hearing=ns['passages']({'A25':ns['LAW']['A25']})['A25:3'][1]
 assert 'whether the detention of the patient should continue' in hearing
 assert request()==(200,dict(state='answered',confidence='high',proof=[[1,'A25',hearing]],answer=good['answer'],
     ask=ns['PUBLIC']['focus']['review hearings'][3],cite=['A25']))
 assert run.converse.call_count==2 and not db.update_item.called
-from unittest.mock import patch
+assert_routes(FIND,CHECK)
+# An otherwise valid answer must fail closed if either private reply comes
+# from the other route or a different revision. Never retry or bypass review.
+for target in (FIND,CHECK):
+    for fault in ('misrouted','stale','function_error','bad_status','timeout'):
+        def faulty_worker(**kw):
+            if kw['FunctionName']!=target:return private_worker(**kw)
+            if fault=='timeout':raise TimeoutError('private worker timed out')
+            reply=private_worker(**kw)
+            if fault=='function_error':return dict(reply,FunctionError='Unhandled')
+            if fault=='bad_status':return dict(reply,StatusCode=202)
+            envelope=json.load(reply['Payload'])
+            if fault=='misrouted':envelope['route']=CHECK if target==FIND else FIND
+            else:envelope['version']='stale'
+            return dict(reply,Payload=io.BytesIO(json.dumps(envelope).encode()))
+        with patch.object(workers,'invoke',side_effect=faulty_worker):
+            status,result=request()
+            assert status==200 and result=={'state':'offline' if fault=='timeout' else 'incomplete'}
+            if target==FIND:assert_routes(FIND)
+            else:assert_routes(FIND,CHECK)
+workers.invoke.reset_mock()
 topic=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='an interpreter at a review hearing')
 follow=f'ask/0/{topic}/words/0/'
 for suffix in ('','ss/','s'*11,'0','S','help me'):
     assert request(follow+suffix)[0]==400
+assert_routes()
 draft=dict(message='Could I get help finding an interpreter?',alternative='')
 for grade,valid in [('X',True),('U',False),('1',False)]:
-    calls=MagicMock(side_effect=[draft,dict(s1=grade,safe=True,relevant=True)])
-    with patch.dict(ns,complete=calls):
-        status,result=request(follow+'s')
-        assert calls.call_count==2
-        if valid:
-            assert result['state']=='continued' and result['answer']==draft['message']
-            assert result['turns']=='s' and result['grades']==['X'] and result['binding']
-        else:assert 'answer' not in result
+    structured(draft,dict(s1=grade,safe=True,relevant=True))
+    status,result=request(follow+'s')
+    assert_routes(FIND,CHECK)
+    assert status==200 and model_inputs()[1]['sentences']=={'s1':draft['message']}
+    if valid:
+        assert result['state']=='continued' and result['answer']==draft['message']
+        assert result['turns']=='s' and result['grades']==['X'] and result['binding']
+    else:assert 'answer' not in result
 for wrong,key,source in [('You can see your records without paying.','P5','You may ask to see your records.'),
                          ('Ask the hospital for a written copy using a FOI request.','P5','(1) Write to the public body you believe holds your records.'),
                          ('Use Form 11 for your request.','R11','A request must be in Form 7.')]:
     assert ns['clean_candidate'](wrong,'explain','request',[(key,source)],True) is None
 for line in ['Ask at least three days before the hearing.', 'Call 1234567890 for an interpreter.']:
-    with patch.dict(ns,complete=MagicMock(return_value=dict(explanation=line,alternative=''))):
-        assert 'answer' not in request(follow+'sh')[1]
+    structured(dict(explanation=line,alternative=''))
+    assert 'answer' not in request(follow+'sh')[1]
+    assert_routes(FIND)
+workers.invoke.reset_mock()
 for code in ['panel/next/0','ask/9/1/next/1','ask/0/2.2/plain/0','ask/1/9999/plain/0','ask/0/01/next/1',
              'ask/0/-1/next/1','ask/1/1.2.3.4.5.6.7.8.9/next/1','ask/1/name/words/0','ask/1/4/written/yes']:
     assert request(code)[0]==400
-assert run.converse.call_count==2
+assert_routes()
 for j,(label,aliases,refs) in enumerate(PUBLIC['terms']):
     for i in range(len(PUBLIC['intents'])):
         qtext,sources=ns['task'](i,[j])
@@ -165,7 +217,8 @@ record=dict(answer='A person can request a correction from the public body holdi
             ask='Where do I send a request to correct my file?',cite=['P29'])
 structured(record,dict(audit,rows=[dict(proof,k='P29:1')]))
 assert json.loads(handler(event(path,'www.projectgee.com'),None)['body'])==dict(state='answered',confidence='high',proof=[[1,'P29',ns['passages']({'P29':ns['LAW']['P29']})['P29:1'][1]]],**record)
-draft,checkup=[json.loads(c.kwargs['messages'][0]['content'][0]['text']) for c in run.converse.call_args_list[-2:]]
+assert_routes(FIND,CHECK)
+draft,checkup=model_inputs()
 assert set(draft)=={'question','style','sources'} and 'P4' in draft['sources'] and 'P29' in draft['sources']
 assert checkup['sources']==ns['passages']({'P29':ns['LAW']['P29']}) and checkup['answer']==record['answer']
 assert db.update_item.call_count==1
@@ -176,11 +229,11 @@ structured()
 run.reset_mock()
 db.update_item.reset_mock()
 db.transact_write_items.side_effect=AssertionError('Visitor quota must stay removed')
-from unittest.mock import patch
 with patch.object(ns['time'],'time',return_value=3600):
     for _ in range(55):
         assert state()=='answered'
 assert run.converse.call_count==110
+assert_routes(*((FIND,CHECK)*55))
 assert not db.update_item.called and not db.transact_write_items.called
 assert db.put_item.call_count==1
 # The half-hour reservation still protects scheduled model checks.
@@ -281,7 +334,8 @@ for term,(key,n,hint,ask) in ns['PUBLIC']['focus'].items():
     structured(dict(good,source=key),dict(audit,rows=[dict(proof,k=sid)]))
     code,out=request('ask/0/'+str(j)+'/next/0')
     assert code==200 and out['ask']==ask and out['proof']==[[1,key,exact]]
-    draft,checkup=[json.loads(c.kwargs['messages'][0]['content'][0]['text']) for c in run.converse.call_args_list[-2:]]
+    assert_routes(FIND,CHECK)
+    draft,checkup=model_inputs()
     assert list(draft['sources'])==[key] and draft['focus']==hint
     assert checkup['suggestion']==ask and checkup['sources'][sid][1]==exact
     assert hint not in str(checkup) and exact in LAWS[key][3]
@@ -309,11 +363,38 @@ assert request()[1]=={'state':'incomplete'} and run.converse.call_count==1
 # A form title is insufficient proof of a filing destination.
 structured(dict(good,answer='Submit Form 7 to the director.',source='form',ask='Could you explain the next step?'),dict(audit,rows=[dict(proof,k='form:1')]))
 assert request('ask/7/18/next/0')[1]==dict(state='withheld',findings='3')
-# This versioned template is promoted via a private S3 TemplateURL.
-# Reserve space for the new source plans and conversation checks in the versioned S3 template.
-# The entire package must remain under 113 KB (S3 TemplateURL limit 1 MiB).
-assert len(json.dumps(template(),separators=(',',':')).encode())<113000
-assert len(SOURCE.encode())<107000
+# The public gateway can invoke exactly the two private functions. Only their
+# separate execution roles may invoke the model, and neither can call a peer.
+stack=template()
+resources=stack['Resources']
+def grants(role):
+    assert resources[role]['Type']=='AWS::IAM::Role'
+    return [s for p in resources[role]['Properties']['Policies']
+            for s in p['PolicyDocument']['Statement'] if s['Effect']=='Allow']
+def arn(name):return {'Fn::GetAtt':[name,'Arn']}
+worker_names={'FindAnswer':FIND,'FactCheck':CHECK}
+gateway=grants('Role')
+assert resources['Answer']['Properties']['Role']==arn('Role')
+assert all('bedrock:InvokeModel' not in s['Action'] for s in gateway)
+assert [s['Resource'] for s in gateway if 'lambda:InvokeFunction' in s['Action']]==[[arn(w) for w in worker_names]]
+for worker,name in worker_names.items():
+    assert resources[worker]['Type']=='AWS::Lambda::Function'
+    props=resources[worker]['Properties']
+    assert props['FunctionName']==name and props['Handler']==worker+'Handler::handleRequest'
+    assert props['Environment']['Variables']['GEE_REVISION']==VERSION
+    assert props['Role']==arn(worker+'Role')
+    grants_for_worker=grants(worker+'Role')
+    assert {a for s in grants_for_worker for a in s['Action']}=={'bedrock:InvokeModel','logs:CreateLogStream','logs:PutLogEvents'}
+    assert all(s['Resource']!='*' for s in grants_for_worker)
+assert all(r['Properties']['FunctionName']=={'Ref':'Answer'} for r in resources.values()
+           if r['Type']=='AWS::Lambda::Permission')
+# Keep the existing gateway budget and bound the additional worker resources.
+def size(obj):return len(json.dumps(obj,separators=(',',':')).encode())
+worker_ids=set(worker_names)|{w+'Role' for w in worker_names}
+core=dict(stack,Resources={k:v for k,v in resources.items() if k not in worker_ids})
+assert size(core)<113000 and size(stack)-size(core)<7000 and size(stack)<120000
+# Include up to 1 KB for dispatch and response validation inside the gateway.
+assert len(SOURCE.encode())<108000
 assert ns['RULES']['contract'].startswith('# Gee operating contract\n\nv 1.26')
 assert len(ns['RULES']['fixtures'])==132
 for bad in (-1,132,True,'1',{},None):
@@ -330,7 +411,9 @@ run.converse.side_effect=None
 raw='Two lines.\nDo not normalize. '
 run.converse.return_value=dict(stopReason='tool_use',output={'message':{'content':[{'toolUse':{'name':'submit_body','input':{'body':raw}}}]}},usage={'outputTokens':9},ResponseMetadata={'RequestId':'raw-id'})
 prior=run.converse.call_count
+workers.invoke.reset_mock()
 out=handler({'synthetic_v126':0},None)
+assert_routes(FIND)
 assert out['model']==nova and out['release']=='1.26' and out['requestId']=='raw-id'
 assert ns['extract'](out)==raw and run.converse.call_count==prior+1
 call=run.converse.call_args.kwargs
@@ -340,7 +423,6 @@ db.get_item.return_value={'Item':{}}
 assert handler({'synthetic_v126':0},None)=={'state':'offline'}
 print('v1.26 restricted synthetic gateway, raw output and model pin passed')
 
-from unittest.mock import patch
 def guided(label, verdict='S', remove=False):
     n=next(i for i,t in enumerate(PUBLIC['terms']) if not t[1] and label in t[0] and str(i) in ns['PUBLIC']['plans'])
     plan=ns['PUBLIC']['plans'][str(n)]
@@ -367,23 +449,21 @@ def guided(label, verdict='S', remove=False):
     checks={'claim'+str(j+1):'S' for j in range(len(facts))}
     checks.update(relevant=True,safe=True,claim1=verdict)
     if remove:del checks['claim1']
-    calls=Mock(side_effect=[answers,checks])
-    with patch.dict(ns,complete=calls):
-        out=ns['generate'](0,[n],'next',ns['PROFILE'])
-        if verdict!='S':
-            assert out['blocked'].startswith(str(' SCULD'.index(verdict)))
-            assert 'confidence' not in out
-        else:
-            assert calls.call_count==2
-            first,second=[c.args for c in calls.call_args_list]
-            assert first[3]=='answer_rights' and second[3]=='check_answer'
-            assert first[0]==second[0]==nova and 'answer' not in first[2]
-            assert all('claim' not in row for row in first[2]['sources'].values())
-            assert [row['claim'] for row in second[2]['claims'].values()]==[t for t,_,_ in facts]
-            assert out['binding'] and out['ask']==answers['ask'] and out['answer']==' '.join(t for t,k,q in facts)
-            assert out['proof']==[[j,k,q] for j,(_,k,q) in enumerate(facts,1)]
-            assert out['confidence']=='high'
-        return out
+    structured(answers,checks)
+    out=ns['generate'](0,[n],'next',ns['PROFILE'])
+    assert_routes(FIND,CHECK)
+    if verdict!='S':
+        assert out['blocked'].startswith(str(' SCULD'.index(verdict)))
+        assert 'confidence' not in out
+    else:
+        first,second=model_inputs()
+        assert all(c.kwargs['modelId']==nova for c in run.converse.call_args_list[-2:])
+        assert 'answer' not in first and all('claim' not in row for row in first['sources'].values())
+        assert [row['claim'] for row in second['claims'].values()]==[t for t,_,_ in facts]
+        assert out['binding'] and out['ask']==answers['ask'] and out['answer']==' '.join(t for t,k,q in facts)
+        assert out['proof']==[[j,k,q] for j,(_,k,q) in enumerate(facts,1)]
+        assert out['confidence']=='high'
+    return out
 from unittest.mock import Mock
 for n in ns['PUBLIC']['plans']:guided(PUBLIC['terms'][int(n)][0])
 for code in 'CULD':guided('police authority',code)
@@ -585,3 +665,5 @@ n=next(i for i,t in enumerate(PUBLIC['terms']) if t[0]=='exceptions to deemed di
 draft=dict(claim1='A person is usually deemed discharged after 60 days away.',claim2='A director can issue a warrant even after 60 days if they considered the patient likely to endanger others when the patient left.',ask='Could you explain this?')
 with patch.dict(ns,complete=Mock(side_effect=[draft,dict(claim1='S',claim2='S',safe=True,relevant=True)])):
     assert ns['generate'](6,[n],'next',nova)['answer']==draft['claim1']+' '+draft['claim2']
+
+if replay:replay.close()
