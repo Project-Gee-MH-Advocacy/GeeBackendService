@@ -860,9 +860,9 @@ header>#sizes button{width:auto;min-height:44px}
 .chat-prompts button:first-child{--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.25 9a2.8 2.8 0 1 1 4.3 2.35Q12 12.2 12 14m0 3v.1'/%3E%3C/svg%3E")}
 .chat-prompts button:nth-child(2){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.7' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='16' rx='3'/%3E%3Cpath d='M8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4'/%3E%3C/svg%3E")}
 .chat-prompts button:nth-child(3){--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23006960' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10' cy='7.5' r='3.5'/%3E%3Cpath d='M3 20v-1a7 5 0 0 1 14 0v1m-1-16a3.5 3.5 0 0 1 0 7m2 3q3 1 3 5'/%3E%3C/svg%3E")}
-[data-panel=gee] .ask-area textarea::placeholder{color:#52716f}
-[data-panel=gee] .ask-area .send-question:not(:disabled){background:linear-gradient(115deg,#006b61,#00574f)}
-[data-panel=gee] .ask-area .send-question:not(:disabled):hover{background:#074743}
+[data-panel=gee] .ask-area textarea::placeholder{color:#405f6b;opacity:1}
+[data-panel=gee] .ask-area .send-question:not(:disabled){background:linear-gradient(150deg,#266472,#194e5b 48%,#0b263a)}
+[data-panel=gee] .ask-area .send-question:not(:disabled):hover{background:linear-gradient(150deg,#194e5b,#0b263a)}
 
 .gee-reconnect{min-height:44px;background:#00675f;color:white;border-radius:6px;padding:.6em 1em}
 
@@ -1020,13 +1020,13 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 [data-panel=gee] .ask-area textarea{
  /* Use the five native rows unless the keyboard or a short screen limits the conversation. */
  margin:0;min-height:48px;max-height:calc(var(--visible-height,100dvh) * .25);
- padding:11px 17px;background:#f4f8f6;border:1px solid #c2d8d3;border-radius:6px;
+ padding:11px 17px;background:linear-gradient(150deg,#f3f9f9,#dcebed);border:1px solid #91afb6;border-radius:6px;
  font-size:max(16px,1rem);line-height:1.45;overflow-y:auto
 }
-[data-panel=gee] .ask-area textarea:focus{background:white;border-color:#09766b;outline:3px solid #0a77681a}
+[data-panel=gee] .ask-area textarea:focus{border-color:#266472;outline:2px solid #266472;outline-offset:-2px;box-shadow:0 0 0 4px #26647214}
 [data-panel=gee] .ask-area .send-question{display:grid;place-items:center;width:48px;height:48px;min-height:48px;border-radius:50%;padding:0;margin:0}
 [data-panel=gee] .ask-area .send-question svg{display:block;width:24px;height:24px}
-[data-panel=gee] .ask-area .send-question:disabled{background:#e0ede9;color:#41675f}
+[data-panel=gee] .ask-area .send-question:disabled{background:linear-gradient(150deg,#e6eff2,#cddfe5);color:#496575}
 [data-panel=gee] .ask-area small{width:100%;text-align:center;font-size:max(12px,.78rem);text-wrap:balance;line-height:1.35}
 @media(max-width:540px){
  [data-panel=gee] .chat-hello{background-image:linear-gradient(104deg,#fffaf0fa 8%,#fffaf0ed 53%,#fffaf09e),var(--landscape)}
