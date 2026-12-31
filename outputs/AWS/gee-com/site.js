@@ -1,5 +1,29 @@
 (()=>{
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+// Keep all navigation links available if scripting is disabled.
+{
+ const links=document.querySelector('header nav[aria-label="Main"]')
+ const phone=matchMedia('(max-width:680px)')
+ const button=document.createElement('button')
+ button.type='button'
+ button.id='phone-nav-toggle'
+ links.id='phone-nav-links'
+ button.setAttribute('aria-controls',links.id)
+ button.innerHTML='<svg viewBox="0 0 20 16" aria-hidden="true"><path class="lines" d="M2 2h16M2 8h16M2 14h16"/><path class="cross" d="M4 2l12 12M16 2L4 14"/></svg>Menu'
+ const setOpen=open=>button.setAttribute('aria-expanded',String(open))
+ const isOpen=()=>button.getAttribute('aria-expanded')==='true'
+ setOpen(false)
+ links.before(button)
+ button.addEventListener('click',()=>setOpen(!isOpen()))
+ phone.addEventListener('change',()=>setOpen(phone.matches&&links.contains(document.activeElement)))
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&isOpen()){setOpen(false);button.focus()}
+ })
+ document.addEventListener('click',e=>{
+  if(!button.contains(e.target)&&!links.contains(e.target))setOpen(false)
+ })
+ window.addEventListener('pageshow',e=>{if(e.persisted)setOpen(false)})
+}
 const rightsURL='/rights'
 const html=document.documentElement,zoom=$('#zoom'),sizes=$('#sizes'),box=$('dialog'),panel=$('#panel'),count=$('#visitorCount')
 if(['/', '/landing', '/my-story'].includes(location.pathname))document.body.classList.add('show-visitor-count')
@@ -295,17 +319,20 @@ function guideChoices(){
 if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))
 if($('.guide'))guideChoices()
 const servicePath=location.pathname
-const entry={'/get-help':'support','/rights/privacy':'privacy','/rights/why-gee':'story','/rights/how-it-works':'how-it-works'}[servicePath]
+const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'
+const entry=isStats?null:{'/get-help':'support','/rights/privacy':'privacy','/rights/why-gee':'story','/rights/how-it-works':'how-it-works'}[servicePath]
 const topic=servicePath==='/rights'&&new URLSearchParams(location.search).get('topic')
 const single=topic==='hearing'||topic==='complaints'
 const nav=$('header nav')
 const parentPage=['/rights/privacy','/rights/data-sources'].includes(servicePath)
-const active=nav.querySelector('a[href="'+(single?'/rights?topic='+topic:parentPage?'/rights/how-it-works':servicePath)+'"]')
+const active=isStats?nav.querySelector('.stats-link'):nav.querySelector('a[href="'+(single?'/rights?topic='+topic:parentPage?'/rights/how-it-works':servicePath)+'"]')
 if(active){
  nav.querySelectorAll('[aria-current]').forEach(a=>a.removeAttribute('aria-current'))
  active.setAttribute('aria-current',parentPage?'location':'page')
 }
-if(entry||single){
+if(isStats){
+ /* INSERT_STATS */
+}else if(entry||single){
  const page=document.createElement('article')
  page.className='reader service-page'
  const back=document.createElement('a')

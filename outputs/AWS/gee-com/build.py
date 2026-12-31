@@ -129,7 +129,37 @@ def build(*,offline=False):
  assert all(x not in h for x in ['<form','auth/','/login','/admin','localStorage','sessionStorage','document.cookie','https://gabrielisntcrazy.com'])
  if not offline:
   h=public['admin_footer'](h).replace('</style>',public['ADMIN_CSS']+'</style>',1)
- essay=story_document(h)
+ # The statistics view shares the How Gee works route. It needs no new API or tracking.
+ # Do not send the charts or measurements in the separate My Story document.
+ marker='/* INSERT_STATS */'
+ assert h.count(marker)==1
+ essay=story_document(h.replace(marker,''))
+ stats=json.loads((base/'stats.json').read_text())
+ stats['library']={'entries':len(entries),'links':len({item['url'] for item in entries}),
+                   'assets':len({item['id'] for item in entries if item.get('id')})}
+ script=(base/'stats.js').read_text()
+ css=(base/'stats.css').read_text()
+ assert script.count('__GEE_STATS__')==1
+ # Keep the fixed-size charts, labels and denominators in sync with the test evidence.
+ assert len(stats['review'])==5 and len(stats['load'])==3
+ for r in stats['review']:
+  assert r['receipts']==100==sum(r['scores'])==r['direct']+r['partial']+r['missed']
+  assert r['clean']==100-len(set(r['gaps'])) and all(1<=j<=100 for j in r['gaps'])
+  assert r['ok']==r['claims'][0] and sum(r['claims'])==r['total']
+ for r in stats['load']:
+  assert r['seconds']==60 and r['sessions']==6 and len(r['bins'])==5
+  assert sum(r['bins'])==r['timed']==r['responses']==r['cited']+r['other']
+ assert sum(stats['feedback']['ratings'])==6 and sum(stats['feedback']['reports'])==4
+ payload=json.dumps(stats,ensure_ascii=False,separators=(',',':'),allow_nan=False)
+ if '<' in payload or '&' in payload:
+  raise ValueError('Stats labels must be plain text')
+ script=script.replace('__GEE_STATS__',payload)
+ assert '</script' not in script.lower() and '</style' not in css.lower()
+ assert len((script+css).encode())<42000
+ h=h.replace(marker,script).replace('</style>',css+'</style>',1)
+ assert len(h.encode())<960000 and len((h+essay).encode())<4000000
+ assert h.count("<!--GEE_PAGE-->")==4 and h.count('GEE_NONCE')==2 and h.count('VISITORS')==1
+ assert all(x not in script for x in ('/admin','/live-answers','/site-logs','/site-totals','localStorage','sessionStorage','document.cookie'))
  assert len(essay.encode())<4000000
  return h+'<!--GEE_ESSAY-->'+essay
 if __name__=='__main__':
@@ -143,6 +173,7 @@ if __name__=='__main__':
    '/':(dest.name,home,''), '/my-story':('Project-Gee-Story.html',essay,None),
    '/rights':('Project-Gee-Rights.html',guide,'Know your rights'),
    '/rights/data-sources':('Project-Gee-Sources.html',kb,'Data Sources (KB)'),
+   '/rights/how-it-works?view=stats':('Our-Stats.html',home,'Our Stats'),
    '/rights/how-it-works':('How-Gee-works.html',home,'How Gee works'),
    '/rights/privacy':('Privacy.html',home,'Privacy'), '/rights/why-gee':('Why-G.html',home,'Why "G"?'),
    '/get-help':('Find-an-advocate.html',home,'Find an advocate')}
@@ -153,7 +184,9 @@ if __name__=='__main__':
     for suffix in ('"','#','?'):
      page=page.replace('href="'+old+suffix,'href="'+new+suffix)
    page=page.replace("rightsURL='/rights'","rightsURL='Project-Gee-Rights.html'")
-   page=page.replace("const servicePath=location.pathname", "const servicePath="+repr(route))
+   page=page.replace("const servicePath=location.pathname", "const servicePath="+repr(route.split('?')[0]))
+   if route.endswith('?view=stats'):
+    page=page.replace("new URLSearchParams(location.search).get('view')==='stats'","true")
    page=page.replace("back.href='/rights/how-it-works'", "back.href='How-Gee-works.html'").replace("single?rightsURL:'/'","single?rightsURL:"+repr(dest.name))
    (dest.parent/name).write_text(page)
  else:dest.write_text(data)

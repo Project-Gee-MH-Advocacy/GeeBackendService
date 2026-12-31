@@ -116,19 +116,35 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.equal(await footer.locator('a').count(),3)
    assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
    const inline=p.locator('header nav > a')
+   const toggle=p.locator('#phone-nav-toggle')
+   assert.equal(await toggle.isVisible(),width<=680)
+   if(width<=680){
+     assert(!await inline.first().isVisible())
+     await toggle.click()
+     assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+   }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How Gee works'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Know your rights','Find an advocate','Review hearings','Complaints','Why "G"?','How Gee works','Our Stats'])
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
-   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,7)
+   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,8)
    assert(await inline.evaluateAll((links,w)=>{
      const nav=links[0].parentElement
      const rows=new Set(links.map(a=>a.offsetTop)).size
      return rows===(w<=680?4:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
        const r=a.getBoundingClientRect()
-       return r.left>=-0.5&&r.right<=w+0.5&&r.height>=44&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
+       const label=document.createRange()
+       label.selectNodeContents(a)
+       const fits=r.height>=44 && (w>680 || label.getClientRects().length===1)
+       return r.left>=-0.5&&r.right<=w+0.5&&fits&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
      })
-   },width),'All seven navigation links must fit without swiping at '+width)
+   },width),'All eight navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
+   assert(await p.locator('header nav a[href="/rights/how-it-works?view=stats"]').isVisible())
+   if(width<=680){
+     await p.keyboard.press('Escape')
+     assert(!await inline.first().isVisible())
+     assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+   }
    assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
    assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
    assert.match(await footer.innerText(),/Canada · 24\/7/)
@@ -268,7 +284,39 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      }
      await p.keyboard.press('Escape');assert(!await p.locator('dialog').isVisible())
    }
+   // Our Stats uses the public counter already present in the footer.
+   if(width<=680&&!await inline.first().isVisible())await toggle.click()
+   await p.click('header nav a.stats-link')
+   await p.waitForURL('https://projectgee.com/rights/how-it-works?view=stats')
+   assert.equal(await p.title(),'Our Stats | Project Gee')
+   assert.equal(await p.locator('main h1').innerText(),'Our Stats')
+   assert.equal(await p.locator('header nav [aria-current]').textContent(),'Our Stats')
+   assert.equal(await p.locator('main .hero,main .how-nav,dialog[open]').count(),0)
+   assert.equal(await p.locator('.gs [data-measure]').count(),35)
+   assert.equal(await p.locator('.gs-dots i').count(),100)
+   assert.equal(await p.locator('.gs-score .gs-number').textContent(),'100 / 100')
+   assert.match(await p.locator('#gs-visits').innerText(),/^1,23[45]$/)
+   await p.locator('.gs-expand').click()
+   for(const [i,n] of [84,98,99,98,100].entries()){
+     await p.locator('[data-test="'+i+'"]').press('Enter')
+     assert.equal(await p.locator('.gs-dots .gs-miss').count(),100-n)
+     assert.equal(await p.locator('.gs-review details[open]').count(),5)
+     assert.equal(await p.locator('.gs-history [aria-pressed=true] strong').innerText(),n+'%')
+     await fit()
+   }
+   await p.locator('.gs-expand').click()
+   assert.equal(await p.locator('.gs-review details[open]').count(),0)
+   for(const [i,n] of [242,176,210].entries()){
+     await p.locator('[data-load="'+i+'"]').click()
+     assert.equal(await p.locator('.gs-load .gs-number').innerText(),String(n))
+     assert.equal(await p.locator('.gs-bin b').evaluateAll(a=>a.reduce((s,b)=>s+Number(b.textContent),0)),n)
+   }
+   await p.click('#zoom');await p.click('[data-size="200"]')
+   await p.locator('.gs-expand').click()
+   await fit()
+   await p.goto('https://projectgee.com/')
    for(const path of ['/rights/why-gee','/rights/how-it-works','/get-help','/rights?topic=hearing','/rights?topic=complaints']){
+     if(width<=680&&!await inline.first().isVisible())await toggle.click()
      await p.click('header nav a[href="'+path+'"]')
      await p.waitForURL('https://projectgee.com'+path)
      assert(await p.locator('main .service-page h1').isVisible())
@@ -329,7 +377,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    await p.waitForURL('https://projectgee.com/rights')
    assert.equal(await p.locator('main h1').innerText(),'Know your rights')
    const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
-   assert.equal(icons.length,7)
+   assert.equal(icons.length,8)
    assert(icons.every(icon=>icon.includes('data:image/svg+xml')),'Each navigation link needs its SVG mask on the active rights page')
    assert.equal(await p.locator('dialog[open],.hero').count(),0)
    assert.equal(await p.locator('.qa>details').count(),6)
