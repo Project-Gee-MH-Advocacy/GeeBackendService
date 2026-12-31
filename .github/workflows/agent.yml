@@ -1,0 +1,46 @@
+name: Verify Java agent
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: GeePrivateBackend
+          persist-credentials: false
+          sparse-checkout: agent
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK
+          ref: 165d68e6672bac81e4d7f57c948a32f3ae6418e9
+          path: GeeAwsInfrastructureCDK
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compile JDK 17 service, test pinned dependencies and verify recovery
+        working-directory: GeePrivateBackend
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash agent/scripts/test-build.sh
+      - name: Synthesize a private DEV template with the tested JAR
+        working-directory: GeeAwsInfrastructureCDK
+        run: |
+          export GEE_DEV_ACCOUNT="$(printf '%012d' 42)"
+          export GEE_AGENT_JAR="$GITHUB_WORKSPACE/GeePrivateBackend/agent/build/agent.jar"
+          export GEE_AGENT_SHA256="$(sha256sum "$GEE_AGENT_JAR" | cut -d' ' -f1)"
+          bash scripts/dev.sh synth
+          echo "Verified agent.jar SHA-256 $GEE_AGENT_SHA256" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve verified private artifact
+        if: github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: GeeAgent-dev-${{ github.sha }}
+          path: GeePrivateBackend/agent/build/agent.jar
+          if-no-files-found: error
+          retention-days: 7

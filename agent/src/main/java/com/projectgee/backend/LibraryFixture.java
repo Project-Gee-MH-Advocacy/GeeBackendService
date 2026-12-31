@@ -1,0 +1,45 @@
+package com.projectgee.backend;
+
+import com.projectgee.backend.DevProtocol.Scenario;
+import com.projectgee.oracle.FactCheckerOracle.Audit;
+import com.projectgee.oracle.FactCheckerOracle.Claim;
+import com.projectgee.orchestration.AgentOrchestrator;
+import com.projectgee.orchestration.AgentOrchestrator.Draft;
+import com.projectgee.orchestration.AgentOrchestrator.Passage;
+import com.projectgee.orchestration.AgentOrchestrator.Selection;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeoutException;
+
+/** An isolated, deterministic DEV model. No network access, records or live rights catalogue. */
+final class LibraryFixture implements AnswerModel, AgentOrchestrator.Catalogue {
+    static final String EDITION = "library-v1";
+    static final Map<Integer, String> TOPICS = Map.of(0, "a library map");
+    private static final String PASSAGE = "Printed maps are available at the welcome desk.";
+    private final Scenario scenario;
+
+    LibraryFixture(Scenario scenario) {
+        this.scenario = scenario;
+    }
+
+    @Override
+    public List<Passage> lookup(Selection selection, Duration remaining) throws Exception {
+        if (scenario == Scenario.TIMEOUT) throw new TimeoutException();
+        if (scenario == Scenario.INTERRUPTED) throw new InterruptedException();
+        if (scenario == Scenario.MISSING) return List.of();
+        return List.of(new Passage("guide:1", scenario == Scenario.STALE ? "library-v0" : EDITION, PASSAGE));
+    }
+
+    @Override
+    public Draft draft(Generation request, Duration remaining) {
+        String sentence = scenario == Scenario.UNSUPPORTED ? "All library maps are delivered by post." : PASSAGE;
+        return new Draft(List.of(sentence), "Could you explain where to find a map?", List.of("guide"));
+    }
+
+    @Override
+    public Audit review(Review request, Duration remaining) {
+        // Deliberately approve an unsupported claim to exercise the independent oracle.
+        return new Audit(List.of(new Claim(1, "S", "guide:1")), true, scenario != Scenario.UNSAFE, "X");
+    }
+}
