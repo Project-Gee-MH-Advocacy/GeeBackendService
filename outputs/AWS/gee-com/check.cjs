@@ -519,9 +519,14 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
      if(path==='/rights/why-gee'){
        assert.equal(await p.locator('main h1').innerText(),'Why "G"?')
        const storyText=await p.locator('main .origin-text').innerText()
-       assert.match(storyText,/Years before I joined Amazon[\s\S]*Project D[\s\S]*one of many software engineers at Amazon who worked on Alexa\+/)
-       assert.match(storyText,/throughout Alexa’s software[\s\S]*public code examples/)
-       assert.doesNotMatch(storyText,/Android app|Google Play|Jeff Bezos|BeerService/)
+       assert.match(storyText,/Jeff Bezos[\s\S]*Star Trek[\s\S]*Project D[\s\S]*Alexa\+[\s\S]*Gee, that was easy/)
+       assert.equal(await p.locator('main .origin-package').textContent(),'com.amazon.dee.app')
+       assert(await p.locator('main .origin-bridge img').evaluate(async img=>{
+         await img.decode()
+         return img.alt.includes('Enterprise')&&img.naturalWidth>0&&img.clientWidth<=168
+       }))
+       await p.locator('main .origin-extra summary').click()
+       assert.match(await p.locator('main .origin-extra').innerText(),/BeerService/)
        assert.equal(await p.locator('main .origin-text a[href="/get-help"]').count(),1)
        await p.click('main .origin-text [data-open="words"]')
        assert(await p.locator('dialog[open] [data-panel=words]').isVisible())
