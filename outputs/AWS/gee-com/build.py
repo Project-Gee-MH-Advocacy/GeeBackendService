@@ -5,11 +5,31 @@ import runpy
 
 public=runpy.run_path(str(base.parent/'prod/public.py'))
 
+class StoryRecord(public['Check']):
+ def handle_starttag(self,tag,attrs):
+  if tag not in {'section','a','svg','path','div','small','h3','em','time','p','b','i','span','strong','br'}:
+   raise ValueError('Unexpected tag in story record')
+  for key,value in attrs:
+   if tag=='a' and key=='href' and value in ('#december-22-messages','#christmas-eve'):continue
+   if key in ('href','src','srcset','style','xlink:href'):raise ValueError(key)
+   super().handle_starttag(tag,[(key,value)])
+
 def story_document(frame):
  # Use the approved public article and photographs, without a second copy of the text.
  root=base.parents[1]
  article=public['public_story']()
  article=article.replace('href="/landing"','href="/"')
+ # Keep full records in the patient reader only. Both links work offline.
+ for origin,target in [('december-22-messages','original-messages'),('christmas-eve','original-email')]:
+  record=(base/(origin+'.html')).read_text()
+  check=StoryRecord()
+  check.feed(record)
+  check.close()
+  link='href="https://projectgee.com/my-story#'+target+'"'
+  if (article.count(link)!=1 or article.count('</article>')!=1 or
+      record.count('id="'+target+'"')!=1 or record.count('href="#'+origin+'"')!=2):
+   raise ValueError('Broken story reference: '+origin)
+  article=article.replace(link,'href="#'+target+'"').replace('</article>',record+'</article>')
  reading=(base.parent/'prod/reading.js').read_text()
  # Text size on the patient site lasts only as long as the page.
  reading='\n'.join(line for line in reading.splitlines() if 'localStorage.' not in line)

@@ -5,6 +5,32 @@
  if(!article)return
  prepareStory(article)
  prepareStoryShare(article)
+ // The original messages and email have independent, bookmarkable views.
+ // Hash navigation works with the browser's own Back and Forward controls.
+ if(article.querySelector('.story-source')){
+  const storyTitle=document.title
+  let previous=null
+  function syncSource(){
+   if(!article.isConnected){removeEventListener('hashchange',syncSource);return}
+   const target=document.getElementById(location.hash.slice(1))
+   const source=target?.matches('.story-source')&&article.contains(target)?target:null
+   const from=previous
+   previous=source
+   document.title=source?source.dataset.title+' | Project Gee':storyTitle
+   const link=from&&article.querySelector('.source-link[href="#'+from.id+'"]')
+   const origin=target?.closest('.source-origin')||link?.closest('.source-origin')
+   const focus=source||origin?.querySelector('.source-link')
+   if(!focus)return
+   requestAnimationFrame(()=>{
+    if(!focus.isConnected||!focus.getClientRects().length)return
+    focus.focus({preventScroll:true})
+    if(source)window.scrollTo({top:0,behavior:'instant'})
+    else origin.scrollIntoView({block:'start',behavior:'instant'})
+   })
+  }
+  addEventListener('hashchange',syncSource)
+  syncSource()
+ }
  if($('logout'))signedStoryNavigation(article,true)
 function signedStoryNavigation(art,guest){
  const icon=d=>'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'
@@ -126,7 +152,7 @@ function prepareStoryShare(article){
    const a=document.createElement('a');a.href='#chapters';a.className='chapter-return';a.textContent='Chapters ↑';head.before(a);
    a.onclick=e=>{e.preventDefault();nav.scrollIntoView({block:'center'});menu.focus({preventScroll:true})}
  });
- const text=[...article.querySelectorAll('p,figcaption,h2,.chapter-return')].filter(el=>!el.closest('.essay-cover'));
+ const text=[...article.querySelectorAll('p,figcaption,h2,.chapter-return,.letter-subject,.source-link,.source-back')].filter(el=>!el.closest('.essay-cover'));
  const size=article.querySelector('#size');
  const key='projectG.textPercent'
  try{const saved=Number(localStorage.getItem(key));size.value=saved>=168?'200':saved>=118?'135':'100'}catch{}

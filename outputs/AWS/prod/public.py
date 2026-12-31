@@ -19,6 +19,7 @@ class Check(HTMLParser):
             if tag=='a' and k=='href' and v in ('https://988.ca/?oai_link_source=model_response_hotline','tel:988?oai_link_source=model_response_hotline','sms:988?oai_link_source=model_response_hotline'):continue
             if tag=='a' and k=='href' and v=='mailto:icareaboutyou@projectgee.com':continue
             if tag=='a' and k=='href' and v=='https://github.com/Project-Gee-MH-Advocacy':continue
+            if tag=='a' and k=='href' and v in ('https://projectgee.com/my-story#original-messages','https://projectgee.com/my-story#original-email'):continue
             if k.startswith('on') or (k in ('href','src') and v not in ['#shape','/story-home.jpg','/story-wedding.jpg','/story-first-night.jpg','/story-harbour.jpg','/story-flight.jpg','/story-mug.jpg','/form-signed.png','/form-admission.png','/my-story','/rights/why-gee','/rights/operating-contract','/rights/data-sources','/rights/privacy','/landing','/style.css','/Project-G.svg','https://aws.amazon.com/bedrock/',guide]): raise ValueError(k)
 
 class BookCheck(Check):

@@ -12,3 +12,51 @@ body.reading .gee-story a{cursor:pointer}
 body.reading .gee-story summary{cursor:pointer}
 body.reading .gee-story .essay-cover svg,body.reading .gee-story .signed-name{max-width:100%}
 body.reading .gee-story .story-timing{font-family:system-ui,sans-serif}
+
+main article.gee-story .story-source{display:none}
+main article.gee-story:has(>.story-source:target)>:not(.story-source:target,.essay-tools),
+main article.gee-story:has(>.story-source:target)>.essay-tools label:has(#chapter){display:none!important}
+body main article.gee-story>.story-source:target{display:block;outline:none;scroll-margin-top:190px;overflow-wrap:anywhere}
+main article.gee-story .source-intro{text-align:center;border-block:1px solid #cbdfd9;padding:clamp(24px,6cqi,50px) 0;margin:8px auto 1.7em}
+main article.gee-story .source-intro small{display:block;font:650 .875rem/1.45 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#376957}
+main article.gee-story .source-intro h3{font:400 clamp(33px,7.7cqi,55px)/1.09 Georgia,serif;letter-spacing:-.052em;color:#12384b;text-wrap:balance;margin:.24em auto .31em}
+main article.gee-story .source-intro h3 em{color:#08655e}
+main article.gee-story .source-intro time{font:500 1rem/1.5 system-ui;color:#465e66}
+main article.gee-story .source-intro p{margin:1.1em auto 0;max-width:39ch;text-align:center;font:italic clamp(17px,3cqi,21px)/1.5 Georgia,serif;color:#3d585e;text-wrap:pretty}
+main article.gee-story .story-source .dec22{border:0;max-width:38rem;padding:0;margin:0 auto 2em;break-inside:auto}
+main article.gee-story .story-source .dec22 p{margin:1em 0 0;line-height:1.45;break-inside:avoid}
+main article.gee-story .dec22 .reply-link{display:block;color:#4f6369;font:italic .86em/1.45 Georgia,serif;padding:3px .6em 6px;max-width:34ch}
+main article.gee-story .source-end{border-top:1px solid #cbdfd9;padding-top:1.15em}
+main article.gee-story .source-end p{font:normal .9rem/1.65 system-ui;color:#4b626b;margin:0 0 .65em;text-wrap:pretty}
+@media print{main article.gee-story :is(.source-link,.source-back){display:none}main article.gee-story .story-source .dec22 p span{border:1px solid #bccfc9}}
+main article.gee-story>.essay-tools:has(~.story-source:target){margin-bottom:0}
+main article.gee-story .story-source .dec22 .reply-run{margin-top:.21em}
+main article.gee-story .story-source .dec22 .mine.reply-run span{border-top-right-radius:5px}
+main article.gee-story .story-source .dec22 .mine:has(+ .reply-run) span{border-bottom-right-radius:5px}
+@media(max-width:520px){
+ main article.gee-story .dec22 p span{max-width:91%}
+ main article.gee-story .source-back{font-size:14px}
+ main article.gee-story .source-intro time{font-size:.92rem}
+}
+main article.gee-story .letter-paper{max-width:39rem;margin:0 auto 2.25em}
+main article.gee-story .letter-paper>p{line-height:1.65;text-wrap:pretty;overflow-wrap:anywhere;orphans:3;widows:3}
+main article.gee-story .letter-subject{margin:0 0 1.65em;padding:0 0 1em;border-bottom:1px solid #d6e3de;font:500 1.125rem/1.42 system-ui;letter-spacing:-.02em;color:#1b3f50}
+main article.gee-story .letter-subject small{display:block;margin-bottom:.4em;font:650 .875rem/1.4 system-ui;color:#356652;letter-spacing:.13em;text-transform:uppercase}
+main article.gee-story .letter-paper .letter-closing{font-style:italic;margin:1.5em 0 0;color:#105951;break-inside:avoid}
+
+/* Keep a focused reading surface for the dated documents. */
+body main article.gee-story:has(>.story-source:target){--spread:0px;padding-top:clamp(10px,2.5vw,26px)}
+main article.gee-story .story-source{width:100%;box-sizing:border-box}
+main article.gee-story .source-intro time{font-variant-numeric:tabular-nums}
+main article.gee-story .story-source .letter-paper>p{margin:0 0 1.25em}
+main article.gee-story .letter-paper .letter-subject{overflow-wrap:anywhere}
+main article.gee-story .story-source :is(p,span,small){overflow-wrap:anywhere}
+main article.gee-story .source-origin .letter-bridge{margin-block:.75em}
+main article.gee-story .source-intro h3 em{font-weight:400}
+main article.gee-story .story-source .source-end p{font-size:1rem}
+main article.gee-story .source-end{max-width:39rem;margin:auto}
+main article.gee-story .story-source .reply-link{border-inline-start:2px solid #90bcb4;margin:.6em .3em .15em;padding:.1em .75em}
+@media print{
+ body.reading:has(.story-source:target) :is(header,footer,.essay-tools,.source-back){display:none!important}
+ body.reading main article.gee-story .story-source .dec22 p span{color:#111}
+}

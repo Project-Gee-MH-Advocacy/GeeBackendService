@@ -781,10 +781,48 @@ main article.gee-story .dec22{margin:1.45em auto;max-width:33rem;border-block:1p
 .gee-story .dec22 small{font-size:.84em;font-weight:450;color:#55676f}
 main article.gee-story .dec22 p{margin:10px 0 0;font:400 clamp(16px,1.45vw,18px)/1.42 system-ui;overflow-wrap:anywhere}
 main article.gee-story .dec22 .mine{text-align:right}
-.dec22 b{display:block;color:#295953;font:600 .8em/1.6 system-ui;padding:0 6px}
+.dec22 b{display:block;color:#295953;font:600 max(14px,.8em)/1.6 system-ui;padding:0 6px}
 .dec22 span{display:inline-block;box-sizing:border-box;max-width:93%;background:#e4f1ee;color:#133f40;border-radius:17px 17px 17px 4px;padding:9px 15px;text-align:left}
 .dec22 .mine b{color:#88365c}
 .dec22 .mine span{background:#fae4ec;color:#61213f;border-radius:17px 17px 4px 17px}
+/* The essay and its source pages share one reader and one text-size control. */
+main article.gee-story{counter-reset:part}
+body main article.gee-story:has(.essay-cover)>.chapter-return+h2:before{
+ position:static;counter-increment:part;content:counter(part,decimal-leading-zero);height:auto;width:100%;display:flex;align-items:center;
+ font:600 .77rem/1.2 system-ui;letter-spacing:.12em;font-variant-numeric:tabular-nums;color:#286c64;
+ border-radius:0;margin:0 0 13px;background:linear-gradient(#b9d5cd,#b9d5cd) 2.6rem center/calc(100% - 2.6rem) 1px no-repeat
+}
+body main article.gee-story:has(.essay-cover)>.chapter-return+h2{margin-block:0 .74em;padding-top:0;letter-spacing:-.036em;text-wrap:balance}
+main article.gee-story>.echo{max-width:30ch;line-height:1.34;margin:1.36em auto;text-align:center;font-size:clamp(22px,4cqi,29px);letter-spacing:-.023em;color:#105a55;text-wrap:balance;font-style:italic}
+main article.gee-story>.echo:after{content:"";display:block;margin:1em auto;width:24px;height:1px;background:#78ada1}
+main article.gee-story .source-origin{scroll-margin-top:72px;outline:none}
+main article.gee-story .source-link,main article.gee-story .source-back{
+ display:flex;justify-content:center;align-items:center;gap:.65em;min-height:46px;box-sizing:border-box;overflow-wrap:anywhere;min-width:0;padding:6px 3px;
+ color:#075f56;font:600 16px/1.45 system-ui;letter-spacing:-.012em;width:fit-content;max-width:100%;margin:1em auto 0;
+ text-decoration:underline;text-decoration-color:#90bcb4;text-underline-offset:.25em;text-decoration-thickness:1px
+}
+main article.gee-story .source-back{margin:0;text-align:left;justify-content:flex-start}
+main article.gee-story :is(.source-link,.source-back) svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none}
+main article.gee-story :is(.source-link,.source-back):is(:hover,:focus-visible){color:#044841;text-decoration-color:currentColor}
+main article.gee-story :is(.source-link,.source-back):focus-visible{outline:2px solid #00766b;outline-offset:3px;border-radius:4px}
+main article.gee-story .dec22 figcaption small{display:block}
+main article.gee-story .dec22 b{letter-spacing:.01em}
+main article.gee-story .dec22 p span{max-width:88%;padding:.6em .94em}
+main article.gee-story .two-voices{font-size:clamp(21px,3.45cqi,26px);color:#135c57;line-height:1.5;border-left:2px solid #91bdb4;padding-inline-start:.85em;letter-spacing:-.018em}
+main article.gee-story>p{text-wrap:pretty}
+/* Christmas Eve */
+main article.gee-story .letter-excerpt{max-width:35rem;margin:1.65em auto;border-block:1px solid #bcd5ce;padding:1.4em .4em .8em;break-inside:avoid}
+main article.gee-story .letter-excerpt figcaption{text-align:center;color:#114d4d;font:600 .94rem/1.55 system-ui}
+main article.gee-story .letter-excerpt time{display:block;color:#52676d;font-weight:400}
+main article.gee-story .letter-excerpt blockquote{margin:1.35em auto;padding:0;border:0}
+main article.gee-story .letter-excerpt blockquote p{color:#113e47;line-height:1.45;text-align:center;font-size:clamp(21px,3.45cqi,26px);font-style:italic;letter-spacing:-.02em;text-wrap:balance}
+main article.gee-story .letter-excerpt .letter-bridge{text-align:center;font:500 1rem/1.6 system-ui;color:#3c5c61;text-wrap:balance}
+main article.gee-story .dec22 small{font-size:14px}
+main article.gee-story .dec22 p:not(.mine){text-align:left}
+main article.gee-story .dec22 span{overflow-wrap:anywhere;white-space:normal}
+main article.gee-story .dec22 span,main article.gee-story .source-link{word-break:normal}
+main article.gee-story .source-origin:target{scroll-margin-top:72px}
+main article.gee-story #the-night-i-left-home{scroll-margin-top:72px}
 main article.gee-story .story-postscript{
  background:none;box-shadow:none;border-radius:0;border:0;margin:0;
  border-top:1px solid #c7dcd5;padding:clamp(28px,6cqi,48px) 0

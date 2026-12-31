@@ -79,9 +79,37 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    assert.match(await passage.locator('a').getAttribute('href'),/^https:\/\/www\.cbc\.ca\/news\/[^?#]+-1\.5665679$/)
    assert(await passage.evaluate(el=>el.previousElementSibling?.textContent.includes('Erissa Yong-Wilson')
      &&el.textContent.includes('those same mountains, as treacherous as they were beautiful.')
-     &&el.nextElementSibling?.textContent.includes('Sometimes I wish that photograph')),
+     &&el.nextElementSibling?.textContent.includes('Sometimes I wish I could move the edge of that photograph')),
      'Keep the flight remembrance between the introduction and the wish')
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+   // Exercise the reader's internal links without sending a message or contacting a service.
+   const reader=p.locator('main .gee-story')
+   assert.doesNotMatch(await reader.innerText(),/least of your concerns/i)
+   for(const [origin,record] of [['december-22-messages','original-messages'],['christmas-eve','original-email']]){
+    const link=reader.locator('#'+origin+' .source-link')
+    const section=reader.locator('#'+record)
+    await link.click()
+    await section.waitFor()
+    assert.equal(new URL(p.url()).hash,'#'+record)
+    assert.equal(await reader.locator('h1').isVisible(),false)
+    assert.equal(await reader.locator('.story-source:visible').count(),1)
+    if(record==='original-messages'){
+     assert.equal(await section.locator('.dec22 p').count(),16)
+     assert.match(await section.innerText(),/File \[number withheld\]/)
+    }else{
+     assert.match(await section.innerText(),/RE: Seperation and next steps/)
+     assert.match(await section.innerText(),/Cert \[number withheld\]/)
+    }
+    for(const size of ['200','100']){
+     await p.locator('#size').selectOption(size)
+     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
+    }
+    await section.locator('.source-back').last().click()
+    await p.waitForFunction(()=>document.activeElement.classList.contains('source-link'))
+    assert.equal(new URL(p.url()).hash,'#'+origin)
+    assert(await link.isVisible())
+    assert.equal(await section.isVisible(),false)
+   }
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
    assert(await p.locator('#visitorCount').isVisible())
