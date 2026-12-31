@@ -1,73 +1,50 @@
-/* Oracle uses three steps to show source support without implying a probability. */
-details.oracle-confidence {
-  --oracle-ink:#005e55;
-  --oracle-start:#00695f;
-  --oracle-end:#139d89;
-  display:block;
-  box-sizing:border-box;
-  width:min(100%,22rem);
-  min-width:0;
-  margin:.85em 0 .4em;
-  padding:0;
-  border:0;
-  background:transparent;
-  color:#1b414c;
-  font:500 .9em/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
-  text-align:left;
+details.oracle-confidence{
+ --ink-o:#506372;--tint-o:#edf1f4;
+ box-sizing:border-box;width:min(100%,26rem);min-width:0;container-type:inline-size;
+ margin:1em 0;padding:0;border:1px solid #cadae0;border-radius:15px;
+ background:#fff;box-shadow:0 2px 5px #15394d0a;
+ color:#17394b;font:500 .9em/1.45 system-ui;text-align:left;overflow-wrap:anywhere
 }
 details.oracle-confidence[hidden]{display:none}
-details.oracle-confidence[data-level="moderate"] {
-  --oracle-ink:#2d5387;
-  --oracle-start:#375a97;
-  --oracle-end:#458cca;
-}
-details.oracle-confidence .oracle-heading {
-  display:grid;
-  gap:.5em;
-  align-content:center;
-  min-height:44px;
-  margin:0;
-  padding:.35em 0;
-  border:0;
-  border-radius:4px;
-  list-style:none;
-  background:transparent;
-  color:inherit;
-  font:inherit;
-  letter-spacing:normal;
-  text-decoration:none;
-  cursor:pointer;
+.oracle-confidence[data-level=high]{--ink-o:#00645b;--tint-o:#dff6ee;--fill-o:linear-gradient(100deg,#00655e,#10a285)}
+.oracle-confidence[data-level=moderate]{--ink-o:#254e91;--tint-o:#e6efff;--fill-o:linear-gradient(100deg,#2b5096,#508dd5)}
+details.oracle-confidence .oracle-heading{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:.65em;
+ align-content:center;min-height:44px;padding:.8em 1em .95em;
+ border-radius:inherit;list-style:none;cursor:pointer;
+ color:inherit;font:inherit;text-decoration:none
 }
 .oracle-heading::-webkit-details-marker{display:none}
-.oracle-heading:focus-visible{outline:3px solid #007b79;outline-offset:4px}
-.oracle-line{display:flex;align-items:baseline;justify-content:space-between;gap:.2em .8em;flex-wrap:wrap}
-.oracle-line .oracle-label{font-weight:600}
-.oracle-line .oracle-grade{color:var(--oracle-ink);font-weight:650}
-.oracle-grade::after {
-  content:"";
-  display:inline-block;
-  width:.42em;
-  height:.42em;
-  border:solid currentColor;
-  border-width:0 1.5px 1.5px 0;
-  margin:0 .2em .22em .65em;
-  transform:rotate(45deg);
+.oracle-heading:focus-visible{outline:3px solid #007671;outline-offset:3px}
+.oracle-heading:hover{background:#16384b06}
+.oracle-line{
+ display:flex;align-items:center;justify-content:space-between;
+ gap:.3em .6em;flex-wrap:wrap;font-weight:650
 }
-.oracle-confidence[open] .oracle-grade::after{transform:rotate(225deg);vertical-align:-.18em}
-.oracle-heading:hover .oracle-label{text-decoration:underline;text-underline-offset:.18em}
-.oracle-track{display:flex;gap:3px;height:6px}
-.oracle-step{flex:1;min-width:0;border-radius:12px;background:#d7e3e5}
-.oracle-confidence:is([data-level="high"],[data-level="moderate"]) .oracle-step{
-  background:linear-gradient(100deg,var(--oracle-start),var(--oracle-end));
-  background-size:310% 100%;
+.oracle-label{letter-spacing:-.015em}
+.oracle-label:before{
+ content:"";display:inline-block;width:1.1em;height:1.1em;
+ margin-right:.45em;vertical-align:-.17em;background:var(--ink-o);
+ clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)
 }
-.oracle-track .oracle-step:nth-child(2){background-position:center}
-.oracle-track .oracle-step:last-child{background-position:right}
-.oracle-confidence[data-level="moderate"] .oracle-step:last-child{background:#d7e3e5}
-.oracle-confidence:is([data-level="none"],[data-level="missing"],[data-level="unavailable"]){--oracle-ink:#52646d}
-.oracle-confidence .oracle-reason{display:block;color:#385460;line-height:1.5;padding:.35em 0 .5em}
-@media (forced-colors:active) {
-  .oracle-track .oracle-step{border:1px solid GrayText}
-  .oracle-confidence[data-level="high"] .oracle-step,
-  .oracle-confidence[data-level="moderate"] .oracle-step:not(:last-child){border:3px solid Highlight}
+.oracle-grade{font-size:.91em;padding:.15em .75em;background:var(--tint-o);color:var(--ink-o);border-radius:2em}
+.oracle-grade:after{
+ content:"";display:inline-block;width:.42em;height:.42em;
+ margin:0 .1em .24em .62em;border:solid;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)
+}
+[open]>.oracle-heading .oracle-grade:after{transform:rotate(225deg);vertical-align:-.2em}
+.oracle-track{display:flex;gap:4px;height:8px}
+.oracle-step{flex:1;border-radius:1em;background:var(--fill-o,#e0e8ed);background-size:310% 100%}
+.oracle-step:nth-child(2){background-position:center}
+.oracle-step:last-child{background-position:right}
+[data-level=moderate] .oracle-step:last-child{background:#e0e8ed}
+.oracle-reason{display:block;margin:0 1em;padding:.8em 0 1em;border-top:1px solid #dae6e9;color:#3a5664;line-height:1.55}
+@container (max-width:19em){
+ .oracle-label:before{display:none}
+ details.oracle-confidence .oracle-heading{padding-inline:.65em}
+ .oracle-grade{padding-inline:.55em}
+}
+@media(forced-colors:active){
+ .oracle-step{border:1px solid GrayText}
+ [data-level=high] .oracle-step,[data-level=moderate] .oracle-step:not(:last-child){border:3px solid Highlight}
 }
