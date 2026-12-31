@@ -10,8 +10,8 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused. Record the revision, commands and results in your review.
-> Keep Actions disabled until the owner explicitly resumes it.
+> GitHub Actions is paused except for [DEV web](#github-actions-for-dev-web).
+> Record local results for all other changes.
 
 ## Java answer service
 
@@ -396,14 +396,13 @@ The [Java DEV agent](agent/README.md) tests fictional scenarios with
 a simulated model. The [contributor preview](#start-a-contributor-preview) uses a separate simulator.
 A passing result in one path does not exercise the other two.
 
-The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
+The [local development workflow](.github/workflows/local-development.yml) and the original release workflows remain disabled.
 Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` for the Java 21 archive, stage and promotion checks. The offline template checks cover structure and references. They do not verify cloud configuration or permissions.
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
-The website monitor, Alpha, Gamma and production promotion are paused in Actions. Leave the repository setting
-and each workflow disabled. A failed or missing run does not authorize a restart or another deployment path.
+The production preview, Alpha, Gamma and production promotion workflows stay paused. Keep
+the backend repository enabled for DEV web alone. The other repositories remain disabled.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -414,7 +413,37 @@ It also runs on changes to the monitor on main and on manual request. The browse
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
+### GitHub Actions for DEV web
+
+[DEV web build and deploy](.github/workflows/dev-web.yml) runs on main for changes to
+`outputs/AWS/Dev.json`, `ci/dev-web/` or the workflow itself. To recheck main, select **Run workflow**
+on that workflow. The embedded Node.js application is separate from the public websites, the Java agent,
+personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
+
+1. The build runs the offline release checks, exercises the actual inline handler with fictional requests
+   and builds `index.js`. Reproduce with Node 24 and JDK 21 using `bash ci/check-release.sh` and
+   `node ci/dev-web/build.cjs "$(mktemp -d)/index.js"`. No AWS credentials are needed.
+2. Only a successful build permits the deploy job to use GitHub OIDC. The [trust policy](ci/dev-web/trust.json)
+   limits the role to this repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
+   scope writes to the existing private stack and its web function through CloudFormation.
+3. The deployer checks the identical source digest at the same commit, the branch head, IAM URL protection
+   and live code against the deployed template. Only `Resources.Web.Properties.Code.ZipFile` changes.
+   If the code matches, it skips the update and repeats verification.
+4. Verify the downloaded Lambda ZIP hash, its `index.js` contents, unsigned HTTP 403 and signed HTTP 200.
+   CloudFormation handles failed updates. On a failed post-update check the job attempts to restore
+   the prior template if the deployed code still matches this run. Inspect stack events and the running
+   function before retrying. Never force past drift or enable legacy jobs to fix a failure.
+
+**Verified 31 December 2026 UTC** · [Push run 53058665903](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53058665903)
+built and deployed revision `993bc8b0`. The running handler matched the build SHA-256
+`d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3`. Both HTTP checks passed.
+An earlier attempt rolled back because CloudFormation could not read the runtime role.
+Keep the scoped runtime role and key metadata permissions in the deployment policy.
+
 ### Manual AWS DEV verification
+
+**Historical procedure.** GitHub Actions now builds and deploys DEV web directly. This earlier synthetic
+build remains separate. Do not start it as a prerequisite for DEV web.
 
 The Canada Central synthetic build is independent of GitHub Actions. A GitHub push does not copy a change
 into CodeCommit. The manual path publishes a candidate to the private AWS source branch and produces a

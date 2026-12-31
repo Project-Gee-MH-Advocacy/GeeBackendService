@@ -1,6 +1,6 @@
 # Project Gee verification
 
-Keep GitHub Actions disabled at repository and workflow level until the owner explicitly lifts the pause.
-This applies to migration, release, recovery and test work. Leave scheduled and manual runs paused.
-Use the local commands in README.md. Report the revision, results and any checks that could not run.
-A request to push changes or investigate missing CI does not authorize enabling Actions.
+Keep only the DEV web build and deploy workflow enabled in GeePrivateBackend. The other four backend
+workflows and the other eleven repositories stay disabled. Do not restart CodeBuild for DEV web.
+Run local checks first. The DEV web job may update only the IAM-protected project-g-dev web application.
+A DEV change never authorizes worker, Alpha, Gamma or production releases.
