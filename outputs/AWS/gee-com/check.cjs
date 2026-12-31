@@ -213,7 +213,7 @@ async function checkNewTabIcons(page){
      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
    }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['MyStory','YourRights','FindAnAdvocate','ReviewHearings','Complaints','KnowledgeBase','WhyG','HowGeeWorks','OurStats'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G','How Gee Works','Our Stats'])
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
    assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,9)
    assert(await inline.evaluateAll((links,w)=>{
@@ -435,7 +435,7 @@ async function checkNewTabIcons(page){
    await p.waitForURL('https://projectgee.com/rights/how-it-works?view=stats')
    assert.equal(await p.title(),'Our Stats | Project Gee')
    assert.equal(await p.locator('main h1').innerText(),'Our Stats')
-   assert.equal(await p.locator('header nav [aria-current]').textContent(),'OurStats')
+   assert.equal(await p.locator('header nav [aria-current]').textContent(),'Our Stats')
    assert.equal(await p.locator('main .hero,main .how-nav,dialog[open]').count(),0)
    assert.equal(await p.locator('.gs [data-measure]').count(),35)
    assert.deepEqual(await p.locator('.gs-rings strong').allTextContents(),['98','100'])
@@ -506,7 +506,7 @@ async function checkNewTabIcons(page){
          assert.equal(await p.locator('main h1').innerText(),title)
          assert.equal(await inline.count(),9)
          assert.equal(await p.title(),title+' | Project Gee')
-         assert.equal(await p.locator('header nav [aria-current]').textContent(),label==='Data Sources (KB)'?'KnowledgeBase':'HowGeeWorks')
+         assert.equal(await p.locator('header nav [aria-current]').textContent(),label==='Data Sources (KB)'?'Knowledge Base':'How Gee Works')
          assert.equal(await p.locator('dialog[open]').count(),0)
          await fit()
        }
