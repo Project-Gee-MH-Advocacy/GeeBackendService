@@ -249,10 +249,14 @@ for node in sorted(literals,key=lambda n:(n.lineno,n.col_offset),reverse=True):
     assert src.count(literal)==1 and ast.literal_eval('('+literal+')')==node.value
     key='t'+str(len(rules))
     rules[key]=node.value
-    src=src.replace(literal,'RULES['+repr(key)+']')
+    src=src.replace(literal,'R['+repr(key)+']')
 rules['goals']=ast.literal_eval(goals.value)
-src=src.replace(ast.get_source_segment(src,goals),"GOALS=RULES['goals']")
-BUNDLE=base64.b85encode(lzma.compress(json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode(),preset=9))
+src=src.replace(ast.get_source_segment(src,goals),"R=RULES\nGOALS=R['goals']")
+# Text has no fixed-width alignment. Keep a standard XZ stream and verify every byte.
+plain=json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode()
+packed=lzma.compress(plain,filters=[dict(id=lzma.FILTER_LZMA2,preset=9,lc=2,pb=0)])
+assert lzma.decompress(packed)==plain
+BUNDLE=base64.b85encode(packed)
 # Keep the inline package small. Verify that removing comments, blank lines and
 # redundant indentation preserves every statement, expression and string.
 compact='\n'.join(' '*((len(line)-len(line.lstrip()))//4)+line.lstrip()

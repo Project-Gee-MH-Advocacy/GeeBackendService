@@ -1,4 +1,4 @@
-"""Stateless, anonymous patient-site bridge. Rendered with the public cards at build time."""
+"""Anonymous rights gateway."""
 import json
 import os, re, lzma, base64
 import time
@@ -455,10 +455,10 @@ def generate(i,ids,style,profile):
 # No visitor text, generated text or arbitrary context crosses turns.
 GOALS={
     's':'one first-person question directly requesting the specific help. Never ask how to ask.',
-    'w':'a friendly note with a greeting, a direct request for the specific help, and a request to confirm receipt. No assumptions, recipients or procedures.',
+    'w':'a brief note stating what I need and asking one friendly question about next steps. Avoid a second question.',
     'h':'one concrete action to get started, only from the passage, without a sample script',
     'n':'a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures.',
-    'd':'a follow-up asking for a status update on my existing request. Ask about progress, without making a fresh request.',
+    'd':'one personal check-in asking for an update on my earlier request. Mention progress or news. No new request.',
     'r':'supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights',
     'o':'one open question asking what alternatives might be possible without proposing or promising specific services',
     'p':'the central idea in very simple everyday language, without jargon',
@@ -553,6 +553,7 @@ def continue_chat(i,ids,turns,profile):
     else:
         if move in 'sw' and 'delivering a review hearing request' in topic:goal+=' Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.'
         if move=='s' and topic=='applications for review hearings':goal='one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.'
+        if move=='w' and 'second opinion' in topic:goal='a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.'
         if move=='s' and 'second opinion' in topic:goal='a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.'
         if move=='s' and 'booking rights advice' in topic:goal='one short first-person question asking for help arranging a meeting with a rights advisor. Only that question.'
         if move=='s' and topic=='copies of your records':goal='a direct question asking for a copy of my records. Do not name any place, institution, role or process.'
@@ -567,7 +568,9 @@ def continue_chat(i,ids,turns,profile):
             packet['topic']={274:'meeting with a rights advisor',300:'second opinion about treatment'}.get(ids[0],topic)
             goal+=' Include the words '+anchor+' in both versions.'
             packet['task']=goal
-        packet['style']='Vary openings. Keep the topic specific. '+('Ask about progress.|Check if there is news.|Ask where things stand.|Ask about my pending request.|Ask if there is an update.|Ask how it is going.|Check if anyone has looked into it.|Ask if there is any word yet.' if move=='d' else 'Start with my need, then ask for help.|Lead with a direct, friendly question.|One gentle question about possibility.|Topic first, then a practical question.|Brief question using I or we.|Open politely with Would.|Relaxed tone. Use a contraction.|Ask politely using Could.').split('|')[variant % 8]
+        # Two independent style axes, plus a separate candidate order bit.
+        form=('Ask for news.|Ask where things stand.|Check on progress.|Ask if there is an update.|Ask about my pending request.|Ask if anyone has looked into it.|Ask how it is going.|Check if anything has changed.' if move=='d' else 'Ask for next steps.|Start with my request.|End with a brief thanks.|Use a warm greeting.|Use a gentle tone.|Ask for help getting started.|Ask where to begin.|Close with a question.' if move=='w' else 'Start with my need.|Ask about possibility.|Ask for help getting started.|Use a gentle request.|Lead with the topic.|Make a personal request.|Use a polite question.|Be direct and friendly.')
+        packet['style']=form.split('|')[variant%8]+('' if move=='d' else ' '+'Use a contraction.|Open with a short statement.|Use a gentle opening.|Prefer plain first-person words.|Start with what I need.|Use a polite please.|Address the listener as you.|Be warm and brief.'.split('|')[variant//16%8])
     instruction=(
         'Continue the conversation by writing ONLY the requested '+field+'. The initial legal explanation has already been given. '
         'Do not invent a form or a requirement. Only use a recipient or official body mentioned in this specific topic or excerpt. Never infer where to send a form. '
@@ -577,7 +580,7 @@ def continue_chat(i,ids,turns,profile):
         ('Explain only what the evidence directly supports including conditions. Focus on one point. Do not give contact details, names of individuals or advice. Never change or omit a qualification, including the word business in business days. Keep may and can distinct from will.' if explain else
          'Name no authority, job title or procedure absent from this topic. Do not mention forms or a recipient. No legal or procedural claims. Do not give dates, times, numbers, form identifiers, policy details, rights, outcomes or fees. '
          'Use ordinary language. Ask rather than assume. Do not assert that anything happened. '+
-         ('Write as the patient directly to a person who might help. No preamble. Include a specific, natural question in my voice.' if script else
+         ('Write as a patient talking to someone who can help. Stay in my voice. Ask directly, never ask how to say it. Mention the topic once. Use different sentence shapes. Avoid stock greetings.' if script else
           'Speak directly to the reader as a supportive person. Give a useful suggestion or ask a focused question, not a script.'))+
         ' Return an empty string if unsafe.')
     # Ask for two independent phrasings in one call. Only a candidate that
@@ -588,7 +591,15 @@ def continue_chat(i,ids,turns,profile):
                        'alternative':{'type':'string','description':'Write a different, shorter version in one sentence. '+goal+'. No new facts.'}})
     material=packet.get('evidence',refs)
     selected_pairs=[pairs[int(idx)-1] for idx in material]
-    text=next((t for t in (clean_candidate(draft[k],goal,topic,selected_pairs,explain) for k in (('alternative',field) if variant & 8 else (field,'alternative'))) if t and anchor in t.lower()),None)
+    # Prefer the less formulaic valid draft. Review exactly once.
+    text=None
+    for k in (('alternative',field) if variant & 8 else (field,'alternative')):
+        t=clean_candidate(draft[k],goal,topic,selected_pairs,explain)
+        if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)',t,re.I):continue
+        if not text:text=t
+        if not script or not re.match('(can|could|would) you help',t,re.I):
+            text=t
+            break
     if not text:return None
     sentences=re.split(r'(?<!B\.C\.)(?<=[.!?])\s+',text)
     if len(sentences)>4:return None

@@ -143,15 +143,41 @@ for grade,valid in [('X',True),('U',False),('1',False)]:
             assert result['turns']=='s' and result['grades']==['X'] and result['binding']
         else:assert 'answer' not in result
 # Both orders select an on-topic candidate before a single independent review.
-for variant in range(16):
+styles=set()
+for variant in range(128):
     update='Any news on my interpreter request?'
     calls=MagicMock(side_effect=[dict(message='Could you check my request?',alternative=update),dict(s1='X',safe=True,relevant=True)])
     with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
         assert ns['continue_chat'](0,[topic],'sd',nova)['answer']==update
     assert 'style' in calls.call_args_list[0].args[2] and calls.call_count==2
+    style=calls.call_args_list[0].args[2]['style']
+    assert len(style)<=128
+    styles.add(style)
     audited=calls.call_args.args[2]
     assert 'style' not in audited and 'both versions' not in audited['current_goal']
     assert audited['sentences']=={'s1':update}
+assert len(styles)==8
+for move in ('s','sw'):
+    styles=set()
+    for variant in range(128):
+        calls=MagicMock(return_value=dict(message='',alternative=''))
+        with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
+            assert ns['continue_chat'](0,[topic],move,nova) is None
+        styles.add(calls.call_args.args[2]['style'])
+    assert len(styles)==64 and max(map(len,styles))<=128
+for bad in ('Would you like an update on your interpreter request?', 'Can you help me say I need an interpreter?'):
+    calls=MagicMock(side_effect=[dict(message=bad,alternative=update),dict(s1='X',safe=True,relevant=True)])
+    with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([0])):
+        assert ns['continue_chat'](0,[topic],'sd',nova)['answer']==update
+    assert calls.call_count==2 and calls.call_args.args[2]['sentences']=={'s1':update}
+for first in ('Can you help', 'Could you help', 'Would you help'):
+    plain='Could I get an interpreter at the hearing?'
+    regular=first+' me get an interpreter?'
+    for variant in (0,8):
+        calls=MagicMock(side_effect=[dict(message=regular,alternative=plain),dict(s1='X',safe=True,relevant=True)])
+        with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
+            assert ns['continue_chat'](0,[topic],'s',nova)['answer']==plain
+        assert calls.call_count==2 and calls.call_args.args[2]['sentences']=={'s1':plain}
 # Asking for a first step and a simpler explanation must not receive
 # the same instruction, even when only one passage is eligible.
 advisor=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='booking rights advice and getting help from intake')
@@ -160,6 +186,7 @@ for history,focus in [('h','first action'),('hp','ordinary words')]:
     with patch.dict(ns,complete=calls):
         assert ns['continue_chat'](0,[advisor],history,nova) is None
     packet=calls.call_args.args[2]
+    assert 'style' not in packet
     assert focus in packet['task'] and 'in the area' in packet['task']
     assert len(packet['evidence'])==1
 filing=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='applications for review hearings')
