@@ -1,0 +1,16 @@
+.DS_Store
+.env*
+.aws*
+node_modules/
+*.log
+*.zip
+*.sqlite*
+*.pem
+*.key
+*.p12
+private/
+samconfig.*
+cdk.out/
+.venv/
+__pycache__/
+reports/
