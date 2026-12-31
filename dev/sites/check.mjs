@@ -45,6 +45,10 @@ for (const route of ['/landing', '/get-help']) {
     assert(page.includes('name="' + key + '" value="' + value + '"'), key)
   }
 }
+const direct = sites.founder.get('/get-help')
+assert(!direct.includes('class="roleboxes"') && !direct.includes('id="patient-layout"'))
+assert.equal(direct.match(/name="role"/g).length, 1)
+assert(direct.includes('Open the official PDF') && direct.includes('href="/rights/privacy"'))
 assert.equal((await request('POST', form + '&role=0')).status, 400)
 const signed = await request('POST', form)
 assert.equal(signed.status, 303)
@@ -65,6 +69,12 @@ class Element {
     Object.assign(this, { tag, className, children: [], text: '', value: '', checked: false,
       dataset: {}, classList: { add() {}, remove() {} } })
   }
+  closest(selector) {
+    const [tag, name] = selector.split('.')
+    if (this.tag === tag && (!name || this.className.split(' ').includes(name))) return this
+    return this.parent?.closest(selector) ?? null
+  }
+  get childNodes() { return this.children }
   get isConnected() { return this.tag === 'body' || Boolean(this.parent?.isConnected) }
   get textContent() { return this.children.map(child => child.textContent).join('') + this.text }
   set textContent(value) { this.replaceChildren(); this.text = value }
@@ -79,6 +89,7 @@ class Element {
     this.parent = null
   }
   insertAt(i, child) { child.remove(); this.children.splice(i, 0, child); child.parent = this }
+  add(option) { this.append(option) }
   append(...nodes) { for (const node of nodes) this.insertAt(this.children.length, node) }
   prepend(node) { this.insertAt(0, node) }
   after(node) { this.parent.insertAt(this.parent.children.indexOf(this) + 1, node) }
@@ -108,12 +119,15 @@ const body = new Element('body')
 const page = new Element('article')
 body.append(page)
 for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
-  'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat']) {
+  'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
   page.append(new Element('div', name))
 }
 const field = new Element('textarea')
 page.append(field)
 const env = {
+  Option: class extends Element {
+    constructor(text, value) { super('option'); this.textContent = text; this.value = value }
+  },
   document: { body, createElement: tag => new Element(tag) },
   location, performance, AbortController, setTimeout, clearTimeout,
   async fetch(url, { body, method, headers }) {
@@ -133,14 +147,26 @@ runInNewContext(script.slice(0, boot), env, { timeout: 5000 })
 env.startQuestions(page, () => {}, () => {})
 await new Promise(resolve => setImmediate(resolve))
 const q = selector => page.querySelector(selector)
+// Default Send routes the application to the guided catalogue. The simulator
+// has no bound evidence for that topic and must withhold the answer.
 field.value = 'How do I ask for a review hearing in BC?'
 field.oninput()
 q('.send-question').onclick()
+await new Promise(resolve => setImmediate(resolve))
+assert.deepEqual(calls, [['/gee-answer', 'status'], ['/gee-answer', 'ask/7/294/next/0']])
+assert(!q('.ai-answer'))
+assert.match(q('.ai-status').textContent, /couldn’t verify/)
+q('.erase').onclick()
+calls.length = 0
+q('.customize-gee').checked = true
+field.value = 'Can I ask for a review hearing in BC?'
+field.oninput()
+q('.send-question').onclick()
 assert.equal(field.value, '')
-assert.deepEqual(calls, [['/gee-answer', 'status']])
+assert.deepEqual(calls, [])
 assert.equal(q('.ask-ai').textContent, 'Send to simulator')
 await q('.ask-ai').onclick()
-assert.deepEqual(calls, [['/gee-answer', 'status'], ['/gee-answer', 'ask/7/18/next/0']])
+assert.deepEqual(calls, [['/gee-answer', 'ask/7/18/next/0']])
 assert(q('.ai-answer').textContent.includes('Simulated reply'))
 assert(q('.ai-answer').querySelector('a').href.endsWith('#section25'))
 q('.erase').onclick()

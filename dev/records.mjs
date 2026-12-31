@@ -10,7 +10,7 @@ import { fork } from 'node:child_process'
 const sources = [
   'index.html', 'style.css', 'app.js', 'Project-G.svg', 'story-first-night.jpg',
   'story-harbour.jpg', 'story-flight.jpg', 'story-wedding.jpg', 'story-home.jpg',
-  'form-signed.png', 'form-admission.png', 'enterprise-bridge.jpg',
+  'form-signed.png', 'form-admission.png',
   'rights-advisor.jpg', 'rights-scenes.jpg', 'rights-phone.jpg', 'rights-forms.jpg',
   'AWS/dev/fixtures.json', 'tests/Fictional-Record.pdf',
   ...['note.txt', 'desk.png', 'dialogue.mp4', 'pattern.mp4', 'reading.png', 'signal.mp3',
@@ -46,14 +46,16 @@ export function stageRecords(root, port) {
     let js = read('server.mjs').toString()
     js = replaceOnce(js, "new DatabaseSync('private/g.sqlite')", "new DatabaseSync(':memory:')")
     js = replaceOnce(js, ":46921,host=", ':' + port + ',host=')
-    js = replaceOnce(js, 'const runReport=promisify(execFile)', "const runReport=async()=>{throw Error('Live reports disabled')}")
+    // Keep reports unavailable even if the source server gains a live reader again.
+    if (/runReport|node:child_process/.test(js)) throw Error('Review the records report adapter.')
     if (js.split('pg=').length !== 5) throw Error('Review the records session adapter.')
     js = js.replaceAll('pg=', 'gee_records_dev=')
     js = replaceOnce(js, 'createServer(async(req,res)=>{', `
 const password=random(18),salt=random(16)
 const digest=(await derive(password,salt)).toString('hex')
 run("INSERT INTO users(email,name,salt,pw,owner,active,role,username) VALUES('admin','Tester',?,?,1,1,'admin','admin')",salt,digest)
-const localServer=createServer(async(req,res)=>{`)
+const localServer=createServer(async(req,res)=>{
+  if(req.url==='/live-answers'){res.writeHead(503);return res.end(JSON.stringify({error:'Live reports disabled'}))}`)
     // Replace only the last listener. Support an in-process verification run
     // through the real request handler on hosts where networking is disabled.
     const at = js.indexOf("}).listen(port,'127.0.0.1',")

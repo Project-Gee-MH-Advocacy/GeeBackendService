@@ -88,12 +88,14 @@ function adaptChat(html, port) {
     .replace('Ask about your rights in B.C. Review the general question before sending it to Gee AI.', 'Simulated chat. Use fictional questions only.')
     .replace('Ask Gee AI about your rights', 'Review your test question')
     .replace(/Only this general question, your choice and public sources go to Amazon Bedrock[^']+/, info)
-    .replace('Send this question to AI', 'Send to simulator')
+    .replace(/<p>(?:Opening the chat checks whether AI is available|Your device turns supported questions into general topics)\.[^<]*<\/p>/g, '<p>' + info + '</p>')
+    .replace('I use Nova 2 Lite to answer your general question and check the sources. AI can make mistakes.', info)
+    .replaceAll('Send this question to AI', 'Send to simulator')
     .replace('Gee AI · Your rights in B.C.', 'Simulated reply · Development only')
     .replace('General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.', 'This fixed answer tests the simulator. Do not use it as advice.')
     .replace('Also count the type of question and answer style. Optional.', 'Test the optional counting flag. No live analytics.')
   if (!out.includes('"version":"0000000000000001"') || !out.includes('Send to simulator') ||
-      /go to Amazon Bedrock|send it to Amazon Bedrock|Amazon Bedrock (?:may )?process|Send this question to AI/.test(out)) {
+      /go to Amazon Bedrock|send it to Amazon Bedrock|Amazon Bedrock (?:may )?process|Send this question to AI|I use Nova|Send uses Amazon Nova/.test(out)) {
     throw new Error('Review the changed simulator disclosure')
   }
   return out
@@ -165,15 +167,14 @@ function founderPages({ founder, css, logo }, ports) {
   const article = (content, title) => page(start + content + '</section></main>' + footer, title)
   const book = content => page(frame + '<main>' + content + '</main>' + footer, 'Patient Rights')
   const landing = page(founder.replace(reflection.split('<script>')[0], ''))
-  const pdf = section(landing, '<!--full-entry-->', '</a>')
-  const direct = landing.replace(/<!--patient-role-->.*?<!--end-patient-role-->/s, '<input type="hidden" name="role" value="3">')
-    .replace(/<!--private-roles-->.*?<!--end-private-->/s, '')
-    .replace(/<!--full-entry-->.*?<!--end-full-->/s, '')
-    .replace('<!--direct-pdf-->', '<p class="official">' + pdf.slice('<!--full-entry-->'.length) + '</p>')
-    .replace('<!--privacy-entry-->', '<a href="/rights/privacy">Privacy and Confidentiality</a>')
-    .replace('<h1>Sign in</h1>', '<h1>Patient sign-in</h1>')
+  // The shared sign-in form already includes the official guide and privacy links.
+  const roles = section(landing, '<fieldset class="roleboxes">', '</fieldset>')
+  const layout = section(landing, '<template id="patient-layout">', '</template>')
+  const direct = landing.replace(roles, '<input type="hidden" name="role" value="3">')
+    .replace(layout, '')
+    .replace(section(landing, '<p class="unavailable"', '</p>'), '')
+    .replace(section(landing, '<!--entry-->', '<form id="auth"'), '<h1>Patient sign-in</h1><form id="auth"')
     .replace('>Continue</button>', '>Open the rights guide</button>')
-    .replace('pad login patient-first', 'pad login patient-first direct-entry')
   if (!landing.includes('name="waiver" value="2026-12-30.1"') || !frame.includes('<nav id=nav></nav>')) {
     throw new Error('Review changes to guest sign-in and sign-out')
   }
