@@ -159,6 +159,13 @@ def build(*,offline=False):
  for r in stats['load']:
   assert r['seconds']==60 and r['sessions']==6 and len(r['bins'])==5
   assert sum(r['bins'])==r['timed']==r['responses']==r['cited']+r['other']
+ # Match the dated hard-set summary and the two reviewed exceptions in the copy.
+ assert stats['hard']['passed']==100 and stats['hard']['retest']=='17:01'
+ topics=stats['hard']['topics']
+ assert len({name for name,_,_,_ in topics})==len(topics)==9
+ assert all(0<=i<=n and 0<=j<=n for _,n,i,j in topics)
+ assert [sum(t[idx] for t in topics) for idx in (1,2,3)]==[100,8,98]
+ assert [(label,count-current) for label,count,_,current in topics if count!=current]==[('Leave and recall',1),('Transfers and warrants',1)]
  assert sum(stats['feedback']['ratings'])==6 and sum(stats['feedback']['reports'])==4
  payload=json.dumps(stats,ensure_ascii=False,separators=(',',':'),allow_nan=False)
  if '<' in payload or '&' in payload:

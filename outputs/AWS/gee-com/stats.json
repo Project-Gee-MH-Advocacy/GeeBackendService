@@ -375,5 +375,67 @@
       1,
       1
     ]
+  },
+  "hard": {
+    "start": "16:50",
+    "before": "15:33",
+    "topics": [
+      [
+        "Leave and recall",
+        11,
+        0,
+        10
+      ],
+      [
+        "Transfers and warrants",
+        10,
+        1,
+        9
+      ],
+      [
+        "Admission and discharge",
+        23,
+        1,
+        23
+      ],
+      [
+        "Review hearings",
+        16,
+        1,
+        16
+      ],
+      [
+        "Rights advice",
+        11,
+        0,
+        11
+      ],
+      [
+        "Records and privacy",
+        10,
+        0,
+        10
+      ],
+      [
+        "Second opinions",
+        9,
+        3,
+        9
+      ],
+      [
+        "Care complaints",
+        6,
+        2,
+        6
+      ],
+      [
+        "Human rights",
+        4,
+        0,
+        4
+      ]
+    ],
+    "retest": "17:01",
+    "passed": 100
   }
 }
