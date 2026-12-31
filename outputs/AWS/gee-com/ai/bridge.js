@@ -415,7 +415,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
    const prepared=turn.querySelector('.answer-text')
    prepared.hidden=true
    turn.querySelector('.answer-label').hidden=true
-   turn.querySelector('.answer-tools').hidden=true
+   turn.querySelector('.answer-sources').hidden=true
    if(waiting)waiting.replaceWith(area)
    else prepared.after(area)
   }else if(waiting){
@@ -461,7 +461,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
      state='repeated'
      throw Error()
     }
-    const result=node('div','','ai-answer'),ratings=node('div')
+    const result=node('div','','ai-answer')
     const heading=node('h3','Gee’s answer','answer-label')
     result.append(heading,node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'))
     // Keep material statutory limits visible even when the generated summary omits them.
@@ -533,9 +533,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     sources.append(proof,geeOracle.meter(reply.confidence??'missing','generated'))
-    const tools=node('div','','answer-tools')
-    tools.append(sources,ratings)
-    result.append(tools)
+    result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
     const stream=page.querySelector('.chat-stream').getBoundingClientRect(),field=page.querySelector('textarea')
@@ -548,7 +546,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3
-    void countAnswer(ratings,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
+    void countAnswer(result,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
    }catch{
     if(turn.isConnected&&current===record){
      if(turns)prior=past
@@ -564,18 +562,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
-     const ratings=node('div')
      const checks=node('details','','answer-sources')
      checks.append(node('summary','Answer checks'),geeOracle.meter('unavailable'))
-     const tools=node('div','','answer-tools')
-     tools.append(checks,ratings)
      // A failed customization form no longer needs a disclosure or its controls.
      if(customize){
       const message=node('div','','ai-request')
       area.replaceWith(message)
       area=record.area=message
      }
-     area.replaceChildren(status,link,tools);area.open=true
+     area.replaceChildren(status,link,checks);area.open=true
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&!retried){
       const again=node('button','Try this question again','ask-ai gee-again')
@@ -589,7 +584,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
       }
       status.after(again)
      }
-     void countAnswer(ratings,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
+     void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
    }finally{clearTimeout(timer);if(pending===controller)pending=null}
   }

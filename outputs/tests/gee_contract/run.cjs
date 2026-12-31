@@ -12,7 +12,7 @@ function check(mode,id,issues){
   console.log(mode,id,flags.length?'FAIL '+flags.join(','):'PASS')
 }
 async function run(browser,mode){
- const child=spawn(process.env.TEST_PYTHON||'python3',['-B',path.join(__dirname,'adapter.py'),mode,...(local?['--local']:[])],{stdio:['ignore','pipe','inherit']})
+ const child=spawn('bash',[path.join(__dirname,'contract.sh'),'adapter',mode,...(local?['--local']:[])],{stdio:['ignore','pipe','inherit']})
  const ctx=await browser.newContext({reducedMotion:'reduce',serviceWorkers:'block',viewport:{width:390,height:844}})
  try{
   const lines=readline.createInterface({input:child.stdout})

@@ -169,7 +169,7 @@ function startQuestions(page,countAnswer,activity){
   const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
- function organizeReply(turn,confidence,ratings,label){
+ function organizeReply(turn,confidence,label){
   // Reuse the checked nodes so the source links can still be verified at send time.
   const links=Array.from(turn.querySelectorAll('.direct-source'))
   const sources=node('details','','answer-sources')
@@ -179,10 +179,8 @@ function startQuestions(page,countAnswer,activity){
    if(detail)sources.append(detail)
   }
   sources.append(confidence)
-  const tools=node('div','','answer-tools')
-  tools.append(sources,ratings)
   turn.prepend(node('span',label,'answer-label'))
-  turn.append(tools)
+  turn.append(sources)
   return sources
  }
  function suggest(ids){
@@ -247,12 +245,12 @@ function startQuestions(page,countAnswer,activity){
    const local=eligible&&!query?.follow&&practical.get(field.value)
    if(local){
     ai.stop();previous=''
-    const item=node('section','','gee-turn'),rating=node('div')
+    const item=node('section','','gee-turn')
     const audit=[],ok=practical.reply(local,field.value,item,audit)
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
-    const sources=organizeReply(item,confidence,rating,ok?'Gee’s answer':'Source check failed')
+    const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
     appendReply(item,selected?item.querySelector('h3')?.textContent:'');page.classList.add('has-replies')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
@@ -267,7 +265,7 @@ function startQuestions(page,countAnswer,activity){
     }
     reveal(item)
     // Report only the checked factual units. Suggested scripts are not counted.
-    void countAnswer(rating,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
+    void countAnswer(item,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
     return
    }
    practical.clear(['urgent','safety','blocked','override','private'].includes(key))
@@ -317,7 +315,7 @@ function startQuestions(page,countAnswer,activity){
    }
    turn.append(details)
   }
-  const score=node('details','','chat-checks'),ratings=node('div')
+  const score=node('details','','chat-checks')
   const match=!missed&&key!=='private'
   const passed=1+Number(match)+Number(refs.length>0)+Number(text.length>0&&text.length+line.length<=4000)
   score.append(node('summary','Answer checks · '+passed+'/4 checks'),node('p','Checks cover prepared wording, a topic match, a direct source and length. They can’t establish accuracy.'))
@@ -338,7 +336,7 @@ function startQuestions(page,countAnswer,activity){
   const confidence=geeOracle.meter(geeOracle.prepared(result,audit))
   const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
-  organizeReply(turn,confidence,ratings,label)
+  organizeReply(turn,confidence,label)
   page.classList.add('has-replies')
   if(key==='urgent')turn.setAttribute('role','alert')
   appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'')
@@ -354,7 +352,7 @@ function startQuestions(page,countAnswer,activity){
   // A preview is not an answer. If the prepared guide starts closed,
   // measure preparation now and report it just once when first shown.
   const slow=performance.now()-start>=2000
-  const reportReply=()=>countAnswer(ratings,passed,missed,slow,result,audit)
+  const reportReply=()=>countAnswer(turn,passed,missed,slow,result,audit)
   const reference=body.closest('details.local-reference')
   if(reference&&!reference.open){
    const reveal=()=>{

@@ -386,6 +386,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     return rect.top>=stream.top-1&&rect.top+parseFloat(getComputedStyle(answer).lineHeight)<=stream.bottom
    }))
    assert(await checked.locator('.oracle-confidence').isHidden())
+   assert.equal(await checked.locator('.answer-feedback,.gp-vote').count(),0)
+   assert.doesNotMatch(await checked.textContent(),/Rate (this )?answer/i)
    const sources=checked.locator('.answer-sources')
    const proofPanel=checked.locator('.claim-proof')
    assert.equal(await sources.locator(':scope > summary').innerText(),'Sources and checks')
@@ -524,12 +526,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(metrics.length,unopened)
    const toggle=reference.locator('summary').first()
    await toggle.click()
-   await reference.locator('.answer-feedback > summary').click()
-   await reference.locator('.gp-vote button').first().waitFor()
+   await reference.locator('.answer-text').waitFor()
    await toggle.click()
    await toggle.click()
    await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,unopened+1)
+   assert.equal(await reference.locator('.answer-feedback,.gp-vote').count(),0)
    await clearChat()
    const baseline=metrics.length
    await ask('What is an approved home under the Mental Health Act?')
@@ -543,6 +545,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,baseline+1)
    assert.match(metrics.at(-1),/^a00[01]473$/)
+   assert.equal(await offer.locator('.answer-feedback,.gp-vote').count(),0)
+   assert(await offer.locator('.gp-check-warning').isVisible())
    assert.equal(await again.count(),0)
    console.log('Passed offline recovery, single retry, blocked draft and numeric counters',width)
    if(width===1280){

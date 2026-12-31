@@ -1,0 +1,623 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "No-login Project Gee public-question assistant, Canada and US",
+  "Parameters": {
+    "Gateway": {
+      "Type": "String"
+    },
+    "KeyArn": {
+      "Type": "String"
+    },
+    "WorkerBucket": {
+      "Type": "String",
+      "MinLength": 3,
+      "MaxLength": 63
+    },
+    "WorkerKey": {
+      "Type": "String",
+      "MinLength": 1,
+      "MaxLength": 1024
+    },
+    "WorkerVersion": {
+      "Type": "String",
+      "AllowedPattern": "(?!null$)\\S+"
+    },
+    "CodeBucket": {
+      "Type": "String",
+      "MinLength": 3,
+      "MaxLength": 63,
+      "Description": "Versioned private S3 bucket holding the reviewed Lambda artifact in the stack region."
+    },
+    "CodeKey": {
+      "Type": "String",
+      "MinLength": 1,
+      "MaxLength": 1024,
+      "Description": "Object key of the matching Java deployment package."
+    },
+    "CodeVersion": {
+      "Type": "String",
+      "AllowedPattern": "(?!null$)\\S+",
+      "Description": "Immutable S3 object version for this revision."
+    }
+  },
+  "Resources": {
+    "Log": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": "/project-g/public/gee-com-answers",
+        "KmsKeyId": {
+          "Ref": "KeyArn"
+        },
+        "RetentionInDays": 14
+      }
+    },
+    "Counts": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          }
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "expires",
+          "Enabled": true
+        },
+        "SSESpecification": {
+          "SSEEnabled": true,
+          "SSEType": "KMS",
+          "KMSMasterKeyId": {
+            "Ref": "KeyArn"
+          }
+        }
+      }
+    },
+    "FindAnswerRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sts:AssumeRole",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "InvokeApprovedModels",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Log",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/ca.anthropic.claude-sonnet-5-5"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": [
+                    "arn:aws:bedrock:ca-central-1::foundation-model/anthropic.claude-sonnet-5-5",
+                    "arn:aws:bedrock:ca-west-1::foundation-model/anthropic.claude-sonnet-5-5"
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "bedrock:InferenceProfileArn": {
+                        "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/ca.anthropic.claude-sonnet-5-5"
+                      }
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": [
+                    "arn:aws:bedrock:ca-central-1::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite-v1:0"
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "bedrock:InferenceProfileArn": {
+                        "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "FindAnswer": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "gee-find-answer",
+        "Role": {
+          "Fn::GetAtt": [
+            "FindAnswerRole",
+            "Arn"
+          ]
+        },
+        "Runtime": "java21",
+        "Handler": "FindAnswerHandler::handleRequest",
+        "Timeout": 11,
+        "MemorySize": 512,
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "Log"
+          },
+          "LogFormat": "JSON",
+          "ApplicationLogLevel": "FATAL",
+          "SystemLogLevel": "WARN"
+        },
+        "Environment": {
+          "Variables": {
+            "GEE_REVISION": "@REVISION@",
+            "GEE_WORKERS_SHA256": "@WORKERS_SHA256@"
+          }
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "WorkerBucket"
+          },
+          "S3Key": {
+            "Ref": "WorkerKey"
+          },
+          "S3ObjectVersion": {
+            "Ref": "WorkerVersion"
+          }
+        }
+      }
+    },
+    "FactCheckRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sts:AssumeRole",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "InvokeApprovedModels",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Log",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/ca.anthropic.claude-sonnet-5-5"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": [
+                    "arn:aws:bedrock:ca-central-1::foundation-model/anthropic.claude-sonnet-5-5",
+                    "arn:aws:bedrock:ca-west-1::foundation-model/anthropic.claude-sonnet-5-5"
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "bedrock:InferenceProfileArn": {
+                        "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/ca.anthropic.claude-sonnet-5-5"
+                      }
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": [
+                    "arn:aws:bedrock:ca-central-1::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-2-lite-v1:0",
+                    "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-2-lite-v1:0"
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "bedrock:InferenceProfileArn": {
+                        "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "FactCheck": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "gee-fact-check",
+        "Role": {
+          "Fn::GetAtt": [
+            "FactCheckRole",
+            "Arn"
+          ]
+        },
+        "Runtime": "java21",
+        "Handler": "FactCheckHandler::handleRequest",
+        "Timeout": 11,
+        "MemorySize": 512,
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "Log"
+          },
+          "LogFormat": "JSON",
+          "ApplicationLogLevel": "FATAL",
+          "SystemLogLevel": "WARN"
+        },
+        "Environment": {
+          "Variables": {
+            "GEE_REVISION": "@REVISION@",
+            "GEE_WORKERS_SHA256": "@WORKERS_SHA256@"
+          }
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "WorkerBucket"
+          },
+          "S3Key": {
+            "Ref": "WorkerKey"
+          },
+          "S3ObjectVersion": {
+            "Ref": "WorkerVersion"
+          }
+        }
+      }
+    },
+    "Role": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": "sts:AssumeRole",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "PublicQuestions",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Log",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Counts",
+                      "Arn"
+                    ]
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:Decrypt",
+                    "kms:Encrypt",
+                    "kms:GenerateDataKey",
+                    "kms:DescribeKey"
+                  ],
+                  "Resource": {
+                    "Ref": "KeyArn"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "kms:ViaService": "dynamodb.ca-central-1.amazonaws.com"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "servicequotas:GetServiceQuota",
+                    "bedrock:GetFoundationModelAvailability"
+                  ],
+                  "Resource": "*",
+                  "Condition": {
+                    "StringEquals": {
+                      "aws:RequestedRegion": "ca-central-1"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:GetModelInvocationLoggingConfiguration"
+                  ],
+                  "Resource": "*",
+                  "Condition": {
+                    "StringEquals": {
+                      "aws:RequestedRegion": [
+                        "ca-central-1",
+                        "ca-west-1",
+                        "us-east-1",
+                        "us-east-2",
+                        "us-west-2"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:GetInferenceProfile"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/ca.anthropic.claude-sonnet-5-5"
+                    },
+                    {
+                      "Fn::Sub": "arn:aws:bedrock:ca-central-1:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "lambda:InvokeFunction"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "FindAnswer",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "FactCheck",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Answer": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Role": {
+          "Fn::GetAtt": [
+            "Role",
+            "Arn"
+          ]
+        },
+        "Runtime": "java21",
+        "Handler": "LambdaHandler::handleRequest",
+        "Timeout": 25,
+        "MemorySize": 256,
+        "Environment": {
+          "Variables": {
+            "TABLE": {
+              "Ref": "Counts"
+            }
+          }
+        },
+        "LoggingConfig": {
+          "LogGroup": {
+            "Ref": "Log"
+          },
+          "LogFormat": "JSON",
+          "ApplicationLogLevel": "FATAL",
+          "SystemLogLevel": "WARN"
+        },
+        "Code": {
+          "S3Bucket": {
+            "Ref": "CodeBucket"
+          },
+          "S3Key": {
+            "Ref": "CodeKey"
+          },
+          "S3ObjectVersion": {
+            "Ref": "CodeVersion"
+          }
+        }
+      }
+    },
+    "Invoke": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "Answer"
+        },
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": {
+          "Fn::Sub": "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/$default/POST/gee-answer"
+        }
+      }
+    },
+    "Target": {
+      "Type": "AWS::ApiGatewayV2::Integration",
+      "Properties": {
+        "ApiId": {
+          "Ref": "Gateway"
+        },
+        "IntegrationType": "AWS_PROXY",
+        "IntegrationUri": {
+          "Fn::GetAtt": [
+            "Answer",
+            "Arn"
+          ]
+        },
+        "PayloadFormatVersion": "2.0",
+        "TimeoutInMillis": 27000
+      }
+    },
+    "Route": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "Gateway"
+        },
+        "RouteKey": "POST /gee-answer",
+        "AuthorizationType": "NONE",
+        "Target": {
+          "Fn::Sub": "integrations/${Target}"
+        }
+      },
+      "DependsOn": "Invoke"
+    },
+    "Probe": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "ScheduleExpression": "rate(30 minutes)",
+        "State": "ENABLED",
+        "Targets": [
+          {
+            "Arn": {
+              "Fn::GetAtt": [
+                "Answer",
+                "Arn"
+              ]
+            },
+            "Id": "Fictional",
+            "Input": "{\"check\":\"fictional\"}",
+            "RetryPolicy": {
+              "MaximumRetryAttempts": 0
+            }
+          }
+        ]
+      }
+    },
+    "CheckPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "Answer"
+        },
+        "Principal": "events.amazonaws.com",
+        "SourceArn": {
+          "Fn::GetAtt": [
+            "Probe",
+            "Arn"
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "Function": {
+      "Value": {
+        "Ref": "Answer"
+      }
+    },
+    "Revision": {
+      "Value": "@REVISION@"
+    }
+  }
+}

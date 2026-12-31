@@ -1,0 +1,51 @@
+# Answer and fact-check routes
+
+The browser continues to send a catalogue selection to `POST /gee-answer`.
+The [Java gateway](Answer.java) chooses the operation and supplies the evidence.
+A status request invokes neither model handler.
+
+| Private Lambda | Entry point | Accepted operation |
+| --- | --- | --- |
+| `gee-find-answer` | [FindAnswerHandler](workers/FindAnswerHandler.java) | Draft a general, guided or follow-up answer with `answer_rights`. The IAM-only synthetic probe uses `submit_body`. |
+| `gee-fact-check` | [FactCheckHandler](workers/FactCheckHandler.java) | Review a supplied draft against its evidence with `check_answer`. |
+
+The gateway calls each handler directly. Fact Check can review a supplied draft
+without calling Find Answer. The [stack](answer-template.json) gives each handler its own
+execution role and restricts model access to the approved profiles. Neither
+worker can invoke the other or access the counter table. Only the gateway
+has an HTTP integration.
+
+The gateway checks the route and revision before reading a result. It withholds
+unverified answers on timeout, incomplete review, unsupported claims or a
+mismatched reply. It never retries a review through the drafting function.
+
+## Verify locally
+
+From the repository root, use Bash and JDK 21. The tests run locally with synthetic requests.
+
+```bash
+bash outputs/AWS/gee-com/ai/workers/build.sh --gateway
+```
+
+This runs the transport tests, simulates Bedrock and replays the gateway
+fixtures through both packaged entry points. Each request must succeed on
+its assigned handler and fail on the other before any model call.
+Omit `--gateway` for the worker tests alone. Neither mode contacts AWS.
+
+## Package for a release
+
+```bash
+bash outputs/AWS/gee-com/build.sh answer ../gee-answer
+bash outputs/AWS/gee-com/build.sh sites ../gee-sites
+```
+
+Choose new directories for both builds. Verify `SHA256SUMS` against `gee-answer.jar`, `gee-workers.jar`,
+`gee-answer.json` and `version.txt`. Keep both JARs in private versioned storage in `ca-central-1`.
+The stack needs `Gateway` and `KeyArn` plus `CodeBucket`, `CodeKey` and `CodeVersion` for the gateway
+and `WorkerBucket`, `WorkerKey` and `WorkerVersion` for the two private handlers. Each version is the
+S3 object version ID. Keep the old object versions and the matching site for rollback.
+Check that the two fixed function names are available on first deployment.
+Both private handlers use the same versioned JAR and check its embedded
+source digest at startup. Build the site, gateway template and workers from the
+same checkout. Verify the new revision with the scheduled probe before serving
+the updated site. A website-only release cannot install these functions.

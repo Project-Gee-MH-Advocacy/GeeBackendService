@@ -1,0 +1,14 @@
+
+body.signedout main.publicHome{width:min(94%,920px);margin:clamp(18px,4vh,42px) auto;display:block}
+.publicHome .login{max-width:none;width:100%;padding:clamp(18px,4vw,42px)}
+.publicHome h1{font-size:clamp(32px,4vw,42px);margin:0 0 20px}
+.publicHome .reflection{font-size:18px;max-width:62ch}
+.publicHome .advocacy{margin-top:18px;font-size:17px}
+.publicHome .rights legend{font-size:17px}
+.publicHome details{margin:20px 0}
+.publicHome summary,.publicHome a{cursor:pointer;color:#00635a;font-weight:600}
+.masthead a#logout{display:flex;align-items:center;padding:6px 10px;border:1px solid #81abbc;font-size:13px} .publicHome .official{margin-top:24px;line-height:1.5}
+.publicHome .unavailable,.publicHome .declined,.publicHome #auth:has(.privateRoles :checked) #advocacy,.publicHome #auth:has([value=no]:checked) button{display:none}
+.publicHome #auth:has(.privateRoles :checked) .unavailable,.publicHome #auth:has([value=no]:checked) .declined{display:block;padding:14px;background:#e9f4f6;line-height:1.55}
+.publicHome #advocacy .waiver{display:flex;gap:12px}
+.publicHome #advocacy .waiver input{width:22px;min-height:22px;height:22px}

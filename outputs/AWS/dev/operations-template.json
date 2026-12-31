@@ -1,0 +1,570 @@
+{
+  "Resources": {
+    "OpsKey": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "EnableKeyRotation": true,
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Principal": {
+                "AWS": "arn:aws:iam::436001847949:root"
+              },
+              "Action": "kms:*",
+              "Effect": "Allow",
+              "Resource": "*"
+            },
+            {
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Action": [
+                "kms:GenerateDataKey",
+                "kms:Decrypt"
+              ],
+              "Effect": "Allow",
+              "Resource": "*",
+              "Condition": {
+                "StringEquals": {
+                  "kms:ViaService": "sqs.ca-central-1.amazonaws.com"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Alerts": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": {
+        "KmsMasterKeyId": {
+          "Fn::GetAtt": [
+            "OpsKey",
+            "Arn"
+          ]
+        },
+        "MessageRetentionPeriod": 1209600
+      }
+    },
+    "Notification": {
+      "Type": "AWS::Events::Rule",
+      "Properties": {
+        "EventPattern": {
+          "source": [
+            "aws.cloudwatch"
+          ],
+          "detail-type": [
+            "CloudWatch Alarm State Change"
+          ],
+          "detail": {
+            "alarmName": [
+              {
+                "prefix": "ProjectGee-DEV-"
+              },
+              {
+                "prefix": "project-g-synthetic-dev-"
+              }
+            ],
+            "state": {
+              "value": [
+                "ALARM"
+              ]
+            }
+          }
+        },
+        "Targets": [
+          {
+            "Id": "Operations",
+            "Arn": {
+              "Fn::GetAtt": [
+                "Alerts",
+                "Arn"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "AlertPolicy": {
+      "Type": "AWS::SQS::QueuePolicy",
+      "Properties": {
+        "Queues": [
+          {
+            "Ref": "Alerts"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Principal": {
+                "Service": "events.amazonaws.com"
+              },
+              "Action": "sqs:SendMessage",
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "Alerts",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "ArnEquals": {
+                  "aws:SourceArn": {
+                    "Fn::GetAtt": [
+                      "Notification",
+                      "Arn"
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "Principal": "*",
+              "Effect": "Deny",
+              "Action": "sqs:*",
+              "Resource": {
+                "Fn::GetAtt": [
+                  "Alerts",
+                  "Arn"
+                ]
+              },
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "AccessDeniedFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/project-g-fixture-activity",
+        "FilterPattern": "{ $.result = \"Denied\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "AccessDenied",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "AccessDenied": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-AccessDenied",
+        "MetricName": "AccessDenied",
+        "Namespace": "ProjectGee/DEV",
+        "Dimensions": [],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "LoginDeniedFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/project-g/dev/private/login",
+        "FilterPattern": "{ $.status >= 400 }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "LoginDenied",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "LoginDenied": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-LoginDenied",
+        "MetricName": "LoginDenied",
+        "Namespace": "ProjectGee/DEV",
+        "Dimensions": [],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 5,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "RecoveryFailure": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-RecoveryFailure",
+        "MetricName": "RecoveryFailure",
+        "Namespace": "ProjectGee/DEV",
+        "Dimensions": [],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "AlertTest": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-AlertTest",
+        "MetricName": "AlertTest",
+        "Namespace": "ProjectGee/DEV",
+        "Dimensions": [],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "FailedBackup": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-FailedBackup",
+        "MetricName": "NumberOfBackupJobsFailed",
+        "Namespace": "AWS/Backup",
+        "Dimensions": [
+          {
+            "Name": "Resource Type",
+            "Value": "DynamoDB"
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 300,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "TextErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-TextErrors",
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": "project-g-fixture-text"
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "TextFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/project-g-fixture-text",
+        "FilterPattern": "{ $.status = \"failed\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "ProcessingFailure",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "ImageErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-ImageErrors",
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": "project-g-fixture-image"
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "ImageFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/project-g-fixture-image",
+        "FilterPattern": "{ $.status = \"failed\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "ProcessingFailure",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "AudioErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-AudioErrors",
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": "project-g-fixture-audio"
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "AudioFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/project-g-fixture-audio",
+        "FilterPattern": "{ $.status = \"failed\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "ProcessingFailure",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "VideoErrors": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-VideoErrors",
+        "MetricName": "Errors",
+        "Namespace": "AWS/Lambda",
+        "Dimensions": [
+          {
+            "Name": "FunctionName",
+            "Value": "project-g-fixture-video"
+          }
+        ],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "VideoFilter": {
+      "Type": "AWS::Logs::MetricFilter",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/project-g-fixture-video",
+        "FilterPattern": "{ $.status = \"failed\" }",
+        "MetricTransformations": [
+          {
+            "MetricNamespace": "ProjectGee/DEV",
+            "MetricName": "ProcessingFailure",
+            "MetricValue": "1"
+          }
+        ]
+      }
+    },
+    "ProcessingFailure": {
+      "Type": "AWS::CloudWatch::Alarm",
+      "Properties": {
+        "AlarmName": "ProjectGee-DEV-ProcessingFailure",
+        "MetricName": "ProcessingFailure",
+        "Namespace": "ProjectGee/DEV",
+        "Dimensions": [],
+        "Statistic": "Sum",
+        "Period": 60,
+        "EvaluationPeriods": 1,
+        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+        "Threshold": 1,
+        "TreatMissingData": "notBreaching"
+      }
+    },
+    "BackupVault": {
+      "Type": "AWS::Backup::BackupVault",
+      "Properties": {
+        "BackupVaultName": "project-gee-synthetic-dev",
+        "EncryptionKeyArn": {
+          "Fn::GetAtt": [
+            "OpsKey",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "BackupRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "backup.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "SyntheticRecordsOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:StartAwsBackupJob",
+                    "dynamodb:CreateBackup",
+                    "dynamodb:DescribeTable",
+                    "dynamodb:ListTagsOfResource"
+                  ],
+                  "Resource": "arn:aws:dynamodb:ca-central-1:436001847949:table/project-g-synthetic-dev-Records-DEVPLACEHOLDER"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:DescribeBackup",
+                    "dynamodb:DeleteBackup"
+                  ],
+                  "Resource": "arn:aws:dynamodb:ca-central-1:436001847949:table/project-g-synthetic-dev-Records-DEVPLACEHOLDER/backup/*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:DescribeKey",
+                    "kms:Decrypt",
+                    "kms:GenerateDataKey",
+                    "kms:ReEncryptFrom",
+                    "kms:ReEncryptTo",
+                    "kms:GenerateDataKeyWithoutPlaintext"
+                  ],
+                  "Resource": [
+                    "arn:aws:kms:ca-central-1:436001847949:key/d75c9b02-9eb3-454f-9e68-dfc349387b0f",
+                    {
+                      "Fn::GetAtt": [
+                        "OpsKey",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "kms:CreateGrant",
+                  "Resource": [
+                    "arn:aws:kms:ca-central-1:436001847949:key/d75c9b02-9eb3-454f-9e68-dfc349387b0f",
+                    {
+                      "Fn::GetAtt": [
+                        "OpsKey",
+                        "Arn"
+                      ]
+                    }
+                  ],
+                  "Condition": {
+                    "Bool": {
+                      "kms:GrantIsForAWSResource": "true"
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": "backup:DescribeBackupVault",
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "BackupVault",
+                      "BackupVaultArn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "Daily": {
+      "Type": "AWS::Backup::BackupPlan",
+      "Properties": {
+        "BackupPlan": {
+          "BackupPlanName": "project-gee-dev-daily",
+          "BackupPlanRule": [
+            {
+              "RuleName": "DailySynthetic",
+              "ScheduleExpression": "cron(0 7 * * ? *)",
+              "TargetBackupVault": {
+                "Ref": "BackupVault"
+              },
+              "Lifecycle": {
+                "DeleteAfterDays": 7
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Selection": {
+      "Type": "AWS::Backup::BackupSelection",
+      "Properties": {
+        "BackupPlanId": {
+          "Ref": "Daily"
+        },
+        "BackupSelection": {
+          "SelectionName": "SyntheticRecords",
+          "IamRoleArn": {
+            "Fn::GetAtt": [
+              "BackupRole",
+              "Arn"
+            ]
+          },
+          "Resources": [
+            "arn:aws:dynamodb:ca-central-1:436001847949:table/project-g-synthetic-dev-Records-DEVPLACEHOLDER"
+          ]
+        }
+      }
+    },
+    "Dashboard": {
+      "Type": "AWS::CloudWatch::Dashboard",
+      "Properties": {
+        "DashboardName": "ProjectGee-DEV",
+        "DashboardBody": "{\"widgets\": [{\"type\": \"alarm\", \"x\": 0, \"y\": 0, \"width\": 24, \"height\": 5, \"properties\": {\"title\": \"DEV security and processing\", \"alarms\": [\"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-AccessDenied\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-LoginDenied\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-RecoveryFailure\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-AlertTest\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-FailedBackup\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-TextErrors\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-ImageErrors\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-AudioErrors\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-VideoErrors\", \"arn:aws:cloudwatch:ca-central-1:436001847949:alarm:ProjectGee-DEV-ProcessingFailure\"]}}, {\"type\": \"log\", \"x\": 0, \"y\": 5, \"width\": 24, \"height\": 8, \"properties\": {\"region\": \"ca-central-1\", \"title\": \"Access and record events\", \"view\": \"table\", \"query\": \"SOURCE '/aws/lambda/project-g-fixture-activity' | fields @timestamp, uid, account, action, target, result, source | sort @timestamp desc | limit 100\"}}, {\"type\": \"log\", \"x\": 0, \"y\": 13, \"width\": 24, \"height\": 8, \"properties\": {\"region\": \"ca-central-1\", \"title\": \"Sign-in requests\", \"view\": \"table\", \"query\": \"SOURCE '/project-g/dev/private/login' | fields @timestamp, id, action, status | filter ispresent(id) | sort @timestamp desc | limit 100\"}}]}"
+      }
+    }
+  },
+  "Outputs": {
+    "AlertQueue": {
+      "Value": {
+        "Ref": "Alerts"
+      }
+    },
+    "BackupRoleArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "BackupRole",
+          "Arn"
+        ]
+      }
+    }
+  }
+}

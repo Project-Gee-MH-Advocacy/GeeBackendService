@@ -1,7 +1,7 @@
 // Synthetic origin and one in-memory fixture. No network, external libraries or live patient data.
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
 const fs=require('node:fs'),cp=require('node:child_process')
-const fixture=cp.execFileSync(process.env.TEST_PYTHON||'python3',['-B',__dirname+'/gee_contract/guide_fixture.py'],{encoding:'utf8'})
+const fixture=cp.execFileSync('bash',[__dirname+'/gee_contract/contract.sh','guide'],{encoding:'utf8'})
 const css=['features','advocacy'].map(n=>fs.readFileSync(__dirname+'/../AWS/dev/chat/'+n+'.css','utf8')).join('\n')
 const key='projectGee.dev.advocacy.v1'
 const example='Fictional passphrase for synthetic tests'

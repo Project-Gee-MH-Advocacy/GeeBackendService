@@ -246,28 +246,23 @@ function practise(page){
     return 0
    }catch{return 5}
   }
-  async function countAnswer(container,passed,miss,slow,result,audit=[]){
+  function countAnswer(container,passed,miss,slow,result,audit=[]){
    if(!production)return
    if([2,3,4].includes(result)){
     const caution=document.createElement('p')
     caution.className='gp-check-warning'
     caution.textContent='I withheld the original reply because a check failed. '+geeReasons(audit)
-    const checks=container.closest('.answer-tools')?.querySelector('.answer-sources')
-    ;(checks||container).append(caution)
+    container.append(caution)
    }
+   return report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+  }
+  async function ratePractice(container,passed,slow,verdict){
    const controls=document.createElement('div')
    controls.className='gp-vote'
    container.append(controls)
-   const counted=await report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
+   const counted=await countAnswer(container,passed,false,slow,verdict)
    if(!controls.isConnected)return
    if(!counted){controls.remove();return}
-   if(page.dataset.panel==='gee'){
-    const feedback=document.createElement('details'),summary=document.createElement('summary')
-    feedback.className='answer-feedback'
-    summary.textContent='Rate answer'
-    feedback.append(summary,controls)
-    container.append(feedback)
-   }
    const message=document.createElement('span')
    message.setAttribute('role','status')
    message.textContent='Rate this answer (optional)'
@@ -317,7 +312,7 @@ function practise(page){
    if(verdict>1)response.replaceChildren(document.createTextNode('I couldn’t check that suggestion. Try another question.'),ratings)
    response.querySelector('.oracle-confidence')?.remove()
    ratings.before(geeOracle.meter(verdict===0?'none':'unavailable'))
-   void countAnswer(ratings,passed,false,performance.now()-start>=2000,verdict)
+   if(production)void ratePractice(ratings,passed,performance.now()-start>=2000,verdict)
   }
   phrase.onclick=()=>{
    const start=performance.now()

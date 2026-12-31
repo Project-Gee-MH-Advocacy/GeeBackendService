@@ -1,8 +1,13 @@
 import os, hashlib, textwrap, io, re, json
 from xml.etree import ElementTree
 from unittest.mock import patch,MagicMock
-from build import base,build
-page=build().encode()
+from pathlib import Path
+import subprocess, tempfile
+base=Path(__file__).resolve().parent
+with tempfile.TemporaryDirectory() as folder:
+ page_file=Path(folder)/"gee-com.html"
+ subprocess.run(["bash",str(base/"build.sh"),"patient",str(page_file)],check=True)
+ page=page_file.read_bytes()
 # Keep the article and the contact links in the guide on the same inbox.
 contact=b'icareaboutyou@projectgee.com'
 assert b'<a href="mailto:'+contact+b'">'+contact+b'</a>' in page

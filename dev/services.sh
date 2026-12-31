@@ -14,9 +14,10 @@ python=${TEST_PYTHON:-python3}
   echo 'Install the service test dependencies listed in README.md.' >&2
   exit 2
 }
+bash AWS/gee-com/build.sh test
 node tests/flows.cjs
 for file in tests/test_member_auth.py tests/dev_mail.py tests/dev_sonnet.py tests/test_sonnet_watch.py \
-            tests/test_advocacy.py tests/processing.py AWS/gee-com/ai/test_ai.py AWS/gee-com/test.py \
+            tests/test_advocacy.py tests/processing.py AWS/gee-com/test.py \
             tests/advocacy_guests.py tests/advocacy_traffic.py tests/advocacy_trends.py \
             tests/advocacy_web.py tests/public_telemetry.py; do
   "$python" -B "$file" > "$scratch/output" || {

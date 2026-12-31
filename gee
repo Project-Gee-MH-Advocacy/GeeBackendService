@@ -48,8 +48,8 @@ esac
 if [[ -n ${GEE_SOURCE:-} ]]; then
   GEE_SOURCE=$(cd "$GEE_SOURCE" && pwd -P) || fail 'Set GEE_SOURCE to a trusted local source checkout.'
   export GEE_SOURCE
-  [[ -f "$GEE_SOURCE/server.mjs" && -f "$GEE_SOURCE/AWS/gee-com/build.py" ]] || fail 'Missing site builders or records server. Check GEE_SOURCE.'
-  command -v python3 >/dev/null && command -v unzip >/dev/null || fail 'The existing site builders need python3 and unzip.'
+  [[ -f "$GEE_SOURCE/server.mjs" && -f "$GEE_SOURCE/AWS/gee-com/build.sh" ]] || fail 'Missing site builders or records server. Check GEE_SOURCE.'
+  command -v java >/dev/null && command -v unzip >/dev/null || fail 'The site builders need JDK 21 and unzip.'
 fi
 platform=${GEE_TESTING_PLATFORM:-"$here/../GeeTestingPlatform"}
 if [[ -z ${GEE_TESTING_PLATFORM:-} && ! -d "$platform/web/fixtures" && "$mode" != test && "$mode" != browser ]]; then

@@ -6,12 +6,43 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-[Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
+[Java answer service](#java-answer-service) · [Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
 > GitHub Actions is paused. Record the revision, commands and results in your review.
 > Keep Actions disabled until the owner explicitly resumes it.
+
+## Java answer service
+
+The website candidate uses [Java 21](outputs/AWS/gee-com/ai/LambdaHandler.java) for the answer Lambda.
+It validates public topic codes, selects sources, asks Bedrock to draft and audit, and checks the evidence.
+The [DEV agent](agent/README.md) has its own handler and simulated model. Deployment of the website candidate is unverified.
+
+Run from the repository root with Bash and JDK 21. Choose new output paths. The tests use fictional requests
+and simulated AWS responses. The builders work offline and never upload the resulting files.
+
+```bash
+bash outputs/AWS/gee-com/build.sh test
+bash outputs/AWS/gee-com/build.sh answer ../gee-answer
+bash outputs/AWS/gee-com/build.sh sites ../gee-sites
+node outputs/AWS/gee-com/oracle-test.cjs ../gee-sites/gee-com.html
+bash outputs/tests/gee_contract/contract.sh unit
+bash outputs/AWS/prod/gateway/monitor.sh --test
+bash ci/production-preview.sh --test
+bash ci/dispatch.sh --test
+```
+
+| Output | Check before release |
+| --- | --- |
+| `gee-answer.jar` and `gee-answer.json` | Verify `SHA256SUMS` and the `LambdaHandler::handleRequest` entry point. The stack uses the existing `Gateway` and `KeyArn`, plus a private versioned S3 object identified by `CodeBucket`, `CodeKey` and `CodeVersion`. |
+| `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
+| `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
+
+Keep both JARs separate from the nine-file website archive. Website promotion checks the deployed service and
+cannot install the gateway or the private workers. Before any future resumption, update the paused workflow commands, path
+filters and contributor pins to use these entry points. The page renderers embedded in AWS templates,
+account and worker services, and portions of release verification still require Python.
 
 ## Local development
 
@@ -119,7 +150,7 @@ Run `./gee check` for offline coverage. Use `./gee local --smoke` to exercise HT
 
 Maintainers can run the public builders and records application from the tracked source in this repository.
 Set `GEE_SOURCE` to the directory containing `server.mjs`, `AWS/` and `tests/`. Use a trusted checkout. On macOS the [launcher](Start-Project-Gee-Dev.command) also detects an outputs directory at this repository’s root. Run it with GEE_SOURCE set when the source lives elsewhere.
-The builders require Python 3 and unzip. They are called as separate commands. The development launcher
+The builders require JDK 21, Bash and unzip. They are called as separate commands. The development launcher
 never launches the original database or changes its files.
 
 ```bash
@@ -163,6 +194,22 @@ and withheld cases, and the guest cycle where available. The SAM command starts 
 [sam local start-lambda](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/using-sam-cli-local-start-lambda.html)
 on port 3011. Its first run may download the Node 24 Lambda image. It clears inherited AWS credentials and ignores
 the default AWS configuration. Use `GEE_PORT=5173 ./gee local` to move the three web ports together.
+
+### Synthetic DEV templates
+
+Use the checked-in `Delivery.json` and `FictionalDev.json` in `outputs/AWS/dev` as the source of truth.
+The local builder checks that the old delivery triggers stay disabled. An initial stack omits the four
+processing workers. To include them, pass the `build/<sha256>.zip` key printed by the bundle command.
+
+```bash
+bash outputs/AWS/dev/templates.sh delivery ../Delivery.json
+bash outputs/AWS/dev/templates.sh stack ../base.json
+bash outputs/AWS/dev/templates.sh operations project-g-synthetic-dev-Records-Test ../operations.json
+bash outputs/AWS/dev/bundle.sh "$DEPENDENCY_DIRECTORY" ../workers.zip
+```
+
+The bundle command expects a prepared directory of worker dependencies. It builds only the synthetic
+processing archive. The website answer service has [separate Java packages](#java-answer-service).
 
 ## Optional personal AWS sandbox
 
@@ -208,6 +255,7 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee check` | Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected |
 | `./gee local --smoke` | Starts actual HTTP listeners, verifies responses and exits |
 | `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
+| `bash outputs/AWS/gee-com/ai/workers/build.sh --gateway` | Tests both [private answer handlers](outputs/AWS/gee-com/ai/README.md) and replays the gateway requests offline with JDK 21 and Bash |
 | `GEE_SOURCE="$PWD/outputs" ./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
 | `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
 | `./gee test` | Offline checks followed by the 13 sibling contributor suites |
@@ -219,7 +267,7 @@ Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the orig
 checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
 need their own public sibling checkouts. Run those from GeeTestingPlatform. To exercise the release launcher
-offline, use `python3.12 -B outputs/AWS/prod/publish.py --offline`. This makes no deployment request.
+offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
 
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
@@ -279,7 +327,9 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 ## Release verification
 
-The website uses Python on Lambda. The [Java agent](agent/README.md) tests fictional scenarios with
+The website's [Java 21 gateway](#java-answer-service) sends drafting to `gee-find-answer` and verification to `gee-fact-check`.
+The two private Java 21 functions require a [versioned worker package](outputs/AWS/gee-com/ai/README.md#package-for-a-release).
+The [Java DEV agent](agent/README.md) tests fictional scenarios with
 a simulated model. The [contributor preview](#start-a-contributor-preview) uses a separate simulator.
 A passing result in one path does not exercise the other two.
 
@@ -329,7 +379,7 @@ Provision both roles as described below before setting the variable in GitHub Ac
 2. Select **Run workflow** in **Promote verified websites** on main and enter the run ID. Leave **approval** empty to run Alpha and Gamma alone.
 3. To promote a reviewed release, choose the site scope and enter `PUBLISH <full private GitHub SHA>` as **approval** on a fresh dispatch. The workflow repeats Alpha and Gamma and checks the digest again. The production job requires the configured `prod` environment and role. A rerun cannot publish.
 
-With Python 3.12 and an authenticated GitHub CLI, use `python3 ci/dispatch.py --scope both --check` to inspect the candidate or `--stage` to request the two test stages. Use `--publish --sha "$REVIEWED_GITHUB_SHA"` only for an approved release. The founder convenience command is `python3 outputs/AWS/prod/publish.py --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. No launcher patches a live page or starts an AWS build.
+With JDK 21, Bash and an authenticated GitHub CLI, use `bash ci/dispatch.sh --scope both --check` to inspect the candidate. The founder shortcut is `bash outputs/AWS/prod/publish.sh --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. Keep staging and promotion paused. No launcher patches a live page or starts an AWS build.
 
 ### Stack lifecycle and recovery
 

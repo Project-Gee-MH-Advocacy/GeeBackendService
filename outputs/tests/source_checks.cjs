@@ -65,6 +65,7 @@ async function exercise(browser,original,list,corrupt){
  const reply=p.locator(first?'.gp-log>div:last-child>div:last-child':'.chat-exchange:last-child .gee-turn')
  for(const [question,expected] of list){
   const before=reports.length
+  const counted=p.waitForResponse(origin+'/answer-metrics')
   await field.fill(question)
   await field.press('Control+Enter')
   const guide=reply.locator('details.local-reference')
@@ -72,13 +73,14 @@ async function exercise(browser,original,list,corrupt){
    assert(!await guide.evaluate(d=>d.open))
    await guide.locator('summary').first().click()
   }
-  const rating=reply.locator('.gp-vote button').first()
-  if(!first){
-   await rating.waitFor({state:'attached'})
-   assert(await rating.isHidden())
-   await reply.locator('.answer-feedback > summary').click()
-  }
-  await rating.waitFor()
+  await counted
+  assert.equal(await reply.locator('.gp-vote,.answer-feedback').count(),0)
+  assert.doesNotMatch(await reply.textContent(),/Rate (this )?answer/i)
+  const sources=reply.locator(first?'.gp-sources':'.answer-sources')
+  assert(!await sources.evaluate(d=>d.open))
+  assert(await sources.locator('.oracle-confidence').isHidden())
+  await sources.locator(':scope > summary').click()
+  assert(await sources.locator('.oracle-confidence').isVisible())
   assert.equal(reports.length,before+1,'One counter per reply')
   assert.equal(reports.at(-1),expected,question+' · '+(corrupt?.[0]||'clean')+' · '+reports.at(-1))
   const text=await reply.textContent()

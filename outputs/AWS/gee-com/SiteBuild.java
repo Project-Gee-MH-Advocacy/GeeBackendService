@@ -1,0 +1,376 @@
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.util.stream.Collectors.joining;
+
+/** Build the patient website from reviewed local sources and the matching answer catalogue. */
+public final class SiteBuild {
+    private static final String PAGE = "<!--GEE_PAGE-->";
+    private static final String ESSAY = "<!--GEE_ESSAY-->";
+    private static final String TITLE = "Project Gee | Help for involuntary patients in B.C.";
+    private static final String STATS = "/* INSERT_STATS */";
+    private static final String STORY_STYLES = "/* INSERT_STORY_STYLES */";
+    private static final String LOAD_CATALOGUE = """
+        if($('.knowledge')){
+         const index=$('#kb-catalogue')
+         const bytes=Uint8Array.from(atob(index.textContent),c=>c.charCodeAt(0))
+         async function loadCatalogue(){
+          const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+          const [css,records]=(await new Response(stream).text()).split(String.fromCharCode(0))
+          document.querySelector('style').append(css)
+          index.textContent=records
+          mountKnowledgeBase($('#kb-browser'))
+         }
+         loadCatalogue().catch(()=>{index.hidden=false;index.textContent='The source list could not load. Please try a current browser.'})
+        }""";
+
+    private static void check(boolean valid, String message) {
+        if (!valid) throw new IllegalArgumentException(message);
+    }
+
+    private static String read(String name) throws IOException {
+        return Files.readString(Path.of(name));
+    }
+
+    private static String pinned(String name, String expected) throws IOException {
+        byte[] bytes = Files.readAllBytes(Path.of(name));
+        try {
+            String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            check(hash.equals(expected), "Review the changed evidence or policy in " + name);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+        return new String(bytes, UTF_8);
+    }
+
+    private static int unique(String text, String anchor) {
+        int index = text.indexOf(anchor);
+        check(index >= 0 && index == text.lastIndexOf(anchor), "Expected one occurrence of " + anchor);
+        return index;
+    }
+
+    private static String section(String text, String start, String end) {
+        int i = unique(text, start), j = unique(text, end);
+        check(i < j, "Reversed section " + start);
+        return text.substring(i, j + end.length());
+    }
+
+    private static String replace(String text, String anchor, String value) {
+        unique(text, anchor);
+        return text.replace(anchor, value);
+    }
+
+    private static String insertStyle(String text, String css) {
+        int end = text.indexOf("</style>");
+        check(end >= 0 && !css.toLowerCase(Locale.ROOT).contains("</style"), "Invalid stylesheet");
+        return text.substring(0, end) + css + text.substring(end);
+    }
+
+    private static void exclude(String text, String... forbidden) {
+        for (String entry : forbidden) check(!text.contains(entry), "Forbidden public content: " + entry);
+    }
+
+    private static int count(String text, String part) {
+        int total = 0;
+        for (int p = text.indexOf(part); p >= 0; p = text.indexOf(part, p + part.length())) total++;
+        return total;
+    }
+
+    private static void checkFrame(String page) {
+        check(count(page, "GEE_NONCE") == 2 && count(page, "VISITORS") == 1, "Invalid page placeholders");
+    }
+
+    private static String storyDocument(String frame, String shared) throws IOException {
+        String article = PublicSite.publicStory().replace("href=\"/landing\"", "href=\"/\"");
+        // Keep the full records on the patient story page and make both links work offline.
+        for (var pair : List.of(Map.entry("december-22-messages", "original-messages"),
+                                Map.entry("christmas-eve", "original-email"))) {
+            String origin = pair.getKey(), target = pair.getValue();
+            String record = read(origin + ".html");
+            PublicSite.checkMarkup(record, false, "#" + origin);
+            unique(record, "id=\"" + target + "\"");
+            check(count(record, "href=\"#" + origin + "\"") == 2, "Broken return links in " + origin);
+            article = replace(article, "href=\"https://projectgee.com/my-story#" + target + "\"", "href=\"#" + target + "\"");
+            article = replace(article, "</article>", record + "</article>");
+        }
+        // Reader preferences on this site last only as long as the current page.
+        String reading = read("../prod/reading.js").lines().filter(s -> !s.contains("localStorage."))
+            .collect(joining("\n"));
+        int toolbar = unique(reading, " if($('logout'))signedStoryNavigation");
+        int share = unique(reading, "function prepareStoryShare(");
+        check(share > toolbar, "Unexpected reading controls");
+        reading = (reading.substring(0, toolbar)
+            + " if($('logout'))article.querySelectorAll('a[href=\"/\"]').forEach(a=>a.textContent='← Back to my guide')\n"
+            + reading.substring(share)).replace("href=\"/landing\"", "href=\"/\"");
+        String[] sections = shared.split(Pattern.quote("/* Shared story begins */"), -1);
+        check(sections.length == 6, "Missing shared story styles");
+        String css = Arrays.stream(sections).skip(1).map(s -> s.substring(0, unique(s, "/* Shared story ends */")))
+            .collect(joining("\n")).replace("href=\"/landing\"", "href=\"/\"") + read("essay.css");
+        exclude(reading.toLowerCase(Locale.ROOT), "</script");
+        String[] parts = frame.split(PAGE, -1);
+        String before = parts[0].replace("<body id=\"top\">", "<body id=\"top\" class=\"signedout reading\">")
+            .replace(TITLE, "My Story. My Mission. | Project Gee");
+        String after = parts[4].replace("</script>", "\n;" + reading + "\n</script>");
+        exclude(css.toLowerCase(Locale.ROOT), "</style");
+        String result = replace(before, STORY_STYLES, css) + article + after;
+        checkFrame(result);
+        unique(result, "<h1");
+        exclude(result, "<form", "auth/", "href=\"/login", "href=\"/admin", "localStorage",
+            "sessionStorage", "document.cookie", "https://gabrielisntcrazy.com");
+        return result;
+    }
+
+    // The browser unpacks the catalogue as data only when the source browser is opened.
+    private static String pack(String css, String entries) throws IOException {
+        exclude(css + entries, "\0");
+        return Stack.deflate((css + "\0" + entries).getBytes(UTF_8));
+    }
+
+    private static String style(boolean offline) throws IOException {
+        String shared = PublicSite.PRACTICAL_CSS + PublicSite.ORACLE_CSS;
+        if (!offline) {
+            String admin = PublicSite.ADMIN_CSS;
+            if (admin.startsWith(PublicSite.PRACTICAL_CSS)) admin = admin.substring(PublicSite.PRACTICAL_CSS.length());
+            shared += admin;
+        }
+        return replace(read("style.css"), "/* INSERT_PUBLIC_STYLES */", shared + STORY_STYLES);
+    }
+
+    private static String compact(String script, String preserve) {
+        return script.lines().filter(line -> !line.stripLeading().startsWith("//")
+            || (preserve != null && line.startsWith(preserve))).map(String::stripLeading).collect(joining("\n"));
+    }
+
+    private static String scripts(String browser, Path bridgePath) throws IOException {
+        String evidence = pinned("../evidence.json", "47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c");
+        String policy = pinned("../check-evidence.js", "5ec68d45d732a8d55b7470f19b2bc0d8ba22c4c4574b07dcf0e2974028649a4f");
+        String reviewed = pinned("reviewed.json", "dd2e3e44ec4b95b1fb89c3fec3fd64cf1ee03b8c9124f54330dd2f05822134e2");
+        String site = read("site.js");
+        String ask = read("ask.js");
+        String practical = PublicSite.practicalScript();
+        String catalogue = Files.readString(bridgePath);
+        check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
+        exclude(catalogue, "<");
+        String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
+        exclude(browser + ask + practical + bridge, String.valueOf((char) 96));
+        exclude(practical, "\\\n");
+        String compactEvidence = Json.stringify(Json.parse(evidence));
+        exclude(compactEvidence, "<");
+        check(Json.parse(compactEvidence).equals(Json.parse(evidence)), "Changed public evidence");
+        String checker = replace(policy, "__APPROVED_PUBLIC_EVIDENCE__", compactEvidence + "\n");
+        String questions = Json.stringify(Json.parse(reviewed));
+        exclude(questions, "<");
+        check(Json.parse(questions).equals(Json.parse(reviewed)), "Changed reply data");
+        String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
+        String script = replace(site, "/* INSERT_SHARED_KB */", kb);
+        script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
+        String result = String.join("\n;", checker, PublicSite.ORACLE_JS, compact(bridge, "// Only a code"),
+            practical.lines().map(String::stripLeading).collect(joining("\n")),
+            replace(compact(ask, "// Raw questions are never") + "\n", "__REVIEWED_SURFACES__", questions), script);
+        exclude(result.toLowerCase(Locale.ROOT), "</script");
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> object(Object value) {
+        return (Map<String, Object>) value;
+    }
+
+    private static List<?> array(Object value) {
+        return (List<?>) value;
+    }
+
+    private static int number(Object value) {
+        return (Integer) value;
+    }
+
+    private static int sum(Object values) {
+        return array(values).stream().mapToInt(SiteBuild::number).reduce(0, Math::addExact);
+    }
+
+    private static void validateStatistics(Map<String, Object> data) {
+        check(array(data.get("review")).size() == 5 && array(data.get("load")).size() == 3,
+            "Unexpected number of chart series");
+        for (Object record : array(data.get("review"))) {
+            var r = object(record);
+            var gaps = array(r.get("gaps"));
+            var claims = array(r.get("claims"));
+            check(number(r.get("receipts")) == 100 && sum(r.get("scores")) == 100
+                && number(r.get("direct")) + number(r.get("partial")) + number(r.get("missed")) == 100,
+                "Inconsistent review scores");
+            check(number(r.get("clean")) == 100 - new HashSet<>(gaps).size()
+                && gaps.stream().allMatch(g -> number(g) >= 1 && number(g) <= 100), "Inconsistent review gaps");
+            check(r.get("ok").equals(claims.getFirst()) && sum(claims) == number(r.get("total")), "Inconsistent claims");
+        }
+        for (Object record : array(data.get("load"))) {
+            var r = object(record);
+            var bins = array(r.get("bins"));
+            int responses = number(r.get("responses"));
+            check(number(r.get("seconds")) == 60 && number(r.get("sessions")) == 6 && bins.size() == 5
+                && sum(bins) == responses && number(r.get("timed")) == responses
+                && responses == number(r.get("cited")) + number(r.get("other")), "Inconsistent load test");
+        }
+        var hard = object(data.get("hard"));
+        check(number(hard.get("passed")) == 100 && "17:01".equals(hard.get("retest")), "Unexpected retest");
+        Set<String> labels = new HashSet<>();
+        var exceptions = new LinkedHashMap<String, Integer>();
+        int total = 0, initial = 0, current = 0;
+        for (Object entry : array(hard.get("topics"))) {
+            var row = array(entry);
+            String name = (String) row.getFirst();
+            int n = number(row.get(1)), first = number(row.get(2)), last = number(row.get(3));
+            check(row.size() == 4 && labels.add(name) && first >= 0 && first <= n && last >= 0 && last <= n,
+                "Invalid topic row");
+            total += n;
+            initial += first;
+            current += last;
+            if (n != last) exceptions.put(name, n - last);
+        }
+        check(labels.size() == 9 && total == 100 && initial == 8 && current == 98, "Inconsistent topic totals");
+        check(List.copyOf(exceptions.entrySet()).equals(List.of(
+            Map.entry("Leave and recall", 1), Map.entry("Transfers and warrants", 1))), "Unexpected exceptions");
+        var feedback = object(data.get("feedback"));
+        check(sum(feedback.get("ratings")) == 6 && sum(feedback.get("reports")) == 4, "Inconsistent feedback");
+    }
+
+    private static String statistics(String frame, List<?> entries) throws IOException {
+        var stats = object(Json.parse(read("stats.json")));
+        Set<Object> links = new HashSet<>(), assets = new HashSet<>();
+        for (Object item : entries) {
+            var row = object(item);
+            check(row.get("note") instanceof String note && !note.isEmpty()
+                && row.get("url") instanceof String url && url.startsWith("https://"), "Incomplete public catalogue");
+            links.add(row.get("url"));
+            if (row.get("id") != null && !row.get("id").equals("")) assets.add(row.get("id"));
+        }
+        var library = new LinkedHashMap<String, Object>();
+        library.put("entries", entries.size());
+        library.put("links", links.size());
+        library.put("assets", assets.size());
+        stats.put("library", library);
+        validateStatistics(stats);
+        String payload = Json.stringify(stats);
+        exclude(payload, "<", "&");
+        String script = replace(read("stats.js"), "__GEE_STATS__", payload);
+        String css = read("stats.css");
+        exclude(script.toLowerCase(Locale.ROOT), "</script");
+        exclude(script, "/admin", "/live-answers", "/site-logs", "/site-totals", "localStorage",
+            "sessionStorage", "document.cookie");
+        check((script + css).getBytes(UTF_8).length < 42_000, "Statistics assets too large");
+        return insertStyle(replace(frame, STATS, script), css);
+    }
+
+    private static String image(String file, String type) throws IOException {
+        return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(Path.of(file)));
+    }
+
+    static String build(Path bridge, boolean offline) throws IOException {
+        String app = read("../../app.js"), styles = read("../../style.css");
+        String js = section(app, " /* Shared source browser */", " /* End shared source browser */");
+        String css = section(styles, "/* Project Gee public catalogue */", "/* End Project Gee public catalogue */");
+        String data = section(app, "<div id=\"kb-catalogue\" hidden>[", "]</div>\n<ul id=\"results\"");
+        data = data.substring(data.indexOf(" hidden>") + " hidden>".length(), data.indexOf("</div>"));
+        exclude(data, "<");
+        exclude(css.toLowerCase(Locale.ROOT), "</style");
+        List<?> entries = array(Json.parse(data));
+        check(entries.size() >= 250, "Incomplete public catalogue");
+        String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(css, data));
+        page = replace(page, "STYLES", style(offline));
+        page = replace(page, "WHY_GEE", read("story.html"));
+        page = replace(page, "SCRIPTS", scripts(js, bridge));
+        page = replace(page, "SIGNATURE", read("signature.svg"));
+        page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
+            offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");
+        page = page.replace("PAINTING", image("inlet.webp", "image/webp"))
+            .replace("SHIELD", image("Project-G.svg", "image/svg+xml"));
+        check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page");
+        checkFrame(page);
+        exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
+            "document.cookie", "https://gabrielisntcrazy.com");
+        if (!offline) page = PublicSite.adminFooter(page);
+        // The story receives the shared reading controls, never the statistics assets.
+        String story = storyDocument(page, styles);
+        for (String block : List.of(
+                "const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'\n",
+                "isStats?null:", "isStats?nav.querySelector('.stats-link'):", "if(isStats){\n" + STATS + "\n}else ")) {
+            story = replace(story, block, "");
+        }
+        page = statistics(replace(page, STORY_STYLES, ""), entries);
+        checkFrame(page);
+        String output = page + ESSAY + story;
+        check(count(page, PAGE) == 4 && page.getBytes(UTF_8).length < 960_000
+            && output.getBytes(UTF_8).length < 4_000_000, "Invalid public package");
+        return output;
+    }
+
+    private record Page(String route, String file, String body, String title) {}
+
+    private static void offline(Path destination, String output) throws IOException {
+        String[] documents = output.replace("VISITORS", "").replace(" nonce=\"GEE_NONCE\"", "").split(ESSAY, -1);
+        check(documents.length == 2, "Missing story");
+        String[] pieces = documents[0].split(PAGE, -1);
+        String home = pieces[1], name = destination.getFileName().toString();
+        // The filename also appears inside HTML attributes and one JavaScript string.
+        check(name.matches("[a-zA-Z0-9._ -]+"), "Unsafe offline filename");
+        List<Page> pages = List.of(
+            new Page("/", name, home, ""),
+            new Page("/my-story", "Project-Gee-Story.html", documents[1], null),
+            new Page("/rights", "Project-Gee-Rights.html", pieces[2], "Know your rights"),
+            new Page("/rights/data-sources", "Project-Gee-Sources.html", pieces[3], "Data Sources (KB)"),
+            new Page("/rights/how-it-works?view=stats", "Our-Stats.html", home, "Our Stats"),
+            new Page("/rights/how-it-works", "How-Gee-works.html", home, "How Gee works"),
+            new Page("/rights/privacy", "Privacy.html", home, "Privacy"),
+            new Page("/rights/why-gee", "Why-G.html", home, "Why \"G\"?"),
+            new Page("/get-help", "Find-an-advocate.html", home, "Find an advocate"));
+        check(pages.stream().map(p -> p.file().toLowerCase(Locale.ROOT)).distinct().count() == pages.size(),
+            "Offline page names collide");
+        for (Page item : pages) {
+            check(Files.notExists(destination.resolveSibling(item.file()), LinkOption.NOFOLLOW_LINKS),
+                "Choose an empty output directory. A page already exists: " + item.file());
+        }
+        for (Page item : pages) {
+            String page = item.title() == null ? item.body() : pieces[0] + item.body() + pieces[4];
+            if (item.title() != null && !item.title().isEmpty()) page = page.replace(TITLE, item.title() + " | Project Gee");
+            for (Page link : pages) {
+                for (String suffix : List.of("\"", "#", "?")) {
+                    page = page.replace("href=\"" + link.route() + suffix, "href=\"" + link.file() + suffix);
+                }
+            }
+            String route = item.route().split("[?]", 2)[0];
+            page = page.replace("rightsURL='/rights'", "rightsURL='Project-Gee-Rights.html'")
+                .replace("const servicePath=location.pathname", "const servicePath='" + route + "'")
+                .replace("back.href='/rights/how-it-works'", "back.href='How-Gee-works.html'")
+                .replace("single?rightsURL:'/'", "single?rightsURL:'" + name + "'")
+                .replace("parentPage?'/rights/how-it-works':servicePath", "parentPage?'How-Gee-works.html':'" + item.file() + "'");
+            if (item.route().endsWith("?view=stats"))
+                page = page.replace("new URLSearchParams(location.search).get('view')==='stats'", "true");
+            Files.writeString(destination.resolveSibling(item.file()), page, StandardOpenOption.CREATE_NEW);
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        boolean offline = args.length == 3 && args[2].equals("--offline");
+        check(args.length == 2 || offline, "Usage: SiteBuild PAGE BRIDGE_JSON [--offline]");
+        Path destination = Path.of(args[0]);
+        String output = build(Path.of(args[1]), offline);
+        if (offline) offline(destination, output);
+        else Files.writeString(destination, output, StandardOpenOption.CREATE_NEW);
+    }
+}
+
