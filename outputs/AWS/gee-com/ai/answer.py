@@ -581,7 +581,7 @@ def continue_chat(i,ids,turns,profile):
         ('Explain only what the evidence directly supports including conditions. Focus on one point. Do not give contact details, names of individuals or advice. Never change or omit a qualification, including the word business in business days. Keep may and can distinct from will.' if explain else
          'Name no authority, job title or procedure absent from this topic. Do not mention forms or a recipient. No legal or procedural claims. Do not give dates, times, numbers, form identifiers, policy details, rights, outcomes or fees. '
          'Use ordinary language. Ask rather than assume. Do not assert that anything happened. '+
-         ('Write as a patient talking to someone who can help. Write as me. Ask directly and kindly. No commands, clichés or asking how to ask. Mention the topic once. Vary both openings.' if script else
+         ('Write as a patient talking to someone who can help. Write as me. Ask directly and kindly. No commands, clichés or asking how to ask. Mention the topic once. Use two distinct opening verbs.' if script else
           'Speak directly to the reader as a supportive person. Give a useful suggestion or ask a focused question, not a script.'))+
         ' Return an empty string if unsafe.')
     # Ask for two independent phrasings in one call. Only a candidate that
@@ -598,7 +598,7 @@ def continue_chat(i,ids,turns,profile):
         t=clean_candidate(draft[k],goal,topic,selected_pairs,explain)
         if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)|^ask me',t,re.I):continue
         if not text:text=t
-        if not script or not re.match('(can|could|would) you help',t,re.I):
+        if not script or not re.match('((can|could|would) you help|i.d like to)',t,re.I):
             text=t
             break
     if not text:return None

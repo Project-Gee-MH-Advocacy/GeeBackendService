@@ -170,9 +170,9 @@ for bad in ('Ask me what I need for the interpreter.', 'Would you like an update
     with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([0])):
         assert ns['continue_chat'](0,[topic],'sd',nova)['answer']==update
     assert calls.call_count==2 and calls.call_args.args[2]['sentences']=={'s1':update}
-for first in ('Can you help', 'Could you help', 'Would you help'):
+for first in ('Can you help', 'Could you help', 'Would you help', "I'd like to", 'I’d like to'):
     plain='Could I get an interpreter at the hearing?'
-    regular=first+' me get an interpreter?'
+    regular=first+(' get an interpreter.' if first.endswith('to') else ' me get an interpreter?')
     for variant in (0,8):
         calls=MagicMock(side_effect=[dict(message=regular,alternative=plain),dict(s1='X',safe=True,relevant=True)])
         with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
