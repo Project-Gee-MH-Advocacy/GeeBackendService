@@ -23,13 +23,13 @@
  const metric = (symbol,number,title,text) => `<div><span class="gs-symbol">${symbol}</span><div><b>${number}</b><h3>${title}</h3><p>${text}</p></div></div>`
  page.innerHTML = `
   <div class="gs-hero"><div class="gs-in">
-   <p>How often does Gee answer the question, back it up with sources and respond quickly?</p>
+   <p>How often does Gee answer the whole question? Do the sources back it up? How long do you wait?</p>
    <div class="gs-jump"><a href="#answers">Answer quality</a><a href="#speed">Speed</a><a href="#website">Website</a></div>
   </div></div>
   <div class="gs-in gs-body">
    <section id="answers" aria-labelledby="gs-answers">
     <div class="gs-title"><h2 id="gs-answers">How did Gee do?</h2><span>${calendar} ${date}</span></div>
-    <p>We asked the same 100 made-up questions five times. Each dot represents one question in the selected test.</p>
+    <p>We ran five tests with the same 100 fictional questions. Each dot or square stands for one question.</p>
     <div class="gs-pair">
      <div class="gs-score" role="status" aria-atomic="true"></div>
      <div class="gs-history">
@@ -68,7 +68,7 @@
       <a href="/rights/data-sources">Browse the sources →</a></div>
     </div>
     <div class="gs-folds gs-feedback"></div>
-    <p class="gs-tail">The charts use test questions only. Personal conversations and individual visits stay out of this report. <a href="/rights/privacy">Privacy and page counts</a></p>
+    <p class="gs-tail">The charts use test questions only. This report shows no personal conversations or individual visits. <a href="/rights/privacy">Privacy and page counts</a></p>
    </section>
   </div>`
  const heading = document.createElement('h1')
@@ -116,7 +116,7 @@
     <div class="gs-key"><span>${r.clean} met both checks</span><span>${n-r.clean} fell short</span></div>`
   find('.gs-kpis').innerHTML=
    metric(book,r.ok+' / '+r.total,'Source checks passed','Gee’s automatic checker, Oracle, compared these '+unit+' with the cited passages.')+
-   metric(clock,secs(r.median),'Typical wait for confirmation','For half the questions, the service confirmed the reply report within this time. That includes the network wait.')+
+   metric(clock,secs(r.median),'Time to confirm a reply','For half the questions, Gee confirmed the reply within this time after we pressed Send.')+
    metric(gauge,r.slow+' / '+n,'Slow replies','Gee took at least two seconds to prepare these replies. This timer stops before confirmation.')
   find('#gs-more').textContent='Test '+(i+1)+' in detail'
   fillGroups(find('.gs-review'),
@@ -137,7 +137,7 @@
     ['No matching topic',r.unmatched,'Gee could not find a topic for the question.','NoMatch'],
     ['Slow replies',r.slow,'The wait to prepare a reply for display was at least two seconds.','SlowAnswer'],
     ['Slow or unmatched',r.friction,'A reply that was both slow and missing a topic counts once.','Friction'],
-    ['Typical wait for confirmation',secs(r.median),'The middle wait from pressing Send until the service confirmed the reply report. This includes network time.']
+    ['Time to confirm a reply',secs(r.median),'The middle wait from pressing Send until the service confirmed the reply report. This includes network time.']
    ]))+
    group('Automatic answer checks',table([
     ['Checks completed',pct(graded,n),'The share of reply reports that got a pass or a flag.'],
@@ -176,11 +176,12 @@
  showTest(review.length-1)
  function showLoad(i){
   const s=load[i], errors=s.client+s.server
-  const bins=['Under 1 s','1 to &lt;1.5 s','1.5 to &lt;2 s','2 to &lt;2.5 s','2.5 s or more']
+  const bins=['Under 1 s','1–1.499 s','1.5–1.999 s','2–2.499 s','2.5 s or more']
   list('[data-load]').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
   find('.gs-load').innerHTML=`
    <div><div class="gs-id">${s.place} · ${s.time} UTC</div>
     <div class="gs-number">${s.responses}</div><h3>Responses in one minute</h3>
+    <p class="gs-typical">Half arrived within about ${(s.p50all/1000).toFixed(2)} seconds.</p>
     <p>${s.cited} included a citation. ${s.other===0?'Gee held back no drafts.':'Gee held back '+s.other+' drafts.'} A citation alone doesn’t establish that an answer is right.</p>
    </div>
    <div><h3>Time to receive a response</h3>
