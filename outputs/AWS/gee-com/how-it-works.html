@@ -1,0 +1,162 @@
+<article id="how-it-works"><h2>How Gee works</h2>
+<nav class="how-nav" aria-label="How Gee works">
+<a href="/rights/how-it-works">Overview</a>
+<a href="/rights/how-it-works#checks">Answer checks</a>
+<a href="/rights/how-it-works#testing">Testing</a>
+<a href="/rights/privacy">Privacy</a>
+<a href="/rights/data-sources">Data Sources (KB)</a>
+</nav>
+<section data-view="" data-title="How Gee works">
+<p class="how-lead">Ask Gee a question about your rights in a B.C. hospital. Gee looks up public information, explains it in everyday words and suggests what you could say next. You can open the source and check the answer yourself.</p>
+<p>You don’t need an account. Leave names, health numbers and medical details out of chat.</p>
+<div class="how-actions"><a href="/#gee">Chat with Gee →</a><a href="/rights">Read the guide</a><a href="#deep-dive">Skip to the technical deep dive ↓</a></div>
+<h2>Start with one question</h2>
+<blockquote>“Can I get an interpreter at my review hearing?”</blockquote>
+<p><strong>Yes.</strong> The B.C. Mental Health Review Board can arrange a qualified interpreter for you at no cost. The Board asks you to contact its office when you apply for a hearing, or at least three business days before your scheduled hearing.</p>
+<p>You could ask a nurse, <strong>“Can you help me contact the Board today to request an interpreter?”</strong></p>
+<p>To check the answer, open the Board’s <a href="https://www.bcmhrb.ca/i-am-a-patient/apply-for-a-hearing/" rel="noreferrer">Apply for a Hearing</a> page and look for <strong>What if I need an interpreter?</strong></p>
+<p>If the hearing is sooner, ask the Board office what it can arrange. Gee can’t see your hearing notice, book an interpreter or tell whether someone has already made the request.</p>
+<h2>What happens when you ask</h2>
+<ol class="how-steps">
+<li><strong>Gee looks for the topic on your device</strong>
+<p>“Interpreter” tells Gee what help you want. “Review hearing” tells it where you need that help. You can ask this without explaining why you’re in hospital.</p></li>
+<li><strong>Gee can ask AI for a reply</strong>
+<p>Pressing <strong>Send</strong> or tapping a suggested question can send the topic right away. Your exact words stay in the tab. Even a general topic can be personal, so you can review it first.</p>
+<details><summary>How can I check what Gee will send?</summary>
+<p>Before you ask, open <strong>How Gee answers</strong> and select <strong>Customize topics and answer style before sending</strong>. Now press Send and read the general question. Does it still say what you meant?</p>
+<p>Open <strong>Change what Gee understood</strong> to adjust the selection. If Gee picked two subjects, you can remove the one you don’t want. For some questions you can change the focus. Choose <strong>Send this question to AI</strong> only when the preview looks right.</p></details></li>
+<li><strong>You can check the answer before using it</strong>
+<p>Open <strong>Sources and checks</strong> under the reply. Look for the sentence you plan to rely on and compare it with the original page. For our example, “business days” matters if there’s a weekend between today and your hearing.</p></li>
+</ol>
+<h2>What would help right now?</h2>
+<p>Knowing the answer and knowing how to bring it up can feel like two different problems. In the preview, <strong>What would help?</strong> lets you choose how Gee responds. Here’s how those choices could sound for the same question.</p>
+<dl class="how-list">
+<dt>Answer and next step</dt><dd>“The Board office can arrange an interpreter. Ask when you apply or at least three business days before the hearing.”</dd>
+<dt>Simple words</dt><dd>“You can get an interpreter for free. Ask the Board when you apply or at least three business days before your hearing.”</dd>
+<dt>What to say</dt><dd>“I want to understand everything at my hearing. Will you help me ask for an interpreter?”</dd>
+<dt>What to write</dt><dd>“I’m requesting an interpreter for my review hearing. Please let me know what information you need and how I can confirm the arrangements.”</dd>
+</dl>
+<p>These are examples you can change. Gee won’t send that note, contact your care team or file a form for you. If you want someone to go over it with you, <a href="/get-help">find an independent advocate</a>.</p>
+<details><summary>Can I use Gee without asking AI?</summary>
+<p>Yes. Start with the <a href="/rights?topic=hearing">review hearing guide</a> or look up a document in the <a href="/rights/data-sources">Knowledge Base</a>. You don’t need an account or a chat. If you’re practising a conversation, the practice exercise uses prepared replies on your device.</p>
+<p>If you already have a hearing application in front of you, try searching for <strong>Form 7</strong>. Opening the original form lets you read its instructions. You decide what to do with it.</p></details>
+<p class="how-safety"><strong>Need help right now?</strong> No one monitors the chat. Use the call button in hospital or tell someone nearby.</p>
+
+<h2 id="deep-dive" tabindex="-1">Technical deep dive</h2>
+<p class="how-lead">How does Gee ask for help with a question without sending the sentence you typed? The browser and the answer service share a catalogue. They can refer to the same topics by number.</p>
+<h3>How the browser finds the right subject</h3>
+<p>Consider “Can someone stay with me?” and “Why do I have to stay?” A search for <em>stay</em> would find both. The first person wants company. The second wants to understand why they’re being held. Gee looks at the surrounding words and the current conversation to choose a subject and a purpose.</p>
+<p>That choice can lose detail. “I need an interpreter” could mean help speaking to a doctor or help at a hearing. The answer to one question may be accurate and still be useless for the other. If the preview misses a key detail, put the setting in the question and leave out personal identifiers.</p>
+<h3>What actually travels to the service</h3>
+<p>When you open chat, the browser can send <code>status</code> to <code>POST /gee-answer</code>. It’s asking whether the service is ready. That request carries no question. A request for an answer uses the same address with a different message.</p>
+<p>Take a second example from the GitHub README. Someone asks how to request a review hearing. In the project’s offline test, the entire answer request fits on one line.</p>
+<figure class="how-request">
+<figcaption>Example request for a review hearing</figcaption>
+<code>ask/7/18/next/0</code>
+<dl>
+<div><dt>ask</dt><dd>Get an answer</dd></div>
+<div><dt>7</dt><dd>How to ask for something</dd></div>
+<div><dt>18</dt><dd>Review hearings</dd></div>
+<div><dt>next</dt><dd>Include a next step</dd></div>
+<div><dt>0</dt><dd>Optional count off</dd></div>
+</dl>
+</figure>
+<p>With the same catalogue, the service can reconstruct a general question about requesting a review hearing. Here, <code>7</code> means “how to ask”. The application form happens to share that number. These numbers belong to that test edition. A different catalogue may assign different numbers.</p>
+<h3>How a follow-up keeps its place</h3>
+<p>Imagine following that answer with “Simpler, please” and then “Can you put that in writing?” The word “that” refers to the answer you just read. For a supported follow-up on the same topic, the browser can add <code>pw</code>. The <code>p</code> represents the request for plain language and the <code>w</code> asks for written wording.</p>
+<p>The browser can include up to ten recent choices this way. The service works from the selected subject, those choices and the public passages. It doesn’t receive a transcript to read back. That’s also why a small detail from your earlier message may disappear. Check that the new wording still fits before using it.</p>
+<h3>How a topic becomes an answer</h3>
+<p>The answer service picks passages about the topic. It asks an AI model on Amazon Bedrock to draft a reply from those passages. In a second call, the same model checks each claim against the evidence. Gee calls that review Oracle. Your browser checks the response again before displaying it. If a draft fails, you can still use the rights guide.</p>
+<h3>What you share and what you can clear</h3>
+<p>Amazon Bedrock can process the general question, answer style, public sources and draft in Canada or the United States. The topic itself can reveal a sensitive interest. The optional count in the example controls a separate tally of question types and styles. Gee also collects operating totals, such as how often it returns a reply.</p>
+<p><strong>Clear chat</strong> removes the conversation and draft from the page. It can’t recall a request that has already left the device. On a shared phone, close any documents you opened separately and check <a href="/rights/privacy">what Gee counts and keeps</a>.</p>
+<a class="how-next" href="/rights/how-it-works#checks">Follow the request through the answer checks →</a>
+</section>
+<section data-view="checks" data-title="Answer checks">
+<p class="how-lead">Pick the sentence that could change what you do next. Open <strong>Sources and checks</strong> underneath the answer and see whether the source says the same thing.</p>
+<h2>Check a sentence with us</h2>
+<p>Suppose you’ve already applied for a hearing. You need an interpreter and you’re wondering whether you can still ask. An answer that only tells you how to fill in the application leaves your real question open.</p>
+<blockquote>“Ask the Board office when you apply or at least three business days before your scheduled hearing.”</blockquote>
+<p>Open the <a href="https://www.bcmhrb.ca/i-am-a-patient/apply-for-a-hearing/" rel="noreferrer">Board’s instructions for patients</a> and find the interpreter question. Read the whole paragraph. Three small details determine how useful that sentence is.</p>
+<dl class="how-list">
+<dt>Who takes the request?</dt><dd>The Board office arranges the interpreter. You can ask staff to help you get in touch. If you’ve already asked for help, you could follow up with “Has the request reached the Board?”</dd>
+<dt>What does “or” let me do?</dt><dd>The Board describes two times to ask. An answer that mentions only the application could leave you thinking that was your only chance.</dd>
+<dt>What kind of days count?</dt><dd>The word “business” affects how you count back from a hearing. “At least” tells you the direction of the limit. If the date is close, check with the Board office directly.</dd>
+</dl>
+<p>Try the same approach whenever you read an answer about a deadline or a form. Look for the action, the person responsible and any condition that changes the answer. If the public page and Gee disagree, bring both to a <a href="/get-help">rights advisor or lawyer</a>. Gee offers general information. For legal or medical advice, speak to a qualified professional.</p>
+<h2>How to read the evidence</h2>
+<p>For an AI answer, look for an expandable line such as <strong>Evidence for 2 claims</strong>. Expand it to see a sentence alongside the material Gee used. On a follow-up, look for <strong>How this reply was checked</strong>. You can also review the original answer to see what changed.</p>
+<p>Some entries quote a passage. Others say <strong>Source summary</strong>. A summary condenses information from the original page, so you may never find that exact sentence there. Use the link to find the original wording and check nearby headings, exceptions and dates. A page can discuss several services with different instructions.</p>
+<p>For instance, the Board puts interpreter requests and other accommodations under separate questions. A search for the word “request” can land you in either paragraph. Read the heading before you use a number from the paragraph underneath it.</p>
+<h2>What Oracle confidence means</h2>
+<p>Oracle is the name Gee gives its evidence check. Open <strong>Oracle confidence</strong> to read why the reply received its rating. To see what the ratings mean, imagine a notice on a door that says the room opens at ten and entry requires an appointment.</p>
+<dl class="how-list">
+<dt>High</dt><dd>“The room opens at ten. You need an appointment.” The wording changed, but the check found support for each claim and kept the condition.</dd>
+<dt>Moderate</dt><dd>“The room opens at ten by appointment. You could ask for directions.” The facts have support. The last sentence is a suggestion without a passage of its own.</dd>
+<dt>Not scored</dt><dd>A reply might simply ask which room you mean. There’s no fact to grade. You can also see this label when a rating is unavailable. Open it to read the reason.</dd>
+<dt>Draft withheld</dt><dd>“Walk in at ten.” That drops the appointment rule. If the check catches the omission, Gee holds the draft back and tells you it couldn’t verify the answer.</dd>
+</dl>
+<p>High tells you how well the checks matched the words to the evidence. It can’t tell you the odds that the answer is right. A perfectly accurate description of the wrong room would still take you to the wrong place.</p>
+<h2>Inside the technical checks</h2>
+<p>The GitHub README walks through the two calls to Amazon Bedrock. Even though the calls do different jobs, the <strong>same model</strong> writes the draft and reviews it. Both calls can make the same mistake, especially if the first topic selection missed what you meant.</p>
+<ol class="how-steps">
+<li><strong>Choose what can support the answer</strong>
+<p>The service checks the topic codes and selects public passages. For a general question it can consider up to seven sources. The answer cites one to three. A guided question can have a more specific plan that assigns evidence to individual sentences.</p>
+<p>For the interpreter question, the first sentence needs to cover who can help and what it costs. The next needs to keep both ways to meet the timing guidance. That gives the reviewer something specific to check.</p></li>
+<li><strong>Draft, then review each claim</strong>
+<p>In the Java 21 implementation on GitHub, a gateway sends the drafting task to <code>gee-find-answer</code>. A separate function, <code>gee-fact-check</code>, receives the draft and the evidence. The website names Amazon Nova 2 Lite as its model. The active configuration can vary by release.</p>
+<p>The reviewer checks whether the answer addresses the question, stays within the evidence and preserves numbers and conditions. It also checks the suggested next question. “Could you tell me whether my request arrived?” leaves room for the answer to be no. “Why did you ignore my request?” assumes something the sources can’t establish.</p></li>
+<li><strong>Match each sentence to its evidence</strong>
+<p>The service returns a record for each supported claim. It includes the sentence number, a source identifier and the supporting text. In the README’s hearing example, sentence one points to <code>A25</code>, the reference for section 25 of B.C.’s <em>Mental Health Act</em>. That passage describes what a panel decides. It can’t establish the outcome of your hearing.</p></li>
+<li><strong>Check the reply in the browser</strong>
+<p>The browser checks that the answer belongs to the active request. It checks the citations, the supporting text and any confidence rating. For a guided answer it also checks that the wording, ordered references, evidence and suggested question belong together. Changing only the suggestion can be enough to reject a reply.</p></li>
+</ol>
+<details><summary>What if I see a prepared answer?</summary>
+<p>Some questions match a reply already included with the guide. Gee compares its wording and sources with the prepared material. The separate <strong>Answer checks</strong> count covers wording, topic match, a direct source and length. Four out of four means those checks passed.</p>
+<p>A prepared reply can have a High evidence rating too. If the AI draft fails but a prepared answer passes its own checks, you may still see <strong>Read the prepared guide</strong>. Open it to read that answer separately.</p></details>
+<a class="how-next" href="/rights/how-it-works#testing">See how we test these checks →</a>
+</section>
+<section data-view="testing" data-title="Testing Gee">
+<p class="how-lead">A reply can quote the right document and still miss your question. We use fictional conversations to check whether Gee answers what someone asked, shows where the answer came from and stops when the evidence runs out.</p>
+<h2>What a good answer has to do</h2>
+<p>Imagine asking, “Who can arrange an interpreter for my hearing?” A reply might give you the correct name of the application form, a working link and a date. You still don’t know who to ask.</p>
+<p>We look at two things separately. <strong>Directness</strong> means the reply actually answers your question. <strong>Support</strong> means the evidence backs up what the reply says. A good answer needs both. We keep unanswered questions in the total so a version of Gee that stays silent more often can’t earn a better score just by skipping difficult cases.</p>
+<h2>What the tests caught</h2>
+<p>On 31 December 2026, we compared five runs of the same 100 fictional questions. On the first run, all 100 replies had source support. Here’s how many actually answered the question.</p>
+<dl class="how-times">
+<div><dt>Fully answered</dt><dd>84</dd></div>
+<div><dt>Partly answered</dt><dd>15</dd></div>
+<div><dt>Missed the question</dt><dd>1</dd></div>
+</dl>
+<p>On the fourth run, Oracle accepted all 242 sentences it reviewed. A separate review found that two answers went beyond what their sources supported. Those two answers passed on the fifth run. Counting sentences and counting useful answers gave us different views of the same problem.</p>
+<p>Repeating questions helps show whether a fix worked. It also means we already know which questions gave Gee trouble. A perfect result on that familiar set can’t predict how Gee will handle a question nobody has tried before. You can <a href="/rights/how-it-works?view=stats#original">compare the five runs in Our Stats</a>.</p>
+<h2>How we test a failure</h2>
+<p>We start with a request that works. We keep the question the same, change one thing and check what the reader would see. Sometimes the most important result is what remains available after an answer disappears.</p>
+<dl class="how-list">
+<dt>Add a private detail</dt>
+<dd>A test adds a made-up health number to a general question. The browser should keep it out of the AI request and offer a way to ask more generally. This tests a known pattern. The filter can miss identifying details, so leave them out even if the chat accepts them.</dd>
+<dt>Keep the link, remove the evidence</dt>
+<dd>We take a reply that cites the right section and remove the passage that supports the claim. Another test repeats a citation. The browser should withhold both drafts. In the hearing example, the independently checked Form 7 link and the option to find an advocate should still work.</dd>
+<dt>Change the prepared guide itself</dt>
+<dd>We change a number or a source reference in a test copy of a prepared answer. If that breaks its evidence check, the affected wording, links and follow-up should disappear together. This catches a different problem from a failed AI draft. The fallback needs evidence of its own.</dd>
+<dt>Clear the conversation mid-reply</dt>
+<dd>We hold a response back, clear the chat, then let the response arrive. The empty conversation should stay empty. We also check that a late reply to an earlier question can’t replace the answer to a newer one.</dd>
+</dl>
+<h2>When the service is unavailable</h2>
+<p>If your phone loses its connection, Gee can check again to see whether AI is available. Gee doesn’t automatically send your question a second time. If you see <strong>Try this question again</strong>, you decide whether to make another request.</p>
+<p>There’s a separate test for an update while you’re reading. Your browser might still have yesterday’s list of topics when the service starts using a newer one. Gee can fetch the new list and check that your selection still exists. If you choose to retry, the optional tally is off. If a topic has changed too much to match, you can ask again in different words.</p>
+<p>If the problem is a failed source check, Gee holds the draft back. Try separating two questions, open the <a href="/rights">rights guide</a> or <a href="/get-help">ask an advocate</a> to help you read the original document.</p>
+<h2>How fast did the answers arrive?</h2>
+<p>In a separate one-minute test on 31 December 2026, six simulated chats repeated ten sample questions using Amazon Web Services. All 210 responses included citations.</p>
+<dl class="how-times"><div><dt>Median time</dt><dd>1.65 s</dd></div><div><dt>95% within</dt><dd>2.23 s</dd></div></dl>
+<p>The median is the middle of the results when we put them in order from fastest to slowest. The second figure tells you more about the longer waits. About five in every hundred responses took longer than 2.23 seconds. Your connection and the time your device takes to display a reply can add to the wait.</p>
+<p>This run tells us how quickly the service responded under one particular load. It can’t establish legal accuracy or the maximum number of people Gee can serve. <a href="/rights/how-it-works?view=stats#speed">Compare the timing results</a>.</p>
+<details><summary>Which version did we test?</summary>
+<p>AWS CodeBuild run 296 in Canada Central tested version <code>badefd54502834ec</code> at 14:32 UTC. That identifies the service used for this timing test. The five answer reviews above used their own builds.</p></details>
+<details><summary>Can someone repeat the evidence test?</summary>
+<p>The GitHub README includes an offline example with a simulated answer service. It shows the coded hearing request, a reply with supporting evidence, two rejected drafts and a reply that arrives after the chat is cleared. You can inspect the results without a patient’s conversation or an AWS account.</p>
+<p>The project also has a separate Java development agent that uses a simulated model. A passing test there describes that agent. It can’t confirm which code is deployed on the website or how a live model will answer.</p></details>
+<a class="how-next" href="/rights/privacy">What Gee counts and keeps →</a>
+</section>
+<a class="how-source" href="https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme" rel="noreferrer">Source code and technical documentation on GitHub</a>
+</article>
