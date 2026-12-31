@@ -2808,6 +2808,9 @@ main .book .guide-about nav.gee-links a[target="_blank"]::after{content:"↗" / 
 #geeReferences .source-kind{font-size:.8em;grid-column:1}
 #geeSources .type-choice{display:flex;flex-wrap:wrap;align-items:center;gap:.4em;margin:.8em 0;max-width:100%;color:#184057;font:600 .94em/1.4 system-ui}
 #geeSources .type-choice select{max-width:100%;width:auto;min-width:0;min-height:44px;color:#10374a;background:white;border:1px solid #96b4b6;border-radius:.55em;padding:.4em;font:inherit}
+/* Keep small inline controls separate from full-width illustrations. */
+#kb-browser .kb-interface svg{min-width:0;max-width:1.35em}
+#kb-browser .kb-toggle span{flex:none}
 /* Project Gee public catalogue */
 body:has(.book.gee-page>#geeSources)>main{max-width:1260px;width:min(96%,1260px);min-width:0}
 main .advocacy.guest-home.book.gee-page:has(>#geeSources){max-width:1200px;--gutter:0px}

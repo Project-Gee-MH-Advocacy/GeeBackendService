@@ -2714,7 +2714,7 @@ function setupRightsBook(book){
   const ui=make('div','kb-interface')
   ui.innerHTML='<div class="kb-find" role="search" aria-label="Knowledge base">'+
    '<div class="kb-line"><label class="kb-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 6 6"/></svg>'+
-   '<input id="search" type="search" aria-label="Search sources" aria-controls="results" placeholder="Search questions, forms, services or IDs" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'+
+   '<input id="search" type="search" aria-label="Search sources" aria-controls="results" placeholder="Search forms or topics" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>'+
    '<button class="kb-toggle" type="button" aria-expanded="false" aria-controls="kb-drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>All tags</span></button></div>'+
    '<div class="kb-quick" role="group" aria-label="Quick filters"></div>'+
    '<div id="kb-drawer" hidden><input type="search" class="kb-tag-search" aria-label="Find a tag" placeholder="Find a tag" autocomplete="off" spellcheck="false">'+

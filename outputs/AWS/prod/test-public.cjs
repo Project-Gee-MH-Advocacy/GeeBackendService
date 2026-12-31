@@ -781,6 +781,14 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    if(slug==='data-sources'){
     const rows=guide.locator('#geeReferences li')
     assert.equal(await rows.count(),250)
+    const iconsInSearch=guide.locator('#kb-browser .kb-interface svg')
+    assert.equal(await iconsInSearch.count(),3)
+    assert(await iconsInSearch.evaluateAll(icons=>icons.every(svg=>{
+      const rect=svg.getBoundingClientRect()
+      return rect.width>0 && rect.height>0 && rect.width<=rect.height*1.15
+    })),'Keep KB search and filter icons compact')
+    assert.equal(await guide.getByRole('searchbox',{name:'Search sources'}).getAttribute('placeholder'),'Search forms or topics')
+
     const kbPaths=guide.getByRole('combobox',{name:'Browse by question'})
     await kbPaths.selectOption('treatment')
     assert.equal(await guide.locator('#geeReferences li:visible').count(),8)
