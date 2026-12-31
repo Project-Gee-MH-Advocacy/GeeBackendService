@@ -24,15 +24,21 @@ The [canary](monitoring/canary.cjs) checks the public site and the shared visito
 | Home | The homepage contains the chat controls and a valid public catalogue revision. |
 | Rights | The rights guide loads at `/rights` with its own content. |
 | Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
-| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on each of `projectgee.com`, `gabrielisntcrazy.com` and their two www aliases returns HTTP 200, plain text, `no-store` and an equal or higher total. |
+| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on both `projectgee.com` and `www.projectgee.com` returns HTTP 200, plain text, `no-store` and an equal or higher total. |
 
 Entry page loads increment the shared total as they happen. Visible Project Gee tabs refresh the
 display every five seconds. Our Stats shows the time of the last successful check on that device.
 The five-minute checks never increment, reset or backfill the counter. Zero new visits is normal.
-The health log reports `badge`, `visitors`, `visitorsWWW`, `founder` and `founderWWW` separately.
+The health log reports `badge`, `visitors` and `visitorsWWW` separately. Retired founder aliases serve a move notice and are excluded.
 No counts or page contents are logged by the probe.
 
-Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+If readiness returns 403 during a release, the probe reads the homepage again immediately,
+then at 18 and 40 seconds from the start of the run if needed. It retries `status` **once**
+only after validating a different public revision. A healthy recovery logs `initialResult` as
+`http-403`, `retried` as true and `result` as `ok`. A missing update or failed retry still
+fails the run. The visitor checks run once.
+
+All page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
 sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
 output. Keep the separate model probe and the disabled six-hour preview unchanged.
 
@@ -49,7 +55,7 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
    A manual smoke check cannot satisfy this verification.
 3. Check the `project-gee-com-health` alarm for two consecutive five-minute periods with a failed or
    missing probe or a counter error. If reads pass but the count looks frozen, check
-   `ProjectGee/PublicWeb` → `CounterFailures` by site (`ProjectGee` and `Founder`). This metric also
+   `ProjectGee/PublicWeb` → `CounterFailures` for site `ProjectGee`. This metric also
    covers failed increments. A successful read alone cannot prove that writes are working.
    Inspect `/aws/lambda/project-gee-com-health` for the affected step, result and latency in milliseconds.
    Logs expire after seven days. When a homepage check fails, answer readiness is marked skipped.
