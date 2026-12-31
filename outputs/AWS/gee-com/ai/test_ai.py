@@ -193,7 +193,21 @@ filing=next(i for i,row in enumerate(PUBLIC['terms']) if row[0]=='applications f
 calls=MagicMock(return_value=dict(message='',alternative=''))
 with patch.dict(ns,complete=calls):
     assert ns['continue_chat'](0,[filing],'s',nova) is None
-assert 'starting the application' in calls.call_args.args[2]['task']
+assert 'starting my review hearing application' in calls.call_args.args[2]['task']
+# Both orders prefer a natural alternative before the one independent review.
+for subject,stock,other in [
+    (filing,'Could you help me apply for a review hearing?', 'Where can I start my review hearing application?'),
+    (topic,'Could you please provide an interpreter for my hearing?', 'May I have an interpreter at my review hearing?')]:
+    for variant in (0,8):
+        calls=MagicMock(side_effect=[dict(message=stock,alternative=other),dict(s1='X',safe=True,relevant=True)])
+        with patch.dict(ns,complete=calls),patch('os.urandom',return_value=bytes([variant])):
+            assert ns['continue_chat'](0,[subject],'s',nova)['answer']==other
+        assert calls.call_count==2 and calls.call_args.args[2]['sentences']=={'s1':other}
+first='Could I get an interpreter at my review hearing?'
+calls=MagicMock(side_effect=[dict(message=first+' I need an interpreter.', alternative=''),dict(s1='X',safe=True,relevant=True)])
+with patch.dict(ns,complete=calls):
+    assert ns['continue_chat'](0,[topic],'s',nova)['answer']==first
+assert calls.call_count==2 and calls.call_args.args[2]['sentences']=={'s1':first}
 for wrong,key,source in [('You can see your records without paying.','P5','You may ask to see your records.'),
                          ('Ask the hospital for a written copy using a FOI request.','P5','(1) Write to the public body you believe holds your records.'),
                          ('Use Form 11 for your request.','R11','A request must be in Form 7.')]:

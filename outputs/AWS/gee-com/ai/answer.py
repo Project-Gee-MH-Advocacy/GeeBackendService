@@ -456,10 +456,10 @@ def generate(i,ids,style,profile):
 # No visitor text, generated text or arbitrary context crosses turns.
 GOALS={
     's':'one first-person question directly requesting the specific help. Never ask how to ask.',
-    'w':'a brief note stating what I need and asking one friendly question about next steps. Avoid a second question.',
+    'w':'a short note in my voice. State what I need, then ask one practical question about getting started. No extra requests.',
     'h':'one concrete action to get started, only from the passage, without a sample script',
     'n':'a practical suggestion for confirming receipt. The request is already made. Focus only on checking whether it was received. No roles or procedures.',
-    'd':'a short check-in asking for an update on my earlier request. Include the word request. No new request.',
+    'd':'one friendly question asking for an update on my earlier request. Include the word request. No new request.',
     'r':'supportive guidance after a refusal. Gently acknowledge the setback and suggest asking for the reasons without assuming any rights',
     'o':'one open question asking what alternatives might be possible without proposing or promising specific services',
     'p':'the central idea in very simple everyday language, without jargon',
@@ -553,7 +553,8 @@ def continue_chat(i,ids,turns,profile):
             packet['task']=goal
     else:
         if move in 'sw' and 'delivering a review hearing request' in topic:goal+=' Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.'
-        if move=='s' and topic=='applications for review hearings':goal='one first-person question to staff asking for help applying for a review hearing. Focus only on starting the application. One question, with no form numbers or extra services.'
+        if move=='s' and topic=='an interpreter at a review hearing':goal='a direct request to arrange an interpreter for my review hearing. Mention both. No cost or timing.'
+        if move=='s' and topic=='applications for review hearings':goal='a spoken request for help starting my review hearing application. Make the action clear. No forms or other services.'
         if move=='w' and 'second opinion' in topic:goal='a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.'
         if move=='s' and 'second opinion' in topic:goal='a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.'
         if move in 'sw' and 'booking rights advice' in topic:goal='a brief request to meet with a rights advisor. Only ask how to arrange a meeting. No reason or other service.'
@@ -570,8 +571,8 @@ def continue_chat(i,ids,turns,profile):
             goal+=' Include the words '+anchor+' in both versions.'
             packet['task']=goal
         # Two independent style axes, plus a separate candidate order bit.
-        form=('Ask for news.|Ask where things stand.|Check on progress.|Ask if there is an update.|Ask about my pending request.|Ask if anyone has looked into it.|Ask how it is going.|Check if anything has changed.' if move=='d' else 'Ask for next steps.|Start with my request.|End with a brief thanks.|Use a warm greeting.|Use a gentle tone.|Ask for help getting started.|Ask where to begin.|Close with a question.' if move=='w' else 'Start with my need.|Ask about possibility.|Ask for help getting started.|Use a gentle request.|Lead with the topic.|Make a personal request.|Use a polite question.|Be direct and friendly.')
-        packet['style']=form.split('|')[variant%8]+('' if move=='d' else ' '+'Use a contraction.|Open with a short statement.|Use a gentle opening.|Prefer plain first-person words.|Start with what I need.|Use a polite please.|Address the listener as you.|Be warm and brief.'.split('|')[variant//16%8])
+        form=('Ask for news.|Ask where things stand.|Check on progress.|Ask if there is an update.|Ask about my pending request.|Ask if anyone has looked into it.|Ask how it is going.|Check if anything has changed.' if move=='d' else 'Ask for next steps.|Start with my request.|End with a brief thanks.|Use a warm greeting.|Use a gentle tone.|Ask for help getting started.|Ask where to begin.|Close with a question.' if move=='w' else 'Speak directly to one person.|Ask about getting started.|Say what I need, then ask.|Make a gentle request.|Put my goal first.|Ask for a hand with the task.|Use one short, polite question.|Ask if it is possible.')
+        packet['style']=form.split('|')[variant%8]+('' if move=='d' else ' '+'Use a contraction.|Try an opening with May.|Try an opening with Would.|Sound relaxed.|Ask in my own voice using I.|Use please near the end.|Keep it easy to say out loud.|Sound warm and matter of fact.'.split('|')[variant//16%8])
     instruction=(
         'Continue the conversation by writing ONLY the requested '+field+'. The initial legal explanation has already been given. '
         'Do not invent a form or a requirement. Only use a recipient or official body mentioned in this specific topic or excerpt. Never infer where to send a form. '
@@ -597,8 +598,10 @@ def continue_chat(i,ids,turns,profile):
     for k in (('alternative',field) if variant & 8 else (field,'alternative')):
         t=clean_candidate(draft[k],goal,topic,selected_pairs,explain)
         if not t or anchor not in t.lower() or script and re.search('your (earlier )?request|would you like|help me (say|phrase|word)|^ask me',t,re.I):continue
+        # Drop only a redundant restatement after a complete question, before review.
+        if move in 'sw' and anchor and '?' in t and all(anchor in x for x in t.lower().split('?',1)):t=t[:t.index('?')+1]
         if not text:text=t
-        if not script or not re.match('((can|could|would) you help|i.d like to)',t,re.I):
+        if not script or not re.match('((can|could|would) you help|i.d like to|please help me|could you please provide)',t,re.I):
             text=t
             break
     if not text:return None

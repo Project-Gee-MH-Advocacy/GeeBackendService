@@ -215,7 +215,7 @@ for f in reversed(ast.parse(src).body):
             if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>100:
                 old=ast.get_source_segment(src,node)
                 assert old and src.count(old)==1 and ast.literal_eval('('+old+')')==node.value
-                key='instruction'+str(node.lineno)
+                key='i'+str(node.lineno)
                 assert key not in rules
                 rules[key]=node.value
                 src=src.replace(old,"RULES["+repr(key)+"]")
@@ -234,7 +234,7 @@ for f in reversed(ast.parse(channel).body):
             if isinstance(node,ast.Constant) and isinstance(node.value,str) and len(node.value)>100:
                 literal=ast.get_source_segment(channel,node)
                 assert channel.count(literal)==1 and ast.literal_eval(literal)==node.value
-                key='channel'+str(node.lineno)
+                key='c'+str(node.lineno)
                 rules[key]=node.value
                 channel=channel.replace(literal,'RULES['+repr(key)+']')
 # Keep follow-up instructions as data in the same static bundle. Replace
@@ -255,7 +255,7 @@ rules['goals']=ast.literal_eval(goals.value)
 src=src.replace(ast.get_source_segment(src,goals),"R=RULES\nGOALS=R['goals']")
 # Text has no fixed-width alignment. Keep a standard XZ stream and verify every byte.
 plain=json.dumps([CONFIG,INDEX,rules],ensure_ascii=False,separators=(',',':')).encode()
-packed=lzma.compress(plain,filters=[dict(id=lzma.FILTER_LZMA2,preset=9,lc=2,pb=0)])
+packed=lzma.compress(plain,filters=[dict(id=lzma.FILTER_LZMA2,preset=9,lc=3,pb=0,nice_len=128)])
 assert lzma.decompress(packed)==plain
 BUNDLE=base64.b85encode(packed)
 # Keep the inline package small. Verify that removing comments, blank lines and
