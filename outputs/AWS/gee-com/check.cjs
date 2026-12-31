@@ -261,14 +261,20 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
-       const draft=async s=>{await input.fill(s);await send.click();await openGuide();await p.waitForFunction(()=>[...document.querySelectorAll('.gee-turn')].at(-1)?.querySelector('.gp-vote button'));assert.equal(await input.inputValue(),'')}
+       const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
-       const openGuide=async()=>{
+       const showReply=async submit=>{
+         const counted=p.waitForResponse('https://projectgee.com/answer-metrics')
+         await submit()
          const guide=last.locator('.local-reference')
-         if(!await guide.count())return
-         assert(!await guide.evaluate(d=>d.open))
-         await guide.locator('summary').first().click()
-         await last.locator('.gp-vote button').first().waitFor()
+         if(await guide.count()){
+           assert(!await guide.evaluate(d=>d.open))
+           await guide.locator('summary').first().click()
+         }
+         await counted
+         await last.locator('.answer-text').waitFor()
+         assert.equal(await last.locator('.gp-vote,.answer-feedback').count(),0)
+         assert.doesNotMatch(await last.textContent(),/Rate (this )?answer/i)
        }
        const check=async (q,expected)=>{await draft(q);assert.match(await last.innerText(),expected,q);await fit()}
        assert(await input.isVisible());assert(await send.isDisabled())
@@ -327,25 +333,36 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
        assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
        assert.equal(counts.length,0)
        await input.fill('')
-       await question.click()
+       await showReply(()=>question.click())
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
-       await openGuide()
-       await last.locator('.gp-vote button').first().waitFor()
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
        await input.press('End');await input.press('Enter')
        assert.equal(counts.length,0)
-       await input.press('Control+Enter')
-       await openGuide()
-       await p.waitForSelector('.gee-turn .gp-vote button')
+       await showReply(()=>input.press('Control+Enter'))
        assert.match(await last.innerText(),/section 22/)
-       assert.equal(await last.locator('.direct-source').count(),2)
-       assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
+       assert(await last.evaluate(el=>{
+         const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()
+         const stream=el.closest('.chat-stream').getBoundingClientRect()
+         const extra=[el.querySelector('blockquote'),el.querySelector('.answer-sources > summary')]
+         return rect.top>=stream.top-1 && rect.top+parseFloat(getComputedStyle(answer).lineHeight)<=stream.bottom &&
+           extra.every(n=>n&&n.getBoundingClientRect().top>=rect.bottom-1&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(answer).fontSize))
+       }),'The reply should lead the suggested wording and checks at '+width)
+       const sources=last.locator('.answer-sources > summary')
+       assert(await last.locator('.direct-source').first().isHidden())
+       assert(await last.locator('.oracle-confidence').isHidden())
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
+       await sources.click()
+       assert.equal(await last.locator('.direct-source').count(),2)
+       assert(await last.locator('.direct-source').first().isVisible())
+       assert(await last.locator('.oracle-confidence').isVisible())
+       assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
+       await sources.click()
+       assert(await last.locator('.oracle-confidence').isHidden())
        await check('What next?',/Form 7 is/)
        await check('I would like a second opinion about my treatment',/another medical opinion/)
        await check('How do I get an independent rights advisor?',/independent of your care team/)

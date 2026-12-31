@@ -110,7 +110,7 @@ function adaptChat(html, port) {
     .replace(/<p>(?:Opening the chat checks whether AI is available|Your device turns supported questions into general topics)\.[^<]*<\/p>/g, '<p>' + info + '</p>')
     .replace('AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.', info)
     .replaceAll('Send this question to AI', 'Send to simulator')
-    .replace('Gee AI · Your rights in B.C.', 'Simulated reply · Development only')
+    .replace("node('h3','Gee’s answer','answer-label')", "node('h3','Simulated reply · Development only','answer-label')")
     .replace('General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.', 'This fixed answer tests the simulator. Do not use it as advice.')
     .replace('Also count the type of question and answer style. Optional.', 'Test the optional counting flag. No live analytics.')
   if (!out.includes('"version":"0000000000000001"') || !out.includes('Send to simulator') ||

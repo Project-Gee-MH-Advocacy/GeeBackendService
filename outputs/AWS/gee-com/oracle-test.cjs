@@ -116,7 +116,10 @@ async function main(){
  assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
  assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
  const answer=turn.querySelector('.ai-answer')
- assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Check the sources')
+ assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
+ assert.equal(answer.children[1].className,'ai-explanation')
+ assert(!answer.querySelector('.answer-sources').open)
+ assert(answer.querySelector('.answer-sources').contains(answer.querySelector('.oracle-confidence')))
  assert.equal(answer.querySelector('.answer-sources').querySelectorAll('.direct-source').length,pass.cite.length)
  assert.match(answer.querySelector('.claim-proof').querySelector('summary').textContent,/Evidence for 1 claim/)
  for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
