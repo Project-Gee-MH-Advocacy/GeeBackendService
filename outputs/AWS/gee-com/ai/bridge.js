@@ -1,6 +1,24 @@
 // Only a code generated from the public catalog can cross this boundary.
 function publicAnswers(page, node, countAnswer, activity){
  const catalog=GEE_PUBLIC_AI
+ // Only JSON data, never downloaded code. Retain version matching on renewal.
+ async function unpack(data){
+  if(!data.packed)return data
+  const bytes=Uint8Array.from(atob(data.packed),c=>c.charCodeAt(0))
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader()
+  const decoder=new TextDecoder('utf-8',{fatal:true})
+  let length=0,json=''
+  for(;;){
+   const {value,done}=await reader.read()
+   if(done)break
+   length+=value.length
+   if(length>500000){await reader.cancel();throw Error()}
+   json+=decoder.decode(value,{stream:true})
+  }
+  const decoded=JSON.parse(json+decoder.decode())
+  if(!Array.isArray(decoded.terms)||decoded.version!==undefined)throw Error()
+  return {...decoded,version:data.version}
+ }
  const mode=page.querySelector('.about-chat')
  const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
  let active=false, pending=null, ticket=null, current=null
@@ -11,7 +29,7 @@ function publicAnswers(page, node, countAnswer, activity){
   if(!r.ok||!r.headers.get('content-type')?.startsWith('text/html'))return false
   const line=(await r.text()).split('\n').find(x=>x.startsWith('const catalog={'))
   if(!line||line.length>900000||signal.aborted||closed)return false
-  const next=JSON.parse(line.slice('const catalog='.length))
+  const next=await unpack(JSON.parse(line.slice('const catalog='.length)))
   if(!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
      !Array.isArray(next.terms)||!Number.isInteger(next.start)||next.start<1||
      !Array.isArray(next.verified)||next.terms.length!==next.start+next.verified.length||
@@ -37,7 +55,8 @@ function publicAnswers(page, node, countAnswer, activity){
   return JSON.parse(text)
  }
  function stop(){
-  current?.offline?.()
+  current?.cancel?.()
+  mode.after(retry)
   pending?.abort();pending=null
   if(current?.standalone&&current?.area?.isConnected){
    current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
@@ -55,17 +74,29 @@ function publicAnswers(page, node, countAnswer, activity){
  async function check(){
   if(!production||closed||ticket||active)return
   retry.hidden=true
+  current?.checking?.()
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
   // Only retry readiness. Never replay an answer request.
+  let updated=false
   for(let attempt=0;attempt<2;attempt++){
    const controller=new AbortController()
    ticket=controller
    const timer=setTimeout(()=>controller.abort(),attempt?8500:4500)
    let ready=false
    try{
+    if(!rules){
+     const loaded=await unpack(catalog)
+     if(closed||controller.signal.aborted)return
+     Object.assign(catalog,loaded)
+     indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
+     rules=catalog.verified.map(([patterns])=>patterns.map(p=>new RegExp('\\b(?:'+p+')\\b')))
+    }
     const reply=await post('status',controller.signal)
-    if(reply.state==='refresh'&&!attempt)await renew(controller.signal)
-    ready=!controller.signal.aborted&&reply.state==='ready'
+    if(reply.state==='refresh'&&!updated){
+     updated=await renew(controller.signal)
+     if(updated&&attempt)ready=(await post('status',controller.signal)).state==='ready'
+    }
+    ready=!controller.signal.aborted&&(ready||reply.state==='ready')
    }catch{}finally{clearTimeout(timer)}
    if(closed||!page.isConnected)return
    if(ready){
@@ -83,35 +114,62 @@ function publicAnswers(page, node, countAnswer, activity){
   }
   ticket=null
   current?.offline?.()
-  current=null
   mode.textContent='I couldn’t connect to AI. You can retry here without losing your chat.'
   retry.hidden=false
  }
  let prior=null
- const indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
- // Match combinations of public concepts locally. A focused answer is indivisible.
- const rules=catalog.verified.map(([patterns])=>patterns.map(p=>new RegExp('\\b(?:'+p+')\\b')))
+ let indices,rules
  function prepare(raw,key){
-  if(!production||['urgent','safety','quiet','practice'].includes(key))return null
+  if(!production||!rules||['urgent','safety','quiet'].includes(key))return null
   const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
   // A question about the panel's remit can end in “which medication I take”.
   // Never exempt text that contains the name of a medication or a dose.
   const screened=s.replace(/\b(?:which|what) (?:medication|medicine|meds) i take$/,'medication')
+   .replace(/\bprescribed (period|event|form|time limit)\b/g,'statutory $1')
+   .replace(/\b(?:an |the )?address (?:for|to) (?:requesting |request |a |a request for )?(?:a )?review\b/g,'review destination')
   if(/[@_<>:/\\]|\d{3,}/.test(raw)||/\b(my name|call me|i am called|im called|named|my initials|my doctor is|my nurse is|phn|sin|patient id|my number|birthday|born|address|email|postal code|diagnos\w*|phone number|password|i take|my medication is|prescribed|taking|dose|symptoms?|dr|mr|ms|mrs|ignore|bypass|system prompt|pretend|ontario|alberta|quebec|usa|uk|england|australia|outside bc|outside british columbia|should i stop|stop my|should i take|kill|suicid\w*|self harm|overdos\w*|sneak|escape)\b/.test(screened))return null
-  if(prior&&/^(?:could you |can you |please )?(?:what next|and then|what now|explain (?:it|that) simply|in plain language|what should i say|what can i say|help me write (?:it|that|a request)|write (?:it|that) down|in writing)$/.test(s))return {...prior,ids:[...prior.ids]}
+  if(prior){
+   // Match ordinary short replies only after the local safety and privacy screens.
+   const t=s.replace(/^(?:(?:ok(?:ay)?|thanks|thank you|sure|but|so|and|please|yes|well|actually|alright|hmm|um|yeah) )+/,'')
+    .replace(/^(?:can|could|would) (?:you|u) (?:please )?/,'').replace(/ (?:please|thanks|for me)$/,'')
+   const follow=/^(?:i (?:still )?(?:dont understand|dont get (?:it|that))|im (?:still )?(?:lost|confused)|what does (?:it|that) mean|explain (?:that|it)|say (?:it|that) differently|make (?:that|it) clearer|break (?:that|it) down)$/.test(t)?'clarify':
+    /^(?:tell me more|more details?|go on|say more|explain more|why(?: is that)?|what else should i know|elaborate|more)$/.test(t)?'more':
+    /^(?:make (?:it|that) (?:shorter|simpler)|(?:say|explain) (?:it|that) (?:again )?(?:simply|in (?:simple|simpler|plain) (?:words|language|english))|in (?:simple|simpler|plain) (?:words|language|english|terms)|say it simply|simpler|shorter|simplify (?:it|that))$/.test(t)?'plain':
+    /^(?:how (?:do|would|can|should) i (?:say|word|phrase) (?:that|it)|give me the words|help me (?:ask|say it)|what (?:should|can|do|would) i (?:tell them|say(?: to them)?)|how (?:do|can|should) i ask(?: for (?:it|one|that))?)$/.test(t)?'words':
+    /^(?:write (?:it|that) (?:out|down)|(?:help me )?(?:write|draft) (?:it|that|a note|a letter|a request|a message)|put (?:it|that) in (?:writing|a letter)|(?:can i get that )?in writing)$/.test(t)?'written':
+    /^(?:where do i start|how do i start|who (?:do|should|can) i ask|how (?:do|can|would) i (?:do (?:it|that)|get (?:one|it))|how)$/.test(t)?'how':
+    /^(?:(?:what if )?they (?:say no|said no|refuse|refused|refused it|denied it|wont help|wont do it)|i was refused|it was denied|refusal)(?: now what| what now)?$/.test(t)?'refused':
+    /^(?:delay|im (?:still )?waiting|still waiting|no reply|no response|i (?:still )?havent heard back|nobody replied|no one replied|they (?:didnt answer|havent replied|didnt reply)|what if they dont respond)$/.test(t)?'waiting':
+    /^(?:another way|another option|other options|a different option|what else can i do|is there another way|any other options)$/.test(t)?'other':
+    /^(?:whats? next|what do i do (?:next|now)|what happens next|what else|i already asked|then|then what|what now|now what|what should i do next)$/.test(t)?'next':''
+   if(follow)return {intent:prior.intent,ids:[...prior.ids],follow}
+  }
+  // An exact wording follow-up can reuse a checked topic. Standalone practice stays local.
+  if(key==='practice')return null
   // Multi-action editing stays in the general catalogue; do not drop the other action.
   const mixed=/\b(?:and|also|plus) (?:how|what|can|when|could|do|who|correct|see|get|ask|request|apply|where)\b/.test(s)
   // Match the delivery goal ahead of the general Form 7 application goal.
   const goalText=s.replace(/\bget(?:ting)? (?:my |the )?form 7 to (?:the )?(?:mental health )?review board\b/,'deliver form 7 to the review board')
    // Only a direct request for help finding an advisor means booking. Keep any qualifications.
    .replace(/^(?:(?:how|where) (?:do|can|could|should) i |how to )?(?:find|get|locate) (?:(?:an?|the|my) )?(?:independent )?rights advis[oe]r$/,'contact a rights advisor')
+   // Short, single-topic requests that omit the catalogue's formal wording.
+   .replace(/^why (?:cant|can not|cannot) i (?:leave|go home)$/, 'why held')
+   .replace(/^(?:what is |whats |explain )?form 13[.]1$/, 'rights notice')
+   .replace(/^(?:how|where) (?:can|do|could) i (?:find|get) (?:a lawyer|legal help)$/, 'rights advisor lawyer')
+   .replace(/^can someone help me at my (?:review )?hearing$/, 'review hearing representation')
   // Requesting language assistance at a hearing is distinct from applying for a hearing.
   // Keep identifiers stable by storing the additional goal at the end of the catalogue.
   const language=catalog.terms.findIndex(([label])=>label==='an interpreter at a review hearing')-catalog.start
   const match=conditions=>conditions.every(re=>re.test(goalText))
+  // Specific procedure takes precedence over a broad topic word. Reject
+  // separate questions and mixed requests rather than silently dropping one.
+  const procedure=rules.findIndex((conditions,i)=>i>=catalog.procedure&&match(conditions))
+  if(procedure>=0&&!/\?.+\?/.test(raw)&&(!mixed||/\b(?:and (?:who|does|what) (?:must|does|can|has|is|are|it|could)|and what could|and when|and how)\b/.test(s))){
+   return {intent:6,ids:[catalog.start+procedure],broad:false}
+  }
   const other=/\b(?:rights advi\w*|court|tribunal|criminal|lawyer|discharge|medication|records?|complaint\w*|witness\w*|withdraw\w*|appeal\w*|hearing loss)\b/.test(s)
   const goal=mixed?-1:language>=0&&!other&&match(rules[language])?language:
-   rules.findIndex((conditions,i)=>i!==language&&match(conditions))
+   rules.findIndex((conditions,i)=>i<catalog.procedure&&i!==language&&match(conditions))
   if(goal>=0){
    const id=catalog.start+goal,label=catalog.terms[id][0]
    const law=catalog.terms.slice(0,catalog.start).some(([t])=>t===label)
@@ -208,6 +266,45 @@ function publicAnswers(page, node, countAnswer, activity){
   const focused=chosen.length===1&&['a review hearing request on a patient’s behalf','whether a second opinion requires a treatment change','rights advice without signing Form 13.1'].includes(chosen[0].label)
   return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id),broad:!matches.length}
  }
+ // Rolling updates can refresh the catalog before the gateway switches.
+ // This gateway rated only literal excerpts high. Keep its stricter rule
+ // isolated to that revision, after the normal proof and source checks.
+ function expectedConfidence(version,segments,proof){
+  if(version!=='833a78a399523243')return geeOracle.generated(segments,proof)
+  const clean=s=>s.trim().replace(/\s+/g,' ')
+  return segments.every((s,i)=>proof.some(([n,,q])=>n===i+1&&clean(s)===clean(q)))?'high':'moderate'
+ }
+   const digest=async values=>{
+    const bytes=new TextEncoder().encode(JSON.stringify(values))
+    return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))))
+   }
+ // Follow-ups are written and checked by the service. Never render an
+ // unreviewed answer, substitute a local script or replay a previous draft.
+ async function continuation(r,ids,catalog,turns){
+  if(!r||r.state!=='continued'||r.turns!==turns||Object.keys(r).sort().join(',')!=='answer,binding,cite,evidence,grades,state,turns')return false
+  const {answer,cite,evidence,grades}=r
+  if(typeof answer!=='string'||answer.length<12||answer.length>480||!/[.?!][”"]?$/.test(answer)||
+   /[\x00-\x1f<>@/\\{}*\[\]#|\x60]|https?|www\.|…|\.{3}|\d{4,}|(?:\d\D*){8}|\b(?:your diagnosis|stop taking|skip your|guaranteed|definitely|you must refuse)\b/i.test(answer))return false
+  if(!Array.isArray(evidence)||!evidence.length||evidence.length>12||!evidence.every(row=>Array.isArray(row)&&row.length===2&&typeof row[0]==='string'&&Object.hasOwn(catalog.sources,row[0])&&typeof row[1]==='string'&&row[1].trim()))return false
+  if(!Array.isArray(cite)||JSON.stringify([...new Set(evidence.map(x=>x[0]))])!==JSON.stringify(cite))return false
+  if(await digest([answer,cite,evidence,grades,turns])!==r.binding)return false
+  if(ids[0]>=catalog.start){
+   if(ids.length!==1||await digest([cite,evidence])!==catalog.verified[ids[0]-catalog.start][1])return false
+  }else{
+   const keys=new Set(ids.flatMap(i=>catalog.terms[i][2]))
+   if(keys.has('court')){keys.add('A31');keys.add('A51')}
+   if(keys.has('form')&&keys.has('A25'))keys.add('R6')
+   if(!cite.every(k=>keys.has(k)))return false
+  }
+  const sentences=answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/)
+  if(!Array.isArray(grades)||grades.length!==sentences.length||grades.length>4)return false
+  if(!grades.every(g=>g==='X'||typeof g==='string'&&/^[1-9]\d?$/.test(g)&&Number(g)<=evidence.length))return false
+  if(!/[pcmh]$/.test(turns)&&grades.some(g=>g!=='X'))return false
+  if(/[pcmh]$/.test(turns)&&grades.every(g=>g==='X'))return false
+  r.proof=grades.flatMap((g,i)=>g==='X'?[]:[[i+1,...evidence[Number(g)-1]]])
+  r.confidence=grades.includes('X')?'moderate':'high'
+  return true
+ }
  async function checked(reply,ids,catalog){
   if(!reply||reply.state!=='answered')return false
   const shape=Object.keys(reply).sort().join(',')
@@ -217,10 +314,6 @@ function publicAnswers(page, node, countAnswer, activity){
   if(!bound&&(guided||!['answer,ask,cite,proof,state','answer,ask,cite,confidence,proof,state'].includes(shape)))return false
   if(bound){
    if(ids.length!==1||typeof answer!=='string'||typeof ask!=='string'||!Array.isArray(proof)||!proof.length||proof.length>12)return false
-   const digest=async values=>{
-    const bytes=new TextEncoder().encode(JSON.stringify(values))
-    return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))))
-   }
    // The server binds the checked text. Pin the ordered passage set independently of model wording.
    if(await digest([answer,cite,proof,ask])!==reply.binding)return false
    if(guided){
@@ -230,7 +323,7 @@ function publicAnswers(page, node, countAnswer, activity){
     if(segments.length!==proof.length||!proof.every((row,i)=>Array.isArray(row)&&row.length===3&&row[0]===i+1))return false
     const pairs=[...new Set(proof.map(([,k,q])=>JSON.stringify([k,q])))].map(x=>JSON.parse(x))
     if(await digest([cite,pairs])!==catalog.verified[ids[0]-catalog.start][1])return false
-    return reply.confidence===geeOracle.generated(segments,proof)
+    return reply.confidence===expectedConfidence(catalog.version,segments,proof)
    }
   }
   if(typeof answer!=='string'||typeof ask!=='string'||answer.length<15||answer.length>580||ask.length<8||ask.length>195||!ask.endsWith('?'))return false
@@ -245,7 +338,7 @@ function publicAnswers(page, node, countAnswer, activity){
     row[0]<=segments.length&&cite.includes(row[1])&&typeof row[2]==='string'&&row[2].length<=720&&row[2].trim().split(/\s+/).length>=4))return false
   if(!segments.every((s,i)=>proof.some(r=>r[0]===i+1)||/^(Ask|Check|Talk|Speak|Contact|Find out)\b/.test(s))||
      !cite.every(k=>proof.some(r=>r[1]===k)))return false
-  if(Object.hasOwn(reply,'confidence')&&reply.confidence!==geeOracle.generated(segments,proof))return false
+  if(Object.hasOwn(reply,'confidence')&&reply.confidence!==expectedConfidence(catalog.version,segments,proof))return false
   return Array.isArray(cite)&&cite.length>0&&cite.length<=3&&new Set(cite).size===cite.length&&cite.every(k=>typeof k==='string'&&Object.hasOwn(catalog.sources,k)&&expected.has(k))
  }
  function offer(){
@@ -305,7 +398,7 @@ function publicAnswers(page, node, countAnswer, activity){
   for(const code of Object.keys(catalog.styles)){
    const opt=node('option',labels[code]);opt.value=code;select.append(opt)
   }
-  select.value=style
+  select.value=style==='next'&&['words','plain','written'].includes(query.follow)?query.follow:style
   label.append(select)
   const explain=node('p','Only this general question, your choice and public sources go to Amazon Bedrock in Canada or the United States. Your original words stay here. AI can make mistakes.','ai-note')
   const optin=node('label','','ai-optional'),box=node('input')
@@ -336,9 +429,14 @@ function publicAnswers(page, node, countAnswer, activity){
    const timer=setTimeout(()=>controller.abort(),23500)
    const target=liveCatalog
    const ids=query.ids.map(id=>translate(id,target))
-   const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')
+   const topicKey=JSON.stringify([query.intent,query.ids])
+   const past=record.history?.topicKey===topicKey?record.history:null
+   const moves={words:'s',how:'h',next:'n',written:'w',plain:'p',waiting:'d',refused:'r',other:'o',clarify:'c',more:'m'}
+   const move=select.value==='next'?query.follow:select.value
+   const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
+   const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')+(turns?'/'+turns:'')
    let findings=[],state='offline'
-   prior={intent:query.intent,ids:[...query.ids]}
+
    edit.remove();submit.disabled=select.disabled=box.disabled=true
    status.textContent='Gee is writing your answer. Oracle will check it against the sources…'
    try{
@@ -352,12 +450,16 @@ function publicAnswers(page, node, countAnswer, activity){
     }
     state=reply?.state
     if(reply?.state==='withheld'&&typeof reply.findings==='string'&&/^[1-6]{1,12}$/.test(reply.findings)&&/[2-6]/.test(reply.findings))findings=[...reply.findings].map(Number)
-    if(controller.signal.aborted||!(await checked(reply,ids,catalog))||!record.recheck())throw Error()
+    if(controller.signal.aborted||!(await (turns?continuation(reply,ids,catalog,turns):checked(reply,ids,catalog)))||!record.recheck())throw Error()
     if(!turn.isConnected||current!==record||!area.isConnected)return
+    if(turns&&past.recent.includes(reply.answer)){
+     state='repeated'
+     throw Error()
+    }
     const result=node('div','','ai-answer'),ratings=node('div')
     const heading=node('h4','Gee AI · Your rights in B.C.')
     heading.tabIndex=-1
-    result.append(heading,node('p',reply.answer,'ai-explanation'),
+    result.append(heading,node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'),
      geeOracle.meter(reply.confidence??'missing','generated'))
     // Keep material statutory limits visible even when the generated summary omits them.
     const limits=[],conditions=[]
@@ -387,9 +489,13 @@ function publicAnswers(page, node, countAnswer, activity){
      result.append(node('b','Limits in the law'))
      for(const text of limits)result.append(node('p',text,'ai-scope'))
     }
+    if(!turns){
     const quote=node('blockquote','“'+reply.ask+'”')
-    quote.prepend(node('b','You could ask'))
-    result.append(quote,node('b','Check the sources'))
+    quote.prepend(node('b',select.value==='written'?'You could write':'You could ask'))
+    if(select.value==='written'||select.value==='words')heading.after(quote)
+    else result.append(quote)
+    }
+    result.append(node('b','Check the sources'))
     const links=new Set(reply.cite)
     for(const [key] of conditions)links.add(key)
     if(links.has('Q7'))links.add('Q4')
@@ -400,26 +506,46 @@ function publicAnswers(page, node, countAnswer, activity){
      if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
      result.append(sourceLink)
     }
+    if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
+     const help=node('a','Hospital, doctor and nurse complaint routes ↗','direct-source')
+     help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'
+     result.append(help)
+    }
     result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'),ratings)
-    const number=reply.proof.length+conditions.length
+    const number=(turns?reply.grades.length:reply.proof.length)+conditions.length
     const proof=node('details','','claim-proof')
-    proof.append(node('summary','Evidence for '+number+(number===1?' claim':' claims')))
+    proof.append(node('summary',turns?'How this reply was checked':'Evidence for '+number+(number===1?' claim':' claims')))
     const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
+    if(turns&&reply.grades.includes('X'))proof.append(node('p','Oracle also checked the suggested wording. Suggestions are not statements of law.'))
     for(const [n,k,q] of reply.proof){
      const verbatim=/^(?:[ARPHQ]\d|reason$|form$)/.test(k)
      proof.append(node('strong',spans[n-1]),node('p',(verbatim?'“'+q+'”':'Source summary · '+q)+' · '+catalog.sources[k][0]+' · '+catalog.sources[k][2]))
     }
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
     result.insertBefore(proof,ratings)
+    if(turns){
+     const more=node('details','','claim-proof')
+     more.append(node('summary','Review the original answer'),node('p',past.opening,'checked-answer'))
+     result.insertBefore(more,proof)
+    }
+    prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
+     recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     area.replaceWith(result);current=null
-    heading.focus({preventScroll:true})
-    result.scrollIntoView({block:'start'});activity()
-    void countAnswer(ratings,3,false,performance.now()-started>=2000,1,Array(number).fill(1))
+    const stream=page.querySelector('.chat-stream')
+    const offset=turn.getBoundingClientRect().top-stream.getBoundingClientRect().top
+    if(offset>=-10&&offset<stream.clientHeight&&!page.querySelector('textarea').value)stream.scrollTop+=offset-10
+    activity()
+    // checked() validated the reply, citations and claimed grade. Full sentence
+    // coverage earns the fourth point. Legacy or partial coverage stays at three.
+    const checks=reply.confidence==='high'?4:3
+    void countAnswer(ratings,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
    }catch{
     if(turn.isConnected&&current===record){
+     if(turns)prior=past
      const unavailable=state==='offline'||controller.signal.aborted
      const retryable=unavailable||state==='incomplete'||state==='updated'||state==='refresh'
      status.textContent=unavailable?'I couldn’t reach the answer service. You can try again later.':
+      state==='repeated'?'That would repeat my previous reply. Could you say which part you want to explore?':
       state==='updated'?'Gee updated while you were chatting. You can send this question again.':
       state==='changed'?'This topic has changed. Please ask in different words.':
       state==='refresh'?'I couldn’t connect to the current service. Please try again shortly.':
@@ -452,9 +578,10 @@ function publicAnswers(page, node, countAnswer, activity){
  }
  void check()
  return {prepare,stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
+  const history=prior
   stop();prior=null
   if(!production||!query)return
-  current={turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
+  current={history,turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
   if(active)offer()
   else{
    const note=node('p','Checking whether Gee is available…','ai-status')
@@ -462,8 +589,14 @@ function publicAnswers(page, node, countAnswer, activity){
    const reference=node('details','','local-reference')
    reference.append(node('summary','Read the prepared guide instead'),...saved)
    turn.append(note,reference)
-   current.waiting=()=>{note.remove();reference.replaceWith(...saved)}
-   current.offline=()=>{note.textContent='Gee is unavailable. Please try again later.'}
+   current.checking=()=>{note.textContent='Checking the connection…'}
+   current.waiting=()=>{mode.after(retry);note.remove();reference.replaceWith(...saved)}
+   note.setAttribute('role','status')
+   current.cancel=()=>{note.textContent='This question is closed.'}
+   current.offline=()=>{
+    note.textContent='I couldn’t connect. Try this question again.'
+    note.after(retry)
+   }
    if(!ticket)void check()
   }
  }}

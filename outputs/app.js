@@ -343,7 +343,7 @@ function geeOrigin(){
 <p>That little sigh of relief is the other reason for the name.</p>
 <p>You set the letter on the bedside table.</p>
 <p class="origin-question">Your side up.</p>
-<div class="origin-contact">Contact Gabriel<a href="mailto:icareaboutyou@gabrielisntcrazy.com">icareaboutyou@gabrielisntcrazy.com</a></div>
+<div class="origin-contact">Contact Gabriel<a href="mailto:icareaboutyou@projectgee.com">icareaboutyou@projectgee.com</a></div>
 </div></article>`
 }
 const entranceArt=`<svg class="moon-inlet" aria-hidden="true" viewBox="0 0 900 202" preserveAspectRatio="xMaxYMid slice">

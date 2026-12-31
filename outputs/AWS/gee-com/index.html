@@ -222,78 +222,77 @@
 <div class="response" aria-live="polite"></div>
 </article>
 <article id="how-it-works"><h2>How Gee works</h2>
-<a class="how-source" href="https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme" rel="noreferrer">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>
-<span><strong>Source code</strong><small>Technical documentation on GitHub</small></span>
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg>
-</a>
-<p class="how-lead">Read about your rights in B.C. without an account. You can use the guide on its own or ask Gee a question. Follow a question from your screen to an answer.</p>
-<p class="how-safety"><strong>Need help now?</strong> No one monitors this chat. Tell someone nearby or use the call button in hospital.</p>
-<div class="how-guide">
-<section>
-<p class="how-label"><span>01</span> Architecture</p>
-<h2>What stays on your device?</h2>
-<div class="how-pair">
-<div><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 18h4"/></svg>
-<h3>On your device</h3>
-<p>Gee looks for a topic in your question and checks for a prepared answer. Your exact words and chat history stay on your device.</p></div>
-<div><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 19h11a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 5 8.5 5.4 5.4 0 0 0 7 19Z"/></svg>
-<h3>When you use AI</h3>
-<p>For an artificial intelligence (AI) reply, Gee sends codes for the topic, type of question and answer style. Even a topic can be personal. Leave out names, health numbers and medical details.</p></div>
-</div>
-<p><strong>Send can ask AI right away</strong> when the topic is supported and AI is available. To review the topic first, open <strong>How Gee answers</strong> and turn on <strong>Customize topics and answer style before sending</strong>.</p>
-<details><summary>Who processes an AI question?</summary>
-<p>Opening the chat checks whether AI is available. That check sends no question. For an AI reply, Gee turns the codes into a general question. Amazon Bedrock may process that question, your chosen style, public sources and the draft answer in Canada or the United States.</p>
-<p>Gee can’t read your medical chart or contact your care team.</p></details>
-</section>
-<section>
-<p class="how-label"><span>02</span> Request flow</p>
-<h2>Follow one question</h2>
-<div class="how-chat">
-<p><strong>You</strong>How do I request a review hearing?</p>
-<p><strong>Gee · Example reply</strong>Ask your care team for Form 7. They can help you complete it and send it to the Mental Health Review Board (MHRB).</p>
-</div>
-<ol class="how-path">
-<li><h3>Find the topic</h3><p>Gee matches “review hearing” to the guide. At an MHRB hearing, a panel reviews whether you still meet the conditions for involuntary care. You can read the prepared guidance even if AI is unavailable.</p></li>
-<li><h3>Review your choices</h3><p>With topic editing on, <strong>Send</strong> shows a general question first. Remove a topic that doesn’t fit, choose <strong>What to say</strong> for help talking to a nurse, or stop here. Choose <strong>Send this question to AI</strong> to continue.</p></li>
-<li><h3>Check the answer</h3><p>Gee checks prepared wording and links. For an AI reply, it asks the model to compare the draft with the public sources it used. If the check fails, Gee holds back the draft. Even a reply that passes can contain a mistake.</p></li>
+<nav class="how-nav" aria-label="How Gee works">
+<a href="/rights/how-it-works">Overview</a>
+<a href="/rights/how-it-works#checks">Answer checks</a>
+<a href="/rights/how-it-works#testing">Testing</a>
+<a href="/rights/privacy">Privacy</a>
+<a href="/rights/data-sources">Data Sources (KB)</a>
+</nav>
+<section data-view="" data-title="How Gee works">
+<p class="how-lead">It can be hard to find the right words in hospital. Start with one question about your rights in B.C. You don’t need an account or a personal story.</p>
+<div class="how-actions"><a href="/#gee">Chat with Gee →</a><a href="/rights">Read the guide</a></div>
+<h2>Follow a question</h2>
+<blockquote>“Can I get an interpreter at my review hearing?”</blockquote>
+<ol class="how-steps">
+<li><strong>Your words stay on this device</strong><p>Gee looks for a topic here, like an interpreter for a hearing. Leave out names, health numbers and medical details.</p></li>
+<li><strong>You decide how to send it</strong><p><strong>Send</strong> can ask AI right away. Gee sends codes for the topic, question type and answer style. Even a topic can be personal.</p>
+<details><summary>How can I review the topic first?</summary><p>Open <strong>How Gee answers</strong> and select <strong>Customize topics and answer style before sending</strong>. Press Send, check the general question and remove anything that doesn’t fit. Choose <strong>Send this question to AI</strong> only if you want to continue.</p></details></li>
+<li><strong>Check the source together</strong><p>Gee drafts a reply from public sources and checks it before showing it. Open the source under the answer. Does it cover your hearing? You can show it to a rights advisor.</p></li>
 </ol>
-<p class="how-callout"><strong>Asking Gee doesn’t file the form.</strong> You could ask your care team, “Has my Form 7 been sent? Can we check that the Board received it?”</p>
-<details><summary>What if the answer seems wrong?</summary>
-<p>Open <strong>Oracle confidence</strong> under a reply to see how closely the answer matches its sources. A high rating can’t tell you whether the answer applies to you. Check the form number and wording in the source. Ask one short question at a time. A rights advisor or lawyer can help with your own situation. Ask your care team about treatment.</p></details>
+<p>Gee can’t arrange an interpreter, send a form or contact your care team. <a href="/rights?topic=hearing">Read about review hearings</a>.</p>
+<p class="how-safety"><strong>Need help now?</strong> No one monitors this chat. Use the call button in hospital or tell someone nearby.</p>
+<a class="how-next" href="/rights/how-it-works#checks">How Gee checks an answer →</a>
 </section>
-<section>
-<p class="how-label"><span>03</span> Testing</p>
-<h2>How do we test Gee?</h2>
-<p>We try made-up questions and deliberately interrupt replies. Here are three tests we run and what we expect to see.</p>
-<dl class="how-tests">
-<div><dt>A private detail</dt><dd>We add a made-up health number. Gee should ask us to leave it out and keep the question away from AI.</dd></div>
-<div><dt>A missing source</dt><dd>We remove evidence for a claim. Gee should withhold the AI reply and keep the prepared help available.</dd></div>
-<div><dt>A late reply</dt><dd>We clear a chat while an answer is on its way. When the reply arrives, the chat should stay empty.</dd></div>
+<section data-view="checks" data-title="Answer checks">
+<p class="how-lead">An answer can sound convincing and still be wrong. Here’s how to check what Gee tells you.</p>
+<h2>Look under the answer</h2>
+<p>Open <strong>Oracle confidence</strong> to see how closely the answer matches the cited material. A high rating can’t tell you if it applies to you.</p>
+<p>For the interpreter question, open the citation. Check who it covers, what you need to ask for and when. If it describes another kind of hearing, <a href="/get-help">ask an advocate</a> before relying on it.</p>
+<h2>What happens before you see it?</h2>
+<ol class="how-steps">
+<li><strong>Find the evidence</strong><p>Gee turns the codes into a general question and selects passages from public laws, forms and guides.</p></li>
+<li><strong>Write and check</strong><p>Amazon Nova 2 Lite writes a draft through Amazon Bedrock. Oracle asks the same model in a second call to compare each claim with its source. Both calls can make the same mistake.</p></li>
+<li><strong>Show it or hold it back</strong><p>Gee also checks the source references. If it can’t verify the draft, you’ll see a message explaining the problem. Try one short question or <a href="/rights">open the guide</a> yourself.</p></li>
+</ol>
+<details><summary>What about prepared answers?</summary><p>Some questions match wording already on your device. Gee checks the wording and link. A prepared guide can be read separately when AI is unavailable.</p></details>
+<p>Gee can’t give you legal or medical advice. Check important decisions with a qualified professional.</p>
+<a class="how-next" href="/rights/how-it-works#testing">See how we test Gee →</a>
+</section>
+<section data-view="testing" data-title="Testing Gee">
+<p class="how-lead">We use made-up questions to see when Gee should answer and when it should stop.</p>
+<h2>What we check</h2>
+<dl class="how-list">
+<dt>A private detail</dt><dd>When a test question contains a made-up health number, Gee should keep it away from AI and ask for a general question.</dd>
+<dt>A missing source</dt><dd>When a claim loses its supporting passage, Gee should withhold the draft.</dd>
+<dt>A late reply</dt><dd>If you clear a chat while a reply is on its way, the conversation should stay empty.</dd>
 </dl>
-<p>Tests cover examples. They can’t tell you whether an answer is right for your situation.</p>
+<h2>One minute on AWS</h2>
+<p>On 31 December 2026, six sessions repeated ten sample questions for one minute. All 210 responses included citations.</p>
+<dl class="how-times"><div><dt>Median time</dt><dd>1.65 s</dd></div><div><dt>95% within</dt><dd>2.23 s</dd></div></dl>
+<p>This test measured response times and checked for citations. It can’t establish legal accuracy or the most questions Gee can handle.</p>
+<details><summary>Which version did we test?</summary><p>AWS CodeBuild run 296 in Canada Central tested version <code>badefd54502834ec</code> at 14:32 UTC. Results can change with the question, the version and demand.</p></details>
+<a class="how-next" href="/rights/privacy">What Gee counts and keeps →</a>
 </section>
-<section>
-<p class="how-label"><span>04</span> Telemetry</p>
-<h2>What does Gee count?</h2>
-<p>Telemetry means counting how the service works. For example, we can count a slow reply without saving your question.</p>
-<dl class="how-counts">
-<div><dt>Automatic counts</dt><dd>Visits, replies, missed matches, checks passed and replies that take two seconds or more. Reloading an entry page can add a visit. One person can count more than once.</dd></div>
-<div><dt>Your choice</dt><dd>You can send a rating or a problem category. You can also choose to count the kind of question and answer style. These counts leave out your messages and replies.</dd></div>
-</dl>
-<details><summary>How long do counts last?</summary>
-<p>Daily visit counts expire after 30 days. Gee keeps the combined total. Older reply counts are grouped together and expire within 15 months. The site also keeps technical logs for 30 days showing the time, page and outcome of a request.</p></details>
-<details><summary>What happens when I clear the chat?</summary>
-<p><strong>Clear chat</strong> removes the conversation and any unsent draft from the page. Closing the chat clears it too. It closes after 15 minutes of inactivity.</p>
-<p>Clearing can’t take back an AI request or remove your contribution from totals already sent. Your browser may remember the visit. On a shared device, close any forms or other pages you opened too.</p></details>
-</section>
-</div></article>
+<a class="how-source" href="https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme" rel="noreferrer">Source code and technical documentation on GitHub ↗</a>
+</article>
 <article id="privacy"><h2>Privacy and page counts</h2>
-<p>To improve Gee, we count each new reply and alternate wording, the number of checks passed, missed matches and replies that take at least two seconds. Your browser checks the wording and link against the chosen suggestion and sends only the result. You can rate a reply or report a bug by category. We do not collect comments or screenshots. The counts contain no questions, replies, topics or identifiers.</p>
-<p>AWS in Canada receives connection details. The site owner sees ten-second totals, which may reflect one reply. Older figures are combined and expire within 15 months. We cannot remove individual contributions.</p>
-<p>You can use this site without giving us a name, creating an account or telling us what happened.</p><p>What you type stays on this device. Gee checks whether AI is available when you open the chat. This check includes no question. Gee builds a general question from public search terms on your device. When AI is available, Send automatically sends codes for supported topics and answer style to our server. In How Gee answers, you can turn on topic editing before sending. The subjects can reveal what you’re interested in. Amazon Bedrock may process the general question, answer style, public sources and draft reply in Canada or the United States. It does not get your original message or chat history.</p>
-<p>You can separately choose to count the type of question and answer style. We do not save your search terms or the reply. We keep those counts without dates, names or individual records. We can’t remove a single contribution. Closing the chat clears the conversation. This site doesn’t set cookies or save a chat history. Your browser may remember that you visited.</p>
-<p>The Visitor Count adds up visits to the entry pages on Project Gee and the founder’s site, including their www addresses. Reloads and returns through browser history can count again. It counts page loads, not individual people. Checking the total does not add a visit.</p><p>We keep the combined number and daily totals without a list of visitors. Daily counts expire after 30 days. Amazon Web Services in Canada receives connection details to deliver the page. Technical logs keep request references, times, routes and results for 30 days. Links to outside organizations open their sites, which have their own privacy policies.</p></article>
+<p class="how-lead">You can <a href="/rights">read the guide</a> without using AI or giving your name. If you chat, leave out names, health numbers and medical details.</p>
+<h2>What leaves my device?</h2>
+<p>Opening chat checks whether AI is available. That check sends no question. Your original words and chat history stay in the tab.</p>
+<p>For supported questions, Send can immediately send codes for the topic, question type, answer style and your counting choice. A topic may reveal a sensitive interest. Open <strong>How Gee answers</strong> to turn on topic review before sending.</p>
+<p>Amazon Bedrock may process a general question, style, public sources and draft answer in Canada or the United States.</p>
+<h2>What gets counted?</h2>
+<dl class="how-list">
+<dt>Automatically</dt><dd>Gee counts replies, alternate wording, checks passed, missed matches and replies taking at least two seconds. These counts omit your words, topics and identifiers. The owner can see ten-second totals, sometimes just one reply. Older totals are grouped and expire within 15 months.</dd>
+<dt>Only if you choose</dt><dd>You can send a rating or bug category. You can separately share counts of question types and answer styles. These totals have no dates, names or individual records.</dd>
+<dt>Site visits</dt><dd>Visitor Count combines entry page loads on Project Gee and the founder’s site, including both www addresses. Returning or reloading can count again. Checking the total adds no visit. Daily counts expire after 30 days. We keep the combined total.</dd>
+</dl>
+<details><summary>Connection details and logs</summary><p>AWS in Canada receives connection details to deliver the service. Technical logs keep request references, times, routes and outcomes for 30 days. Other sites have their own privacy policies.</p></details>
+<h2>Clearing the chat</h2>
+<p><strong>Clear chat</strong> or close the chat to remove the conversation and draft from the page. Chat closes after 15 minutes of inactivity. Clearing can’t recall a request or remove your contribution from counts already sent.</p>
+<p>This site doesn’t set cookies or save transcripts. Your browser may remember visits. On a shared device, close any forms or other pages you opened too.</p>
+<a class="how-next" href="/rights/data-sources">Browse Data Sources (KB) →</a></article>
 
 </div>
 <script nonce="GEE_NONCE">SCRIPTS</script>

@@ -1,28 +1,27 @@
 (()=>{
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
-// Keep all navigation links available if scripting is disabled.
 {
- const links=document.querySelector('header nav[aria-label="Main"]')
- const phone=matchMedia('(max-width:680px)')
- const button=document.createElement('button')
- button.type='button'
- button.id='phone-nav-toggle'
- links.id='phone-nav-links'
- button.setAttribute('aria-controls',links.id)
- button.innerHTML='<svg viewBox="0 0 20 16" aria-hidden="true"><path class="lines" d="M2 2h16M2 8h16M2 14h16"/><path class="cross" d="M4 2l12 12M16 2L4 14"/></svg>Menu'
- const setOpen=open=>button.setAttribute('aria-expanded',String(open))
- const isOpen=()=>button.getAttribute('aria-expanded')==='true'
- setOpen(false)
- links.before(button)
- button.addEventListener('click',()=>setOpen(!isOpen()))
- phone.addEventListener('change',()=>setOpen(phone.matches&&links.contains(document.activeElement)))
- document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&isOpen()){setOpen(false);button.focus()}
- })
- document.addEventListener('click',e=>{
-  if(!button.contains(e.target)&&!links.contains(e.target))setOpen(false)
- })
- window.addEventListener('pageshow',e=>{if(e.persisted)setOpen(false)})
+const links=document.querySelector('header nav[aria-label="Main"]')
+const phone=matchMedia('(max-width:680px)')
+const button=document.createElement('button')
+button.type='button'
+button.id='phone-nav-toggle'
+links.id='phone-nav-links'
+button.setAttribute('aria-controls',links.id)
+button.innerHTML='<svg viewBox="0 0 20 16" aria-hidden="true"><path class="lines" d="M2 2h16M2 8h16M2 14h16"/><path class="cross" d="M4 2l12 12M16 2L4 14"/></svg>Menu'
+const setOpen=open=>button.setAttribute('aria-expanded',String(open))
+const isOpen=()=>button.getAttribute('aria-expanded')==='true'
+setOpen(false)
+links.before(button)
+button.addEventListener('click',()=>setOpen(!isOpen()))
+phone.addEventListener('change',()=>setOpen(phone.matches&&links.contains(document.activeElement)))
+document.addEventListener('keydown',e=>{
+if(e.key==='Escape'&&isOpen()){setOpen(false);button.focus()}
+})
+document.addEventListener('click',e=>{
+if(!button.contains(e.target)&&!links.contains(e.target))setOpen(false)
+})
+window.addEventListener('pageshow',e=>{if(e.persisted)setOpen(false)})
 }
 const rightsURL='/rights'
 const html=document.documentElement,zoom=$('#zoom'),sizes=$('#sizes'),box=$('dialog'),panel=$('#panel'),count=$('#visitorCount')
@@ -325,43 +324,71 @@ const topic=servicePath==='/rights'&&new URLSearchParams(location.search).get('t
 const single=topic==='hearing'||topic==='complaints'
 const nav=$('header nav')
 const parentPage=['/rights/privacy','/rights/data-sources'].includes(servicePath)
-const active=isStats?nav.querySelector('.stats-link'):nav.querySelector('a[href="'+(single?'/rights?topic='+topic:parentPage?'/rights/how-it-works':servicePath)+'"]')
+const currentPath=single?rightsURL+'?topic='+topic:parentPage?'/rights/how-it-works':servicePath
+const active=isStats?nav.querySelector('.stats-link'):nav.querySelector('a[href="'+currentPath+'"]')
 if(active){
- nav.querySelectorAll('[aria-current]').forEach(a=>a.removeAttribute('aria-current'))
- active.setAttribute('aria-current',parentPage?'location':'page')
+nav.querySelectorAll('[aria-current]').forEach(a=>a.removeAttribute('aria-current'))
+active.setAttribute('aria-current',parentPage?'location':'page')
 }
 if(isStats){
- /* INSERT_STATS */
+/* INSERT_STATS */
 }else if(entry||single){
- const page=document.createElement('article')
- page.className='reader service-page'
- const back=document.createElement('a')
- back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All six questions':'← Back to Project Gee'
- const title=document.createElement('h1')
- if(entry==='privacy'){back.href='/rights/how-it-works';back.textContent='← How Gee works'}
- if(single){
-  const hearing=topic==='hearing'
-  const step=$('.qa > details:nth-child('+(hearing?3:6)+')')
-  title.textContent=hearing?'Review hearings':'Make a complaint'
-  const question=step.querySelector('summary')
-  question.remove()
-  page.append(...step.childNodes,$('.guide .note'))
- }else{
-  const source=document.getElementById(entry)
-  page.dataset.panel=entry
-  title.textContent=source.querySelector('h2').textContent
-  source.querySelector('h2').remove()
-  page.append(...source.childNodes)
-  if(entry==='support')showSupport(page)
- }
- if(entry==='how-it-works')page.querySelector('.how-source').after(title)
- else page.prepend(back,title)
- $('main').replaceChildren(page)
- document.title=title.textContent+' | Project Gee'
+const page=document.createElement('article')
+page.className='reader service-page'
+const back=document.createElement('a')
+back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All six questions':'← Back to Project Gee'
+const title=document.createElement('h1')
+if(single){
+const hearing=topic==='hearing'
+const step=$('.qa > details:nth-child('+(hearing?3:6)+')')
+title.textContent=hearing?'Review hearings':'Make a complaint'
+const question=step.querySelector('summary')
+question.remove()
+page.append(...step.childNodes,$('.guide .note'))
+}else{
+const source=document.getElementById(entry)
+page.dataset.panel=entry
+title.textContent=source.querySelector('h2').textContent
+source.querySelector('h2').remove()
+page.append(...source.childNodes)
+if(entry==='support')showSupport(page)
+}
+if(entry==='how-it-works'||entry==='privacy'){
+page.classList.add('how-guide')
+page.prepend(title)
+}else page.prepend(back,title)
+$('main').replaceChildren(page)
+document.title=title.textContent+' | Project Gee'
 }
 else if(!$('.knowledge')&&['#story','#privacy','#support','#words','#gee','#gee-preview'].includes(location.hash))display(location.hash.slice(1).replace('gee-preview','gee'))
 else if(location.hash==='#rights'&&!$('.guide'))location.replace(rightsURL)
 else if(location.hash==='#sources'&&!$('.knowledge'))location.replace($('a[href$="/rights/data-sources"],a[href="Project-Gee-Sources.html"]').href)
+if(entry==='how-it-works'||parentPage){
+const bar=$('.how-nav')
+$('main').prepend(bar)
+const links=[...bar.children]
+const views=all('main [data-view]')
+const title=$('main h1')
+function renderGuide(event){
+const view=views.find(v=>v.dataset.view===location.hash.slice(1))||views[0]
+const current=view?links.find(a=>a.hash.slice(1)===view.dataset.view):links.find(a=>a.pathname===location.pathname)
+for(const link of links){
+if(link===current)link.setAttribute('aria-current','page')
+else link.removeAttribute('aria-current')
+}
+if(!view)return
+for(const item of views)item.hidden=item!==view
+title.textContent=view.dataset.title
+document.title=title.textContent+' | Project Gee'
+if(event){
+title.tabIndex=-1
+title.focus({preventScroll:true})
+window.scrollTo(0,0)
+}
+}
+renderGuide()
+if(views.length)addEventListener('hashchange',renderGuide)
+}
 if(/^\d[\d,]*$/.test(count.textContent))count.parentNode.hidden=false
 if(location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.hostname)){
  let reading=false

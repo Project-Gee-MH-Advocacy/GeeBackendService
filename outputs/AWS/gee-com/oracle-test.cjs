@@ -50,7 +50,7 @@ async function main(){
  const q=s=>page.querySelector(s),log=q('.chat-log')
  const pass={state:'answered',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']],confidence:'high'}
  let payload=pass,delay,release
- const ctx={btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
+ const ctx={atob,Blob,DecompressionStream,TextDecoder,btoa,crypto:require('node:crypto').webcrypto,TextEncoder,document:{body,createElement:t=>new El(t)},location:{protocol:'https:',host:'projectgee.com'},Option:El,AbortController,setTimeout,clearTimeout,performance,fetch:async(url,opts)=>{
   assert.equal(url,'/gee-answer')
   assert.match(opts.body,/^(status|ask\/\d\/[0-9.]+\/next\/0)$/)
   if(delay)await new Promise(resolve=>{release=resolve})
@@ -59,7 +59,12 @@ async function main(){
  ctx.window=ctx
  vm.runInNewContext(script,ctx)
  ctx.startQuestions(page,()=>{},()=>{})
- await new Promise(setImmediate)
+ // The public catalogue must finish streaming and decompressing before a question can be sent.
+ const mode=q('.about-chat'),readyUntil=performance.now()+3000
+ while(!mode.textContent.includes('Nova 2 Lite')&&performance.now()<readyUntil){
+  await new Promise(resolve=>setTimeout(resolve,5))
+ }
+ assert.match(mode.textContent,/Nova 2 Lite/)
  function ask(s='How do I challenge my detention?'){
   field.value=s;field.oninput();q('.send-question').onclick()
   return log.lastElementChild
