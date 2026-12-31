@@ -25,12 +25,12 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
  // Refresh only public data. Never execute downloaded markup or persist a chat.
  let liveCatalog=catalog
  async function renew(signal){
-  const r=await fetch('/',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
+  const r=await fetch('/',{headers:{'X-Purpose':'prefetch'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
   if(!r.ok||!r.headers.get('content-type')?.startsWith('text/html'))return false
   const line=(await r.text()).split('\n').find(x=>x.startsWith('const catalog={'))
   if(!line||line.length>900000||signal.aborted||closed)return false
   const next=await unpack(JSON.parse(line.slice('const catalog='.length)))
-  if(!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
+  if(closed||signal.aborted||!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
      !Array.isArray(next.terms)||!Number.isInteger(next.start)||next.start<1||
      !Array.isArray(next.verified)||next.terms.length!==next.start+next.verified.length||
      !next.sources||JSON.stringify(next.intents)!==JSON.stringify(catalog.intents)||
@@ -78,26 +78,30 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
   current?.checking?.()
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
   // Only retry readiness. Never replay an answer request.
-  let updated=false
-  for(let attempt=0;attempt<2;attempt++){
-   const controller=new AbortController()
-   ticket=controller
-   const timer=setTimeout(()=>controller.abort(),attempt?8500:4500)
+  // A gateway rollout may precede the page. Only poll the page while stale.
+  let stale=false
+  for(const wait of [0,600,1500,16000,22000]){
+   if(wait){
+    mode.textContent='I’m checking the AI connection again.'
+    await new Promise(resolve=>setTimeout(resolve,wait))
+    if(closed||!page.isConnected)return
+   }
+   ticket=new AbortController()
+   const {signal}=ticket
+   const timer=setTimeout(()=>ticket.abort(),wait?8500:4500)
    let ready=false
    try{
     if(!rules){
      const loaded=await unpack(catalog)
-     if(closed||controller.signal.aborted)return
+     if(closed||signal.aborted)throw Error()
      Object.assign(catalog,loaded)
      indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
      rules=catalog.verified.map(([patterns])=>patterns.map(p=>new RegExp('\\b(?:'+p+')\\b')))
     }
-    const reply=await post('status',controller.signal)
-    if(reply.state==='refresh'&&!updated){
-     updated=await renew(controller.signal)
-     if(updated&&attempt)ready=(await post('status',controller.signal)).state==='ready'
-    }
-    ready=!controller.signal.aborted&&(ready||reply.state==='ready')
+    if(stale&&!await renew(signal))continue
+    const {state}=await post('status',signal)
+    if(!stale&&state==='refresh'){stale=true;continue}
+    ready=!signal.aborted&&state==='ready'
    }catch{}finally{clearTimeout(timer)}
    if(closed||!page.isConnected)return
    if(ready){
@@ -107,11 +111,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
     if(current){notice.after(retry);offer()}
     return
    }
-   if(!attempt){
-    mode.textContent='I’m checking the AI connection again.'
-    await new Promise(resolve=>setTimeout(resolve,600))
-    if(closed||!page.isConnected)return
-   }
+   if(wait)break
   }
   ticket=null
   current?.offline?.()

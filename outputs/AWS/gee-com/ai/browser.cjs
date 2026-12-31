@@ -37,10 +37,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      if(!initial){
       renewals++
       const h=await req.allHeaders()
-      if(h.cookie||h.referer||req.postData())errors.push('unexpected data on update')
+      if(h.cookie||h.referer||req.postData()||h['x-purpose']!=='prefetch')errors.push('unexpected data on update')
      }
      const html=width===391?(before+home+after).replace(version,'833a78a399523243'):before+home+after
-     return r.fulfill({contentType:'text/html',body:initial&&width===390?html.replace(version,stale):html})
+     return r.fulfill({contentType:'text/html',body:width===390&&renewals<2?html.replace(version,stale):html})
     }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
     if(url===origin+'/answer-metrics'){
@@ -53,7 +53,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        headers.origin!==origin||!/^[a-f0-9]{16}$/.test(headers['x-gee-answer']))errors.push('headers')
     const code=req.postData()
     requests.push(code)
-    if(headers['x-gee-answer']===stale)return r.fulfill({status:403,json:{}})
+    if(headers['x-gee-answer']===stale){
+     if(code!=='status'||requests.length!==1)errors.push('replayed stale request')
+     return r.fulfill({status:403,json:{}})
+    }
     if(code==='status')return r.fulfill({json:{state:requests.length<=offline?'offline':'ready'}})
     if(hold)await new Promise(resolve=>{release=resolve;signal()})
     return r.fulfill({json:payload}).catch(()=>{})
@@ -68,7 +71,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    await p.locator('dialog .about-chat').filter({hasText:'AI can make mistakes.'}).waitFor({state:'attached'})
    assert.deepEqual(requests,Array(offline+1).fill('status'))
-   assert.equal(renewals,width===390?1:0)
+   assert.equal(renewals,width===390?2:0)
    requests.splice(0,offline)
    assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
