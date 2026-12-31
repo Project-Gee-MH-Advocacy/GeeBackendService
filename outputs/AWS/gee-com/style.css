@@ -938,12 +938,12 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 /* A quieter question, then the reply, its limits and optional supporting material. */
 [data-panel=gee] .chat-question{
  width:fit-content;max-width:85%;margin:0 0 12px auto;padding:.65em 1em;
- border-radius:18px 18px 5px 18px;background:#d8eee7;color:#194e4c;font-size:.96em;line-height:1.4
+ border-radius:18px 18px 5px 18px;background:linear-gradient(150deg,#266472,#194e5b 48%,#0b263a);color:#fff;font-size:.96em;line-height:1.4
 }
 .chat-exchange .gee-turn{
  container-type:inline-size;
- background:white;border-radius:5px 18px 18px;margin:0 auto 18px 0;max-width:40rem;overflow-wrap:anywhere;
- padding:12px clamp(16px,3vw,24px) 6px;border:1px solid #d6e6e2;box-shadow:0 4px 18px #123c3f09
+ background:linear-gradient(150deg,#f3f9f9,#dcebed);border-radius:5px 18px 18px;margin:0 auto 18px 0;max-width:40rem;overflow-wrap:anywhere;
+ padding:12px clamp(16px,3vw,24px) 6px;border:1px solid #b8cfd5;box-shadow:0 4px 18px #123c3f09
 }
 .chat-question+.gee-turn h3:not(.answer-label),.ask-area label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gee-turn h3{margin:0 0 .4em;color:#466368;font:500 .94em/1.4 system-ui;letter-spacing:0}
