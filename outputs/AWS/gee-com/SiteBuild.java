@@ -25,6 +25,7 @@ public final class SiteBuild {
     private static final String ESSAY = "<!--GEE_ESSAY-->";
     private static final String TITLE = "Project Gee | Help for involuntary patients in B.C.";
     private static final String STATS = "/* INSERT_STATS */";
+    private static final String HOW = "<!--GEE_HOW_IT_WORKS-->";
     private static final String STORY_STYLES = "/* INSERT_STORY_STYLES */";
     private static final String LOAD_CATALOGUE = """
         if($('.knowledge')){
@@ -126,7 +127,11 @@ public final class SiteBuild {
         String[] parts = frame.split(PAGE, -1);
         String before = parts[0].replace("<body id=\"top\">", "<body id=\"top\" class=\"signedout reading\">")
             .replace(TITLE, "My Story. My Mission. | Project Gee");
-        String after = parts[4].replace("</script>", "\n;" + reading + "\n</script>");
+        // The standalone story links to the guide and catalogue on their own routes.
+        // Avoid shipping the guide and the unused search code twice in the package.
+        String after = replace(parts[4], HOW, "");
+        after = replace(after, section(after, "/* Shared source browser */", LOAD_CATALOGUE), "");
+        after = replace(after, "</script>", "\n;" + reading + "\n</script>");
         exclude(css.toLowerCase(Locale.ROOT), "</style");
         String result = replace(before, STORY_STYLES, css) + article + after;
         checkFrame(result);
@@ -254,6 +259,15 @@ public final class SiteBuild {
         check(sum(feedback.get("ratings")) == 6 && sum(feedback.get("reports")) == 4, "Inconsistent feedback");
     }
 
+    private static String howItWorks(String frame) throws IOException {
+        String guide = read("how-it-works.html");
+        unique(guide, "<article id=\"how-it-works\">");
+        exclude(guide.toLowerCase(Locale.ROOT), "<script", "<style", "<form", "auth/", "/login", "/admin",
+            "localstorage", "sessionstorage", "document.cookie", "https://gabrielisntcrazy.com");
+        exclude(guide, PAGE, ESSAY, STATS, HOW, "PAINTING", "SHIELD");
+        return replace(frame, HOW, guide);
+    }
+
     private static String statistics(String frame, List<?> entries) throws IOException {
         var stats = object(Json.parse(read("stats.json")));
         Set<Object> links = new HashSet<>(), assets = new HashSet<>();
@@ -310,14 +324,14 @@ public final class SiteBuild {
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
             "document.cookie", "https://gabrielisntcrazy.com");
         if (!offline) page = PublicSite.adminFooter(page);
-        // The story receives the shared reading controls, never the statistics assets.
+        // Build the standalone story before adding the patient-only guide and statistics.
         String story = storyDocument(page, styles);
         for (String block : List.of(
                 "const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'\n",
                 "isStats?null:", "isStats?nav.querySelector('.stats-link'):", "if(isStats){\n" + STATS + "\n}else ")) {
             story = replace(story, block, "");
         }
-        page = statistics(replace(page, STORY_STYLES, ""), entries);
+        page = statistics(howItWorks(replace(page, STORY_STYLES, "")), entries);
         checkFrame(page);
         String output = page + ESSAY + story;
         check(count(page, PAGE) == 4 && page.getBytes(UTF_8).length < 960_000
