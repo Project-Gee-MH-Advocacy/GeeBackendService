@@ -412,6 +412,24 @@ Reconcile release fixes into `main` before selecting a new candidate. The `produ
 release source history. A Git comparison alone cannot confirm the deployed gateway, workers or page.
 Compare the released artifact digests and catalogue revision with the serving versions separately.
 
+### Check for release changes missing from main
+
+From a full clone with both remote branches, refresh the references and inspect the history before packaging.
+
+```bash
+git fetch origin main production
+git rev-list --left-right --count origin/production...origin/main
+git log --left-right --cherry-mark --oneline origin/production...origin/main
+```
+
+The first count is unique to `production`. The second is unique to `main`. A first count of zero
+means every release commit is reachable from `main`. The second count can grow while development continues.
+For a nonzero first count, compare the affected files at both tips. A fix applied twice can have two
+commit IDs. Preserve any release-only changes and use a merge commit to retain both parents.
+Recheck the counts after the merge. Keep promotion and AWS verification separate from this Git check.
+
+### Promotion gates
+
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
 [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) would start after a successful push run on the current private `main` branch.
