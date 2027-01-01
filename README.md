@@ -1,6 +1,6 @@
 # GeeBackendService
 
-[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [Service contract](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/architecture/service-contract.md)
+[ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [Service contract](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/documentation/architecture/service-contract.md)
 
 **Public repository** · This repository contains the [website and answer service](outputs/), a
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
@@ -354,7 +354,7 @@ resource check stops the operation. Investigate it in your personal account befo
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
 Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
-need separate checkouts, including the private `GeeLargeLanguageModelPrompts` and `GeePrivacySafeguards` repositories. Run those from GeeTestingPlatform. To exercise the release launcher
+need separate checkouts, including the `GeeLargeLanguageModelPrompts` and `GeePrivacySafeguards` repositories. Run those from GeeTestingPlatform. To exercise the release launcher
 offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
 
 The bundled snapshot is sufficient for `check` and all three runtime modes.
@@ -376,7 +376,7 @@ uses topic codes and its own answer contract. Keep those entry points separate.
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
 
-The business logic and complete agent builds need read access to the private prompt catalogue pinned in
+The business logic and complete agent builds use the prompt catalogue pinned in
 [sources.lock](agent/sources.lock). The RPC-only build and contributor preview work without that access.
 
 | What to check | Command | Expected result |
@@ -489,7 +489,7 @@ checks the workflow files for the private-repository guard, immutable IDs, main 
 and AWS trust policies. It does not query live repository visibility. Keep full SHA pinning
 and the five required action revisions on the allowlist. Both DEV builds skip while this repository is public.
 If a push otherwise qualifies but runs neither workflow, check the
-[settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh),
+[settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/documentation/scripts/check-actions-pause.sh),
 the changed paths and commit message. Only after resolving the cause, use **Run workflow** on main to reconcile.
 
 **If Actions turns off again** · On 1 January 2027 UTC the GitHub security log showed browser
@@ -524,7 +524,9 @@ a new number. A retry, an unrelated push or a repair to the public copy keeps th
 The numbering job uses the built-in GitHub token to commit only the labels and
 [edition record](ci/public-contract/edition.json). It checks the latest main and retries a racing
 push without forcing. Pull the bot commit before editing again. Only a matching, numbered file reaches
-[the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/contract/Gee-Operating-Contract.md).
+[the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/GEE-OPERATING-CONTRACT.md).
+The publisher checks for exactly one regular file on each try. It accepts
+`GEE-OPERATING-CONTRACT.md` at the guide root or the old `contract/Gee-Operating-Contract.md` path.
 The hourly check covers skipped or missed runs. When push boundaries are unavailable, it counts
 outstanding contract edits along the main branch’s first-parent history. Direct edits to the copy
 will be replaced. Feature branches and private source repositories cannot publish.
@@ -607,7 +609,7 @@ Both push runs used revision `c59a1749` on 1 January 2027 UTC.
 migrated all four consumers from Python to Java 21. All eight processing cases and six deployment tests passed.
 The live functions matched SHA-256 `f9003f71b449341d4b026a24f52e73df3bb855a6a866c7c12013e7f688f09564`.
 All seven fixture checks passed. Keep CloudFormation read access to the object key metadata and the
-two existing notification rules. Missing access caused earlier rollbacks. Run the [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh) before any future release.
+two existing notification rules. Missing access caused earlier rollbacks. Run the [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/documentation/scripts/check-actions-pause.sh) before any future release.
 
 Historical Repeat run 53073396773
 verified the unchanged ZIP and all seven fixtures without writing the stack.

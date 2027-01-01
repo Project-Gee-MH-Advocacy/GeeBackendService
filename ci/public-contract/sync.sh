@@ -4,7 +4,6 @@ set -euo pipefail
 export GIT_TERMINAL_PROMPT=0
 here=$(cd "$(dirname "$0")" && pwd)
 src=outputs/Gee-Operating-Contract.md
-dst=contract/Gee-Operating-Contract.md
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -20,6 +19,17 @@ regular_blob() {
   git -C "$1" rev-parse --verify "$2:$3"
 }
 
+# The guide can move or roll back between attempts. Never create a second copy.
+contract_path() {
+  local old=contract/Gee-Operating-Contract.md root=GEE-OPERATING-CONTRACT.md path
+  path=$(git -C docs ls-tree --name-only "$1" -- "$old" "$root") || return 1
+  if [[ $path != "$old" && $path != "$root" ]]; then
+    echo 'Expected exactly one public contract in the documentation tree' >&2
+    return 1
+  fi
+  printf '%s\n' "$path"
+}
+
 # A queued run or a replay must use the latest main, never revert a newer push.
 for attempt in 1 2 3; do
   source_rev=$(read_main source)
@@ -30,6 +40,7 @@ for attempt in 1 2 3; do
   (cd source && node "$here/number.cjs" --check "$source_rev")
 
   parent=$(read_main docs)
+  dst=$(contract_path "$parent")
   current=$(regular_blob docs "$parent" "$dst")
   if [[ $original == "$current" ]]; then
     echo "Verified $version at docs $parent. Identical Git blob $original."
@@ -56,6 +67,7 @@ for attempt in 1 2 3; do
   [[ $(regular_blob source "$latest" "$src") == "$original" ]] || continue
   if git -C docs push origin "$commit:refs/heads/main"; then
     published=$(read_main docs)
+    dst=$(contract_path "$published")
     latest=$(read_main source)
     if [[ $(regular_blob docs "$published" "$dst") == "$original" &&
           $(regular_blob source "$latest" "$src") == "$original" ]]; then
