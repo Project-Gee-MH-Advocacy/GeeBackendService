@@ -155,6 +155,7 @@ public final class TestAi {
             String instruction = string(request, "system", 0, "text");
             eq(instruction.contains("Write for a Grade 5 reader."), DRAFT.equals(name));
             if (DRAFT.equals(name)) {
+                check(instruction.contains("Put steps in time order"), "plain steps on every draft route");
                 check(instruction.contains("Never drop a condition"), "preserve legal limits");
                 check(instruction.contains("can, may and must"), "preserve legal force");
             }
@@ -1208,6 +1209,13 @@ public final class TestAi {
     }
 
     private void run() throws IOException {
+        eq(Answer.everyday("You are required to ask for assistance prior to the hearing."),
+                "You must ask for help before the hearing.");
+        eq(Answer.everyday("In the event that you need further information, staff may assist you."),
+                "If you need more information, staff may help you.");
+        eq(Answer.everyday("Only after Form 7 arrives, you may ask for help within 48 hours."),
+                "Only after Form 7 arrives, you may ask for help within 48 hours.");
+        eq(Answer.everyday("You are not required to apply."), "You are not required to apply.");
         requestGates();
         completion();
         workerFaults();
