@@ -943,7 +943,7 @@ const geePractical=(()=>{
    }
   }
  }
- function chat(prompts,field,refresh){
+ function chat(prompts,choose){
   let prior=''
   const picker=el('select','','practical-picker')
   picker.setAttribute('aria-label','Browse questions by topic')
@@ -955,11 +955,7 @@ const geePractical=(()=>{
    prompts.replaceChildren()
    for(const key of keys.slice(0,3)){
     const button=el('button',items[key][0]);button.type='button'
-    button.onclick=()=>{
-     if(field.value.trim()&&field.value!==field.dataset.suggested){field.focus();return}
-     field.value=items[key][0];field.dataset.suggested=field.value
-     refresh();field.focus({preventScroll:true})
-    }
+    button.onclick=()=>choose(items[key][0])
     prompts.append(button)
    }
   }
@@ -975,7 +971,7 @@ const geePractical=(()=>{
    return match(raw)
   }
   function reply(key,raw,turn,audit){
-   const [title,answer,step,ids]=items[key]
+   const [,answer,step,ids]=items[key]
    const box=content(key)
    const links=box.querySelectorAll('a'),entries=box.querySelectorAll('.practical-entry')
    // Compare the actual rendered card to the build-pinned publication and its source records.
@@ -989,7 +985,7 @@ const geePractical=(()=>{
     })
    clear(false)
    if(!ok||!verify(key,box,audit)){turn.append(el('p','I couldn’t verify the prepared answer. Please check the rights guide.'));return false}
-   turn.append(el('h3',title),box)
+   turn.append(box)
    const group=groups.find(g=>g.includes(key))
    const related=[...group.slice(1).filter(k=>k!==key),...groups[(groups.indexOf(group)+1)%groups.length].slice(1)]
    prior=related[0];choices(related)

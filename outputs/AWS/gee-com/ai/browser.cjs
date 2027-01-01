@@ -84,6 +84,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const early='What is an approved home under the Mental Health Act?'
     await input.fill(early);await send.click()
     await p.getByText('Checking available topics…',{exact:true}).waitFor()
+    assert.equal(await input.inputValue(),'')
     assert.equal(await p.locator('dialog .gee-turn').count(),0)
     await input.fill('I need urgent help');await send.click()
     await p.locator('dialog .gee-turn[role=alert]').waitFor()
@@ -123,7 +124,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    requests.splice(0,offline)
    assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
-   const ask=async text=>{await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')}
+   const ask=async text=>{
+    await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')
+    assert.equal(await p.locator('dialog .chat-log :is(.patient-bubble,.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
+    assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
+   }
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
@@ -422,7 +427,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    assert.equal(requests.length,5)
    requests.splice(1)
-   // A single tap submits one approved prompt and shows its label without echoing a raw draft.
+   // A single tap submits one approved prompt. Only Gee's reply goes into the log.
    payload=sample('the written reasons for detention')
    const suggestion=p.locator('dialog .chat-prompts button').first()
    assert.equal(await suggestion.innerText(),'Why can’t I leave?')
@@ -430,8 +435,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await checked.waitFor()
    assert.equal(await field.inputValue(),'')
    assert.equal(await p.locator('dialog .chat-exchange').count(),1)
-   assert.equal(await p.locator('dialog .chat-question').innerText(),'Why can’t I leave?')
-   assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Patient','Gee Agent'])
+   assert.equal(await p.locator('dialog .patient-bubble,dialog .chat-question,dialog .ai-topics').count(),0)
+   assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/Why can’t I leave\?/)
+   assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Gee Agent'])
    assert.match(await p.locator('dialog .turn-cue').innerText(),/^Your turn/)
    assert(await p.locator('dialog .chat-prompts').isVisible())
    assert.equal(requests.length,2)
@@ -498,7 +504,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await options.locator('.customize-gee').check()
    await ask('How do I ask for a review hearing in BC?')
    await offer.waitFor()
-   assert.match(await offer.locator('.ai-question').innerText(),/review hearings/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/review hearings/)
    assert.match(await offer.locator('.ai-note').innerText(),/in Canada or the United States/)
    assert.equal(await offer.locator('input').isChecked(),false)
    await fit()
@@ -563,17 +569,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await fit()
    for(const text of ['How can I correct mistakes in my medical records?', 'How do I get a mistake in my chart corrected?']){
     await ask(text)
-    const preview=await offer.locator('.ai-question').innerText()
+    const preview=await offer.locator('.ai-topics').innerText()
     assert.match(preview,/correcting personal information/)
     assert.doesNotMatch(preview,/access to medical records|rights notice/)
    }
    await ask('What are my rights if I want a second opinion?')
-   assert.doesNotMatch(await offer.locator('.ai-question').innerText(),/rights notice/)
+   assert.doesNotMatch(await offer.locator('.ai-topics').innerText(),/rights notice/)
    await ask('Should I be told about my rights?')
-   assert.match(await offer.locator('.ai-question').innerText(),/rights notice/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/rights notice/)
    await ask('How can I see my medical records and correct mistakes?')
-   assert.match(await offer.locator('.ai-question').innerText(),/correcting personal information/)
-   assert.match(await offer.locator('.ai-question').innerText(),/access to medical records/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/correcting personal information/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/access to medical records/)
    await offer.locator('.ai-edit summary').click()
    await offer.locator('.ai-edit button').first().click()
    await offer.locator('.ai-edit summary').click()
@@ -596,7 +602,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['If I decide not to sign Form 13.1, can I still speak with a rights advisor?', 'rights advice without signing Form 13.1']
    ]){
     await ask(question)
-    assert.equal(await offer.locator('.ai-question').innerText(),'What does the law say about '+term+' in B.C.?')
+    assert.equal(await offer.locator('.ai-topics').innerText(),term)
     await fit()
    }
    const reference=p.locator('.gee-turn').last().locator('.local-reference')
@@ -637,7 +643,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.match(await reference.innerText(),/Form 7 is/)
    await ask('How do I get Form 7 to the Review Board?')
    await offer.waitFor()
-   assert.match(await offer.locator('.ai-question').innerText(),/Form 7|review|application/i)
+   assert.match(await offer.locator('.ai-topics').innerText(),/Form 7|review|application/i)
    for(const [question,expect] of [
     ['Who can recall me from extended leave?',/recall from leave/],
     ['How can I complain about hospital staff?',/complaints about care/],
@@ -649,7 +655,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['Can I challenge discrimination if I am in seclusion?',/discrimination/]
    ]){
     await ask(question)
-    assert.match(await offer.locator('.ai-question').innerText(),expect)
+    assert.match(await offer.locator('.ai-topics').innerText(),expect)
     await fit()
    }
    for(const [question,cite,limit] of [
@@ -726,7 +732,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ]){
      await clearChat()
      await ask(question)
-     assert.equal(await offer.locator('.ai-question').innerText(),'What does the law say about '+topic+' in B.C.?',topic)
+     assert.equal(await offer.locator('.ai-topics').innerText(),topic)
      await fit()
     }
    }

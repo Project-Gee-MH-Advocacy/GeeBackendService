@@ -73,7 +73,7 @@ function installGeePreview(){
      </details>
      <button type="button" class="gp-forget">Forget nickname</button>
     </div>
-    <div class="gp-log" role="log" aria-label="Messages" aria-live="polite"></div>
+    <div class="gp-log" role="log" aria-label="Gee’s replies" aria-live="polite"></div>
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
    <div class="gp-compose"><div><textarea rows="5" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask about rights or Form 7"></textarea><button type="button" class="gp-send">Send</button></div>
@@ -210,17 +210,21 @@ function installGeePreview(){
    q('h1').textContent=name?'Hi '+name+', I’m Gee!':'Hi, I’m Gee!'
    q('.gp-forget').hidden=!name
   }
+  function choose(prompt){
+   if(input.value){input.focus();return}
+   input.value=prompt;input.focus();input.select()
+  }
   function suggest(keys){
    options.replaceChildren()
    for(const k of keys){
     const b=document.createElement('button')
     b.type='button'
     b.textContent=answers[k][0]
-    b.onclick=()=>{input.value=b.textContent;input.focus();input.select()}
+    b.onclick=()=>choose(answers[k][0])
     options.append(b)
    }
   }
-  const practical=geePractical.chat(options,input,()=>{})
+  const practical=geePractical.chat(options,choose)
   function restart(){
    practical.clear()
    log.replaceChildren();input.value='';topic=''
@@ -254,15 +258,17 @@ function installGeePreview(){
   }
   function send(){
    const start=performance.now()
-   const t=normal(input.value)
+   const question=input.value
+   if(!question.trim())return
+   const t=normal(question)
    input.value=''
    if(!t)return
    const k=match(t),a=answers[k]
-   const local=k!=='help'&&practical.get(t)
+   const local=k!=='help'&&practical.get(question)
    if(local){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
-    const audit=[],ok=practical.reply(local,t,content,audit)
+    const audit=[],ok=practical.reply(local,question,content,audit)
     groupSources(content,geeOracle.prepared(ok?1:4,audit))
     card.append(content);log.append(card)
     input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
@@ -271,9 +277,7 @@ function installGeePreview(){
    }
    practical.clear(k==='help')
    const turn=document.createElement('div')
-   const question=document.createElement('p'),reply=document.createElement('div')
-   // No raw input enters the transcript, storage, network or source URLs.
-   if(a&&k!=='help'){question.textContent=a[0];turn.append(question)}
+   const reply=document.createElement('div')
    reply.textContent=!a?'I can’t answer that. Try a general question below or ask about a review hearing. Please leave out private details.':k==='practice'?'Try saying “'+(phrases[topic]||'Could you help me understand what happens next?')+'”':a[1]
    if(a?.[3]){
     const [name,url,id,passage]=a[3],details=document.createElement('details'),title=document.createElement('summary'),link=document.createElement('a')

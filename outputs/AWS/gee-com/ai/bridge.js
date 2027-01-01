@@ -397,13 +397,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   let area=node(customize?'details':'div','','ai-request')
   record.area=area
   area.open=true
-  if(customize)area.append(node('summary','Customize your question'))
-  const prompt=node('p','','ai-question')
-  const describe=()=>{prompt.textContent=catalog.intents[query.intent]+' '+query.ids.map(id=>catalog.terms[id][0]).join(', ')+' in B.C.?'}
+  if(customize)area.append(node('summary','Review topics for AI'))
+  // Review public catalogue selections only on request. Never write a message on the reader's behalf.
+  const topics=node('p','','ai-topics')
+  const describe=()=>{
+   if(customize)topics.textContent=query.ids.map(id=>catalog.terms[id][0]).join(', ')
+  }
   describe()
-  // Only show the approved topic, never the original free text.
-  const hidden=turn.closest('.chat-exchange')?.querySelector('.hidden-message')
-  if(hidden)hidden.textContent='Your topic: '+query.ids.map(id=>catalog.terms[id][0]).join(', ')
   const edit=node('details','','ai-edit'),choices=node('div')
   edit.append(node('summary','Change what Gee understood'),choices)
   function terms(){
@@ -417,7 +417,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     menu.onchange=()=>{query.ids=[Number(menu.value)];query.intent=0;describe()}
     label.append(menu);choices.replaceChildren(label);return
    }
-   const label=node('label','Question')
+   const label=node('label','Question type')
    const kind=node('select')
    catalog.intents.forEach((s,i)=>{const o=node('option',s+'…');o.value=i;kind.append(o)})
    kind.value=query.intent
@@ -452,14 +452,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   }
   select.value=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):style
   label.append(select)
-  const explain=node('p','Only this general question, your choice and public sources go to Amazon Bedrock in Canada or the United States. Your original words stay here. AI can make mistakes.','ai-note')
+  const explain=node('p','Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device. AI can make mistakes.','ai-note')
   const optin=node('label','','ai-optional'),box=node('input')
   box.type='checkbox';box.autocomplete='off'
   optin.append(box,node('span','Also count the type of question and answer style. Optional.'))
   const submit=node('button','Send this question to AI','ask-ai')
   submit.type='button'
   const status=node('p','','ai-status');status.setAttribute('role','status')
-  if(customize)area.append(prompt,edit,label,explain,optin,submit,status)
+  if(customize)area.append(topics,edit,label,explain,optin,submit,status)
   else area.append(status)
   const waiting=turn.querySelector('.ai-waiting')
   if(standalone){
@@ -505,7 +505,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
    let findings=[],state='offline',sent=false
 
-   edit.remove();submit.disabled=select.disabled=box.disabled=true
+   topics.remove();edit.remove();submit.disabled=select.disabled=box.disabled=true
    try{
     // A previously ready tab can outlive its gateway. Recheck only public
     // data until the service accepts the catalogue. No automatic replay.

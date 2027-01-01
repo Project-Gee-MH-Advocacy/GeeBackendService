@@ -162,7 +162,7 @@ document.addEventListener('click',e=>{
  e.preventDefault();if(!box.open)opener=a;display(a.dataset.open);if(a.dataset.law)panel.querySelector('[data-help=law]').click()
  if(a.dataset.opinion){
   const field=panel.querySelector('textarea')
-  field.value='Can I get a second opinion?';field.dataset.suggested=field.value
+  field.value='Can I get a second opinion?'
   field.dispatchEvent(new Event('input'));field.focus()
  }
 })

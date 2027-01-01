@@ -43,7 +43,7 @@ def enable_preview(markup):
 def practical_script():
     import hashlib
     raw=(root/'AWS/practical.js').read_bytes()
-    if hashlib.sha256(raw).hexdigest()!='ceedae12d5b614d864a3d634b5866b57ff89a4518a3d09e42b7ef27773c13c58' or b'</script' in raw.lower():
+    if hashlib.sha256(raw).hexdigest()!='95544b84bb336ffd8f51b4f7a5b402992ddfe02b22090028ee0cd31a8689d00b' or b'</script' in raw.lower():
         raise ValueError('Check the practical answers against the cited source edition')
     return raw.decode()
 

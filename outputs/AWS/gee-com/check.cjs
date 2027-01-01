@@ -355,7 +355,14 @@ async function checkNewTabIcons(page){
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
        assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
        assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
-       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
+       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
+         const first=items[0].getBoundingClientRect()
+         return items.every(el=>{
+           const r=el.getBoundingClientRect()
+           return Math.abs(r.top-first.top)<1 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+             r.left>=0 && r.right<=innerWidth
+         })
+       }),'All three suggested questions fit on one row at '+width)
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
          const r=el.getBoundingClientRect()
@@ -463,24 +470,28 @@ async function checkNewTabIcons(page){
        await checkSuggestionIcons(chatPanel)
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
-       assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
-       assert.deepEqual(await chatPanel.locator('.speaker strong').allTextContents(),['Patient','Gee Agent'])
-       assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===2&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
+       assert.equal(await chatPanel.locator('.patient-bubble,.chat-question,.patient-summary,.hidden-message').count(),0)
+       assert.doesNotMatch(await chatPanel.locator('.chat-log').textContent(),/Why can’t I leave\?|In short,|Your topic:/)
+       assert.deepEqual(await chatPanel.locator('.speaker strong').allTextContents(),['Gee Agent'])
+       assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===1&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
-       const bubbles=await chatPanel.locator('.chat-exchange :is(.patient-bubble,.gee-bubble)').evaluateAll(
-         nodes=>nodes.map(node=>getComputedStyle(node).backgroundImage))
-       assert.equal(bubbles.length,2)
-       assert(bubbles.every(fill=>fill.startsWith('linear-gradient(150deg')))
-       assert.notEqual(bubbles[0],bubbles[1])
+       assert((await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)).startsWith('linear-gradient(150deg'))
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
-       await input.press('End');await input.press('Shift+Enter')
-       assert((await input.inputValue()).endsWith('\n'))
+       assert.equal(await input.getAttribute('aria-keyshortcuts'),'Control+Enter Meta+Enter')
+       assert.equal(await input.getAttribute('enterkeyhint'),'enter')
+       await input.press('End');await input.press('Enter');await input.press('Shift+Enter')
+       assert((await input.inputValue()).endsWith('\n\n'))
+       for(const modifier of [{repeat:true},{isComposing:true},{keyCode:229},{shiftKey:true},{altKey:true}]){
+         await input.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,...modifier})
+       }
        assert(await hello.isVisible())
        assert.equal(counts.length,0)
-       await showReply(()=>input.press(width===1440?'Control+Enter':'Enter'))
+       await showReply(()=>input.press(width===1440?'Meta+Enter':'Control+Enter'))
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
+       assert.equal(await input.inputValue(),'')
        assert.match(await last.innerText(),/section 22/)
        assert(await last.evaluate(el=>{
          const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()
