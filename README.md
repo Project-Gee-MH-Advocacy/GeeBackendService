@@ -380,7 +380,7 @@ The [canary](monitoring/canary.cjs) checks the public site and the shared visito
 | Check | Passing result |
 | --- | --- |
 | Home | The homepage contains the chat controls and a valid public catalogue revision. |
-| Rights | The rights guide loads at `/rights` with its own content. |
+| Rights | `/rights` contains the classic reader. If the V21 guide is present, its compressed content must decode and match the digest in the page loader. |
 | Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
 | Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on both `projectgee.com` and `www.projectgee.com` returns HTTP 200, plain text, `no-store` and an equal or higher total. |
 
@@ -389,6 +389,8 @@ display every five seconds. Our Stats shows the time of the last successful chec
 The five-minute checks never increment, reset or backfill the counter. Zero new visits is normal.
 The health log reports `badge`, `visitors` and `visitorsWWW` separately. Retired founder aliases serve a move notice and are excluded.
 No counts or page contents are logged by the probe.
+
+For the rights guide, the classic page still has a 1 MiB limit. Only the V21 guide can use up to 256 KiB of additional Base64 text. The check limits decompression to 512 KiB and looks for the main content and script without running any page code. An `oversize` result means the response exceeded a byte limit. A `guide` result means the reader or embedded guide failed validation. Confirm two consecutive scheduled passes after a release.
 
 If readiness returns 403 during a release, the probe reads the homepage again immediately,
 then at 18 and 40 seconds from the start of the run if needed. It retries `status` **once**

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { handler } from '../../monitoring/canary.cjs';
 import stack from '../../monitoring/stack.cjs';
@@ -239,4 +240,35 @@ test('the packaged handler is scheduled every five minutes with no deferred retr
   });
   assert.equal(alarm.Metrics[3].Expression, 'IF(FILL(runs, 0) > 0, FILL(errors, 0), 1) + FILL(gee, 0)');
   assert.equal(stack.Parameters.AlarmTopic.Default, '');
+});
+
+function withGuide(page, encode = value => value) {
+  const packed = encode(deflateSync(page).toString('base64'));
+  const digest = createHash('sha256').update(page).digest('hex');
+  return guide + '<template id="geeRights21">' + packed + '</template>' +
+    "getElementById('geeRights21'); if(hash!=='" + digest + "') throw Error()";
+}
+
+const v21 = '<main>Fictional guide</main><script></script>';
+test('the embedded guide has its own bounded allowance above the classic reader', async t => {
+  const body = withGuide(v21) + 'x'.repeat(1024 * 1024 - 245);
+  assert.ok(Buffer.byteLength(body) > 1024 * 1024);
+  await run(t, { '/rights': () => html(body) }, true);
+});
+
+for (const [label, body, reason] of [
+  ['oversized classic guide', guide + 'x'.repeat(1024 * 1024), 'oversize'],
+  ['oversized base with guide', withGuide(v21) + 'x'.repeat(1024 * 1024), 'oversize'],
+  ['oversized guide response', guide + 'x'.repeat(1280 * 1024), 'oversize'],
+  ['oversized packed data', withGuide(v21, () => 'A'.repeat(262148)), 'oversize'],
+  ['oversized expansion', withGuide(v21 + 'x'.repeat(512 * 1024)), 'guide'],
+  ['wrong digest', withGuide(v21).replace("hash!=='", "hash!=='0"), 'guide'],
+  ['damaged data', withGuide(v21, () => 'not base64'), 'guide'],
+  ['duplicate guides', withGuide(v21) + withGuide(v21), 'guide'],
+  ['missing guide', guide + "getElementById('geeRights21')", 'guide'],
+  ['missing script', withGuide('<main>Empty</main>'), 'guide']
+]) test(label, async t => {
+  const { checks } = await run(t, { '/rights': () => html(body) });
+  assert.equal(checks.rights.result, reason);
+  assert.equal(checks.answer.result, 'ok');
 });
