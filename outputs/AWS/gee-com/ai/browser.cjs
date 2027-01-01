@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const errors=[],requests=[],metrics=[]
    const version=(before+home+after).match(/"version":"([a-f0-9]{16})"/)[1]
    const stale=version==='0123456789abcdef'?'fedcba9876543210':'0123456789abcdef'
-   let renewals=0
+   let renewals=0,rollout
    p.on('pageerror',e=>errors.push(e.message))
    const pass={state:'answered',confidence:'high',answer:'A review panel decides whether detention should continue.',ask:'How do I get help with a review hearing?',cite:['A25'],proof:[[1,'A25','whether the detention of the patient should continue']]}
    const goals=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'guide.json'))).goals
@@ -39,7 +39,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
       const h=await req.allHeaders()
       if(h.cookie||h.referer||req.postData()||h['x-purpose']!=='prefetch')errors.push('unexpected data on update')
      }
-     const html=width===391?(before+home+after).replace(version,'833a78a399523243'):before+home+after
+     const html=(before+home+after).replace(version,rollout?.page??(width===391?'833a78a399523243':version))
      return r.fulfill({contentType:'text/html',body:width===390&&renewals<2?html.replace(version,stale):html})
     }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
@@ -53,6 +53,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        headers.origin!==origin||!/^[a-f0-9]{16}$/.test(headers['x-gee-answer']))errors.push('headers')
     const code=req.postData()
     requests.push(code)
+    if(rollout){
+     const revision=headers['x-gee-answer']
+     rollout.log.push([code,revision])
+     if(revision!==rollout.gateway)return r.fulfill({status:403,json:{}})
+    }
     if(headers['x-gee-answer']===stale){
      if(code!=='status'||requests.length!==1)errors.push('replayed stale request')
      return r.fulfill({status:403,json:{}})
@@ -97,12 +102,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await p.waitForLoadState('networkidle')
     assert.match(metrics.at(-1),/^a30[01]171+$/)
     await clearChat()
+    const beforeRejection=metrics.length
     payload={...payload,confidence:'high'}
     await ask('Can I get an interpreter at my hearing?')
     await p.locator('.gee-turn').last().getByText(/couldn’t verify/).waitFor()
     assert.equal(await checked.count(),0)
     await p.waitForLoadState('networkidle')
-    assert.match(metrics.at(-1),/^a00[01]578$/)
+    const reports=metrics.slice(beforeRejection)
+    assert.equal(reports.filter(v=>/^a00[01]578$/.test(v)).length,1)
+    assert.equal(reports.filter(v=>/^a40[01]171+$/.test(v)).length,1)
+    assert.equal(await p.locator('dialog .local-reference[open] .answer-label').innerText(),'Prepared guide')
     assert.deepEqual(errors,[])
     await p.close()
     console.log('PASS compatibility with previous gateway and rejection of inflated confidence')
@@ -366,12 +375,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    requests.splice(1)
    // A temporary outage must not fabricate an evidence failure or replay the ask.
    const again=offer.locator('.gee-again')
+   const beforeOffline=metrics.length
    payload={state:'offline'}
    await ask('How do I ask for a review hearing in BC?')
    await again.waitFor()
    await p.waitForLoadState('networkidle')
    assert.equal(requests.length,2)
-   assert.match(metrics.at(-1),/^a00[01]578$/)
+   assert.equal(metrics.slice(beforeOffline).filter(v=>/^a00[01]578$/.test(v)).length,1)
+   assert(await p.locator('dialog .local-reference[open] .answer-text').isVisible())
+   assert.equal(await p.locator('dialog .local-reference .answer-label').innerText(),'Prepared guide')
    assert.equal(await checked.count(),0)
    await fit()
    payload=filing
@@ -384,6 +396,33 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.match(metrics.at(-1),/^a40[01]171+$/)
    await clearChat()
    requests.splice(1)
+   // The gateway moves after the tab has opened. The first page refresh
+   // still returns the old version. Do not spend a retry on a failed check.
+   const next=version==='abcdef0123456789'?'9876543210abcdef':'abcdef0123456789'
+   rollout={page:version,gateway:next,log:[]}
+   const reads=renewals
+   await ask('How do I ask for a review hearing in BC?')
+   await again.waitFor()
+   const rejected=requests[1]
+   assert.match(rejected,/^ask\/7\/[0-9.]+\/next\/0$/)
+   assert.deepEqual(rollout.log,[[rejected,version]])
+   assert.equal(renewals,reads+1)
+   if(width===320){
+    await again.click()
+    await again.waitFor()
+    assert.deepEqual(rollout.log.splice(1),[['status',version]])
+    assert(await offer.locator('a[href="#support"]').isVisible())
+    assert.equal(await checked.count(),0)
+   }
+   rollout.page=next
+   await again.evaluate(b=>{b.click();b.click()})
+   await checked.waitFor()
+   assert.deepEqual(rollout.log,[[rejected,version],['status',next],[rejected,next]])
+   assert.equal(await again.count(),0)
+   assert.equal(await checked.locator('.ai-explanation').innerText(),filing.answer)
+   await clearChat()
+   requests.splice(1)
+   rollout=null
    await ask('How do I ask for a review hearing in BC?')
    await checked.waitFor()
    assert.equal(await submit.count(),0)
