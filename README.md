@@ -524,9 +524,9 @@ a new number. A retry, an unrelated push or a repair to the public copy keeps th
 The numbering job uses the built-in GitHub token to commit only the labels and
 [edition record](ci/public-contract/edition.json). It checks the latest main and retries a racing
 push without forcing. Pull the bot commit before editing again. Only a matching, numbered file reaches
-[the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/documentation/contract/Gee-Operating-Contract.md).
-The publisher accepts exactly one regular contract file in the guide, under
-`documentation/contract/` or the former `contract/` folder. It checks the path again on every retry.
+[the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/GEE-OPERATING-CONTRACT.md).
+The publisher checks for exactly one regular file on each try. It accepts
+`GEE-OPERATING-CONTRACT.md` at the guide root or the old `contract/Gee-Operating-Contract.md` path.
 The hourly check covers skipped or missed runs. When push boundaries are unavailable, it counts
 outstanding contract edits along the main branch’s first-parent history. Direct edits to the copy
 will be replaced. Feature branches and private source repositories cannot publish.

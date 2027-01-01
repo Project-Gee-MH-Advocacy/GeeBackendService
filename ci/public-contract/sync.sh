@@ -21,9 +21,9 @@ regular_blob() {
 
 # The guide can move or roll back between attempts. Never create a second copy.
 contract_path() {
-  local file=contract/Gee-Operating-Contract.md path
-  path=$(git -C docs ls-tree --name-only "$1" -- "$file" "documentation/$file") || return 1
-  if [[ $path != "$file" && $path != "documentation/$file" ]]; then
+  local old=contract/Gee-Operating-Contract.md root=GEE-OPERATING-CONTRACT.md path
+  path=$(git -C docs ls-tree --name-only "$1" -- "$old" "$root") || return 1
+  if [[ $path != "$old" && $path != "$root" ]]; then
     echo 'Expected exactly one public contract in the documentation tree' >&2
     return 1
   fi

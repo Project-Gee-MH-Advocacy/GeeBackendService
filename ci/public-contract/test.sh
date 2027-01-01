@@ -71,9 +71,8 @@ publish 1.28
 
 # A concurrent move must survive the first push, and the retry must use the new path.
 git -C editor pull -q --ff-only origin main
-mkdir editor/documentation
-git -C editor mv contract documentation/contract
-dst=documentation/contract/Gee-Operating-Contract.md
+git -C editor mv "$dst" GEE-OPERATING-CONTRACT.md
+dst=GEE-OPERATING-CONTRACT.md
 echo second > editor/README.md
 git -C editor commit -qam 'Move the guide and update its README'
 cat > docs/.git/hooks/pre-push <<'HOOK'
@@ -146,11 +145,11 @@ reject_destination() {
   [[ $(git -C published rev-parse main) == "$(git -C editor rev-parse HEAD)" ]]
 }
 git -C editor pull -q --ff-only origin main
-mkdir editor/contract
-cp "editor/$dst" editor/contract/
+mkdir -p editor/contract
+cp "editor/$dst" editor/contract/Gee-Operating-Contract.md
 reject_destination 'Expected exactly one public contract'
 rm editor/contract/Gee-Operating-Contract.md "editor/$dst"
 reject_destination 'Expected exactly one public contract'
-ln -s ../../README.md "editor/$dst"
+ln -s README.md "editor/$dst"
 reject_destination 'Expected a regular file'
 echo 'Passed numbering, retries, multiple commits, queued pushes, exact copy, concurrent moves, invalid inputs and recovery.'
