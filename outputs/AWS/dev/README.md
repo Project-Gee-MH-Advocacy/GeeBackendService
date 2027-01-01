@@ -17,10 +17,21 @@ From the private repository root, put JDK 21 on `PATH`. The following commands u
 bash outputs/tests/services.sh dev_mail
 bash outputs/tests/services.sh dev_sonnet
 bash outputs/tests/services.sh test_sonnet_watch
+bash outputs/tests/services.sh chat_dev --policy-ci
 bash outputs/tests/services.sh processing
 ```
 
 Run one case by appending its name, for example `bash outputs/tests/services.sh processing.workstation`. The full service suite also runs these checks.
+
+## Edit a DEV prompt
+
+The [Markdown files](prompts/) mirror the [development fixtures](https://github.com/Project-Gee-MH-Advocacy/GeeLargeLanguageModelPrompts/tree/main/prompts/development/fixtures) so the private build works offline. Keep both copies in sync. Use UTF-8 and write each field as a single paragraph on one line. Separate fields with a blank line.
+
+- [Selection](prompts/selection.md), [library](prompts/library.md) and [probe](prompts/probe.md) each contain a single instruction.
+- Each `library-*.md` contains a scenario and a question. Only the question appears on the button. The model receives both paragraphs joined with one space.
+- Each `selection-*.md` contains a question followed by two options. [Rights](prompts/selection-rights.md) reuses the first options from notice, advisor and hearing, in that order.
+
+The watcher ZIP includes the three instructions and three library scenarios. The six practice topics stay local. The offline checks pin the rendered requests in `DevTests` and `ChatTests`. Review text changes before updating those digests.
 
 ## Build the archive
 

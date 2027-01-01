@@ -62,7 +62,40 @@ public final class TestStack {
             "S3ObjectVersion", Map.of("Ref", prefix + "Version"));
     }
 
+    private static void checkPrompts() throws IOException {
+        // The deployment JAR and the site generator must use exactly the inputs hashed by Stack.
+        var expected = new HashSet<String>();
+        for (String name : Prompts.FILES) {
+            String file = name + ".md";
+            Stack.require(expected.add(file), "Duplicate prompt file " + file);
+            try (var stream = Prompts.class.getResourceAsStream("/prompts/" + file)) {
+                Stack.require(stream != null && java.util.Arrays.equals(stream.readAllBytes(),
+                    Files.readAllBytes(Path.of("prompts", "runtime", file))), "Stale prompt " + file);
+            }
+        }
+        try (var files = Files.list(Path.of("prompts", "runtime"))) {
+            Stack.require(files.allMatch(file -> expected.remove(file.getFileName().toString())) && expected.isEmpty(),
+                "Unexpected prompt file");
+        }
+        for (String invalid : List.of("no heading", "## blank\n\n  ", "## id\n\na\n\n## id\n\nb")) {
+            try {
+                Prompts.sections(invalid);
+                throw new AssertionError("Accepted invalid Markdown");
+            } catch (IllegalStateException expectedFailure) {
+                // Reject malformed sections before building any request.
+            }
+        }
+        for (var entry : Map.of("answer", "{citation}", "question", "{intent} {topics}",
+                "follow-up", "{field}", "fields#claim", "{field}", "fields#step", "{step}",
+                "fields#primary", "{goal}", "fields#alternative", "{goal}", "follow#anchor", "{anchor}").entrySet()) {
+            String value = Prompts.text(entry.getKey());
+            int slot = value.indexOf(entry.getValue());
+            Stack.require(slot >= 0 && slot == value.lastIndexOf(entry.getValue()), "Invalid slot " + entry.getKey());
+        }
+    }
+
     public static void main(String[] args) throws IOException {
+        checkPrompts();
         if (args.length != 1) throw new IllegalArgumentException("Usage: TestStack OUTPUT_DIRECTORY");
         Path directory = Path.of(args[0]);
         String bundle = Files.readString(directory.resolve("bundle.json"));
@@ -77,7 +110,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "d13283393c0003aeff96d5192be3f321c5c11ae194e7898370c5ba5b6000876c", "answer edition");
+            "a65b71e00f75089082b3fdbc6e713cc138261682d9b3c9a20791a7fc73e9d5b9", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),

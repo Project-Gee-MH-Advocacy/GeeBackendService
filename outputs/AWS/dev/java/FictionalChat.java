@@ -5,13 +5,16 @@ import java.util.regex.Pattern;
 public final class FictionalChat extends Dev {
     static final String NAME="project-g-fixture-sonnet-chat";
     static final String ARN="arn:aws:lambda:"+REGION+":"+ACCOUNT+":function:"+NAME;
-    record Topic(String question,String scenario,String word) {}
+    record Topic(String question,String scenario,String word) {
+        Topic(DevPrompt prompt,String word) {
+            this(prompt.parts.get(1),prompt.parts.getFirst(),word);
+        }
+    }
     static final Map<String,Topic> TOPICS=Map.of(
-        "map",new Topic("Help me ask for a map at the library.","The fictional library has printed maps at its welcome desk. Write a polite request using the word map.","map"),
-        "quiet",new Topic("How can I ask for a quieter seat?","In a fictional library, ask to move to a quiet seat. Use the word quiet.","quiet"),
-        "book",new Topic("Recommend an imaginary book about the sea.","Invent a whimsical book title about the sea and explain the story in one sentence. Include the word sea.","sea"));
-    static final String SYSTEM="You are Gee in a fictional library role-play. Answer the example directly in plain English, in one or two short sentences under forty words. "+
-        "Use only letters, spaces and simple punctuation. No markup, names of people, contact details, URLs or advice about law or health.";
+        "map",new Topic(DevPrompt.MAP,"map"),
+        "quiet",new Topic(DevPrompt.QUIET,"quiet"),
+        "book",new Topic(DevPrompt.BOOK,"sea"));
+    static final String SYSTEM=DevPrompt.LIBRARY.parts.getFirst();
     static boolean valid(Map<String,?> row) {
         return "verified".equals(row.get("state")) && Sonnet.MODEL.equals(row.get("model")) && Objects.equals(row.get("chatVersion"),2)
             && row.get("quota") instanceof Number n && n.doubleValue()>=Sonnet.LIMIT;

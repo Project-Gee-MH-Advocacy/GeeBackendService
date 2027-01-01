@@ -2926,20 +2926,20 @@
   ]
  ],
  "styles": {
-  "next": "Explain the answer and a practical next step.",
-  "plain": "Explain it in very simple words.",
-  "words": "Answer first, then give me words to say.",
-  "written": "Answer first, then help me write a request."
+  "next": "public.md#style-next",
+  "plain": "public.md#style-plain",
+  "words": "public.md#style-words",
+  "written": "public.md#style-written"
  },
  "intents": [
-  "What are the rules about",
-  "How can someone get help with",
-  "What are the time limits for",
-  "Who can decide about",
-  "What can someone do if they disagree about",
-  "What privacy protections apply to",
-  "What does the law say about",
-  "How can someone ask for",
-  "What can someone do about"
+  "public.md#intent-1",
+  "public.md#intent-2",
+  "public.md#intent-3",
+  "public.md#intent-4",
+  "public.md#intent-5",
+  "public.md#intent-6",
+  "public.md#intent-7",
+  "public.md#intent-8",
+  "public.md#intent-9"
  ]
 }

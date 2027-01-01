@@ -613,6 +613,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert.equal(await editor.locator('a,h1,h2,script').count(),0)
     const md=await editor.textContent()
     assert.match(md,/^# Gee operating contract\n/)
+    assert.match(md,/^## 7\. Topics$/m)
     assert(!md.includes('<a id='))
     const tables=md.match(/(?:^\|.*\n)+/gm)
     assert.equal(tables.length,7)
@@ -622,7 +623,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     }
     assert.equal(await editor.locator('.md-table-head').count(),7)
     assert(md.split('\n').filter(l=>l.length>140&&!l.startsWith('|')).length<3)
-    assert.equal(require('node:crypto').createHash('sha256').update(md).digest('hex'),'1ec211b2519aa6a4041545a74ff9202c7553ffc323faa7c562bf1307453f0f27')
+    assert.equal(require('node:crypto').createHash('sha256').update(md).digest('hex'),'4d6b6c71a020ae4c4bab58d0bc5ae76b20a38b12c78d3f6d1b60d195c285e479')
     const find=guide.getByRole('button',{name:'Find',exact:true})
     await find.click()
     const field=guide.getByRole('searchbox',{name:'Search contract'})
@@ -820,7 +821,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
       const rect=svg.getBoundingClientRect()
       return rect.width>0 && rect.height>0 && rect.width<=rect.height*1.15
     })),'Keep KB search and filter icons compact')
-    assert.equal(await guide.getByRole('searchbox',{name:'Search sources'}).getAttribute('placeholder'),'Search forms or topics')
+    assert.equal(await guide.getByRole('searchbox',{name:'Search sources'}).getAttribute('placeholder'),'Try “Form 7” or “Can I leave?”')
 
     const kbPaths=guide.getByRole('combobox',{name:'Browse by question'})
     await kbPaths.selectOption('treatment')

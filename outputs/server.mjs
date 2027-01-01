@@ -721,6 +721,13 @@ createServer(async(req,res)=>{
    const file=page?['index.html','text/html']:new Map([['/story-first-night.jpg',['story-first-night.jpg','image/jpeg']],['/story-harbour.jpg',['story-harbour.jpg','image/jpeg']],['/story-flight.jpg',['story-flight.jpg','image/jpeg']],['/story-mug.jpg',['story-mug.jpg','image/jpeg']],['/form-signed.png',['form-signed.png','image/png']],['/form-admission.png',['form-admission.png','image/png']],['/story-wedding.jpg',['story-wedding.jpg','image/jpeg']],['/story-home.jpg',['story-home.jpg','image/jpeg']],['/rights-advisor.jpg',['rights-advisor.jpg','image/jpeg']],['/rights-scenes.jpg',['rights-scenes.jpg','image/jpeg']],['/rights-phone.jpg',['rights-phone.jpg','image/jpeg']],['/rights-forms.jpg',['rights-forms.jpg','image/jpeg']],['/Project-G.svg',['Project-G.svg','image/svg+xml']],['/app.js',['app.js','text/javascript']],['/style.css',['style.css','text/css']]]).get(req.url)
    check(file,'Missing',404)
    res.setHeader('Content-Type',file[1]+'; charset=utf-8')
+   if(file[0]==='app.js'){
+    // The Markdown is text inside a textarea inside a template literal.
+    const contract=readFileSync('Gee-Operating-Contract.md','utf8')
+     .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+     .replaceAll('\x60','&#96;').replaceAll('$','&#36;').replaceAll('\\','&#92;')
+    return res.end(readFileSync(file[0],'utf8').replace('__GEE_CONTRACT_MD__',()=>contract))
+   }
    if(page){
     const html=readFileSync(file[0],'utf8')
     try{return res.end(documentPage(req,key,path,html))}

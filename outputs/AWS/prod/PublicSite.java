@@ -340,7 +340,10 @@ public final class PublicSite {
         String index = read(ROOT.resolve("index.html"));
         String story = between(index, STORY, "</template>");
         String reflection = between(index, "<template id=\"personalReflection\">", "</template>");
-        String app = read(ROOT.resolve("app.js"));
+        String contract = read(ROOT.resolve("Gee-Operating-Contract.md"))
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\u0060", "&#96;").replace("$", "&#36;").replace("\\", "&#92;");
+        String app = replaceOne(read(ROOT.resolve("app.js")), "__GEE_CONTRACT_MD__", contract);
         String scene = between(app, "const entranceArt=`", "`");
         String notice = between(app, "const notice=`", "`");
         String html = guestPage(index, app, story, reflection, scene, notice);

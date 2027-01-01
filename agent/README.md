@@ -141,21 +141,22 @@ caller rechecks interruption, cancellation and expiry before classifying an ordi
 ## 4. Update prompts safely
 
 1. Review the change in [GeeLargeLanguageModelPrompts](https://github.com/Project-Gee-MH-Advocacy/GeeLargeLanguageModelPrompts). Pin the reviewed commit in [sources.lock](sources.lock).
-2. Inspect the four outputs of [the renderer](scripts/prompts.sh). Review single and multiple citations,
+2. Inspect the Markdown outputs of [the renderer](scripts/prompts.sh). Review single and multiple citations,
    the ordinary audit and the form-specific audit. Compare their digests with [prompts.sha256](prompts.sha256).
    Change a digest only after reviewing the rendered wording and affected evaluations.
-3. Run both commands in section 1. The JAR contains eleven prompt resources, including the question template,
+3. Run both commands in section 1. The JAR contains eleven Markdown resources, including the question template,
    separator, nine ordered intents in one file and four styles. It excludes preview prompts and test code.
 4. Review the [compatibility check](compatibility/check.sh) separately. The older service uses preview generation
    wording and a stricter relevance rule. The [comparison](compatibility/project.jq) checks that difference,
    citation modes, the form rule, questions and 13 shared focus entries. A [private digest](compatibility/private.sha256)
    covers 19 additional entries, channel instructions, the procedure tone and the drafting and review
    instructions for grounded answers and follow-ups. The checker scopes each pair to its own function.
-   The check reads the original files as text. It never evaluates, rewrites or packages them.
+   The check runs the pinned catalogue importer and reads gateway files as data. It also compares all
+   twelve DEV fixture files against the shared Markdown sources.
 
-A formatting change to an older literal can trigger review. Inspect the exact source diff before changing an anchor
-or a baseline. The compatibility check tests the selected literals and their structure. Existing site release tests
-still own runtime behaviour. Keep the private extensions in this repository.
+Edit the [gateway prompts](../outputs/AWS/gee-com/ai/prompts/) in Markdown. Review the shared catalogue
+and private wording together before changing the compatibility digest. The site build verifies the
+resolved catalogue and the packaged gateway tests exercise the resulting requests.
 
 ## 5. Account for incomplete work
 

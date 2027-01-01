@@ -85,7 +85,7 @@ final class DeployWatch extends Dev {
         var out=new ByteArrayOutputStream();
         try(var zip=new ZipOutputStream(out)) {
             for(Class<?> type:List.of(Aws.class,Aws.Failure.class,Aws.Response.class,Json.class,Dev.class,Invitations.class,
-                Sonnet.class,FictionalChat.class,FictionalChat.Topic.class,SonnetWatch.class)) {
+                Sonnet.class,FictionalChat.class,FictionalChat.Topic.class,SonnetWatch.class,DevPrompt.class)) {
                 String file=type.getName()+".class";
                 try(var in=type.getResourceAsStream("/"+file)) {
                     require(in!=null);
@@ -93,6 +93,11 @@ final class DeployWatch extends Dev {
                     entry.setTimeLocal(LocalDateTime.of(2025,1,1,0,0)); zip.putNextEntry(entry);
                     in.transferTo(zip); zip.closeEntry();
                 }
+            }
+            for(var prompt:DevPrompt.values()) {
+                var entry=new ZipEntry(prompt.path);
+                entry.setTimeLocal(LocalDateTime.of(2025,1,1,0,0)); zip.putNextEntry(entry);
+                zip.write(Dev.resource(prompt.path)); zip.closeEntry();
             }
         }
         return out.toByteArray();

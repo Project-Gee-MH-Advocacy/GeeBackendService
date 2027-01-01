@@ -22,14 +22,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Build the browser catalogue, Java answer resources and matching CloudFormation template offline. */
 public final class Stack {
-    private static final String CHANNEL =
-        "Public rights channel. The browser has already screened the message locally. "
-        + "Only approved general topics and reference excerpts are provided. The application owns turn labels, controls, "
-        + "and citation display. Use only this request’s supplied evidence, never the worked examples. "
-        + "Distinguish the purpose of a form from authority to file it. Preserve eligibility conditions. "
-        + "Never infer a filing destination, timing, outcome or system capability. Use one complete plain line per field. "
-        + "The answer_rights schema below controls this channel.";
-
     private final Map<String, Object> catalogue;
     private final Map<String, Object> laws;
     private final Map<String, Object> guide;
@@ -46,7 +38,7 @@ public final class Stack {
     private Stack() throws IOException {
         catalogue = map(read("public.json"));
         laws = map(pinned("sources.json", "b0b8faea45231f1e49e1c2c13a997dee71fa9c075b5d9c9578d0a333635e3fff"));
-        guide = map(pinned("guide.json", "d107f6263e187a911f8d1a20a7835cca8bde9ec37bc1719e72086492264c1b4f"));
+        guide = map(pinned("guide.json", "25aa15f9bec11565bc044e987ef738943b29f552d29da4de6d31bfffa4d21275"));
         focus = map(read("focus.json"));
         config = new LinkedHashMap<>(catalogue);
         config.put("terms", terms);
@@ -77,7 +69,7 @@ public final class Stack {
 
         // Preserve existing IDs for older tabs. Specific procedural patterns have priority in the browser.
         procedure = verified.size();
-        var provisions = map(pinned("provisions.json", "8f1f13e8f727c94ea2d0e648d6cdf6ffa24494b58bf2820fc4732f0327871911"));
+        var provisions = map(pinned("provisions.json", "cad679e5c0d38e0e337616f700fa36bdedaf2387ebfbbb8aaff62cf4d0b5c07d"));
         var procedures = new LinkedHashMap<String, Object>();
         for (Object topic : list(provisions.get("topics")))
             addProcedure(list(topic), map(provisions.get("focus")), procedures);
@@ -124,12 +116,12 @@ public final class Stack {
             // Retain the relevant actor, statutory scope and trigger in the draft.
             if (key.equals("A41")) {
                 hints.set(index, index == 0
-                    ? "Director may issue a warrant within 60 days after leaving. Name all three exclusions: no release on leave, no transfer to an approved home, no discharge."
-                    : "within 48 hours, patient may be apprehended for return even without a warrant. Use passive voice. No named actor or other detail");
+                    ? Prompts.text("edits#warrant")
+                    : Prompts.text("edits#apprehension"));
             } else if (key.equals("A34.2") && quote.startsWith("(1)")) {
-                hints.set(index, "write the exact legal references 20(1)(a)(ii), 22(1) and 28(5) for immediate written notice by director. Preserve alternatives and admission and detention");
+                hints.set(index, Prompts.text("edits#notice"));
             } else if (key.equals("Q4") && index == 0) {
-                hints.set(index, "only for EXTERNAL complaints, explain referral with consent and directions. Start with For an external complaint");
+                hints.set(index, Prompts.text("edits#external"));
             }
             plan.add(List.of(key, quote));
         }
@@ -187,20 +179,13 @@ public final class Stack {
     }
 
     private static Map<String, Object> rules() throws IOException {
-        String app = Files.readString(Path.of("../../../app.js"));
-        String heading = "# Gee operating contract\n\nv 1.26";
-        String closing = "**End of Gee operating contract · v 1.26**";
-        int first = app.indexOf(heading), last = app.indexOf(closing);
-        require(first >= 0 && first == app.lastIndexOf(heading) && last > first && last == app.lastIndexOf(closing),
-            "Expected a single operating contract");
-        String contract = app.substring(first, last + closing.length())
-            .replace("&#96;", "`").replace("&lt;", "<").replace("&gt;", ">") + "\n";
-        verify(contract.getBytes(UTF_8), "1ec211b2519aa6a4041545a74ff9202c7553ffc323faa7c562bf1307453f0f27", "operating contract");
-        var fixtures = list(pinned("synthetic126.json", "c282c83d1d87bb82ca6840913bfc09cffb2c3eb108755e2fa0ddfbf516f97fad"));
+        String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
+        verify(contract.getBytes(UTF_8), "4d6b6c71a020ae4c4bab58d0bc5ae76b20a38b12c78d3f6d1b60d195c285e479", "operating contract");
+        var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();
         rules.put("contract", contract.substring(0, contract.indexOf("## 8. Examples")).stripTrailing());
-        rules.put("public_channel", CHANNEL);
+        rules.put("public_channel", Prompts.text("channel"));
         rules.put("fixtures", fixtures);
         return rules;
     }
@@ -289,9 +274,13 @@ public final class Stack {
         MessageDigest hash = digest();
         hash.update(bundle.getBytes(UTF_8));
         for (String file : List.of("Answer.java", "AwsClient.java", "LambdaHandler.java", "Json.java",
-                "Stack.java", "public.json", "sources.json")) {
+                "Stack.java", "Prompts.java", "public.json", "sources.json")) {
             hash.update((byte) 0);
             hash.update(Files.readAllBytes(Path.of(file)));
+        }
+        for (String name : Prompts.FILES) {
+            hash.update((byte) 0);
+            hash.update(Files.readAllBytes(Path.of("prompts", "runtime", name + ".md")));
         }
         hash.update((byte) 0);
         hash.update(workers);
@@ -314,11 +303,33 @@ public final class Stack {
     private static Object pinned(String file, String checksum) throws IOException {
         byte[] content = Files.readAllBytes(Path.of(file));
         verify(content, checksum, file);
-        return Json.parse(new String(content, UTF_8));
+        return expand(file, Json.parse(new String(content, UTF_8)));
     }
 
     private static Object read(String file) throws IOException {
-        return Json.parse(Files.readString(Path.of(file)));
+        return expand(file, Json.parse(Files.readString(Path.of(file))));
+    }
+
+    // Each prompt reference is local to the matching Markdown document. Resolve once at build time.
+    private static Object expand(String file, Object data) throws IOException {
+        if (file.equals("sources.json") || file.equals("notes.json")) return data;
+        String document = file.replace(".json", ".md");
+        var parts = Prompts.sections(Files.readString(Path.of("prompts", "catalogue", document)));
+        resolve(data, document + "#", parts);
+        require(parts.isEmpty(), "Unreferenced prompt in " + document);
+        return data;
+    }
+
+    private static Object resolve(Object item, String prefix, Map<String, String> parts) {
+        if (item instanceof String ref && ref.contains(".md#")) {
+            require(ref.startsWith(prefix), "Unexpected prompt document");
+            String value = parts.remove(ref.substring(prefix.length()));
+            require(value != null, "Missing or duplicate prompt reference " + ref);
+            return value;
+        }
+        if (item instanceof List<?>) list(item).replaceAll(value -> resolve(value, prefix, parts));
+        if (item instanceof Map<?, ?>) map(item).replaceAll((key, value) -> resolve(value, prefix, parts));
+        return item;
     }
 
     @SuppressWarnings("unchecked")

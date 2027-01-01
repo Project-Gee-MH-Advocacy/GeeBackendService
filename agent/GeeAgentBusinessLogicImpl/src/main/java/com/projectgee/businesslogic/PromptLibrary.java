@@ -45,7 +45,7 @@ final class PromptLibrary {
     }
 
     private static String read(String key) {
-        try (InputStream input = PromptLibrary.class.getResourceAsStream("/prompts/" + key + ".txt")) {
+        try (InputStream input = PromptLibrary.class.getResourceAsStream("/prompts/" + key + ".md")) {
             if (input == null) throw new IllegalStateException("Missing prompt resource");
             byte[] data = input.readNBytes(16_385);
             if (data.length == 0 || data.length > 16_384) throw new IllegalStateException("Invalid prompt size");

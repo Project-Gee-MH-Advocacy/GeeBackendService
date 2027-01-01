@@ -39,22 +39,21 @@ final class ChatSources extends Dev {
             "form", "Form 7 is the application for a review panel hearing.",
             "board", "Check the Review Board’s instructions for the current form and how to submit it.",
             "fraser", "For this practice draft, use Fraser Health’s Patient Care Quality Office as the recipient. Check the official feedback page before taking any action.");
-    static final Map<String,List<?>> TOPICS = Map.of(
-            "rights", List.of("What are my rights in B.C.?",List.of("notice","advisor","hearing")),
-            "advisor", List.of("How do I speak to a rights advisor?",List.of("advisor")),
-            "notice", List.of("How can I ask for my rights notice?",List.of("notice")),
-            "hearing", List.of("How do I request a hearing?",List.of("hearing","form","board")),
-            "panel", List.of("What does the review panel decide?",List.of("panel")),
-            "form", List.of("Show me Form 7.",List.of("form","board")));
+    static final Map<String,List<?>> TOPICS;
     static final Map<String,List<String>> STEPS;
     static {
-        var steps = new LinkedHashMap<String,List<String>>(Map.of(
-            "notice", List.of("Could you give me my rights notice and go through it one point at a time?","Could we read the notice together?"),
-            "advisor", List.of("Please help me arrange a private meeting with a rights advisor.","I’d like to speak with a rights advisor. Who can help me arrange that?"),
-            "hearing", List.of("I’d like a review panel hearing. Could you help me find Form 7?","Can you explain which hearing dates apply to me?"),
-            "panel", List.of("What facts are being considered today?","Can you explain the reasons for continuing detention in plain language?"),
-            "form", List.of("Could you help me fill out Form 7?","Where can I get the current version of Form 7?")));
-        steps.put("rights", List.of("notice","advisor","hearing").stream().map(k -> steps.get(k).getFirst()).toList());
+        var sources = Map.of("rights",List.of("notice","advisor","hearing"), "advisor",List.of("advisor"),
+                "notice",List.of("notice"), "hearing",List.of("hearing","form","board"),
+                "panel",List.of("panel"), "form",List.of("form","board"));
+        var topics = new HashMap<String,List<?>>();
+        var steps = new HashMap<String,List<String>>();
+        sources.forEach((key,facts) -> {
+            var fields = DevPrompt.read("prompts/selection-" + key + ".md",key.equals("rights") ? 1 : 3);
+            topics.put(key,List.of(fields.getFirst(),facts));
+            if (!key.equals("rights")) steps.put(key,fields.subList(1,3));
+        });
+        steps.put("rights", sources.get("rights").stream().map(k -> steps.get(k).getFirst()).toList());
+        TOPICS = Map.copyOf(topics);
         STEPS = Map.copyOf(steps);
     }
 
