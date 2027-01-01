@@ -424,20 +424,27 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 ### Migration records
 
-GitHub returned 404 for the former repository on 31 December 2026 (Vancouver time). Preserve any existing clone, including its `.git` directory and remote-tracking branches. A working tree alone omits unmerged commits.
+GitHub recorded the deletion of `GeePrivateBackend` on 31 December 2026 (Vancouver time). Preserve older clones, including their `.git` directories and remote-tracking branches. They may contain additional history.
 
-- **Source history.** The unmerged `refactor/markdown-prompts` branch changed 79 files. Its original commit was missing from the new repository at migration. Check any older clone for that commit before pruning references.
-- **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
-- **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
+**Markdown prompts.** The [private recovery branch](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/tree/recovery/markdown-prompts-ff5b4f4) preserves the unmerged `refactor/markdown-prompts` work. [Review the 79 changed files](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) against the recovered base. Both Git trees match the originals, including file modes. The recovery commits have new IDs. Keep the snapshot separate from `main` and `production`.
 
-To check an older clone locally, run the following from its root. The first command checks for the commit. The second shows the file counts for comparison.
+| Revision | Original commit | Recovered commit |
+| --- | --- | --- |
+| Base | `68398e4ff8805d89ad07c3fff76c2e633c9a91be` | [`43708f0`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/43708f09f525be3dc1b6730c899f5bc48be9adce) |
+| Prompts | `ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a` | [`3df34dd`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) |
+
+Verify the snapshot from a clone of **GeeBackendService** without switching branches.
 
 ```bash
-git show --no-patch --format='%H %P' ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a
-git diff --shortstat 68398e4ff8805d89ad07c3fff76c2e633c9a91be ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a
+git fetch --no-prune origin refs/heads/recovery/markdown-prompts-ff5b4f4
+git rev-parse 'FETCH_HEAD^1^{tree}' 'FETCH_HEAD^{tree}'
+git diff --shortstat FETCH_HEAD^1 FETCH_HEAD
 ```
 
-The original change contained 4,731 insertions and 1,712 deletions across 79 files. A missing commit in one checkout leaves its status in other clones unknown.
+The base tree is `40589325e1131ae23f098006785329db65812353` and the prompt tree is `75dc989c41891241d5af83f7a083a3ed2e8cb414`. The diff contains 43 new files and 36 modified files, with 4,731 insertions and 1,712 deletions.
+
+- **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
+- **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
 
 ### Verify the application
 
@@ -454,7 +461,7 @@ Run `./gee browser` with the [browser dependencies](#run-checks). To check the c
 
 Keep Actions enabled here for the two DEV workflows. The other four workflows stay disabled manually.
 Never toggle repository permissions when publishing. Use main pushes without skip-CI directives for DEV
-changes. The migration pause ended on 1 January 2027 UTC. The deprecated public backend stays disabled.
+changes. The migration pause ended on 1 January 2027 UTC. The former public repository has been deleted.
 
 Run `node ci/check-dev-identity.cjs` offline without AWS credentials. The shared [identity check](ci/check-dev-identity.cjs) runs before both builds. It checks the private
 repository, immutable IDs, main branch, deployment guards and AWS trust files. Keep full SHA pinning
