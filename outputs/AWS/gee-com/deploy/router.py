@@ -9,7 +9,33 @@ def response(code, body='{}'):
             'content-type': 'application/json', 'x-content-type-options': 'nosniff'}, 'body': body}
 
 
-def route(event, targets, invoke):
+def chat_envelope(body):
+    """Allow only bounded, explicitly accepted everyday messages. Java screens all text."""
+    def text(value, limit):
+        return isinstance(value, str) and 0 < len(value) <= limit and bool(value.strip())
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError()
+        return obj
+
+    try:
+        if len(body) > 16384 or len(body.encode('utf-8')) > 16384:
+            return False
+        obj = json.loads(body[5:], object_pairs_hook=unique)
+        if not isinstance(obj, dict) or set(obj) != {'consent', 'message', 'history'}:
+            return False
+        pairs = obj['history']
+        return (obj['consent'] is True and text(obj['message'], 480)
+                and isinstance(pairs, list) and len(pairs) <= 3
+                and all(isinstance(p, dict) and set(p) == {'user', 'assistant'}
+                        and text(p['user'], 480) and text(p['assistant'], 720) for p in pairs))
+    except (ValueError, RecursionError):
+        return False
+
+
+def route(event, targets, invoke, chat_revisions=()):
     headers = event.get('headers') or {}
     context = event.get('requestContext') or {}
     domain = context.get('domainName')
@@ -24,7 +50,12 @@ def route(event, targets, invoke):
             or revision not in targets):
         return response(403)
     body = event.get('body')
-    if not isinstance(body, str) or not re.fullmatch(r'status|ask/[0-9]{1,4}/[0-9]{1,4}(?:[.][0-9]{1,4}){0,7}/(?:plain|words|written|next)/[01](?:/[shnwpdrocm]{1,10})?', body):
+    if not isinstance(body, str):
+        return response(400)
+    if body.startswith('chat/'):
+        if revision not in chat_revisions or not chat_envelope(body):
+            return response(400)
+    elif not re.fullmatch(r'status|ask/[0-9]{1,4}/[0-9]{1,4}(?:[.][0-9]{1,4}){0,7}/(?:plain|words|written|next)/[01](?:/[shnwpdrocm]{1,10})?', body):
         return response(400)
     # Do not pass client IPs, optional headers, query strings, or private invocation fields.
     clean = {'rawPath': '/gee-answer', 'body': body,
@@ -49,4 +80,6 @@ def handler(event, context):
                if os.environ.get(color)}
     client = boto3.client('lambda', config=Config(connect_timeout=1, read_timeout=26,
                                                  retries={'total_max_attempts': 1}))
-    return route(event, targets, client.invoke)
+    enabled = {os.environ.get(color + '_CHAT') for color in ('BLUE', 'GREEN')
+               if os.environ.get(color) == os.environ.get(color + '_CHAT')}
+    return route(event, targets, client.invoke, enabled)

@@ -672,7 +672,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     }
     assert.equal(await editor.locator('.md-table-head').count(),7)
     assert(md.split('\n').filter(l=>l.length>140&&!l.startsWith('|')).length<3)
-    assert.equal(require('node:crypto').createHash('sha256').update(md).digest('hex'),'4d6b6c71a020ae4c4bab58d0bc5ae76b20a38b12c78d3f6d1b60d195c285e479')
+    assert.equal(require('node:crypto').createHash('sha256').update(md).digest('hex'),'399e103228f6e103c46ad60fc3b0ece5723ac602c16b26436a7f12233a689aa0')
     const find=guide.getByRole('button',{name:'Find',exact:true})
     await find.click()
     const field=guide.getByRole('searchbox',{name:'Search contract'})

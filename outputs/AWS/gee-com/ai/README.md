@@ -1,6 +1,6 @@
 # Answer and fact-check routes
 
-The browser continues to send a catalogue selection to `POST /gee-answer`.
+The browser sends a catalogue selection to `POST /gee-answer` for rights questions.
 The [Java gateway](Answer.java) chooses the operation and supplies the evidence.
 A status request invokes neither model handler.
 
@@ -8,6 +8,24 @@ A status request invokes neither model handler.
 | --- | --- | --- |
 | `gee-find-answer` | [FindAnswerHandler](workers/FindAnswerHandler.java) | Draft a general, guided or follow-up answer with `answer_rights`. The IAM-only synthetic probe uses `submit_body`. |
 | `gee-fact-check` | [FactCheckHandler](workers/FactCheckHandler.java) | Review a supplied draft against its evidence with `check_answer`. |
+
+## Everyday conversation
+
+Greetings and basic replies run locally. Open-ended chat works without a browser model.
+After the person chooses to send their message, the browser sends a separate
+`chat/` request to the same endpoint. The request contains explicit consent, one
+general message of up to 480 characters and at most three recent user and assistant pairs.
+The browser keeps this context in memory. Clear or close chat to remove it.
+**Review before sending** asks again for each turn. Do not include real patient data in tests.
+
+Both the browser and Java gateway screen the text. The versioned router accepts chat
+only on enabled revisions. The gateway uses the ready Bedrock profile and a separate
+`chat_reply` operation on `gee-find-answer`. It checks the response before
+returning plain text. General conversation has no evidence score. Rights questions
+continue to use the checked catalogue path. Neither path logs a conversation.
+The forwarder never replays a request on another revision.
+
+## Checked answers
 
 The gateway calls each handler directly. Fact Check can review a supplied draft
 without calling Find Answer. The [stack](answer-template.json) gives each handler its own
@@ -66,6 +84,8 @@ Choose new directories for both builds. Verify `SHA256SUMS` against `gee-answer.
 The stack needs `Gateway` and `KeyArn` plus `CodeBucket`, `CodeKey` and `CodeVersion` for the gateway
 and `WorkerBucket`, `WorkerKey` and `WorkerVersion` for the two private handlers. Each version is the
 S3 object version ID. Keep the old object versions and the matching site for rollback.
-For ProjectGee.com follow the [two-slot production runbook](../deploy/README.md).
-Use the generated template as planner input. The live service retains the previous answer revision during the page switch.
-Each slot has its own private workers and readiness marker. Keep the scheduled probe disabled.
+Check that the two fixed function names are available on first deployment.
+Both private handlers use the same versioned JAR and check its embedded
+source digest at startup. Build the site, gateway template and workers from the
+same checkout. Use the [deployment procedure](../deploy/README.md) and its fixed private verification check before serving
+the updated site. A website-only release cannot install these functions.

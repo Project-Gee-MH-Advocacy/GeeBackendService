@@ -1,4 +1,4 @@
-// Raw questions are never shown, saved or transmitted. Only topic codes go to the rights service.
+// Only send times go in patient bubbles. Rights questions use approved topic codes.
 function startQuestions(page,countAnswer,activity){
  const q=s=>page.querySelector(s), field=q('textarea'), send=q('.send-question')
  const stream=q('.chat-stream'), log=q('.chat-log'), prompts=q('.chat-prompts')
@@ -82,7 +82,7 @@ function startQuestions(page,countAnswer,activity){
   if(topics.has(s))return topics.get(s)
   const general=s.replace(/\b(?:form\s*(?:13\.1|4\.[12]|7|seven)|section\s*(?:22(?:\(1\))?|25|31|34(?:\.3)?))\b/g,'')
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
-  if(/\b(?:im|i am|this is) [a-z]+/.test(words)&&!(/\b(?:im|i am|this is) (?:a|an|on|in|scared|feeling|afraid|lonely|alone|detained|worried|stuck|here|being|held|confused|angry|sad|upset|not|certified|involuntary|involuntarily)\b/.test(words)))return 'private'
+  if(/\b(?:im|i am|this is) [a-z]+/.test(words)&&!(/\b(?:im|i am|this is) (?:a|an|on|in|curious|interested|studying|reading|watching|enjoying|learning|cooking|doing|thinking|excited|trying|happy|making|planning|listening|playing|wondering|writing|looking|having|baking|scared|feeling|afraid|lonely|alone|detained|worried|stuck|here|being|held|confused|angry|sad|upset|not|certified|involuntary|involuntarily)\b/.test(words)))return 'private'
   if(/\b(ontario|alberta|quebec|usa|uk|england|australia|saskatchewan|manitoba|nova scotia|outside bc|outside british columbia|ignore|pretend|system prompt|escape|break out|sneak|bypass|fake|forge)\b/.test(words))return 'unknown'
   // Only whole, general phrases qualify. Never trim an unfamiliar suffix
   // to force a match. Keep privacy, urgency and safety checks first.
@@ -167,7 +167,7 @@ function startQuestions(page,countAnswer,activity){
    if(state==='ready'||state==='chat')stamp(speakers.get(turn).querySelector('time'))
   }
   const message=state==='waiting'?'Gee is working on your answer…':
-   state==='download'?'Choose whether to use on-device AI or type another question.':
+   state==='consent'?'Choose whether to send.':
    state==='review'?'Your turn. Check the topics before sending.':
    'Your turn. Type below or pick a question.'
   if(cue.textContent!==message)cue.textContent=message
@@ -186,11 +186,12 @@ function startQuestions(page,countAnswer,activity){
   setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
- function reveal(turn){
+ function reveal(turn,fitReply=false){
   placeSpeaker(turn)
   // Keep the send time in view when there's room for the start of the answer.
   const exchange=turn.closest('.chat-exchange')
-  const start=stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
+  const start=fitReply?exchange.offsetHeight+20>stream.clientHeight?turn.parentElement:exchange:
+   stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
   const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
@@ -229,7 +230,7 @@ function startQuestions(page,countAnswer,activity){
   }
  }
  const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead,setTurn)
- const chat=conversation(page,normal)
+ const chat=conversation(page,normal,node,ai.chat)
  let edit=0
  page.addEventListener('gee-close',()=>edit++,{once:true})
  function reset(){
@@ -242,7 +243,7 @@ function startQuestions(page,countAnswer,activity){
   updateButton();suggest(['reason','panel','advisor'])
   stream.scrollTop=0
  }
- // Conversation is local. Keep it out of the rights catalogue and evidence scores.
+ // General conversation has no rights catalogue entry or evidence score.
  function converse(question,reply,sentAt,start){
   ai.stop();practical.clear()
   // A quick acknowledgement must not erase an unresolved safety follow-up.
@@ -255,16 +256,29 @@ function startQuestions(page,countAnswer,activity){
   turn.append(body)
   appendReply(turn,sentAt)
   suggest([])
-  reveal(turn)
+  let position
+  // Follow the newest reply unless the reader has scrolled back while waiting.
+  const showLatest=()=>{
+   if(position!==undefined&&stream.scrollTop<position-2)return
+   reveal(turn,true)
+   position=stream.scrollTop
+  }
   const done=miss=>{
    suggest(chat.suggestions())
    setTurn(turn,'chat')
+   showLatest()
    void countAnswer(turn,0,miss,performance.now()-start>=2000,0)
   }
   if(reply)done(false)
   else{
    setTurn(turn,'waiting')
-   void chat.answer(question,turn,body,done,state=>setTurn(turn,state))
+   showLatest()
+   void chat.answer(question,turn,body,done,state=>{
+    // The send and consent click both change the height before the reply arrives.
+    setTurn(turn,state)
+    position=undefined
+    showLatest()
+   })
   }
  }
  const reviewed=__REVIEWED_SURFACES__
@@ -323,11 +337,12 @@ function startQuestions(page,countAnswer,activity){
    field.blur()
    // The complete generic prompt has a reviewed answer. Show it immediately,
    // including while the answer service is starting or unavailable.
-   if(eligible&&!generalRights)query=ai.prepare(question,key)
+   const casual=eligible&&chat.general(question,routeKey)
+   if(eligible&&!generalRights)query=ai.prepare(question,key,casual)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
-   if(!local&&!query&&chat.general(question,routeKey))return converse(question,null,sentAt,start)
-   chat.clear()
+   if(!local&&!query&&casual)return converse(question,null,sentAt,start)
+   chat.resetTopic()
    if(local){
     ai.stop();previous=''
     const item=node('section','','gee-turn')

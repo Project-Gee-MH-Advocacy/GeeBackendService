@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -13,7 +14,25 @@ public final class FindAnswerHandler {
         return worker.run(event, "gee-find-answer", FindAnswerHandler::validate);
     }
 
+    private static boolean chatText(Object data, int limit) {
+        return data instanceof String s && !s.isBlank() && s.equals(s.strip())
+                && s.codePointCount(0, s.length()) <= limit
+                && s.codePoints().noneMatch(c -> Character.isISOControl(c) && c != '\n');
+    }
+
     private static void validate(String tool, Map<String,Object> payload, Set<String> fields) {
+        if ("chat_reply".equals(tool)) {
+            if (!fields.equals(Set.of("safe", "reply")) || !payload.keySet().equals(Set.of("message", "history"))
+                    || !chatText(payload.get("message"), 480)
+                    || !(payload.get("history") instanceof List<?> history) || history.size() > 3)
+                throw new IllegalArgumentException();
+            for (Object turn : history) {
+                var pair = ModelWorker.object(turn);
+                if (!pair.keySet().equals(Set.of("user", "assistant")) || !chatText(pair.get("user"), 480)
+                        || !chatText(pair.get("assistant"), 720)) throw new IllegalArgumentException();
+            }
+            return;
+        }
         if ("submit_body".equals(tool) && fields.equals(Set.of("body")) && payload.containsKey("message")) return;
         if (!"answer_rights".equals(tool)) throw new IllegalArgumentException();
         if (payload.keySet().equals(Set.of("topic", "task", "already_discussed", "style"))

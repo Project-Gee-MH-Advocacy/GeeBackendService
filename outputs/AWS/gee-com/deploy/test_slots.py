@@ -36,7 +36,13 @@ class TestSlots(unittest.TestCase):
         self.assertEqual(args, artifacts)
         for k in slots.PARTS:
             self.assertEqual(next_['Resources']['Green'+k],both['Resources']['Green'+k])
+        next_['Resources']['Router']['Properties']['Code'] = {'ZipFile':'old'}
         enabled = slots.enable(next_,B,C)
+        self.assertEqual(slots.route_vars(enabled)['BLUE_CHAT'], C)
+        self.assertEqual(slots.route_vars(enabled)['GREEN_CHAT'], B)
+        self.assertEqual(enabled['Resources']['Router']['Properties']['Code']['ZipFile'],
+                         Path(__file__).with_name('router.py').read_text())
+        self.assertNotIn('GREEN_CHAT',slots.route_vars(slots.drain(enabled,C)))
         self.assertEqual(slots.active(enabled,C),'Blue')
         self.assertEqual(slots.active(enabled,B),'Green')
         self.assertEqual(slots.active(slots.drain(enabled,B),B),'Green')
@@ -66,6 +72,32 @@ class TestSlots(unittest.TestCase):
             raise TimeoutError()
         self.assertIn('offline',router.route(event,{B:'new'},fail)['body'])
         self.assertEqual(len(calls),3)
+    def test_chat_is_bounded_and_revision_specific(self):
+        sent = []
+        def send(**kwargs):
+            sent.append(json.loads(kwargs['Payload']))
+            return dict(StatusCode=200, Payload=io.BytesIO(b'{"statusCode":200,"body":"{}"}'))
+        payload = dict(consent=True, message='Why?', history=[dict(user='Why is the sky blue?', assistant='Scattering.')])
+        def run(text, rev=B):
+            event = dict(rawPath='/gee-answer', body='chat/' + text,
+                         headers={'origin':'https://projectgee.com','x-gee-answer':rev,'untrusted':'no'},
+                         requestContext=dict(domainName='projectgee.com',http=dict(method='POST',sourceIp='no')))
+            return router.route(event, {A:'old', B:'new'}, send, {B})['statusCode']
+        good = json.dumps(payload)
+        self.assertEqual(run(good, A), 400)
+        for edit in [dict(consent=False),dict(consent=1),dict(message=' '),dict(message='a'*481),
+                     dict(history=payload['history']*4),dict(history=[{'user':'a','assistant':'z'*721}]),
+                     dict(history=[{'user':4,'assistant':'b'}]),dict(history='bad'),dict(extra=True)]:
+            self.assertEqual(run(json.dumps(dict(payload,**edit))),400)
+        for bad in ['plain text','[]',good+' '*16384,good.replace('{','{"consent":false,',1),'['*1500]:
+            self.assertEqual(run(bad),400)
+        self.assertFalse(sent)
+        self.assertEqual(run(good),200)
+        self.assertEqual(len(sent),1)
+        self.assertEqual(sent[0]['body'],'chat/'+good)
+        self.assertNotIn('untrusted',sent[0]['headers'])
+        self.assertNotIn('sourceIp',sent[0]['requestContext']['http'])
+
     def test_deployed_plan(self):
         def page(v):
             return ('const catalog={"version":"'+v+'"}\n').encode()*2

@@ -89,8 +89,8 @@ public final class SiteBuild {
     }
 
     private static void checkFrame(String page) {
-        // Allow one public contract link. No other founder URLs or chat referrers.
-        String contract = "href=\"https://gabrielisntcrazy.com/rights/operating-contract\" rel=\"noreferrer\" target=\"_blank\"";
+        // Require exactly one contract link with referrer sharing disabled.
+        String contract = "href=\"https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md\" rel=\"noreferrer\" target=\"_blank\"";
         exclude(replace(page, contract, ""), "https://gabrielisntcrazy.com");
         check(count(page, "GEE_NONCE") == 2 && count(page, "VISITORS") == 1, "Invalid page placeholders");
     }
@@ -194,16 +194,16 @@ public final class SiteBuild {
                 if (!(value instanceof String text) || text.length() < 40) continue;
                 String quoted = Json.stringify(text);
                 if (script.indexOf(quoted) == script.lastIndexOf(quoted)) continue;
-                script = script.replace(quoted, "guideText[" + phrases.size() + "]");
+                script = script.replace(quoted, "_g[" + phrases.size() + "]");
                 phrases.add(text);
             }
         }
         String expanded = script;
         for (int index = 0; index < phrases.size(); index++) {
-            expanded = expanded.replace("guideText[" + index + "]", Json.stringify(phrases.get(index)));
+            expanded = expanded.replace("_g[" + index + "]", Json.stringify(phrases.get(index)));
         }
         check(expanded.equals(original), "Changed guide wording");
-        return replace(script, items, "const guideText=Object.freeze(" + Json.stringify(phrases) + ")\n" + items);
+        return replace(script, items, "const _g=Object.freeze(" + Json.stringify(phrases) + ")\n" + items);
     }
 
     private static String scripts(String browser, Path bridgePath) throws IOException {
@@ -211,11 +211,7 @@ public final class SiteBuild {
         String policy = pinned("../check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
         String reviewed = pinned("reviewed.json", "d690dd8a9785044fdfa7490977fcb8255e13b2e666e2ab6bc16a57b724da5b13");
         String site = read("site.js");
-        String prompt = read("conversation.md").strip();
-        check(!prompt.isEmpty() && prompt.length() < 2000, "Invalid on-device prompt");
-        exclude(prompt, "<", ">", "GEE_NONCE", "VISITORS");
-        String chat = replace(read("conversation.js"), "__LOCAL_PROMPT__", Json.stringify(prompt));
-        String ask = chat + "\n" + read("ask.js");
+        String ask = read("conversation.js") + "\n" + read("ask.js");
         String practical = PublicSite.practicalScript();
         // Compact only the three JSON literals in the pinned guide shared by both pages.
         for (String key : List.of("items", "sources", "checks")) {
@@ -241,9 +237,9 @@ public final class SiteBuild {
         String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
-        String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null), compact(bridge, "// Only a code"),
+        String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null), compact(bridge, null),
             compactGuide(compact(practical, null)),
-            replace(compact(ask, "// Raw questions are never") + "\n", "__REVIEWED_SURFACES__", questions), script);
+            replace(compact(ask, null) + "\n", "__REVIEWED_SURFACES__", questions), script);
         exclude(result.toLowerCase(Locale.ROOT), "</script");
         return result;
     }
@@ -337,7 +333,7 @@ public final class SiteBuild {
         validateStatistics(stats);
         String payload = Json.stringify(stats);
         exclude(payload, "<", "&");
-        String script = replace(read("stats.js"), "__GEE_STATS__", payload);
+        String script = replace(compact(read("stats.js"), null), "__GEE_STATS__", payload);
         String css = read("stats.css");
         exclude(script.toLowerCase(Locale.ROOT), "</script");
         exclude(script, "/admin", "/live-answers", "/site-logs", "/site-totals", "localStorage",
@@ -368,10 +364,12 @@ public final class SiteBuild {
         String icons = section(styles, "/* Shared new-tab icons */", "/* End new-tab icons */");
         String origin = section(base, "/* Origin styles */", "/* End origin styles */");
         String how = section(base, "/* How Gee works */", "/* Same-tab pages and inline controls. */");
-        base = replace(replace(base, origin, ""), how, "");
+        String help = section(base, "/* Direct help and situation-based reading */",
+            "/* A fixed writing area leaves the conversation independently scrollable. */");
+        base = replace(replace(replace(base, origin, ""), how, ""), help, "");
         page = replace(page, "STYLES", style(offline, base) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(origin + "\n" + how)));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(origin + "\n" + help + "\n" + how)));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");
@@ -379,7 +377,7 @@ public final class SiteBuild {
         page = page.replace("PAINTING", landscape)
             .replace("SHIELD", "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(
                 read("Project-G.svg").replaceAll(">\\s+<", "><").getBytes(UTF_8)));
-        check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page");
+        check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page " + page.codePointCount(0, page.length()));
         checkFrame(page);
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
             "document.cookie");

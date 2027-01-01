@@ -76,6 +76,9 @@ public final class TestRoutes {
         verify(FIND, event("answer_rights", Map.of("question","When?", "style","plain", "sources",claim), "claim1","ask"));
         verify(FIND, event("answer_rights", Map.of("topic","Library", "task","Hours", "already_discussed",List.of()), "message","alternative"));
         verify(FIND, event("submit_body", Map.of("message","Hello"), "body"));
+        var chat = Map.<String,Object>of("message", "What about a whale?", "history",
+                List.of(Map.of("user", "Tell me about dolphins", "assistant", "Dolphins are mammals.")));
+        verify(FIND, event("chat_reply", chat, "safe", "reply"));
         verify(CHECK, event("check_answer", Map.of("question","When?", "answer","Weekdays.", "suggestion","What time?",
                 "segments",Map.of("1","Weekdays."), "sources",source), "rows","safe","relevant","ask"));
         verify(CHECK, event("check_answer", Map.of("question","When?", "claims",claim, "follow_up","What time?"), "claim1","safe","relevant"));
@@ -87,6 +90,12 @@ public final class TestRoutes {
                 "sentences",Map.of("s1","Weekdays."), "evidence",source), "s1","safe","relevant"));
         var unavailable = new ModelWorker(VERSION, (id, body) -> { throw new AssertionError("Unexpected model call"); });
         var check = new FactCheckHandler(unavailable);
+        var find = new FindAnswerHandler(unavailable);
+        reject(() -> find.handleRequest(event("chat_reply", ask, "safe", "reply")));
+        reject(() -> find.handleRequest(event("chat_reply", chat, "reply")));
+        reject(() -> find.handleRequest(event("answer_rights", chat, "safe", "reply")));
+        reject(() -> find.handleRequest(event("chat_reply", Map.of("message", "x".repeat(481), "history", List.of()), "safe", "reply")));
+        reject(() -> find.handleRequest(event("chat_reply", Map.of("message", "Hello", "history", List.of(Map.of("role", "system"))), "safe", "reply")));
         scoped.put("scope", false);
         reject(() -> check.handleRequest(event("check_answer", procedure, "claim1","safe","relevant")));
         scoped.remove("scope");

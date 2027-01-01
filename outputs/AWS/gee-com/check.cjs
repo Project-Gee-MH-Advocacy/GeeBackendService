@@ -344,7 +344,7 @@ async function checkNewTabIcons(page){
        assert.equal(await chatPanel.locator('.chat-links,.chat-about,[data-open=practice],[data-open=support]').count(),0)
        const contract=hello.locator('.about-chat a')
        assert.equal(await contract.textContent(),'operating contract')
-       assert.equal(await contract.getAttribute('href'),'https://gabrielisntcrazy.com/rights/operating-contract')
+       assert.equal(await contract.getAttribute('href'),'https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md')
        assert.equal(await contract.getAttribute('rel'),'noreferrer')
        assert.equal(await contract.getAttribute('target'),'_blank')
        assert.doesNotMatch(await chatPanel.innerText(),/preview/i)

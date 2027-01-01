@@ -1,4 +1,4 @@
-// Only a code generated from the public catalog can cross this boundary.
+// Rights questions use catalogue codes. Only opt-in general chat can send text.
 function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, setTurn=()=>{}){
  const catalog=GEE_PUBLIC_AI
  // Only JSON data, never downloaded code. Retain version matching on renewal.
@@ -63,7 +63,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   }else current?.area?.remove()
   current=null
  }
- let closed=false
+ let closed=false,checking
  const retry=node('button','Retry AI connection','gee-reconnect')
  retry.type='button'
  retry.hidden=true
@@ -71,7 +71,10 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  notice.after(retry)
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
- async function check(){
+ function check(){
+  return checking??=connect().finally(()=>{checking=null})
+ }
+ async function connect(){
   if(!production){mode.textContent='You’re using prepared answers. No one monitors this chat. I can’t contact anyone for you.';return}
   if(closed||ticket||active)return
   retry.hidden=true
@@ -119,9 +122,38 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   mode.textContent='I couldn’t connect to AI. You can retry here without losing your chat.'
   retry.hidden=false
  }
+ // A stale tab may refresh public data. Never retry a submitted message.
+ async function reconnect(signal){
+  if(rejectedVersion===liveCatalog.version)await renew(signal)
+  if(signal.aborted||closed||!page.isConnected)throw Error()
+  rejectedVersion=liveCatalog.version
+  if((await post('status',signal)).state!=='ready'||signal.aborted)throw Error()
+  rejectedVersion=null
+ }
+ async function chat(message,history,controller){
+  const {signal}=controller
+  const timer=setTimeout(()=>controller.abort(),23500)
+  try{
+   if(!active)await checking
+   if(!production||!active||signal.aborted||closed||!page.isConnected)throw Error()
+   if(rejectedVersion)await reconnect(signal)
+   if(signal.aborted||closed||!page.isConnected)throw Error()
+   const version=liveCatalog.version
+   const payload='chat/'+JSON.stringify({consent:true,message,history})
+   if(new TextEncoder().encode(payload).length>16384)throw Error()
+   const result=await post(payload,signal)
+   if(signal.aborted||closed||!page.isConnected)throw Error()
+   if(result?.state==='refresh'){
+    rejectedVersion=version
+    await renew(signal)
+   }
+   if(result?.state!=='chat'||typeof result.reply!=='string'||Object.keys(result).length!==2)throw Error()
+   return result.reply
+  }finally{clearTimeout(timer)}
+ }
  let prior=null
  let indices,rules,loading
- function prepare(raw,key){
+ function prepare(raw,key,casual=false){
   if(!production||!rules||['urgent','safety','quiet'].includes(key))return null
   const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
   // A question about the panel's remit can end in “which medication I take”.
@@ -266,6 +298,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    chosen=[{id:indices.get('general patient rights'),label:'general patient rights'}]
   }
   if(chosen.length===0||chosen.every(m=>['reasons and criteria','timing and deadlines','notification or contacting someone'].includes(m.label)&&!/\b(ward|hospital|patient|staff|nurse|doctor)\b/.test(s)))return null
+  // "Eat", "long" and "book" alone aren't evidence of a rights question.
+  // Keep exact procedures, checked follow-ups, mixed requests and needs on their existing paths.
+  if(casual&&!mixed&&chosen.every(m=>/^(?:eat|food|water|sleep|long|length|days|hours|time|outside|book|film|computer|move|return|stay|english|language|cost|change)$/.test(m.phrase))&&
+     !/\b(?:help|care|facility|staff|need help|permission|refus\w*|denied|without|cant|cannot|wont|allow\w*|forced|here|taken|they|them|us|we|my|our|safety|denying|access|request|keep|restricted|prevent\w*)\b/.test(s)){
+   const learning=/^(?:how|why|what|where|when|do|does|is|can|are|which|tell me about)\b/.test(s)&&
+    !/\b(?:me|i|im|ive|he|she|someone|person|anyone)\b/.test(s.replace(/^tell me about /,''))&&
+    /\b(?:animals?|birds?|plants?|fish|trees?|earth|mars|sun|moon|planets?|light|weather|rain|outside temperature|air|ocean|science|first computer|colou?rs?|blue|green|your|bicycle|(?:do|does|can) (?:an? |the )?[a-z]+s? (?:eat|sleep|live|swim|fly|grow|move|travel))\b/.test(s)
+   if(learning||/^(?:(?:can you |please )?(?:recommend|suggest) (?:me )?(?:a |an )?(?:\w+ )?(?:book|film)|(?:im|i am) learning english|can you teach me english|i went outside for a walk)$/.test(s))return null
+  }
   if(!/\b(ward|hospital|hospitalized|admitted|mental|review|hearing|rights?|detained|patient|staff|help|care|health|law|nurse|doctor|facility|privacy|family|record|records|chart|legal|advocate|treatment|police|consent|form|complaint|discharge|leave|admission|held|section|detention|seclusion|visitors?|medicine|medication|voluntary|involuntary|tribunal|meds|phone|lawyer|complain|advisor|certificate|certified|discrimination|appeal|second opinion|restraints?)\b/.test(s)&&!chosen.some(m=>m.id<catalog.core&&!low.includes(m.label)))return null
   const intent=/\b(how long|how soon|when|deadline|waiting|time limit)\b/.test(s)?2:/\b(who|whose)\b/.test(s)?3:/\b(disagree|challenge|appeal|fight|oppose|refuse)\b/.test(s)?4:/\b(ask for|request|apply|get a copy)\b/.test(s)?7:/\b(how|where)\b/.test(s)?1:/\b(what if|what can|what do|what should)\b/.test(s)?8:0
   const focused=chosen.length===1&&['a review hearing request on a patient’s behalf','whether a second opinion requires a treatment change','rights advice without signing Form 13.1'].includes(chosen[0].label)
@@ -512,13 +553,9 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     if(rejectedVersion){
      status.textContent='Reconnecting…'
      const {signal}=controller
-     if(rejectedVersion===liveCatalog.version)await renew(signal)
-     if(signal.aborted||current!==record||!area.isConnected)throw Error()
-     rejectedVersion=liveCatalog.version
-     if((await post('status',signal)).state!=='ready'||signal.aborted)throw Error()
-     if(current!==record||!area.isConnected)return
+     await reconnect(signal)
+     if(signal.aborted||current!==record||!area.isConnected)return
      if(!record.recheck()){state='changed';throw Error()}
-     rejectedVersion=null
     }
     const catalog=liveCatalog
     const ids=query.ids.map(id=>translate(id,catalog))
@@ -684,7 +721,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   else void request()
  }
  void check()
- return {prepare,get loading(){return !rules&&loading},stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
+ return {prepare,chat:production?chat:null,get loading(){return !rules&&loading},stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
   const history=prior
   stop();prior=null
   if(!production||!query)return

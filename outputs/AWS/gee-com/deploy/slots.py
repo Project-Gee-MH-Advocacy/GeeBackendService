@@ -58,7 +58,9 @@ def drain(template, observed):
     live = active(template, observed)
     t = copy.deepcopy(template)
     if routed(t):
-        route_vars(t).pop(('Green' if live == 'Blue' else 'Blue').upper(), None)
+        retired = 'GREEN' if live == 'Blue' else 'BLUE'
+        route_vars(t).pop(retired, None)
+        route_vars(t).pop(retired + '_CHAT', None)
         t['Outputs']['Revision'] = {'Value': observed}
         t['Outputs']['Function'] = {'Value': ref(slot(live))}
     return t
@@ -119,6 +121,12 @@ def enable(template, observed, verified):
     require(verified != observed and version(template, dest) == verified, 'Candidate not verified')
     t = copy.deepcopy(template)
     route_vars(t)[dest.upper()] = verified
+    # The previous gateway must continue accepting rights requests during the rollout.
+    # Advertise chat only for a revision that passed the private conversation test.
+    route_vars(t)[dest.upper() + '_CHAT'] = verified
+    t['Resources']['Router']['Properties']['Code'] = {
+        'ZipFile': Path(__file__).with_name('router.py').read_text()
+    }
     r = t['Resources']
     r['Target']['DependsOn'] = 'RouterInvoke'
     r['Target']['Properties']['IntegrationUri'] = arn('Router')

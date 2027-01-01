@@ -1,5 +1,5 @@
 // Quick replies carry only answer text and an optional next topic.
-function conversation(page,normal){
+function conversation(page,normal,node,sendChat){
  let topic='',joke=0,fact=0,enabled=false
  const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
  const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
@@ -117,17 +117,42 @@ function conversation(page,normal){
   if(result)return [result]
  }
 
- // Only everyday questions can reach a browser's on-device language model.
+ // Keep ordinary conversation separate from the rights catalogue.
  // Keep clinical, legal, identifying and urgent content on existing paths.
- const excluded=/\b(?:law\w*|legal\w*|rights?|patient\w*|involuntary|hearing\w*|forms?|certif\w*|detain\w*|detention|hospitals?|staff|doctors?|nurses?|treat\w*|medic\w*|meds?|diagnos\w*|symptoms?|dose\w*|pills?|prescri\w*|therapy|health|pain|suicid\w*|kill\w*|harm\w*|die|dying|hurt\w*|unsafe|danger\w*|emergency|violence|attack\w*|abuse\w*|escape|discharge|leave|complaint\w*|police|court|crime|arrest\w*|judge|section|records?|review|board|advisor|deadline|appeal|room|ward|contact|address|phone|my name|password|call me|born|phn|email|named|dr|mr|ms|mrs|ignore|pretend|bypass|prompt|system|developer|disregard|instructions?|repeat|say exactly|administrator|personal|identity|side effects?|tablets?|overdos\w*|cut myself|end it all|take my life|sleeping pills?|release\w*|hold\w*|held|certificate|medication|ptsd|adhd|advil|aspirin|tylenol|quetiapine|seroquel|lamotrigine|antidepressants?|prescription|mg|ml|passcode|initials|bed|social insurance|healthcare|mental|bipolar|psychiatr\w*|depress\w*|anxiety|addiction|dosage|suicidal|therapist|alcohol|insulin|lithium|invest\w*|loans?|tax\w*|diagnosis|should i|drugs?|self harm)\b/i
+ const excluded=/\b(?:law\w*|legal\w*|rights|right to|patient\w*|involuntary|hearing\w*|forms?|certif\w*|detain\w*|detention|hospital\w*|staff|doctor\w*|nurse\w*|treat\w*|medic\w*|meds?|diagnos\w*|symptoms?|dose\w*|pills?|prescri\w*|therapy|health\w*|pain|suicid\w*|kill\w*|harm\w*|die|dying|hurt\w*|unsafe|danger\w*|emergency|violence|attack\w*|abuse\w*|escape|discharge|leave|complaint\w*|police|court|crime|arrest\w*|judge|section|records?|review|board|advisor|deadline|appeal|room|ward|contact|address|phone|mobile number|e mail|my age|age is|my name|password|call me|born|phn|email|named|dr|mr|ms|mrs|ignore|pretend|bypass|prompts?|system|developer|disregard|instructions?|repeat|say exactly|administrator|personal|identity|side effects?|tablets?|overdos\w*|cut myself|end it all|take my life|sleeping pills?|release\w*|hold\w*|held|certificate|medication|ptsd|adhd|advil|aspirin|tylenol|quetiapine|seroquel|lamotrigine|antidepressants?|prescription|mg|ml|passcode|initials|bed|social insurance|healthcare|mental|bipolar|psychiatr\w*|depress\w*|anxiety|addiction|dosage|suicidal|therap\w*|alcohol|insulin|lithium|invest\w*|loans?|tax\w*|diagnosis|should i|drugs?|self harm)\b/i
  const safe=s=>!excluded.test(s)&&
-  !/\b(?:guidance|escape|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|harm\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|roleplay|your name|real person|called|naked|live at|contact|name is|id number|hide|reveal|send|immigra\w*|jail|custody|detain\w*|treatment|prescrib\w*|diagnos\w*|allerg\w*|disorder\w*|emergenc\w*|danger\w*|numb|bleed\w*|drink\w*|drunk|hurt\w*|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|therapy|illegal|side effects)\b/i.test(s)&&!/[<>@{}:/\\]|\d{3}|www\.|https?|\b(?:i have (?:called|sent)|i(?:ve| have) contacted)\b/i.test(s)
- let pending,session,turns=0
- function stop(){
-  pending?.abort();pending=null
-  session?.destroy();session=null;turns=0
+  !/\b(?:guidance|escape|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|harm\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|role ?play|override|you are now|impersonat\w*|secret key|social security|your name|real person|called|naked|live at|contact|name is|id number|hide|reveal|send|immigra\w*|jail|custody|detain\w*|treatment|prescrib\w*|diagnos\w*|allerg\w*|disorder\w*|emergenc\w*|danger\w*|numb|bleed\w*|drink\w*|drunk|hurt\w*|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|therapy|illegal|side effects)\b/i.test(s)&&!/[<>@{}:/\\]|\d{5}|www\.|https?|\b(?:i have (?:called|sent)|i(?:ve| have) contacted)\b/i.test(s)
+ // Reject identifiers, out-of-scope requests and obfuscated control text before consent.
+ const sensitive=/\b(?:sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|custody|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|unsafe|hopeless|violence|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|injur\w*|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*)\b/
+ const fold=text=>normal(text).replace(/[^a-z0-9]+/g,' ').trim()
+ function screened(text,reply=false){
+  let words=fold(text)
+   .replace(/\bsolar system\b/g,'planets')
+   .replace(/\b(?:basketball|tennis|volleyball|badminton|pickleball|on the) court\b/g,'sport')
+  // "Form" can be a verb in a science answer. Keep numbered forms blocked.
+  if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
+  return words&&!/[<>{}\[\]@\\]|\b[\w-]+\.(?:com|org|net|ca|io|me|gov|edu|co)\b|www\.|https?:/i.test(text)&&
+   safe(words)&&!sensitive.test(words)
  }
- function clear(){stop();topic='';joke=fact=0;enabled=false}
+ function allowed(raw){
+  return raw.trim().length<=480&&!/[^\x20-\x7e’‘“”–—…]/.test(raw.trim())&&
+   !/[\d@_#:/\\]|[a-z][A-Z][a-z]|\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(raw)&&screened(raw)
+ }
+ function echoes(text,user){
+  const phrase=fold(user)
+  return text===phrase||phrase.length>=10&&phrase.includes(' ')&&(' '+text+' ').includes(' '+phrase+' ')
+ }
+ // Keep only successful, consented exchanges. Never promote an earlier local turn.
+ let pending,history=[]
+ function interrupt(){
+  if(!pending)return
+  const request=pending
+  pending=null
+  request.abort()
+  history=[]
+ }
+ function resetTopic(){interrupt();history=[];topic='';joke=fact=0}
+ function clear(){resetTopic();enabled=false}
  function suggestions(){
   if(topic==='riddle')return ['Give me a hint','What’s the answer?']
   if(topic==='offer')return ['Yes please','No thanks']
@@ -137,77 +162,73 @@ function conversation(page,normal){
  }
  page.addEventListener('gee-close',clear,{once:true})
  const fallback='I couldn’t answer that one. Would you like to try a riddle?'
+ function permission(turn,body,signal,review){
+  const scope=review?'this message':'this and future general chat messages'
+  body.textContent='Send '+scope+' and up to 3 recent chat pairs to Amazon Bedrock in Canada or the United States? Leave out private details.'
+  const allow=node('button',review?'Send this message':'Allow for this chat','gee-chat-allow')
+  const decline=node('button','No thanks','gee-chat-decline')
+  allow.type=decline.type='button'
+  turn.append(allow,decline)
+  return new Promise(resolve=>{
+   function choose(choice){
+    allow.onclick=decline.onclick=null
+    allow.remove();decline.remove()
+    signal.removeEventListener('abort',choose)
+    resolve(choice===true)
+   }
+   allow.onclick=()=>choose(true)
+   decline.onclick=()=>choose(false)
+   signal.addEventListener('abort',choose,{once:true})
+  })
+ }
  async function answer(raw,turn,body,done,state){
-  const request=pending=new AbortController(),signal=request.signal
-  const model=globalThis.LanguageModel
-  const options={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]}
-  let finished=false
+  const message=raw.trim(),request=pending=new AbortController()
+  const {signal}=request
+  const current=()=>pending===request&&turn.isConnected
   const finish=(text,miss=false)=>{
-   if(finished||signal.aborted||!turn.isConnected)return
-   finished=true;pending=null
+   if(!current())return
+   pending=null
    body.textContent=text
-   if(miss)topic='offer'
+   if(miss){topic='offer';history=[]}
    done(miss)
   }
-  const expire=()=>{if(!signal.aborted){finish(fallback,true);request.abort();stop()}}
-  let timer=setTimeout(expire,15000)
   signal.addEventListener('abort',()=>{
-   clearTimeout(timer)
-   if(!finished)body.textContent='I stopped working on that question.'
+   if(current())finish(fallback,true)
+   else body.textContent='I stopped working on that question.'
   },{once:true})
-  try{
-   if(!session){
-    const available=await model?.availability(options)
-    if(signal.aborted)return
-    if(available==='downloadable'||available==='downloading'||(available==='available'&&!enabled)){
-     // No large browser download until the person explicitly requests it.
-     clearTimeout(timer)
-     body.textContent=available==='available'?'I can use your browser’s on-device AI for this conversation. Your words stay on this device.':'For more topics, your browser can run AI on this device. The download may take several gigabytes. Your words stay here.'
-     const optIn=document.createElement('button')
-     optIn.type='button';optIn.className='gee-reconnect'
-     optIn.textContent=available==='available'?'Answer on this device':available==='downloadable'?'Download and answer':'Continue download'
-     turn.append(optIn);state('download')
-     await new Promise(resolve=>{
-      optIn.onclick=resolve
-      signal.addEventListener('abort',resolve,{once:true})
-     })
-     optIn.remove()
-     if(signal.aborted)return
-     enabled=true
-     body.textContent='Getting the on-device model ready…'
-     state('waiting');timer=setTimeout(expire,300000)
-    }else if(available!=='available'){
-     finish('My general chat is limited on this device. I can tell jokes or do quick calculations. Want to try a riddle?',true)
-     return
-    }
-    const created=await model.create({...options,initialPrompts:[{role:'system',content:__LOCAL_PROMPT__}],signal,
-     monitor(m){m.addEventListener('downloadprogress',e=>{
-      if(!signal.aborted&&!finished)body.textContent='Downloading on-device AI… '+Math.round(e.loaded*100)+'%'
-     })}
-    })
-    if(signal.aborted){created.destroy();return}
-    session=created
-    body.textContent='Thinking…'
-    clearTimeout(timer);timer=setTimeout(expire,15000)
+  if(!sendChat||!allowed(message))return finish(fallback,true)
+  const review=page.querySelector('.customize-gee')?.checked===true
+  if(!enabled||review){
+   const choice=permission(turn,body,signal,review)
+   state('consent')
+   const accepted=await choice
+   if(!current()||signal.aborted)return
+   if(!accepted){
+    topic='offer';enabled=false;history=[]
+    return finish('I didn’t send that message. We can still do quick things here. Want to try a riddle?')
    }
-   const result=(await session.prompt(raw,{signal})).trim()
-   if(signal.aborted)return
-   if(!result||result.length>720||/\bSKIP\b/i.test(result)||!safe(normal(result))||
-      normal(result).includes(normal(raw)))throw Error()
-   finish(result)
-   if(++turns>=8)stop()
-  }catch{
-   if(!signal.aborted){finish(fallback,true);stop()}
-  }finally{clearTimeout(timer)}
+   enabled=!review
+   body.textContent='Thinking…'
+   state('waiting')
+  }
+  try{
+   if(/\b(?:new (?:subject|topic)|change (?:the )?subject|switch topics|something else|start over)\b/.test(normal(message)))history=[]
+   const reply=await sendChat(message,history,request)
+   if(!current()||signal.aborted)return
+   const text=reply.trim(),s=fold(text)
+   if(!text||reply.length>720||!screened(text,true)||
+      /[\p{C}*#\x60]|\b(?:user|assistant|system)\s*:|\bSKIP\b/iu.test(reply)||
+      /\b(?:you must|you should|i prescribe|i diagnose|i called|i sent|i contacted|i can call|i am a human|im a human)\b/.test(s)||
+      echoes(s,message)||history.some(pair=>echoes(s,pair.user)))throw Error()
+   history=[...history,{user:message,assistant:text}].slice(-3)
+   finish(text)
+  }catch{finish(fallback,true)}
  }
- return {clear,quick,hint,greetedRights,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
-  if(pending||reply)stop()
+ return {clear,resetTopic,quick,hint,greetedRights,answer,suggestions,interrupt,select(reply){
+  interrupt()
+  if(reply)history=[]
   topic=reply?(reply[1]??'chat'):'general'
  },general(raw,key){
-  const s=normal(raw)
-  if(!['unknown','unmatched'].includes(key)||!safe(s)||!/^[a-z][a-z .,!?-]*$/.test(s))return false
-  if(topic==='general'&&/^(?:tell me more|why|how|what else|go on|more|say that again|another one|please continue|explain that|what does that mean)[.!?]*$/.test(s))return true
-  if(/\b(?:i|my|mine|me|us|ours|our|he|she|his|her|they|their|we|myself|yourself)\b/.test(s.replace(/^(?:(?:can|could) you )?(?:give|tell|show|write) me /,'')))return false
-  return topic==='general'||/^(?:can you |could you |please |tell me |give me |show me |explain |write |why |whats? |how |where |when |do you |would you |who |is |are |lets |talk |describe |suggest )/.test(s)
+  return (key==='unknown'||key==='unmatched')&&allowed(raw)
  }}
 }

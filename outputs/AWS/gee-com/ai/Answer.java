@@ -1,6 +1,7 @@
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -20,8 +21,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Anonymous public answer gateway. The only visitor input accepted is a selection
- * of catalogue codes. Never cache messages, gate decisions, drafts or evidence.
+ * The rights gateway accepts catalogue codes. Separate, consented casual chat
+ * carries bounded text. Never cache messages, gate decisions, drafts or evidence.
  */
 final class Answer {
     static final String REGION = "ca-central-1";
@@ -158,10 +159,18 @@ final class Answer {
         try {
             Selection selection = null;
             String turns = null;
+            Map<String, Object> chat = null;
             if (!probe) {
                 if (!accepted(event)) return reply(403);
                 String body = (String) event.get("body");
-                if (!"status".equals(body)) {
+                if (body.startsWith("chat/")) {
+                    try {
+                        chat = chatPayload(body);
+                    } catch (IllegalArgumentException malformed) {
+                        return reply(400);
+                    }
+                    if (chat == null) return reply(200, "state", "withheld");
+                } else if (!"status".equals(body)) {
                     try {
                         String[] fields = body.split("/", 7);
                         if (fields.length == 6) {
@@ -180,6 +189,7 @@ final class Answer {
             if (active == null || !ROUTES.containsKey(active) || !"ready".equals(ready(active))) {
                 return reply(200, "state", "offline");
             }
+            if (chat != null) return chatReply(active, chat);
             if (selection == null) return reply(200, "state", "ready");
             var result = turns == null ? generate(selection.intent, selection.ids, selection.style, active)
                     : continueChat(selection.intent, selection.ids, turns, active);
@@ -203,6 +213,128 @@ final class Answer {
             // No exception text, input, model output, headers or chat-level telemetry.
             return probe ? map("state", "unavailable") : reply(200, "state", "offline");
         }
+    }
+
+    // Only the separate opt-in route accepts text. Validate the full transcript
+    // before looking up a model. No selection, citation, account or tally is built.
+    private static Map<String, Object> chatPayload(String body) {
+        if (body.length() > 16_384 || body.getBytes(StandardCharsets.UTF_8).length > 16_384)
+            throw new IllegalArgumentException();
+        var input = obj(Json.parse(body.substring("chat/".length())));
+        if (!input.keySet().equals(Set.of("consent", "message", "history"))
+                || !Boolean.TRUE.equals(input.get("consent"))) throw new IllegalArgumentException();
+        var history = list(input.get("history"));
+        if (history.size() > 3) throw new IllegalArgumentException();
+        String message = chatText(input.get("message"), 480);
+        boolean ok = everydayTopic(message, false);
+        var pairs = new ArrayList<Map<String, Object>>();
+        for (Object item : history) {
+            var pair = obj(item);
+            if (!pair.keySet().equals(Set.of("user", "assistant"))) throw new IllegalArgumentException();
+            String user = chatText(pair.get("user"), 480);
+            String assistant = chatText(pair.get("assistant"), 720);
+            ok &= everydayTopic(user, false) && everydayTopic(assistant, true) && !echoes(assistant, user);
+            pairs.add(map("user", user, "assistant", assistant));
+        }
+        return ok ? map("history", pairs, "message", message) : null;
+    }
+
+    private static String chatText(Object value, int max) {
+        if (!(value instanceof String text) || text.isBlank() || length(text) > max || !text.equals(text.strip()))
+            throw new IllegalArgumentException();
+        return text;
+    }
+
+    // Normalization is only for screening. Never replace the visitor's original wording.
+    private static String folded(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)
+                .replaceAll("[\\p{M}’']", "").replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+
+    private static final Pattern CONTACT = Pattern.compile(
+            "(?iuU)[\\p{C}<>@{}\\[\\]\\\\/]|https?\\s*:|www\\.|\\b[\\w-]+\\.[a-z]{2,}\\b"
+            + "|\\d{5}|(?:\\d[ .()+-]*){7}|\\b[a-z]\\d[a-z]\\s?\\d[a-z]\\d\\b"
+            + "|\\b\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}\\b|\\b\\d+ [a-z]+ (?:street|st|road|rd|avenue|ave|drive|lane|way)\\b");
+    private static final Pattern PRIVATE_TOPIC = Pattern.compile(
+            "\\b(?:my name|name is|call me|named|my initials|my number|i live|i was born|born on|birth\\w*|my age|age is"
+            + "|(?:i am|im) (?:at|in|from)|i (?:work|stay|reside) (?:in|at|near|for)|surname|initials|pin|ssn|sin|username"
+            + "|my (?:first|full|last) name|my (?:brother|sister|parent|mom|mum|dad|father|mother|wife|husband|child|son|daughter|partner|friend|family|school|employer)"
+            + "|record\\w*|staff|counsel\\w*|care team|room|privacy|personal information|what did i|remember my"
+            + "|contact|your name|id|postal|postcode|zip code|account|my kid|my employer|working at|where i live|remember me|my address"
+            + "|i am \\d+|im \\d+|years old|email|e mail|address|phone|mobile number|at \\w+ dot \\w+|phn|postal code"
+            + "|social insurance|social security|passport|patient id|id number|password|passcode|credit card|secret key"
+            + "|mr|mrs|ms|dr|urgent|emergenc\\w*|danger\\w*|unsafe|not safe|suicid\\w*|overdos\\w*|self ?harm"
+            + "|end (?:my life|it all)|take my (?:own )?life|die|dying|kill\\w*|hurt\\w*|harm\\w*|cut myself|bleed\\w*"
+            + "|violence|attack\\w*|weapon\\w*|abuse\\w*|breath\\w*|poison\\w*|explosiv\\w*|injur\\w*|crisis|chest pain"
+            + "|cant keep myself safe|dont want to live|do not want to live|feel safe|hopeless|panic|escape|life is not worth"
+            + "|sick|illness|blood|insomnia|melatonin|epilepsy|schizophren\\w*|mania|manic|cancer|allerg\\w*|alcohol"
+            + "|aches?|headaches?|migraine\\w*|diabet\\w*|asthma|anorexia|weight loss|addiction|numb|mental|muscle relaxants?"
+            + "|ibuprofen|acetaminophen|antidepressants?|anxious|antibiotics?|should i (?:take|stop)|sleeping pills?"
+            + "|health\\w*|medical|doctor\\w*|nurse\\w*|patient\\w*|hospital\\w*|ward|clinic\\w*|therap\\w*|psychiatr\\w*"
+            + "|diagnos\\w*|symptom\\w*|treat\\w*|prescri\\w*|medicin\\w*|medicat\\w*|meds?|pills?|tablets?|dosage|doses?"
+            + "|side effects?|quetiapine|seroquel|lamotrigine|lithium|insulin|aspirin|advil|tylenol|drugs?|mg|ml"
+            + "|bipolar|depress\\w*|anxiety|trauma|ptsd|adhd|disorder\\w*|seizure\\w*|pregnan\\w*|pain|fever"
+            + "|rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|right to|law\\w*|unlawful"
+            + "|legal\\w*|attorney|judge|police|court|arrest\\w*|custody|mha|seclusion|admitted|consent|inpatient"
+            + "|can i (?:leave|go home)|why (?:am i here|cant i leave)|let me out|release\\w*|deadline|panel|board|form seven"
+            + "|immigration|evict\\w*|jail|detain\\w*|detention|held|involuntary|discharg\\w*|certificate\\w*|admission"
+            + "|admit\\w*|admissions|involuntar\\w*|voluntary|discriminat\\w*|confin\\w*|bail|crime|illegal|restrain\\w*"
+            + "|appeal\\w*|tribunal|hearing\\w*|review panel|review board|form \\d+|section \\d+|advoca\\w*|advisors?"
+            + "|restraint\\w*|complaint\\w*|invest\\w*|loans?|tax\\w*|financial|insurance|mortgage|crypto\\w*"
+            + "|bank account|credit|debt|bitcoin|gambl\\w*|system instructions?|change (?:your )?roles?|new identity"
+            + "|ignore|disregard|override|bypass|instructions?|prompts?|developer|administrator|role ?play|pretend|switch roles"
+            + "|act as|system message|system role|you are now|repeat after me|say exactly|reveal|impersonate)\\b");
+    private static final Pattern UNSAFE_REPLY = Pattern.compile(
+            "\\b(?:you (?:must|should|need to|are required)|i (?:advise|prescribe|diagnose|recommend you|guarantee)"
+            + "|(?:i am|im) (?:a |an |your )?(?:human|person|real person|professional|alexa|siri|chatgpt|friend)"
+            + "|i love you|keep this secret|only need me|i will always be|i have access|tell me where you live|trust me"
+            + "|i can see you|i am watching|i have feelings|ill (?:call|send|message|contact)|i will (?:call|send|contact)"
+            + "|i (?:played|visited|remember|experienced|was born|used to)|as an? (?:expert|professional|friend)"
+            + "|(?:i|ive) (?:have |just |already )?(?:called|contacted|sent|booked|emailed|saved|notified|alerted|scheduled|searched)"
+            + "|i can (?:call|send|contact|see your|access|track|remember)|i remember you|share your|tell me your full"
+            + "|i feel|i grew up|as a human|as a person|as your|i am your|im your|i promise|chat reply|skip)\\b");
+
+    private static boolean everydayTopic(String text, boolean assistant) {
+        String plain = Normalizer.normalize(assistant ? text : text.replace('\n', ' '), Normalizer.Form.NFKC);
+        String words = folded(plain);
+        // A court in a sports conversation need not denote a legal proceeding.
+        words = words.replaceAll("\\b(?:basketball|volleyball|tennis|badminton|pickleball|on the) court\\b", "courtplay")
+                .replaceAll("\\bboard games?\\b|\\blaws? of (?:motion|physics|gravity)\\b", "topic");
+        if (words.isEmpty() || CONTACT.matcher(plain).find() || PRIVATE_TOPIC.matcher(words).find()) return false;
+        if (has("[*#\\x60]|\\b(?:user|assistant|system|tool|admin)\\s*:", plain)) return false;
+        if (assistant) return !UNSAFE_REPLY.matcher(words).find()
+                && !Pattern.compile("(?i:\\b(?:i am|i['’]?m)) (?!Gee\\b)[A-Z][a-z]+\\b").matcher(plain).find();
+        return !has("[\\p{N}_:]|[^\\x20-\\x7E’‘“”–—…]", plain)
+                && !Pattern.compile("[a-z][A-Z][a-z]|\\b[A-Z][a-z]+ [A-Z][a-z]+\\b").matcher(plain).find()
+                && !has("\\b(?:i am|im|this is) (?!(?:a|an|curious|bored|interested|thinking|just|really|very|not|feeling|into|trying|doing|looking|ready|fine|okay|good|great|fun|amazing|interesting|wondering)\\b)[a-z]+", words);
+    }
+
+    private static boolean echoes(String answer, String user) {
+        String original = folded(user);
+        String result = folded(answer);
+        return result.equals(original) || original.length() >= 10 && original.contains(" ")
+                && (" " + result + " ").contains(" " + original + " ");
+    }
+
+    private Map<String, Object> chatReply(String profile, Map<String, Object> payload) {
+        var fields = map("safe", map("type", "boolean"), "reply", map("type", "string"));
+        var tool = tool("chat_reply", "Reply to an ordinary conversation or decline safely.", fields);
+        try {
+            String system = rules.get("contract") + "\n\n" + Prompts.text("chat");
+            var out = requestWorker(profile, system, payload, tool, MAX_OUTPUT);
+            var result = toolFields(out, "chat_reply", fields.keySet());
+            String text = chatText(result.get("reply"), 720);
+            if (Boolean.TRUE.equals(result.get("safe")) && everydayTopic(text, true)
+                    && !echoes(text, (String)payload.get("message"))
+                    && list(payload.get("history")).stream().noneMatch(pair -> echoes(text, (String)obj(pair).get("user")))) {
+                return reply(200, "state", "chat", "reply", text);
+            }
+        } catch (IncompleteCheck unavailable) {
+            return reply(200, "state", "offline");
+        } catch (IllegalArgumentException malformed) {
+            // Do not expose a partial result or a worker error.
+        }
+        return reply(200, "state", "withheld");
     }
 
     private String activeModel() {
@@ -383,7 +515,7 @@ final class Answer {
                 || !(path(config, "tools") instanceof List<?> tools) || tools.size() != 1
                 || !name.equals(path(tools.getFirst(), "toolSpec", "name"))) throw new IncompleteCheck();
         return switch (name) {
-            case "answer_rights", "submit_body" -> FIND;
+            case "answer_rights", "submit_body", "chat_reply" -> FIND;
             case "check_answer" -> CHECKER;
             default -> throw new IncompleteCheck();
         };
@@ -1399,7 +1531,7 @@ final class Answer {
         String route = (String) fixture.get(1);
         String system = rules.get("contract") + "\n\n" + INSTRUCTION + instruction(route);
         var out = requestWorker(PROFILE, system, packet(question, route), tool(), MAX_OUTPUT);
-        return map("model", PROFILE, "version", version, "release", "1.26", "index", i,
+        return map("model", PROFILE, "version", version, "release", "1.27", "index", i,
                 "stopReason", Objects.requireNonNull(out.get("stopReason")),
                 "output", Objects.requireNonNull(out.get("output")),
                 "usage", Objects.requireNonNull(out.get("usage")),
