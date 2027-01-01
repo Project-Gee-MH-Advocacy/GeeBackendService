@@ -372,11 +372,11 @@ development simulator. The deployment script validates and packages that templat
 [GeeRpcFormat 1.0.0](agent/GeeRpcFormat/README.md) validates messages, asset metadata and evidence references.
 The DEV adapter accepts the original scenario-only input and explicit v1 requests. The public website
 uses topic codes and its own answer contract. Keep those entry points separate.
-[GeeAgentBusinessLogicImpl](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
+[GeeAgentBusinessLogicImpl](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl) selects prompts, drafts an answer
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
 
-The business logic and complete agent builds use the prompt catalogue pinned in
+The business logic and complete agent builds use the Java sources, tests and prompt catalogue pinned in
 [sources.lock](agent/sources.lock). The RPC-only build and contributor preview work without that access.
 
 | What to check | Command | Expected result |

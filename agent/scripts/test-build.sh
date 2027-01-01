@@ -19,6 +19,7 @@ java -cp "$test_root/rpc.jar" "$test_root/Fixtures.java"
 cp build/agent.jar "$test_root/first.jar"
 logic=GeeAgentBusinessLogicImpl
 cp "build/$logic.jar" "$test_root/logic.jar"
+grep "^$logic " sources.lock > "$test_root/expected-pin"
 for artifact in first logic rpc; do
   jar tf "$test_root/$artifact.jar" > "$test_root/$artifact.entries"
   if sed -E 's@^(com/projectgee/)?rpc/v1/@@' "$test_root/$artifact.entries" |
@@ -40,6 +41,9 @@ for artifact in first logic rpc; do
   fi
   [[ $(grep -c '^prompts/.*\.md$' "$test_root/$artifact.entries") == 11 ]]
   grep -Fxq "com/projectgee/businesslogic/$logic.class" "$test_root/$artifact.entries"
+  grep -Fxq 'sources.lock' "$test_root/$artifact.entries"
+  (cd "$test_root" && jar xf "$artifact.jar" sources.lock)
+  grep "^$logic " "$test_root/sources.lock" | cmp - "$test_root/expected-pin"
 done
 if grep -Eq '^com/projectgee/(backend|telemetry)/' "$test_root/logic.entries"; then
   echo 'Backend classes leaked into the business package' >&2
@@ -65,7 +69,7 @@ cp -R .java-version build.sh "$rpc" scripts "$test_root/second copy/"
   done
   cp "$test_root/original.json" "$schema"
   echo 'Unsupported schema keyword, missing reference and cyclic reference rejected.'
-  cp -R "$agent_root/$logic" "$agent_root/sources.lock" "$agent_root/prompts.sha256" .
+  cp "$agent_root/sources.lock" "$agent_root/prompts.sha256" .
   # The business package must also build without a backend source tree.
   bash build.sh --logic-only
   cmp "build/$logic.jar" "$test_root/logic.jar"
