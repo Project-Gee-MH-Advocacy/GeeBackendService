@@ -121,11 +121,11 @@ Continue only if the lookup returns a commit and both remote URLs point to `Proj
 ```bash
 git remote set-url origin https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git
 git remote get-url --push --all origin
-git fetch origin
+git fetch --no-prune origin
 git log --oneline --left-right HEAD...origin/main
 ```
 
-For SSH, use `git@github.com:Project-Gee-MH-Advocacy/GeeBackendService.git` in both commands that take a URL. Verify that the only push destination is **GeeBackendService** before sharing changes. The commands leave your working files alone. In the log, `<` marks local commits and `>` marks commits from the new main branch. Compare the files before merging because some changes were copied as separate commits.
+For SSH, use `git@github.com:Project-Gee-MH-Advocacy/GeeBackendService.git` in both commands that take a URL. Verify that the only push destination is **GeeBackendService** before sharing changes. The commands leave your working files alone and keep old remote-tracking branches for comparison. In the log, `<` marks local commits and `>` marks commits from the new main branch. Compare the files before merging because some changes were copied as separate commits.
 
 ## Start a contributor preview
 
@@ -424,11 +424,20 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 ### Migration records
 
-Keep the public predecessor available until maintainers can verify all three items.
+GitHub returned 404 for the former repository on 31 December 2026 (Vancouver time). Preserve any existing clone, including its `.git` directory and remote-tracking branches. A working tree alone omits unmerged commits.
 
-- **Source history.** The 79-file prompt refactor at `ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a` was unmerged at migration. Confirm its availability before relying on it.
+- **Source history.** The unmerged `refactor/markdown-prompts` branch changed 79 files. Its original commit was missing from the new repository at migration. Check any older clone for that commit before pruning references.
 - **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
 - **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
+
+To check an older clone locally, run the following from its root. The first command checks for the commit. The second shows the file counts for comparison.
+
+```bash
+git show --no-patch --format='%H %P' ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a
+git diff --shortstat 68398e4ff8805d89ad07c3fff76c2e633c9a91be ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a
+```
+
+The original change contained 4,731 insertions and 1,712 deletions across 79 files. A missing commit in one checkout leaves its status in other clones unknown.
 
 ### Verify the application
 
