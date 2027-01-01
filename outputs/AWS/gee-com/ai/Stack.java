@@ -180,7 +180,7 @@ public final class Stack {
 
     private static Map<String, Object> rules() throws IOException {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "4d6b6c71a020ae4c4bab58d0bc5ae76b20a38b12c78d3f6d1b60d195c285e479", "operating contract");
+        verify(contract.getBytes(UTF_8), "399e103228f6e103c46ad60fc3b0ece5723ac602c16b26436a7f12233a689aa0", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();

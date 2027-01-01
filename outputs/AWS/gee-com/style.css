@@ -874,6 +874,15 @@ header>#sizes button{width:auto;min-height:44px}
 [data-panel=gee] .ask-area .send-question:not(:disabled){background:linear-gradient(150deg,#266472,#194e5b 48%,#0b263a)}
 [data-panel=gee] .ask-area .send-question:not(:disabled):hover{background:linear-gradient(150deg,#194e5b,#0b263a)}
 
+.gee-chat-allow,.gee-chat-decline{min-height:44px;margin:10px 8px 0 0;border:1px solid #00675f;border-radius:8px;padding:.6em 1em;font-weight:650;cursor:pointer}
+.gee-chat-allow{background:#00675f;color:#fff}
+.gee-chat-decline{background:#fff;color:#00534d}
+.gee-chat-allow:hover{background:#004e49}
+.gee-chat-decline:hover{background:#e8f6f3}
+@media(max-width:480px){
+.gee-turn:has(>.gee-chat-allow) .answer-text{font-size:1rem;line-height:1.36;margin-bottom:0}
+.gee-turn :is(.gee-chat-allow,.gee-chat-decline){font-size:.9rem;padding-inline:.5em;margin-inline-end:5px}
+}
 .gee-reconnect{min-height:44px;background:#00675f;color:white;border-radius:6px;padding:.6em 1em}
 
 @media(pointer:fine){.ask-area .ask-hint:after{content:" · Enter for a new line · Ctrl+Enter or ⌘+Enter to send"}}

@@ -86,7 +86,7 @@ public final class TestRuntime {
     }
 
     private static void workerTransport(String version) {
-        for (String name : List.of("answer_rights", "submit_body", "check_answer")) {
+        for (String name : List.of("answer_rights", "submit_body", "chat_reply", "check_answer")) {
             String target = name.equals("check_answer") ? "gee-fact-check" : "gee-find-answer";
             var input = invocation(version, target, name);
             var op = AwsClient.operation("lambda", HOME, "invoke", input);
@@ -113,6 +113,7 @@ public final class TestRuntime {
         reject(() -> AwsClient.decodeWorker(200, "[]".getBytes(UTF_8), false));
         reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "gee-find-answer", "check_answer")));
         reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "gee-fact-check", "answer_rights")));
+        reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "gee-fact-check", "chat_reply")));
         reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "other", "submit_body")));
         reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "gee-find-answer", "unknown")));
     }

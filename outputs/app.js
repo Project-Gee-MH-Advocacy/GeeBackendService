@@ -3077,7 +3077,7 @@ function setupRightsBook(book){
    content.querySelector('.privacy-device').append(action('Sign out',()=>document.querySelector('#logout').click()))
   }
   if(content.id==='geeContract'){
-   const intro=el('p','Gee’s operating contract v1.26 explains how Gee answers questions and handles private information. Chat with Gee on ProjectGee.com uses Amazon Nova 2 Lite through Amazon Bedrock for supported general questions.')
+   const intro=el('p','Gee’s operating contract v1.27 explains how Gee answers questions and handles private information. Chat with Gee on ProjectGee.com uses Amazon Nova 2 Lite through Amazon Bedrock for supported general questions.')
    
    content.querySelector('.md-frame').before(intro)
   }

@@ -28,8 +28,8 @@ python3 -B deploy/plan.py drain live.json live.html drain-plan
 python3 -B deploy/plan.py stage live.json live.html stage-plan --build build/gee-answer.json --artifacts artifacts.json
 ```
 
-4. Verify the inactive functions’ hashes and worker revision against the build. Invoke the candidate logical ID printed by the planner using the private synthetic payload `{"check":"fictional"}`. Require verified and the correct model. Invoke a synthetic status and a public question with an evidence check against the candidate. If verification fails, leave the current page and active route alone.
-5. Enable both versions using the candidate’s verified revision. The planner does not perform the model check. Confirm both versions return ready via POST /gee-answer on the apex and www hosts before switching the page.
+4. Verify the inactive functions’ hashes and worker revision against the build. Invoke the candidate logical ID printed by the planner using the private synthetic payload `{"check":"fictional"}`. Require verified and the correct model. Invoke a synthetic status and a public question with an evidence check against the candidate. Also test a fictional, consented everyday question and one follow-up. If verification fails, leave the current page and active route alone.
+5. Enable both versions using the candidate’s verified revision. The plan updates the inline router and pins chat support to the verified revision. Confirm a chat request reaches that revision through the router. The planner does not perform the model check. Confirm both versions return ready via POST /gee-answer on the apex and www hosts before switching the page.
 
 ```sh
 python3 -B deploy/plan.py enable live.json live.html enable-plan --verified "$(cat build/version.txt)"

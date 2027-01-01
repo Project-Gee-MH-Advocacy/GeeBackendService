@@ -11,7 +11,8 @@
 <p>You don’t need an account. Leave names, health numbers and medical details out of chat.</p>
 <div class="how-actions"><a href="/#gee">Chat with Gee →</a><a href="/rights">Read the guide</a><a href="#deep-dive">Skip to the technical deep dive ↓</a></div>
 <h2>Start with one question</h2>
-<p>You can also say hello, ask for a joke, then ask for another one. Gee handles these conversations on your device. Some browsers can run a local AI model for more topics. Everyday replies don’t get a source rating. Clear chat to forget the conversation.</p>
+<p>You can also say hello, ask for a joke, then ask for another one. Gee handles simple exchanges on your device. Everyday replies don’t get a source rating.</p>
+<p>For open-ended chat, Gee asks before using Amazon Bedrock. Choose <strong>Allow for this chat</strong> to send your general message and up to three recent exchanges through Project Gee for processing in Canada or the United States. This lets you ask a follow-up like “Why does that happen?” Choose <strong>No thanks</strong> to keep that message on your device. Clear or close the chat to start over.</p>
 <blockquote>“Can I get an interpreter at my review hearing?”</blockquote>
 <p><strong>Yes.</strong> The B.C. Mental Health Review Board can arrange a qualified interpreter for you at no cost. The Board asks you to contact its office when you apply for a hearing, or at least three business days before your scheduled hearing.</p>
 <p>You could ask a nurse, <strong>“Can you help me contact the Board today to request an interpreter?”</strong></p>
@@ -22,7 +23,7 @@
 <li><strong>Gee looks for the topic on your device</strong>
 <p>“Interpreter” tells Gee what help you want. “Review hearing” tells it where you need that help. You can ask this without explaining why you’re in hospital.</p></li>
 <li><strong>Gee can ask AI for a reply</strong>
-<p>Pressing <strong>Send</strong> or tapping a suggested question can send the topic right away. Your exact words stay in the tab. Even a general topic can be personal, so you can review it first.</p>
+<p>Pressing <strong>Send</strong> or tapping a suggested question can send the topic right away. For rights questions, your exact words stay in the tab. Even a general topic can be personal, so you can review it first.</p>
 <details><summary>How can I check what Gee will send?</summary>
 <p>Your Patient bubble shows the time you sent a message. Your words and summaries stay out of the chat log. To check which public topics Gee matched, open <strong>Chat options (•••)</strong> and select <strong>Review before sending</strong> before you press Send.</p>
 <p>Open <strong>Change what Gee understood</strong> to adjust the selection. If Gee picked two subjects, you can remove the one you don’t want. For some questions you can change the focus. Choose <strong>Send this question to AI</strong> only when the preview looks right.</p></details></li>
@@ -44,7 +45,7 @@
 <p class="how-safety"><strong>Need help right now?</strong> No one monitors the chat. Use the call button in hospital or tell someone nearby.</p>
 
 <h2 id="deep-dive" tabindex="-1">Technical deep dive</h2>
-<p class="how-lead">How does Gee ask for help with a question without sending the sentence you typed? The browser and the answer service share a catalogue. They can refer to the same topics by number.</p>
+<p class="how-lead">How does Gee ask about your rights without sending the sentence you typed? The browser and the answer service share a catalogue. They can refer to the same topics by number.</p>
 <h3>How the browser finds the right subject</h3>
 <p>Consider “Can someone stay with me?” and “Why do I have to stay?” A search for <em>stay</em> would find both. The first person wants company. The second wants to understand why they’re being held. Gee looks at the surrounding words and the current conversation to choose a subject and a purpose.</p>
 <p>That choice can lose detail. “I need an interpreter” could mean help speaking to a doctor or help at a hearing. The answer to one question may be accurate and still be useless for the other. If the preview misses a key detail, put the setting in the question and leave out personal identifiers.</p>
@@ -65,7 +66,7 @@
 <p>With the same catalogue, the service can reconstruct a general question about requesting a review hearing. Here, <code>7</code> means “how to ask”. The application form happens to share that number. These numbers belong to that test edition. A different catalogue may assign different numbers.</p>
 <h3>How a follow-up keeps its place</h3>
 <p>Imagine following that answer with “Simpler, please” and then “Can you put that in writing?” The word “that” refers to the answer you just read. For a supported follow-up on the same topic, the browser can add <code>pw</code>. The <code>p</code> represents the request for plain language and the <code>w</code> asks for written wording.</p>
-<p>The browser can include up to ten recent choices this way. The service works from the selected subject, those choices and the public passages. It doesn’t receive a transcript to read back. That’s also why a small detail from your earlier message may disappear. Check that the new wording still fits before using it.</p>
+<p>For rights questions, the browser can include up to ten recent choices this way. The service works from the selected subject, those choices and the public passages. It doesn’t receive a transcript to read back. That’s also why a small detail from your earlier message may disappear. Check that the new wording still fits before using it.</p>
 <h3>How a topic becomes an answer</h3>
 <p>The answer service picks passages about the topic. It asks an AI model on Amazon Bedrock to draft a reply from those passages. Gee’s Fact Checker then asks the same model to compare each claim with the evidence. Your browser checks the response again before displaying it. If a draft fails, you can still use the rights guide.</p>
 <h3>What you share and what you can clear</h3>
