@@ -141,6 +141,7 @@ html.enlarged .gs :is(.gs-grid,.gs-web,.gs-kpis)>div+div{border:0;border-top:1px
 html.enlarged .gs :is(.gs-split,.gs-grid){display:grid}
 html.enlarged .gs-split>div+div{max-width:none}
 html.enlarged .gs-jump a:after{display:none}
+html.enlarged .gs-list>div{flex-wrap:wrap;gap:.25em 1em}
 html.enlarged .gs :is(.gs-bin,.gs-line,.gs-history button,.gs-topics li){grid-template-columns:1fr auto}
 html.enlarged .gs progress,html.enlarged .gs-topics li span+span{grid-area:2/1/3/3}
 html.enlarged .gs .gs-number{font-size:min(18vw,3rem)}

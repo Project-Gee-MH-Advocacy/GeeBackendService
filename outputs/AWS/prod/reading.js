@@ -158,7 +158,7 @@ function prepareStoryShare(article){
  article.querySelector('.essay-cover svg').setAttribute('preserveAspectRatio','xMidYMid slice');
  article.querySelectorAll('h2').forEach((head,i)=>{
    head.dataset.chapterNumber=String(i+1).padStart(2,'0')
-   const a=document.createElement('a');a.href='#chapters';a.className='chapter-return';a.textContent='Chapters ↑';head.before(a);
+   const a=document.createElement('a');a.href='#chapters';a.className='chapter-return';a.textContent='Chapter '+(i+1)+' of '+chapters.length+' · Chapters ↑';head.before(a);
    a.onclick=e=>{e.preventDefault();nav.scrollIntoView({block:'center'});menu.focus({preventScroll:true})}
  });
  const text=[...article.querySelectorAll('p,figcaption,h2,.chapter-return,.letter-subject,.source-link,.source-back')].filter(el=>!el.closest('.essay-cover'));
@@ -169,7 +169,10 @@ function prepareStoryShare(article){
   const zoom=Number(size.value)/100;
   text.forEach(t=>t.style.fontSize='');
   const bases=text.map(t=>parseFloat(getComputedStyle(t).fontSize));
-  text.forEach((el,i)=>el.style.fontSize=zoom===1?'':(bases[i]*zoom)+'px');
+  text.forEach((el,i)=>{
+   const scaled=(bases[i]*zoom)+'px';
+   el.style.fontSize=zoom===1?'':el.matches('h2')?'min(15vw,'+scaled+')':scaled;
+  });
   size.previousElementSibling.textContent=zoom===1?'Text size':zoom===1.35?'Large':'Extra large';
  };
  size.onchange=()=>{

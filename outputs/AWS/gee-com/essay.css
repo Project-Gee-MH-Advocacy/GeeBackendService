@@ -105,6 +105,8 @@ body main article.gee-story:has(.essay-cover)>.chapter-return+h2[data-chapter-nu
 }
 body main article.gee-story.reading-source>.story-source:target>.source-back:first-child{display:none}
 body main article.gee-story.reading-source>.essay-tools{max-width:100%;margin-inline:0}
+main article.gee-story .dec22 p>b{font-weight:700;font-size:.95em}
+main article.gee-story .dec22 p+p:has(>b){margin-top:1.4em}
 body main article.gee-story .letter-excerpt blockquote{background:none;border-radius:0;box-shadow:none;margin:1.25em auto}
 body main article.gee-story .letter-excerpt blockquote p{line-height:1.5;text-wrap:balance}
 body main article.gee-story .letter-excerpt .letter-bridge{color:#476567;letter-spacing:.005em}

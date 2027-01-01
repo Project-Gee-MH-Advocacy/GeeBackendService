@@ -2169,6 +2169,19 @@ function setupRightsBook(book){
    return row
   })
   index.remove()
+  // The standalone catalogue has a directory. Keep the embedded guide unchanged.
+  const batch=20
+  let limit=batch,queryKey=''
+  const more=make('button','kb-show-more','Show more')
+  more.type='button'
+  more.setAttribute('aria-controls','results')
+  if(directory)list.after(more)
+  more.onclick=()=>{
+   const first=limit
+   limit+=batch
+   filter()
+   list.querySelectorAll('li:not([hidden]) .kb-primary')[first]?.focus()
+  }
   const back=make('button','kb-return','↑ Back to search')
   back.type='button';back.hidden=true;root.append(back)
   back.onclick=()=>{field.focus({preventScroll:true});ui.scrollIntoView({block:'start'})}
@@ -2254,11 +2267,19 @@ function setupRightsBook(book){
    }
    ordered.sort((a,b)=>b.score-a.score||a.row.i-b.row.i)
    // Preserve expanded details and use DOM order for both keyboard and visual navigation.
-   let next=list.firstElementChild
+   const key=JSON.stringify([field.value,pick.value,only,[...topicSet],[...typeSet]])
+   if(key!==queryKey){limit=batch;queryKey=key}
+   let next=list.firstElementChild,shown=0
    for(const {row} of ordered){
+    if(!row.item.hidden){
+     if(directory&&shown>=limit)row.item.hidden=true
+     else shown++
+    }
     if(row.item!==next)list.insertBefore(row.item,next)
     next=row.item.nextElementSibling
    }
+   more.hidden=shown===visible
+   more.textContent='Show more ('+(visible-shown)+' left)'
    for(const {b,k,where} of buttons){
     const on=selected(k)
     b.setAttribute('aria-pressed',String(on))
@@ -2291,7 +2312,7 @@ function setupRightsBook(book){
     back.textContent='↑ Back to search'+(kept.size?' · '+kept.size+' selected':'')
    }
    reset.hidden=!field.value&&!n&&!tagSearch.value&&!pick.value
-   note.textContent=visible+(visible===1?' source':' sources')+(only?' in selection':'')
+   note.textContent=(shown<visible?shown+' of ':'')+visible+(visible===1?' source':' sources')+(only?' in selection':'')
    query('.kb-done').textContent=visible?'Show '+visible+(visible===1?' source':' sources'):'Close filters'
    empty.hidden=!!visible
   }

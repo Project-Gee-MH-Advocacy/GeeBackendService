@@ -272,8 +272,8 @@ async function checkPhoneChat(browser,html){
      assert.equal(await section.locator('.letter-paper>p').count(),14)
      assert(await section.locator('.letter-paper').evaluate(el=>
       /Cert #CA\d{6}\b/.test(el.innerText) && !el.querySelector('a[href^="mailto:"]') &&
-      el.querySelectorAll('.mail-fields span').length===2 &&
-      [...el.querySelectorAll('.mail-fields span')].every(s=>/^[\w.+-]+@[\w.-]+$/.test(s.innerText))))
+      !el.innerHTML.includes('@') &&
+      [...el.querySelectorAll('.mail-fields span')].map(s=>s.textContent).join(',')==='Gabriel,Grace'))
     }
     for(const size of ['200','100']){
      await p.locator('#size').selectOption(size)
@@ -332,22 +332,23 @@ async function checkPhoneChat(browser,html){
     return r.height>=44 && r.left>=0 && r.right<=innerWidth+1 && a.scrollWidth<=a.clientWidth+1
    })),'All three help choices must fit at '+width)
    if(width>850)assert(await paths.evaluateAll(links=>new Set(links.map(a=>Math.round(a.querySelector('b').getBoundingClientRect().top))).size===1),'Align the bottom actions')
-   const personal=p.locator('.actions .story-action')
+   const personal=p.locator('.hero .story-action')
    assert.equal(await personal.getAttribute('href'),'/my-story')
    assert.equal(await personal.getAttribute('target'),null)
    assert(await personal.isVisible())
-   assert.equal(await personal.innerText(),'My Personal Journey')
+   assert.equal(await personal.textContent(),'My Personal Journey →')
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)
-   const [rights,story,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
-   assert.equal(rights.height,story.height)
-   if(width>820)assert.equal(story.height,chat.height)
-   assert(rights.right<=story.left && (width<=820 ? chat.top>=story.bottom : story.right<=chat.left))
+   const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
+   assert.equal(await p.locator('.actions .primary').innerText(),'Explore Your Rights')
+   assert(rights.height>=48 && rights.bottom<=advocate.top && advocate.height>=44)
+   assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
+   assert(rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
    assert.equal(await p.locator('.actions .secondary small').innerText(),'AI')
    const footer=p.locator('footer')
    const owner=p.locator('footer a.mac-admin')
    assert.equal(await owner.isVisible(),width>960)
-   assert.equal(await footer.isVisible(),width>760)
+   assert(await footer.isVisible())
    assert.equal(await owner.locator('..').locator('code').isVisible(),width>760)
    if(width<=960){
     assert.equal(await owner.evaluate(a=>getComputedStyle(a).display),'none')
@@ -367,16 +368,14 @@ async function checkPhoneChat(browser,html){
    assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
    const inline=p.locator('header nav > a')
    const toggle=p.locator('#phone-nav-toggle')
-   assert.equal(await toggle.isVisible(),width<=680)
-   if(width<=680){
+   assert.equal(await toggle.isVisible(),width<=960)
+   if(width<=960){
      assert(!await inline.first().isVisible())
-     assert(await p.locator('.actions .primary,.actions .story-action').evaluateAll(items=>items.length===2&&items.every(a=>{
-       const label=document.createRange()
-       label.selectNodeContents(a)
-       return label.getClientRects().length===1&&a.scrollWidth<=a.clientWidth+1
-     })))
+     assert(await p.locator('.actions a').evaluateAll(items=>items.every(a=>a.scrollWidth<=a.clientWidth+1)))
      await toggle.click()
      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+     assert.equal(await p.locator('header .menu-help a:visible').count(),2)
+     assert.equal(await p.locator('.menu-help .support-title').innerText(),await footer.locator('.support-title').innerText())
    }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
    assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G?','How Gee Works','Our Stats'])
@@ -395,15 +394,15 @@ async function checkPhoneChat(browser,html){
    },width),'All nine navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
    assert(await p.locator('header nav a[href="/rights/how-it-works?view=stats"]').isVisible())
-   if(width<=680){
+   if(width<=960){
      await p.keyboard.press('Escape')
      assert(!await inline.first().isVisible())
      assert.equal(await toggle.getAttribute('aria-expanded'),'false')
    }
    assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
    if(width>760) assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
-   if(width>760) assert.match(await footer.innerText(),/Canada · 24\/7/)
-   if(width>760) for(const scheme of ['tel','sms']){
+   assert.match(await footer.innerText(),/Canada · 24\/7/)
+   for(const scheme of ['tel','sms']){
      const button=footer.locator('a[href^="'+scheme+':988"]')
      assert(await button.evaluate(a=>a.offsetHeight>=44 && getComputedStyle(a,'::before').top==='5px'))
    }
@@ -425,7 +424,7 @@ async function checkPhoneChat(browser,html){
    if(process.env.SNAPS)await p.screenshot({path:'work/landing-'+width+'.png',fullPage:true})
    assert.equal(await p.locator('.eyebrow').textContent(),'Involuntary patient advocacy')
    assert.equal(await p.locator('.actions .secondary').getAttribute('aria-label'),'Chat with Gee AI')
-   assert.deepEqual(await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/rights','/my-story','#gee'])
+   assert.deepEqual(await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getAttribute('href'))),['/rights','#support','#gee'])
    assert.equal(await p.locator('header nav a[href*="#"]').count(),0)
    for(const key of ['gee','words','support']){
      const trigger=p.locator('main [data-open="'+key+'"]').last()
@@ -435,6 +434,14 @@ async function checkPhoneChat(browser,html){
      assert.equal(new URL(p.url()).hash,'#'+key)
      assert(await p.locator('dialog [data-panel="'+key+'"]').isVisible())
      await fit()
+      if(key==='words'){
+       const size=p.locator('dialog .phrase-size').first()
+       const phrase=p.locator('dialog blockquote').first()
+       const font=()=>phrase.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))
+       const before=await font()
+       await size.click();assert(await font()>before);await fit()
+       await size.click();assert.equal(await font(),before)
+      }
      if(key==='gee'){
        const chatPanel=p.locator('dialog [data-panel=gee]')
        const hello=chatPanel.locator('.chat-hello')
@@ -456,7 +463,7 @@ async function checkPhoneChat(browser,html){
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
        if(width>=680){
          assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
-         assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
+         assert.equal(new Set(gradients).size,3)
        }else assert(gradients.every(fill=>fill==='none'))
        assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
          const first=items[0].getBoundingClientRect()
@@ -726,7 +733,7 @@ async function checkPhoneChat(browser,html){
      return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,
        chat:days===1?{...chat,ClaimsSupported:null}:days===30?{...chat,Friction:1}:chat,web:null}))}})
    })
-   if(width<=680&&!await inline.first().isVisible())await toggle.click()
+   if(width<=960&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
    await p.waitForURL('https://projectgee.com/rights/how-it-works?view=stats')
    assert.equal(await p.title(),'Our Stats | Project Gee')
@@ -826,16 +833,27 @@ async function checkPhoneChat(browser,html){
    await fit()
    await p.goto('https://projectgee.com/')
    for(const path of ['/rights/why-gee','/rights/how-it-works','/get-help','/rights?topic=hearing','/rights?topic=complaints']){
-     if(width<=680&&!await inline.first().isVisible())await toggle.click()
+     if(width<=960&&!await inline.first().isVisible())await toggle.click()
      await p.click('header nav a[href="'+path+'"]')
      await p.waitForURL('https://projectgee.com'+path)
      assert(await p.locator('main .service-page h1').isVisible())
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
-     if(path==='/get-help')await checkVisibleButton(p,'main .advice a.primary')
+     if(path==='/get-help'){
+       await checkVisibleButton(p,'main .advice a.primary')
+       const call=p.locator('main .advice a[href^="tel:"]')
+       assert.match(await p.locator('main .advice p').first().innerText(),/doesn’t take bookings/)
+       assert(await call.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
+       await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+       assert(await p.locator('.help-tabs button').evaluateAll(links=>links.every(el=>el.scrollWidth<=el.clientWidth+1)))
+       await p.click('#zoom');await p.click('[data-size="100"]')
+     }
      if(path==='/rights/how-it-works'){
        const guideBar=p.locator('main .how-nav')
        const verifyGuide=async (label,title)=>{
-         await guideBar.locator('a[aria-current=page]').filter({hasText:label}).waitFor()
+         const current=guideBar.locator('a[aria-current=page]').filter({hasText:label})
+         await current.waitFor({state:'attached'})
+         if(width<=680&&label!=='Knowledge Base'&&!await guideBar.isVisible())await p.click('.how-pages summary')
+         await current.waitFor()
          assert.deepEqual(await guideBar.locator('a').allTextContents(),['Overview','Answer checks','Testing','Privacy','Knowledge Base'])
          assert.equal(await guideBar.locator('[aria-current=page]').innerText(),label)
          assert.equal(await p.locator('main h1').innerText(),title)
@@ -857,20 +875,30 @@ async function checkPhoneChat(browser,html){
        await jump.focus()
        await jump.press('Enter')
        await how.locator('#deep-dive:focus').waitFor()
+       await how.locator('.technical[open] .how-request').waitFor()
        assert.match(await how.locator('.how-request').innerText(),/ask\/7\/18\/next\/0/)
        assert.equal(await how.locator('.how-request dt').count(),5)
+       assert(await how.locator('.technical[open]').isVisible())
+       if(width<=680)await guideBar.waitFor({state:'hidden'})
        await verifyGuide('Overview','How Gee works')
        await p.reload()
        await how.locator('#deep-dive:focus').waitFor()
-       assert(await how.locator('#deep-dive').evaluate(el=>el.getBoundingClientRect().top<innerHeight))
+       await p.waitForFunction(()=>{
+         const target=document.querySelector('main #deep-dive:focus')
+         if(!target)return false
+         const rect=target.getBoundingClientRect()
+         return rect.top>=0&&rect.bottom<=innerHeight
+       })
        await p.click('#zoom');await p.click('[data-size="200"]');await fit()
        await p.click('#zoom');await p.click('[data-size="100"]')
+       await verifyGuide('Overview','How Gee works')
        await guideBar.getByText('Answer checks').click()
        await verifyGuide('Answer checks','Answer checks')
        assert.match(await how.innerText(),/same model/)
        await how.locator('.how-next:visible').click()
        await verifyGuide('Testing','Testing Gee')
        assert.match(await how.innerText(),/210 responses/)
+       assert.deepEqual(await how.locator('.how-times:visible dd').allTextContents().then(values=>values.slice(-2)),['1,650 ms','2,230 ms'])
        assert.equal(await how.locator('.how-source').getAttribute('href'),'https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme')
        assert.equal(await how.locator('[data-view]:visible a[href*="?view=stats#"]').count(),2)
        await p.goBack()
@@ -961,6 +989,12 @@ async function checkPhoneChat(browser,html){
     await fit()
    }
    await p.click('[data-path="2"]')
+   const nested=p.locator('.qa>details:visible .practical-group details').first()
+   const sign=()=>nested.locator(':scope>summary').evaluate(el=>getComputedStyle(el,'::after').content)
+   assert.equal(await sign(),'"+"')
+   await nested.locator(':scope>summary').click()
+   assert.equal(await sign(),'"−"')
+   assert.equal(await p.locator('.qa .form-action').getAttribute('href'),'/rights/data-sources#form7')
    await p.click('.qa>details:visible .next-action')
    assert(await p.locator('dialog .law a[href="tel:+18886856222"]').isVisible())
    await p.click('dialog [data-help="advice"]')
@@ -969,15 +1003,22 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.locator('.qa>details:visible').count(),6)
    await p.click('.companion .primary');await p.click('button#close')
    await p.click('.qa>details:nth-child(3) summary')
-   await p.click('.qa>details:nth-child(3) a')
+   await p.click('.qa>details:nth-child(3) a.cite')
    await p.waitForURL('https://projectgee.com/rights/data-sources#hearing')
    await p.locator('#results .kb-entry').first().waitFor({state:'attached'})
    await checkNewTabIcons(p)
    const entries=p.locator('#results li:visible')
-   assert.equal(await entries.count(),56)
+   const more=p.locator('.kb-show-more')
+   assert.equal(await entries.count(),20)
+   assert.match(await p.locator('.source-count').innerText(),/20 of 56 sources/)
+   await more.click();assert.equal(await entries.count(),40)
+   assert(await entries.nth(20).locator('.kb-primary:focus').isVisible())
+   await more.click();assert.equal(await entries.count(),56)
+   assert(!await more.isVisible())
    assert(await entries.evaluateAll(rows=>rows.every(r=>r.dataset.topics.split(' ').includes('hearing'))))
    await p.click('#clear-search');await fit()
-   assert.equal(await entries.count(),250)
+   assert.equal(await entries.count(),20)
+   assert.match(await p.locator('.source-count').innerText(),/20 of 250 sources/)
    const directory=p.locator('.knowledge .kb-start')
    assert.deepEqual(await directory.locator('a').evaluateAll(links=>links.map(a=>a.hash)),sourcePaths)
    assert.deepEqual((await p.locator('.kb-pick option[value]:not([value=""])').evaluateAll(opts=>opts.map(o=>'#guide-'+o.value))).sort(),sourcePaths.slice().sort())
@@ -996,7 +1037,7 @@ async function checkPhoneChat(browser,html){
    await p.goBack()
    await p.waitForSelector('.kb-start summary:focus')
    assert(await hearings.evaluate(el=>el===document.activeElement))
-   assert.equal(await entries.count(),250)
+   assert.equal(await entries.count(),20)
    await hearings.click()
    assert.equal(await p.locator('#results li:has(.source-kind)').count(),250)
    assert.equal(await p.locator('#results .kb-ids').evaluateAll(els=>new Set(els.flatMap(el=>el.querySelector('.kb-parts')?.textContent.match(/[0-9A-F]{8}/g)||[])).size),283)
@@ -1012,7 +1053,9 @@ async function checkPhoneChat(browser,html){
    if(process.env.SNAPS)await p.screenshot({path:'work/kb-'+width+'.png'})
    for(const [q,n] of [['BC Mental Health Act',63],['zzzzzzz',0],['8EDD9463',2],['46FCB668',1],['',250]]){
     await p.fill('#search',q)
-    assert.equal(await entries.count(),n,q)
+    assert.equal(await entries.count(),Math.min(n,20),q)
+     assert.equal(await more.isVisible(),n>20)
+     if(n>20)assert((await p.locator('.source-count').innerText()).includes('of '+n+' sources'))
    }
    for(const [q,prefix] of [['Form 7','Form 7'],['7','Form 7'],['Form 13.1','Form 13.1'],['section 22(5)','Section 22'],['Can I leave?','']]){
     await p.fill('#search',q)
@@ -1020,7 +1063,8 @@ async function checkPhoneChat(browser,html){
     assert((await entries.first().locator('h2').textContent()).startsWith(prefix),q)
    }
    await p.click('#clear-search')
-   await p.click('.kb-quick [data-tag=forms]');assert.equal(await entries.count(),39)
+   await p.click('.kb-quick [data-tag=forms]');assert.equal(await entries.count(),20)
+   await more.click();assert.equal(await entries.count(),39)
    await p.click('.kb-toggle')
    await p.locator('.kb-tag-search:focus').press('Escape')
    assert(await p.locator('.kb-toggle:focus').isVisible())
@@ -1052,7 +1096,7 @@ async function checkPhoneChat(browser,html){
    }
    await p.fill('#search','interpreter for my hearing')
    assert.equal(await entries.first().locator('.kb-primary').getAttribute('data-source'),'998DA1DF')
-   await p.click('#clear-search');assert.equal(await entries.count(),250)
+   await p.click('#clear-search');assert.equal(await entries.count(),20)
 
    await p.fill('#search','What should I bring to my hearing?')
    assert.equal(await entries.count(),13)
@@ -1064,15 +1108,29 @@ async function checkPhoneChat(browser,html){
    await p.getByRole('button',{name:'View selected (2)',exact:true}).click()
    assert.equal(await entries.count(),2)
    await p.getByRole('button',{name:'Clear selection',exact:true}).click()
-   assert.equal(await entries.count(),250)
+   assert.equal(await entries.count(),20)
    await p.fill('#search','Form 4')
    await p.locator('#search').press('Enter')
    assert(await entries.first().locator('.kb-primary:focus').isVisible())
    assert((await entries.first().innerText()).includes('Form 4.1'))
    await p.click('#clear-search')
    await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+   assert(await p.locator('.kb-intro h1').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
    await p.click('.knowledge .back');await p.waitForURL('https://projectgee.com/rights')
    await p.click('#zoom');await p.click('[data-size="200"]');await fit()
+   assert(await p.locator('.guide summary:visible').evaluateAll(items=>items.every(el=>{
+     const range=document.createRange()
+     const text=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
+     while(text.nextNode()){
+       const node=text.currentNode
+       for(const word of node.data.matchAll(/[a-z]{5,}/gi)){
+         range.setStart(node,word.index)
+         range.setEnd(node,word.index+word[0].length)
+         if(range.getClientRects().length>1)return false
+       }
+     }
+     return true
+   })),'Keep enlarged question and topic labels readable at '+width)
    await p.click('.guide .back');await p.waitForURL('https://projectgee.com/')
    await p.click('#zoom');await p.click('[data-size="200"]');await fit()
    if(width===1440){

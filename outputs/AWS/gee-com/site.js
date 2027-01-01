@@ -47,7 +47,11 @@ function watchVisits(){
 }
 {
 const links=document.querySelector('header nav[aria-label="Main"]')
-const phone=matchMedia('(max-width:680px)')
+const phone=matchMedia('(max-width:960px)')
+const help=document.createElement('div')
+help.className='menu-help'
+for(const item of all('footer .crisis-help :is(.support-title,a)'))help.append(item.cloneNode(true))
+links.closest('header').append(help)
 const button=document.createElement('button')
 button.type='button'
 button.id='phone-nav-toggle'
@@ -64,7 +68,7 @@ document.addEventListener('keydown',e=>{
 if(e.key==='Escape'&&isOpen()){setOpen(false);button.focus()}
 })
 document.addEventListener('click',e=>{
-if(!button.contains(e.target)&&!links.contains(e.target))setOpen(false)
+if(!button.contains(e.target)&&!links.contains(e.target)&&!help.contains(e.target))setOpen(false)
 })
 window.addEventListener('pageshow',e=>{if(e.persisted)setOpen(false)})
 }
@@ -167,6 +171,19 @@ function display(id,back=false){
  }
  if(id==='gee'||id==='practice')practise(page)
  if(id==='support')showSupport(page)
+ if(id==='words')for(const quote of page.querySelectorAll('blockquote')){
+  const size=document.createElement('button')
+  size.type='button';size.className='phrase-size'
+  size.textContent='Show large'
+  size.setAttribute('aria-label','Show large · '+quote.previousElementSibling.textContent)
+  size.onclick=()=>{
+   const large=quote.classList.toggle('large-phrase')
+   size.textContent=large?'Show regular size':'Show large'
+   size.setAttribute('aria-label',size.textContent+' · '+quote.previousElementSibling.textContent)
+   if(large)quote.scrollIntoView({block:'center'})
+  }
+  quote.after(size)
+ }
  if(!box.open){
   startY=window.scrollY
   box.show()
@@ -476,6 +493,8 @@ function guideChoices(){
   choices.forEach((btn,n)=>btn.setAttribute('aria-pressed',n===index))
   steps.forEach((step,n)=>{step.hidden=index!==-1&&index!==n;step.open=index===n||index===-1&&n===0})
   reset.hidden=index===-1
+  if(index!==-1)choices[index].after(reset)
+  else list.after(reset)
   if(index!==-1){
    item.open=true
    const title=item.querySelector('summary')
@@ -523,7 +542,7 @@ if(isStats){
 const page=document.createElement('article')
 page.className='reader service-page'
 const back=document.createElement('a')
-back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All six questions':'← Back to Project Gee'
+back.className='back';back.href=single?rightsURL:'/';back.textContent=single?'← All rights questions':'← Back to Project Gee'
 const title=document.createElement('h1')
 if(single){
 const hearing=topic==='hearing'
@@ -562,9 +581,28 @@ if(pages){
  pages.addEventListener('keydown',event=>{
   if(event.key==='Escape'){pages.open=false;pages.querySelector('summary').focus()}
  })
-}else $('main').prepend(bar)
+}else{
+ const compact=matchMedia('(max-width:680px)')
+ const menu=document.createElement('details')
+ menu.className='how-pages'
+ menu.innerHTML='<summary>Related pages</summary>'
+ const place=()=>{
+  if(compact.matches){
+   $('main').prepend(menu)
+   menu.append(bar)
+  }else{
+   $('main').prepend(bar)
+   menu.remove()
+  }
+ }
+ menu.onkeydown=e=>{if(e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus()}}
+ compact.addEventListener('change',place)
+ place()
+}
 const links=[...bar.children]
 const views=all('main [data-view]')
+const jump=$('main .how-actions a[href="#deep-dive"]')
+if(jump)jump.addEventListener('click',()=>{$('main .technical').open=true})
 const title=$('main h1')
 function renderGuide(event){
 if(event&&location.hash==='#practice')return
@@ -575,13 +613,20 @@ if(link===current)link.setAttribute('aria-current','page')
 else link.removeAttribute('aria-current')
 }
 if(!view)return
+if(event&&bar.closest('details'))bar.closest('details').open=false
 for(const item of views)item.hidden=item!==view
 title.textContent=view.dataset.title
 document.title=title.textContent+' | Project Gee'
 const deepDive=location.hash==='#deep-dive'&&view.querySelector('#deep-dive')
 if(deepDive){
+deepDive.parentElement.open=true
 deepDive.focus({preventScroll:true})
-deepDive.scrollIntoView({block:'start'})
+const reveal=()=>deepDive.scrollIntoView({block:'start'})
+reveal()
+// On reload the browser restores the old scroll position after rendering.
+if(!event)addEventListener('pageshow',()=>requestAnimationFrame(()=>{
+ if(document.activeElement===deepDive)reveal()
+}),{once:true})
 }else if(event){
 title.tabIndex=-1
 title.focus({preventScroll:true})
