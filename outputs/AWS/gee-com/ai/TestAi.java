@@ -442,6 +442,8 @@ public final class TestAi {
             request(400, follow + suffix);
         }
         eq(aws.routes, List.of());
+        check(Answer.draftQuality("Could you let me know about arranging an interpreter?", "w", "interpreter")
+                > Answer.draftQuality("I need an interpreter. Please tell me how to ask for one.", "w", "interpreter"), "direct written request");
         String plain = "Could someone arrange an interpreter for my review hearing?";
         String generic = "Can I have an interpreter at my review hearing?";
         for (boolean reversed : List.of(false, true)) {

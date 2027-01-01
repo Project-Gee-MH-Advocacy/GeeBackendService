@@ -1032,8 +1032,8 @@ final class Answer {
 
     private static final List<String> DRAFT_TONES = List.of(
             "Use a contraction.",
-            "Try an opening with May.",
-            "Try an opening with Would.",
+            "Lead with what I need.",
+            "Address the listener directly.",
             "Sound relaxed.",
             "Ask in my own voice using I.",
             "Use please near the end.",
@@ -1077,7 +1077,7 @@ final class Answer {
         String lower = text.toLowerCase(Locale.ROOT);
         int score = text.contains("?") ? 1 : 0;
         if (has("^((can|could|would) you help|i.d like to|please help me|could you please provide|can i (have|get) (an?|my) )", lower)) score -= 2;
-        if (has("how (do|can|should) i ask|help me ask|can we connect me|has moved forward|start a second opinion|start (my|a) review hearing[.?]|help me with that", lower)) score -= 4;
+        if (has("how (do|can|should|to) (i )?ask|how to ask|help me ask|how is the interpreter coming|may i ask for|assist me|can i get started with a rights advisor|can we connect me|has moved forward|start a second opinion|start (my|a) review hearing[.?]|help me with that", lower)) score -= 4;
         if (!anchor.isEmpty() && lower.indexOf(anchor) != lower.lastIndexOf(anchor)) score -= 4;
         if (text.split(" +").length > 25 || text.indexOf('?') != text.lastIndexOf('?')) score -= 2;
         if (move.equals("w") && has("let me know|reply|where to start|next step|what do i need", lower)) score++;
@@ -1095,17 +1095,31 @@ final class Answer {
             "Open with a request to book one.",
             "Explain I want to understand what is said.");
 
+    private static final List<String> SPOKEN_FOCUS = List.of(
+            "Ask what I can do first.",
+            "Ask if we can get started together.",
+            "Ask who could help with this.",
+            "Ask for someone to walk me through it.",
+            "Say what I want, then ask where to begin.",
+            "Ask about making this request.",
+            "Ask what I need to do.",
+            "Ask for a hand getting started.");
+
     private static String communicationGoal(String goal, String move, String topic) {
         if ("sw".contains(move) && topic.contains("delivering a review hearing request")) {
             goal += " Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.";
         }
         if ("sw".contains(move) && topic.contains("booking rights advice")) goal = move.equals("w") ? "a short note asking for a meeting with a rights advisor and a reply." : "a direct request to meet a rights advisor. No other service.";
+        if (move.equals("w") && topic.equals("an interpreter at a review hearing")) goal = "a short note requesting an interpreter for my review hearing. Ask for a reply about arranging one. No documents or other requests.";
+        if (move.equals("w") && topic.equals("applications for review hearings")) goal = "a note asking for help applying for a review hearing. Ask where to begin. No forms or other services.";
+        if (move.equals("d") && topic.equals("an interpreter at a review hearing")) goal = "one question asking for an update on my earlier request for an interpreter for my hearing. Ask about the request, not the person.";
+        if (move.equals("d") && topic.contains("booking rights advice")) goal = "one question asking for news about my request to meet a rights advisor. Do not assume who received it.";
         if (move.equals("w") && topic.contains("second opinion")) goal = "a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.";
         if (move.equals("s")) {
             if (topic.equals("an interpreter at a review hearing")) goal = "a spoken request to arrange an interpreter for my review hearing. Only this request.";
-            if (topic.equals("applications for review hearings")) goal = "one short question asking for help applying for a review hearing. No forms or other services.";
-            if (topic.contains("second opinion")) goal = "a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.";
-            if (topic.equals("copies of your records")) goal = "a direct question asking for a copy of my records. Do not name any place, institution, role or process.";
+            if (topic.equals("applications for review hearings")) goal = "a spoken request for help applying for a review hearing. No forms or other services.";
+            if (topic.contains("second opinion")) goal = "a spoken request for help getting a second opinion about treatment. No eligibility, treatment decision or medical details.";
+            if (topic.equals("copies of your records")) goal = "a spoken request for help getting a copy of my records. Do not name any place, institution, role or process.";
             if (topic.contains("complaint")) goal = "a first-person request for help raising a concern about care.";
         }
         return goal;
@@ -1157,7 +1171,9 @@ final class Answer {
             default -> "";
         } : "";
         if (script) {
+            boolean focused = move.equals("s") && List.of("records", "review hearing", "second opinion").contains(anchor);
             if (!anchor.isEmpty()) {
+                if (focused) goal += " " + SPOKEN_FOCUS.get(variant % SPOKEN_FOCUS.size());
                 packet.put("topic", switch (anchor) {
                     case "rights advisor" -> "meeting with a rights advisor";
                     case "second opinion" -> "second opinion about treatment";
@@ -1166,13 +1182,10 @@ final class Answer {
                 goal += " Include the words " + anchor + " in both versions.";
                 packet.put("task", goal);
             }
-            if (move.equals("d") && anchor.equals("rights advisor")) {
-                goal = "Ask for news about my request to meet a rights advisor. Include rights advisor in both. Do not assume who received it.";
-                packet.put("task", goal);
-            }
             var styles = move.equals("d") ? CHECK_INS : move.equals("w") ? NOTES
                     : move.equals("s") && anchor.equals("interpreter") ? INTERPRETER_STYLES : STYLES;
-            packet.put("style", styles.get(variant % styles.size()) + (move.equals("d") ? "" : " " + DRAFT_TONES.get(variant / (2 * STYLES.size()))));
+            packet.put("style", focused
+                    ? DRAFT_TONES.get(variant / (2 * STYLES.size())) : styles.get(variant % styles.size()) + (move.equals("d") ? "" : " " + DRAFT_TONES.get(variant / (2 * STYLES.size()))));
         }
         String instruction = FOLLOW_PROMPT.replace("{field}", field)
                 + (explain ? FOLLOW_EXPLAIN : FOLLOW_GENERAL + (script ? FOLLOW_SCRIPT : FOLLOW_SUGGEST))
