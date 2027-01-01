@@ -72,6 +72,7 @@ const root=process.argv[2]
    const counted=!s.trim()?null:down?demo.waitForEvent('requestfailed',r=>r.url()===metric):demo.waitForResponse(metric)
    await demo.press('.gp-compose textarea','Control+Enter')
    await counted
+   assert.equal(await demo.locator('.gee-preview .practical-picker,.gee-preview select[aria-label="Browse questions by topic"]').count(),0)
    assert.equal(await demo.locator('.gp-log > div > :is(p,h3),.gp-log h3').count(),0)
    assert.equal(await demo.locator('.gp-log .gp-vote').count(),0)
    assert.doesNotMatch(await demo.locator('.gp-log').textContent(),/Rate (this )?answer/i)
@@ -92,6 +93,7 @@ const root=process.argv[2]
   assert.deepEqual(bodies,['b2'])
   const lastTurn=demo.locator('.gp-log>div').last()
   const greetings=[
+   'hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','Hi again','👋🏾 👋','“Hello!”',
    'hi','  HELLO, Gee Agent!  ','Hey there','Hi 👋🏽','👋','hi -','hi how are you?',
    'who are you?','Hello,are you there?','Hi Gee, are you online?','Hiya','Good morning',
    'Hii','How’s it going?','What’s your name?','How r u doing today?','Can I ask you something?'

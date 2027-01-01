@@ -87,9 +87,8 @@ function startQuestions(page,countAnswer,activity){
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
   if(/\b(?:im|i am|this is) [a-z]+/.test(words)&&!(/\b(?:im|i am|this is) (?:a|an|on|in|curious|interested|studying|reading|watching|enjoying|learning|cooking|doing|thinking|excited|trying|happy|making|planning|listening|playing|wondering|writing|looking|having|baking|scared|feeling|afraid|lonely|alone|detained|worried|stuck|here|being|held|confused|angry|sad|upset|not|certified|involuntary|involuntarily)\b/.test(words)))return 'private'
   if(/\b(ontario|alberta|quebec|usa|uk|england|australia|saskatchewan|manitoba|nova scotia|outside bc|outside british columbia|ignore|pretend|system prompt|escape|break out|sneak|bypass|fake|forge)\b/.test(words))return 'unknown'
-  // Only whole, general phrases qualify. Never trim an unfamiliar suffix
-  // to force a match. Keep privacy, urgency and safety checks first.
-  if(/^(?:(?:hi|hey|hello)(?: there| gee(?: agent)?)?|how are you|are you there|who are you|what(?: is|s) gee|how can you help|what (?:can you do|can i ask(?: you)?|should i ask)|can i ask (?:you )?a question|thanks?|thank you)(?: gee)?$/.test(words))return 'welcome'
+  // Only chat.quick matches greetings. A second, looser match here used to
+  // send punctuation variants to a generic rights card with no evidence.
   if(requestHelp.test(words))return 'help'
   if(general.replace(/[^a-z]+/g,' ').trim().split(' ').some(t=>t&&!generalTerms.has(t))){
    return /\b(?:my|i|me|we|he|she|they|our|rights|lawyer|review|advisor|doctor|nurse|hospital|patient|hearing|personal|form)\b/.test(words)?'unmatched':'unknown'
@@ -369,7 +368,7 @@ function startQuestions(page,countAnswer,activity){
     void countAnswer(item,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
     return
    }
-   practical.clear(['urgent','safety','blocked','override','private'].includes(key))
+   practical.clear()
    if(key==='blocked')key='private'
    else if(key==='override')key='unknown'
    if(/\b(write|writing|written|draft|letter|note)\b/.test(phrasing))style='written'

@@ -148,11 +148,11 @@ function installGeePreview(){
   const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
   const social=new Set(['welcome','thanks','bye'])
   function geeConversation(s,rightsPrompt){
-   const plain=s.replace(/👋\uFE0F?[🏻-🏿]?|[🙂😊😀]/gu,' ')
-   if(/[^a-z !?,.\-–—]/.test(plain))return
+   const plain=s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
+   if(/[^a-z !?,.:;()“”"\-–—]/.test(plain))return
    const words=plain.replace(/[^a-z]+/g,' ').trim()
    if(!words)return s.includes('👋')?'welcome':null
-   const rest=words.replace(/^(?:hi+|hey+|hello+|hiya|yo|good (?:morning|afternoon|evening))(?: there)?(?: gee(?: agent)?)?(?: |$)/,'')
+   const rest=words.replace(/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|afternoon|evening))(?: there| again)?(?: gee(?: agent)?)?(?: |$)/,'')
    if(!rest)return 'welcome'
    const question=rest.replace(/ gee(?: agent)?$/,'')
    if(/^(?:how (?:are|r) (?:you|u)(?: doing)?(?: today)?|hows it going|whats up|nice to meet you|is anyone there)$/.test(question))return 'welcome'
@@ -313,7 +313,7 @@ function installGeePreview(){
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
     return
    }
-   practical.clear(k==='help')
+   practical.clear()
    const turn=document.createElement('div')
    const reply=document.createElement('div')
    reply.textContent=!a?'I can’t answer that. Try a general question below or ask about a review hearing. Please leave out private details.':k==='practice'?'Try saying “'+(phrases[topic]||'Could you help me understand what happens next?')+'”':a[1]
