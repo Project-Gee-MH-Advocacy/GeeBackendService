@@ -52,6 +52,10 @@ public final class Assemble {
         }
     }
 
+    static void checkPacked(String packed) {
+        require(packed.length() <= 256 * 1024, "Guide exceeds the monitor budget");
+    }
+
     static String assemble(String original, byte[] guide) throws IOException, NoSuchAlgorithmException {
         require(guide.length <= 512 * 1024 && GUIDE_SHA256.equals(
                 HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(guide))),
@@ -77,7 +81,7 @@ public final class Assemble {
         panels[4] = tail.substring(0, body) + LOADER + tail.substring(body, end) + "\n}\n" + tail.substring(end);
 
         String packed = Stack.deflate(guide);
-        require(packed.length() <= 256 * 1024, "Guide exceeds the monitor budget");
+        checkPacked(packed);
         panels[2] = "<template id=\"geeRights21\">" + packed + "</template>" + panels[2];
         require((panels[0] + panels[2] + panels[4]).getBytes(UTF_8).length - packed.length() <= 1024 * 1024,
                 "Classic reader exceeds the monitor budget");

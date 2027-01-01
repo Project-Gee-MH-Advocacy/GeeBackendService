@@ -16,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -42,7 +43,10 @@ final class AwsClient implements BiFunction<String, Map<String,Object>, Map<Stri
     }
 
     private static String environment(String name) {
-        String value = System.getenv(name);
+        return required(System.getenv(name));
+    }
+
+    static String required(String value) {
         if (value == null || value.isBlank()) throw unavailable();
         return value;
     }
@@ -115,7 +119,10 @@ final class AwsClient implements BiFunction<String, Map<String,Object>, Map<Stri
     @Override public Map<String,Object> apply(String modelId, Map<String,Object> input) {
         var request = signed(modelId, input, Instant.now(), environment("AWS_ACCESS_KEY_ID"),
             environment("AWS_SECRET_ACCESS_KEY"), environment("AWS_SESSION_TOKEN"));
-        var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
+        return await(http.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()));
+    }
+
+    static Map<String,Object> await(CompletableFuture<HttpResponse<byte[]>> pending) {
         try {
             var response = pending.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
             return decode(response.statusCode(), response.body(), response.headers());

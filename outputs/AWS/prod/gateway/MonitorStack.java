@@ -38,7 +38,10 @@ final class MonitorStack {
     }
 
     static String template() throws IOException {
-        String raw = Files.readString(Path.of("monitor-template.json"));
+        return template(Files.readString(Path.of("monitor-template.json")));
+    }
+
+    static String template(String raw) throws IOException {
         String token = "\"@BUILD_SPEC@\"";
         if (!raw.contains(token) || raw.indexOf(token) != raw.lastIndexOf(token))
             throw new IllegalArgumentException("Expected a single monitor specification");

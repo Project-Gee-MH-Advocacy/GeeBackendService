@@ -78,7 +78,7 @@ public final class PublicSite {
         return text.replace(token, value);
     }
 
-    private static String removeSection(String text, String start, String end) {
+    static String removeSection(String text, String start, String end) {
         require(count(text, start) == 1 && count(text, end) == 1, "Missing or duplicated private section");
         int from = text.indexOf(start);
         return text.substring(0, from) + text.substring(locate(text, end, from) + end.length());
@@ -104,9 +104,12 @@ public final class PublicSite {
     }
 
     private static String image(String filename, int limit) throws IOException {
+        return encodeImage(filename, Files.readAllBytes(ROOT.resolve(filename)), limit);
+    }
+
+    static String encodeImage(String filename, byte[] photo, int limit) {
         boolean png = filename.endsWith(".png");
         byte[] magic = HexFormat.of().parseHex(png ? "89504e470d0a1a0a" : "ffd8ff");
-        byte[] photo = Files.readAllBytes(ROOT.resolve(filename));
         require(photo.length <= limit && photo.length >= magic.length
             && Arrays.equals(photo, 0, magic.length, magic, 0, magic.length), "Unexpected image " + filename);
         return (png ? "data:image/png;base64," : "data:image/jpeg;base64,") + Base64.getEncoder().encodeToString(photo);
@@ -258,6 +261,16 @@ public final class PublicSite {
         return "(function(){" + checked(js, "</script") + "})();\n";
     }
 
+    static void checkGuide(String book) {
+        require(!book.contains("${") && !book.contains("Gabriel says") && count(book, "class=\"rights-warning\"") == 9,
+            "Unexpected guide content");
+    }
+
+    static String publicStyles(String css) {
+        if (css.contains("\n/* Owner activity */")) css = removeSection(css, "\n/* Owner activity */", "/* End owner activity */\n");
+        return css;
+    }
+
     private static String guestBook(String app, String notice, String styles, String preview) throws IOException {
         String start = "<section class=\"advocacy guest-home book\">";
         String book = start + between(app, start, "`");
@@ -266,14 +279,12 @@ public final class PublicSite {
         String warning = between(app, "const rightsWarning=`", "`");
         String origin = between(app, "function geeOrigin(){\n return `", "`");
         book = book.replace("${geeOrigin()}", origin).replace("${notice}", notice).replace("${rightsWarning}", warning);
-        require(!book.contains("${") && !book.contains("Gabriel says") && count(book, "class=\"rights-warning\"") == 9,
-            "Unexpected guide content");
+        checkGuide(book);
         book = enablePreview(book).replace("<a href=\"/rights/", "<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"/rights/");
         checkMarkup(book, true);
 
         // Exclude local Activity styles and location controls from the public guide.
-        String css = styles.substring(locate(styles, GUIDE_STYLES, 0) + GUIDE_STYLES.length());
-        if (css.contains("\n/* Owner activity */")) css = removeSection(css, "\n/* Owner activity */", "/* End owner activity */\n");
+        String css = publicStyles(styles.substring(locate(styles, GUIDE_STYLES, 0) + GUIDE_STYLES.length()));
         for (String name : List.of("scenes", "phone", "forms", "advisor")) {
             String file = "rights-" + name + ".jpg";
             css = css.replace("url(/" + file + ")", "url(" + image(file, Integer.MAX_VALUE) + ")");
@@ -317,6 +328,11 @@ public final class PublicSite {
             + "\"/></svg><b>" + role + "</b></span></label>";
     }
 
+    static String privateRoles(List<?> pictures, List<?> labels) {
+        require(pictures.size() == 4 && labels.size() == 3, "Unexpected roles");
+        return tile(0, pictures, labels) + tile(1, pictures, labels) + tile(2, pictures, labels);
+    }
+
     private static String guestPage(String html, String app, String story, String reflection, String scene, String notice) {
         String header = "<header" + between(html, "<header", "</header>").replace("/landing#my-story", "/my-story") + "</header>";
         String footer = between(html, "<footer>", "</footer>");
@@ -327,8 +343,7 @@ public final class PublicSite {
         // Parse the two literal arrays as data. Never evaluate the application.
         List<?> pictures = (List<?>)Json.parse(between(app, "const pictures=", "const legalFields=").replace('\'', '"'));
         List<?> labels = (List<?>)Json.parse(between(app, "const roleLabels=", "\n").replace('\'', '"'));
-        require(pictures.size() == 4 && labels.size() == 3, "Unexpected roles");
-        String roles = tile(0, pictures, labels) + tile(1, pictures, labels) + tile(2, pictures, labels);
+        String roles = privateRoles(pictures, labels);
         return read(PROD.resolve("guest.html")).stripTrailing()
             .replace("__HEADER__", header).replace("__SCENE__", scene).replace("__GUIDE__", GUIDE)
             .replace("__LAUNCH_BUTTON__", launch).replace("__PRIVATE_ROLES__", roles).replace("__GUEST_ROLE__", tile(3, pictures, labels))

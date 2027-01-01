@@ -149,6 +149,10 @@ final class Slots {
                 "S3ObjectVersion", artifacts.get(prefix + "Version"));
     }
 
+    void requireInitialRoute(Color live) {
+        require(live == Color.BLUE && !routed(), "Missing router");
+    }
+
     private void createRouter(String observed) {
         var statements = List.of(
                 Map.of("Effect", "Allow", "Action", "lambda:InvokeFunction",
@@ -207,7 +211,7 @@ final class Slots {
             next.resources.put(dest.id(part), item);
         }
         if (!next.resources.containsKey("Router")) {
-            require(live == Color.BLUE && !routed(), "Missing router");
+            requireInitialRoute(live);
             next.createRouter(observed);
         }
         if (!routed()) {
@@ -216,9 +220,17 @@ final class Slots {
             router.put("Handler", HANDLER);
             router.put("Code", code("Code", artifacts));
         }
-        require(next.javaRouter() && next.revision(dest).equals(candidate) && next.active(observed) == live,
-                "Inconsistent slot mapping");
+        next.verifyStage(observed, live, candidate);
         return next;
+    }
+
+    void verifyStage(String observed, Color live, String candidate) {
+        require(javaRouter() && revision(live.other()).equals(candidate) && active(observed) == live,
+                "Inconsistent slot mapping");
+    }
+
+    void verifyRoutes(String observed, Color live, String verified) {
+        require(active(observed) == live && active(verified) == live.other(), "Missing route");
     }
 
     Slots enable(String observed, String verified) {
@@ -240,7 +252,7 @@ final class Slots {
         next.props("Router").put("Code", artifact);
         next.pointTo("Router", "RouterInvoke");
         next.outputs(verified, dest);
-        require(next.active(observed) == live && next.active(verified) == dest, "Missing route");
+        next.verifyRoutes(observed, live, verified);
         return next;
     }
 }

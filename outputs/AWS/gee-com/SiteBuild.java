@@ -67,7 +67,7 @@ public final class SiteBuild {
         return index;
     }
 
-    private static String section(String text, String start, String end) {
+    static String section(String text, String start, String end) {
         int i = unique(text, start), j = unique(text, end);
         check(i < j, "Reversed section " + start);
         return text.substring(i, j + end.length());
@@ -88,11 +88,33 @@ public final class SiteBuild {
         return total;
     }
 
-    private static void checkFrame(String page) {
+    static void checkFrame(String page) {
         // Require exactly one contract link with referrer sharing disabled.
         String contract = "href=\"https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md\" rel=\"noreferrer\" target=\"_blank\"";
         exclude(replace(page, contract, ""), "https://gabrielisntcrazy.com");
         check(count(page, "GEE_NONCE") == 2 && count(page, "VISITORS") == 1, "Invalid page placeholders");
+    }
+
+    static void checkRecord(String record, String origin, String target) {
+        PublicSite.checkMarkup(record, false, "#" + origin);
+        unique(record, "id=\"" + target + "\"");
+        check(count(record, "href=\"#" + origin + "\"") == 2, "Broken return links in " + origin);
+    }
+
+    static String readingControls(String reading) {
+        int toolbar = unique(reading, " if($('logout'))signedStoryNavigation");
+        int share = unique(reading, "function prepareStoryShare(");
+        check(share > toolbar, "Unexpected reading controls");
+        return (reading.substring(0, toolbar)
+            + " if($('logout'))article.querySelectorAll('a[href=\"/\"]').forEach(a=>a.textContent='← Back to my guide')\n"
+            + reading.substring(share)).replace("href=\"/landing\"", "href=\"/\"");
+    }
+
+    static String storyStyles(String shared) throws IOException {
+        String[] sections = shared.split(Pattern.quote("/* Shared story begins */"), -1);
+        check(sections.length == 6, "Missing shared story styles");
+        return Arrays.stream(sections).skip(1).map(s -> s.substring(0, unique(s, "/* Shared story ends */")))
+            .collect(joining("\n")).replace("href=\"/landing\"", "href=\"/\"") + read("essay.css");
     }
 
     private static String storyDocument(String frame, String shared) throws IOException {
@@ -102,25 +124,15 @@ public final class SiteBuild {
                                 Map.entry("christmas-eve", "original-email"))) {
             String origin = pair.getKey(), target = pair.getValue();
             String record = read(origin + ".html");
-            PublicSite.checkMarkup(record, false, "#" + origin);
-            unique(record, "id=\"" + target + "\"");
-            check(count(record, "href=\"#" + origin + "\"") == 2, "Broken return links in " + origin);
+            checkRecord(record, origin, target);
             article = replace(article, "href=\"https://projectgee.com/my-story#" + target + "\"", "href=\"#" + target + "\"");
             article = replace(article, "</article>", record + "</article>");
         }
         // Reader preferences on this site last only as long as the current page.
         String reading = read("../prod/reading.js").lines().filter(s -> !s.contains("localStorage."))
             .collect(joining("\n"));
-        int toolbar = unique(reading, " if($('logout'))signedStoryNavigation");
-        int share = unique(reading, "function prepareStoryShare(");
-        check(share > toolbar, "Unexpected reading controls");
-        reading = (reading.substring(0, toolbar)
-            + " if($('logout'))article.querySelectorAll('a[href=\"/\"]').forEach(a=>a.textContent='← Back to my guide')\n"
-            + reading.substring(share)).replace("href=\"/landing\"", "href=\"/\"");
-        String[] sections = shared.split(Pattern.quote("/* Shared story begins */"), -1);
-        check(sections.length == 6, "Missing shared story styles");
-        String css = Arrays.stream(sections).skip(1).map(s -> s.substring(0, unique(s, "/* Shared story ends */")))
-            .collect(joining("\n")).replace("href=\"/landing\"", "href=\"/\"") + read("essay.css");
+        reading = readingControls(reading);
+        String css = storyStyles(shared);
         exclude(reading.toLowerCase(Locale.ROOT), "</script");
         String[] parts = frame.split(PAGE, -1);
         String before = parts[0].replace("<body id=\"top\">", "<body id=\"top\" class=\"signedout reading\">")
@@ -171,14 +183,14 @@ public final class SiteBuild {
         return replace(styles, PUBLIC_STYLES, compactCss(shared) + STORY_STYLES);
     }
 
-    private static String compact(String script, String preserve) {
+    static String compact(String script, String preserve) {
         return script.lines().filter(line -> !line.stripLeading().startsWith("//")
             || (preserve != null && line.startsWith(preserve))).map(String::stripLeading).collect(joining("\n"));
     }
 
     // Intern repeated string literals only. The published cards and the independent
     // checks must still be distinct objects, including their nested source arrays.
-    private static String compactGuide(String script) {
+    static String compactGuide(String script) {
         String items = "const items=";
         int start = unique(script, items) + items.length();
         String literal = script.substring(start, script.indexOf('\n', start));
@@ -256,7 +268,7 @@ public final class SiteBuild {
         return array(values).stream().mapToInt(SiteBuild::number).reduce(0, Math::addExact);
     }
 
-    private static void validateStatistics(Map<String, Object> data) {
+    static void validateStatistics(Map<String, Object> data) {
         check(array(data.get("review")).size() == 5 && array(data.get("load")).size() == 3,
             "Unexpected number of chart series");
         for (Object record : array(data.get("review"))) {
@@ -310,8 +322,7 @@ public final class SiteBuild {
         return replace(frame, HOW, guide);
     }
 
-    private static String statistics(String frame, List<?> entries) throws IOException {
-        var stats = object(Json.parse(read("stats.json")));
+    static Map<String, Object> library(List<?> entries) {
         Set<Object> links = new HashSet<>(), assets = new HashSet<>();
         for (Object item : entries) {
             var row = object(item);
@@ -324,7 +335,12 @@ public final class SiteBuild {
         library.put("entries", entries.size());
         library.put("links", links.size());
         library.put("assets", assets.size());
-        stats.put("library", library);
+        return library;
+    }
+
+    private static String statistics(String frame, List<?> entries) throws IOException {
+        var stats = object(Json.parse(read("stats.json")));
+        stats.put("library", library(entries));
         validateStatistics(stats);
         String payload = Json.stringify(stats);
         exclude(payload, "<", "&");
@@ -333,12 +349,39 @@ public final class SiteBuild {
         exclude(script.toLowerCase(Locale.ROOT), "</script");
         exclude(script, "/admin", "/live-answers", "/site-logs", "/site-totals", "localStorage",
             "sessionStorage", "document.cookie");
-        check((script + css).getBytes(UTF_8).length < 42_000, "Statistics assets too large");
+        checkStatisticsSize(script, css);
         return replace(frame, STATS, packedStyle(css) + script);
     }
 
     private static String image(String file, String type) throws IOException {
         return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(Path.of(file)));
+    }
+
+    static void checkStatisticsSize(String script, String css) {
+        check((script + css).getBytes(UTF_8).length < 42_000, "Statistics assets too large");
+    }
+
+    static List<?> catalogue(String data) {
+        List<?> entries = array(Json.parse(data));
+        check(entries.size() >= 250, "Incomplete public catalogue");
+        return entries;
+    }
+
+    static void checkPanels(String page) {
+        String[] panels = page.split(Pattern.quote(PAGE), -1);
+        check(panels.length == 5, "Expected three public page bodies");
+        for (int i = 1; i <= 3; i++) {
+            String route = panels[0] + panels[i] + panels[4];
+            int length = route.codePointCount(0, route.length());
+            check(length < 900_000, "Invalid public page " + i + " size " + length);
+        }
+    }
+
+    static String packageSite(String page, String story) {
+        String output = page + ESSAY + story;
+        check(count(page, PAGE) == 4 && page.getBytes(UTF_8).length < 960_000
+            && output.getBytes(UTF_8).length < 4_000_000, "Invalid public package " + page.getBytes(UTF_8).length + " " + output.getBytes(UTF_8).length);
+        return output;
     }
 
     static String build(Path bridge, boolean offline) throws IOException {
@@ -349,8 +392,7 @@ public final class SiteBuild {
         data = data.substring(data.indexOf(" hidden>") + " hidden>".length(), data.indexOf("</div>"));
         exclude(data, "<");
         exclude(css.toLowerCase(Locale.ROOT), "</style");
-        List<?> entries = array(Json.parse(data));
-        check(entries.size() >= 250, "Incomplete public catalogue");
+        List<?> entries = catalogue(data);
         String base = read("style.css");
         // These controls only exist when the catalogue is available.
         String search = section(base, "/* Source search */", "/* End source search */");
@@ -381,13 +423,7 @@ public final class SiteBuild {
                 read("Project-G.svg").replaceAll(">\\s+<", "><").getBytes(UTF_8)));
         // The handler selects one body between the shared header and footer.
         // Measure each route separately. The final byte caps below still cover the entire package.
-        String[] panels = page.split(Pattern.quote(PAGE), -1);
-        check(panels.length == 5, "Expected three public page bodies");
-        for (int i = 1; i <= 3; i++) {
-            String route = panels[0] + panels[i] + panels[4];
-            int length = route.codePointCount(0, route.length());
-            check(length < 900_000, "Invalid public page " + i + " size " + length);
-        }
+        checkPanels(page);
         checkFrame(page);
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
             "document.cookie");
@@ -404,15 +440,12 @@ public final class SiteBuild {
         }
         page = statistics(howItWorks(replace(page, STORY_STYLES, "")), entries);
         checkFrame(page);
-        String output = page + ESSAY + story;
-        check(count(page, PAGE) == 4 && page.getBytes(UTF_8).length < 960_000
-            && output.getBytes(UTF_8).length < 4_000_000, "Invalid public package " + page.getBytes(UTF_8).length + " " + output.getBytes(UTF_8).length);
-        return output;
+        return packageSite(page, story);
     }
 
     private record Page(String route, String file, String body, String title) {}
 
-    private static void offline(Path destination, String output) throws IOException {
+    static void offline(Path destination, String output) throws IOException {
         String[] documents = output.replace("VISITORS", "").replace(" nonce=\"GEE_NONCE\"", "").split(ESSAY, -1);
         check(documents.length == 2, "Missing story");
         String[] pieces = documents[0].split(PAGE, -1);

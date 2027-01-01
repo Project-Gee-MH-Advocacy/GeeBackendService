@@ -99,7 +99,8 @@ final class GatewayMonitor {
         return event;
     }
 
-    private static Map<String, Object> measure(String script, String directory) throws IOException, InterruptedException {
+    private static Map<String, Object> measure(String script, String directory, long seconds)
+            throws IOException, InterruptedException {
         var command = new ProcessBuilder("node", script, directory);
         command.environment().keySet().retainAll(Set.of("PATH", "HOME", "NODE_PATH", "LANG",
             "CI", "PLAYWRIGHT_BROWSERS_PATH", "TMPDIR"));
@@ -107,7 +108,7 @@ final class GatewayMonitor {
         try {
             Process process = command.redirectOutput(report.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD).start();
             try {
-                require(process.waitFor(150, TimeUnit.SECONDS) && process.exitValue() == 0);
+                require(process.waitFor(seconds, TimeUnit.SECONDS) && process.exitValue() == 0);
                 require(Files.size(report) <= 16_384);
                 return summarize(Json.parse(Files.readString(report)));
             } finally {
@@ -122,19 +123,23 @@ final class GatewayMonitor {
     }
 
     public static void main(String[] args) {
+        System.exit(run(args, 150, System.out));
+    }
+
+    static int run(String[] args, long seconds, java.io.PrintStream output) {
         Map<String, Object> totals = FAILURE;
         int code = 2;
         try {
             require(args.length == 2);
-            totals = measure(args[0], args[1]);
+            totals = measure(args[0], args[1], seconds);
             code = totals.get("WrongAnswer").equals(0) ? 0 : 1;
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         } catch (IOException | IllegalArgumentException ignored) {
             // Do not print browser output, paths or malformed records.
         }
-        System.out.println(Json.stringify(event(totals, System.getenv().getOrDefault("CODEBUILD_BUILD_ARN", ""),
+        output.println(Json.stringify(event(totals, System.getenv().getOrDefault("CODEBUILD_BUILD_ARN", ""),
             System.currentTimeMillis())));
-        System.exit(code);
+        return code;
     }
 }

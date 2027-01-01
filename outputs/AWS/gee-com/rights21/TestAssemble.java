@@ -39,6 +39,14 @@ public final class TestAssemble {
         check(panels[2].startsWith(marker) && panels[2].endsWith("</template>" + BASE.split(PAGE)[2]));
         String encoded = panels[2].substring(marker.length(), panels[2].indexOf("</template>"));
         check(encoded.length() <= 256 * 1024);
+        String limit = "x".repeat(256 * 1024);
+        Assemble.checkPacked(limit);
+        try {
+            Assemble.checkPacked(limit + "x");
+            throw new AssertionError("Oversized packed guide accepted");
+        } catch (IllegalArgumentException expected) {
+            check(expected.getMessage().equals("Guide exceeds the monitor budget"));
+        }
         try (var input = new InflaterInputStream(new ByteArrayInputStream(Base64.getDecoder().decode(encoded)))) {
             check(Arrays.equals(input.readAllBytes(), guide));
         }
@@ -51,6 +59,17 @@ public final class TestAssemble {
         reject(BASE.replace("GEE_NONCE", ""), guide);
         reject(BASE.replace("reader guide", "other"), guide);
         reject(BASE.replace("</script>", ""), guide);
+        reject(BASE, new byte[512 * 1024 + 1]);
+        reject(BASE.replace(ESSAY + STORY, "GEE_NONCE GEE_NONCE" + ESSAY + " "), guide);
+        reject(BASE.replace(CATALOGUE, ""), guide);
+        reject(BASE.replaceFirst("const catalog=", "const other="), guide);
+        reject(BASE.replace(STORY, "GEE_NONCE story GEE_NONCE"), guide);
+        reject(BASE.replace("home", CATALOGUE), guide);
+        reject(BASE + CATALOGUE, guide);
+        reject(BASE.replace("<script ", "<other "), guide);
+        reject(BASE.replace("GEE_NONCE" + PAGE, PAGE)
+                .replace("</script>", "<script nonce=\"GEE_NONCE\"></script>"), guide);
+        reject(BASE.replace("</script>", "</script></script>"), guide);
         reject(BASE.replaceFirst("1234567890abcdef", "ffffffffffffffff"), guide);
         reject(BASE.replace("classic", "é".repeat(530_000)), guide);
         reject(BASE + "x".repeat(6_000_000), guide);
@@ -61,6 +80,16 @@ public final class TestAssemble {
         Path folder = Files.createDirectory(Path.of(args[1], "V22 package"));
         Path input = Files.writeString(folder.resolve("base.html"), BASE);
         Path output = folder.resolve("new site.html");
+        for (String[] bad : java.util.List.of(new String[0],
+                new String[]{Files.write(folder.resolve("large"), new byte[512 * 1024 + 1]).toString(),
+                        input.toString(), output.toString()})) {
+            try {
+                Assemble.main(bad);
+                throw new AssertionError("Invalid input accepted");
+            } catch (IllegalArgumentException expected) {
+                check(Files.notExists(output));
+            }
+        }
         String[] command = { args[0], input.toString(), output.toString() };
         Assemble.main(command);
         check(Files.readString(output).equals(result));

@@ -2,6 +2,8 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.concurrent.CompletableFuture;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -40,6 +42,19 @@ public final class TestAwsClient {
     }
 
     public static void main(String[] args) {
+        reject(() -> AwsClient.required(null));
+        reject(() -> AwsClient.required(" "));
+        check(AwsClient.required("fixture").equals("fixture"));
+        reject(() -> sign(NOVA, null));
+        var pending = new CompletableFuture<HttpResponse<byte[]>>();
+        Thread.currentThread().interrupt();
+        try {
+            reject(() -> AwsClient.await(pending));
+            check(Thread.currentThread().isInterrupted() && pending.isCancelled());
+        } finally {
+            Thread.interrupted();
+        }
+        reject(() -> AwsClient.await(CompletableFuture.failedFuture(new java.io.IOException())));
         // Independent Node crypto fixtures with fictional credentials and a fixed JSON body.
         verify(NOVA, "us.amazon.nova-2-lite-v1%3A0", "970c1611e0b138055a539bdbbcf0f6db7de77902b8bbcfc8cc57c7e5e1658fd8");
         verify(SONNET, SONNET, "38d65eb005a80f1f9411486b5c35981ac453910c2f49b49e51796643d0210c02");
@@ -52,6 +67,8 @@ public final class TestAwsClient {
         var receipt = HttpHeaders.of(Map.of("X-Amzn-RequestId", List.of("service-id")), (k,v) -> true);
         byte[] data = "{\"output\":{},\"ResponseMetadata\":{\"RequestId\":\"from-body\"}}".getBytes(UTF_8);
         check(AwsClient.decode(200, data, empty).equals(Map.of("output", Map.of())));
+        var blank = HttpHeaders.of(Map.of("x-amzn-requestid", List.of(" ")), (k,v) -> true);
+        check(AwsClient.decode(200, data, blank).equals(Map.of("output", Map.of())));
         check(AwsClient.decode(200, data, receipt).equals(
             Map.of("output", Map.of(), "ResponseMetadata", Map.of("RequestId", "service-id"))));
         for (int status : List.of(202, 302, 403, 429, 500))
