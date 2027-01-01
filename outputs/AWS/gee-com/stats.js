@@ -19,7 +19,7 @@
  const table = rows => `<dl class="gs-list">${rows.map(([label,value,key])=>`<div${key?' data-measure="'+key+'"':''}><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`
  const tile = (label,value,note='') => `<div><h3>${label}</h3><b>${value}</b><small>${note}</small></div>`
  const periods=['1 day','7 days','30 days']
- const degradedLabel='Degraded responses'
+ const degradationRateLabel='Response Degradation Rate'
  const buttons = (name,label,items) => `<div class="gs-switch" role="group" aria-label="${label}">
   ${items.map((text,i)=>`<button type="button" data-${name}="${i}" aria-pressed="false">${text}</button>`).join('')}</div>`
  const picked=(name,i)=>list('[data-'+name+']').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
@@ -91,7 +91,7 @@
    <section id="definitions" aria-labelledby="gs-def">
     <h2 id="gs-def">How to read the numbers</h2>
     <div class="gs-folds">
-     ${group(degradedLabel+' and check errors',`<p>We count a response as degraded if Gee took at least two seconds to prepare it or couldn’t match the question to a topic. A response that meets both conditions counts once.</p>
+     ${group(degradationRateLabel+' and check errors',`<p>This rate is the percentage of reported replies that took at least two seconds to prepare or had no matching topic. A reply that meets both conditions counts once.</p>
      <p>Check errors count automatic checks that stopped without a verdict. Both percentages use all reported replies.</p>
      <p>Chat totals combine ProjectGee.com and the founder’s site. Browser reports can arrive late, repeat or include automated traffic. Separate validation runs are excluded. Periods end at the time shown and include that partial UTC day. A dash means a measurement is missing or a rate can’t be calculated. Chat totals need at least five replies.</p>`)}
      ${group('Answers, claims and feedback',`<p>The average score measures four structural checks. A low score means two or fewer passed. A flag records the first mismatch. The pass rate uses only answers with a verdict. We hide it when reported totals disagree. Ungraded replies include checker errors.</p>
@@ -115,7 +115,7 @@
 
  // Only names from this dictionary and nonnegative integer values can enter the report.
  const labels={
-  Answers:'Reported replies',Friction:degradedLabel,SlowAnswer:'Slow replies',NoMatch:'No match',
+  Answers:'Reported replies',Friction:'Degraded responses',SlowAnswer:'Slow replies',NoMatch:'No match',
   Confidence:'Mean checklist score',LowConfidence:'Low scores',AutoPass:'Passed',AutoWrongAnswer:'Flagged',
   AutoUngraded:'Ungraded',AutoCheckError:'Check errors',HighConfidenceMismatch:'Flagged with full marks',
   IntentMismatch:'Wrong topic',WordingMismatch:'Changed wording',SourceMismatch:'Source mismatch',
@@ -147,7 +147,7 @@
   box.innerHTML=`<div class="gs-report">
    <div class="gs-degraded">
     <div class="gs-dial">${ok?dial(100*f/n):''}<strong>${ok?pct(f,n):'—'}</strong></div>
-    <div><h3>${labels.Friction}</h3><b>${ok?fmt(f)+' of ':''}${fmt(n)} replies</b><small>Slow or unmatched</small></div>
+    <div><h3>${degradationRateLabel}</h3><b>${ok?fmt(f)+' of ':''}${fmt(n)} replies</b><small>Slow or unmatched</small></div>
    </div>
    <div class="gs-grid">
     ${tile('Claims supported',pct(c.ClaimsSupported,claims),ratio(c.ClaimsSupported,claims))}
@@ -281,7 +281,7 @@
     <div><div class="gs-number">${r.clean}<span> / ${n}</span></div><h3>Direct and supported</h3></div>
     <div class="gs-dots" aria-hidden="true">${Array.from({length:n},(_,j)=>r.gaps.includes(j+1)?'<i class="gs-miss"></i>':'<i></i>').join('')}</div>
    </div><small>${r.clean} passed · ${n-r.clean} fell short</small>`
-  find('.gs-kpis').innerHTML=tile(labels.Friction,pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')+
+  find('.gs-kpis').innerHTML=tile(degradationRateLabel,pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')+
    tile('Source checks',r.ok+' / '+r.total,i?'Sentences':'Groups of claims')+
    tile('Median wait',r.median+' s','95% within '+r.p95+' s')
   find('#gs-more').textContent=id

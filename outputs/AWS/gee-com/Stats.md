@@ -1,13 +1,13 @@
 # Our Stats
 
-The **Our Stats** navigation link opens `/rights/how-it-works?view=stats` without sign-in. The public page leads with **Degraded responses**, reported replies, claim support, slow replies, missing topics and checker errors. The website panel follows the same time selector. Controlled tests and definitions come last. The local build also produces `Our-Stats.html`.
+The **Our Stats** navigation link opens `/rights/how-it-works?view=stats` without sign-in. The public page leads with **Response Degradation Rate**, reported replies, claim support, slow replies, missing topics and checker errors. The website panel follows the same time selector. Controlled tests and definitions come last. The local build also produces `Our-Stats.html`.
 
 ## Public totals
 
 The dated `report` in `stats.json` is a snapshot of production counters for 1, 7 and 30 UTC calendar days including the partial final day. Always show the measurement time. Use only the fixed numeric projection. Never include identifiers, requests, conversations, log entries or event series. An absent counter is unknown. A recorded zero is a result.
 
 * Chat uses sums from `ProjectGee/PROD`, service `GeeGateway`, suite `LiveAnswers` across both sites. Keep `LiveValidation` separate. Automated visits and repeated browser reports can contribute. Suppress chat periods with fewer than five replies.
-* **Degraded responses** are replies that took at least two seconds to prepare or had no matching topic. Divide the count by all reported replies to get the rate. Count a reply once even if both apply.
+* **Response Degradation Rate** is the percentage of reported replies that took at least two seconds to prepare or had no matching topic. The tables show the count as **Degraded responses**. Count a reply once even if both apply.
 * Check errors count checker exceptions. Claim support divides supported claims by the sum of all six completed claim verdicts. No percentage represents independent accuracy.
 * Website totals use ProjectGee.com daily counters only. The two-site entry counter runs separately. Website activity omits optional visitor attributes and reports only page, browser timing and broad traffic counts.
 

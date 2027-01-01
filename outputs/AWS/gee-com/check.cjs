@@ -592,12 +592,12 @@ async function checkNewTabIcons(page){
      await p.locator('[data-period]').filter({hasText:label}).press('Enter')
      assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
      assert((await p.locator('#gs-window').innerText()).includes(label))
-     assert.equal(await p.locator('.gs-degraded h3').innerText(),'Degraded responses')
+     assert.equal(await p.locator('.gs-degraded h3').innerText(),'Response Degradation Rate')
      assert.equal(await p.locator('.gs-degraded strong').innerText(),'20%')
-     assert.equal(await p.locator('.gs-checks').getByText('Degraded responses',{exact:true}).count(),1)
+     assert.equal(await p.locator('.gs-checks .gs-list>div').filter({hasText:'Degraded responses'}).locator('dd').textContent(),'4')
      await fit()
    }
-   assert.equal(await p.locator('#definitions summary').first().textContent(),'Degraded responses and check errors')
+   assert.equal(await p.locator('#definitions summary').first().textContent(),'Response Degradation Rate and check errors')
    assert.doesNotMatch(await p.locator('.gs').textContent(),/friction/i)
    assert.equal(await p.locator('.gs-checks details').count(),3)
    for(const detail of await p.locator('.gs-checks summary,.gs-browser summary').all()){
@@ -645,7 +645,7 @@ async function checkNewTabIcons(page){
      assert.equal(await p.locator('.gs-dots .gs-miss').count(),100-n)
      assert.equal(await p.locator('.gs-review details[open]').count(),5)
      assert.equal(await p.locator('.gs-history [aria-pressed=true] strong').innerText(),n+'%')
-     assert.equal(await p.locator('.gs-kpis h3').first().innerText(),'Degraded responses')
+     assert.equal(await p.locator('.gs-kpis h3').first().innerText(),'Response Degradation Rate')
      assert.equal(await p.locator('[data-measure="Friction"] dt').innerText(),'Degraded responses')
      await fit()
    }
