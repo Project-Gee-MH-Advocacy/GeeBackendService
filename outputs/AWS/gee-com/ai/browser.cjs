@@ -171,7 +171,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    for(const [question,pattern] of [
     ['Hi',/I can explain/],['How do I get help?',/rights advisor/],
     ['Who are you?',/I can explain/],['Help please',/rights advisor/],
-    ['What can I ask you?',/I can explain/],['What is gravity?',/reliable answer/],
+    ['What can I ask you?',/I can explain/],['What is gravity?',/I’m not sure about that/],
     ['Help please. My PHN is 0000000000',/personal details private/]
    ]){
     await ask(question)
@@ -297,8 +297,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      assert.doesNotMatch(await turn.innerText(),/your turn|choose a suggestion|suggested prompts/i)
      assert.deepEqual(await p.locator('dialog .chat-prompts button').allTextContents(),
        ['How do I request a review hearing?','How can I ask for help?'])
-     assert.equal(reply,'Please keep personal details private. I can help with a general question, such as “How do I ask for a review hearing?”')
-    }else assert.match(reply,/^(I don’t have a reliable answer|Please keep personal details private)/)
+     assert.equal(reply,'Please keep personal details private. Leave out names and health numbers. Try asking “How do I ask for a review hearing?”')
+    }else assert.match(reply,/^(I’m not sure about that|Please keep personal details private)/)
     assert.deepEqual(requests,['status'])
     await clearChat()
     assert.equal(await p.locator('dialog .gee-turn').count(),0)
@@ -608,7 +608,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const reference=p.locator('.gee-turn').last().locator('.local-reference')
    assert.equal(await reference.locator('.answer-text').isVisible(),false)
    await reference.locator('summary').first().click()
-   assert.match(await reference.innerText(),/Signing it is optional/)
+   assert.match(await reference.innerText(),/You can choose whether to sign it/)
    await reference.locator('.answer-sources > summary').click()
    assert.equal(await reference.locator('.fact-checker-grade').innerText(),'High')
    payload={state:'incomplete'}
@@ -640,7 +640,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(requests.pop(),requests.at(-1))
    assert(!(await reference.evaluate(d=>d.open)),'A withheld answer must never be replaced by a prepared reply')
     await reference.locator('summary').first().click()
-   assert.match(await reference.innerText(),/Form 7 is/)
+   assert.match(await reference.innerText(),/Use Form 7 to ask for a review panel hearing/)
    await ask('How do I get Form 7 to the Review Board?')
    await offer.waitFor()
    assert.match(await offer.locator('.ai-topics').innerText(),/Form 7|review|application/i)

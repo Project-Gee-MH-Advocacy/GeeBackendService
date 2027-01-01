@@ -90,7 +90,7 @@ public final class PublicSite {
     static final String ADMIN_CSS = PRACTICAL_CSS + checked(read(PROD.resolve("admin.css")), "</style");
 
     static String practicalScript() {
-        return checked(pinned("practical.js", "95544b84bb336ffd8f51b4f7a5b402992ddfe02b22090028ee0cd31a8689d00b"), "</script");
+        return checked(pinned("practical.js", "979e686a445cbefa0958fb3a1bb2f32c8959bd935e5a03a7713a39061c531cc4"), "</script");
     }
 
     // Deliberate navigation only. No probe, return URL, or credentials on either public host.
@@ -242,7 +242,7 @@ public final class PublicSite {
 
     private static String previewScript() {
         String evidence = pinned("evidence.json", "47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c");
-        String policy = pinned("check-evidence.js", "5ec68d45d732a8d55b7470f19b2bc0d8ba22c4c4574b07dcf0e2974028649a4f");
+        String policy = pinned("check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
         // The guest guide uses four public topics. Exclude patient-only checks from this route.
         Map<?,?> approved = (Map<?,?>) Json.parse(evidence);
         var subset = new LinkedHashMap<String,Object>();

@@ -177,8 +177,8 @@ public final class SiteBuild {
 
     private static String scripts(String browser, Path bridgePath) throws IOException {
         String evidence = pinned("../evidence.json", "47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c");
-        String policy = pinned("../check-evidence.js", "5ec68d45d732a8d55b7470f19b2bc0d8ba22c4c4574b07dcf0e2974028649a4f");
-        String reviewed = pinned("reviewed.json", "dd2e3e44ec4b95b1fb89c3fec3fd64cf1ee03b8c9124f54330dd2f05822134e2");
+        String policy = pinned("../check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
+        String reviewed = pinned("reviewed.json", "d690dd8a9785044fdfa7490977fcb8255e13b2e666e2ab6bc16a57b724da5b13");
         String site = read("site.js");
         String ask = read("ask.js");
         String practical = PublicSite.practicalScript();

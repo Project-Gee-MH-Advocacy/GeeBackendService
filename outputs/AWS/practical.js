@@ -3,8 +3,8 @@ const geePractical=(()=>{
  const items={
  "filing": [
   "How do I get Form 7 to the Review Board?",
-  "Ask hospital staff or your community team for the form. You can apply yourself or have someone apply for you. Send it to the Board by fax, email, post or hand delivery, or ask staff to send it.",
-  "Try asking “Can we fill this out together and check when the Board received it?” Keep a copy if possible.",
+  "Ask hospital staff or your community team for Form 7. You or someone helping you can apply. You can send the form by fax, email or mail, or take it to the Board. Staff can help send it.",
+  "Ask “Can we fill it out together and check when the Board got it?” Keep a copy if you can.",
   [
    "service-apply",
    "forms-p16"
@@ -14,8 +14,8 @@ const geePractical=(()=>{
  ],
  "interpreter": [
   "Can I get a free interpreter at my hearing?",
-  "Ask the Board when you apply, or at least three business days before the hearing. The Board can arrange a qualified interpreter at no cost to you.",
-  "Give the language and dialect you use. If the hearing is closer, contact the Board now and ask what it can arrange.",
+  "The Board can arrange a free interpreter who is trained to help you. Ask when you apply or at least three business days before your hearing.",
+  "Tell the Board which language you speak and which kind, or dialect. If there’s less time, call the Board now to ask what it can do.",
   [
    "service-apply"
   ],
@@ -24,8 +24,8 @@ const geePractical=(()=>{
  ],
  "access": [
   "I need an accommodation to participate. What can I ask for?",
-  "Write to the Board as soon as you can. It prefers at least seven days’ notice. The Board says there is no charge and it will try to arrange support.",
-  "Describe the barrier and what would help. For example, “I need breaks to follow the evidence. Could you confirm what is possible?”",
+  "Write to the Board as soon as you can. It prefers at least seven days’ notice. It will try to get you the help you need at no cost.",
+  "Say what is hard for you and what would help. Try “I need breaks so I can follow what people say. Can we plan for that?”",
   [
    "service-apply"
   ],
@@ -34,8 +34,8 @@ const geePractical=(()=>{
  ],
  "support": [
   "Can a friend or family member come with me?",
-  "For a private review hearing, the patient and panel usually both need to agree. At a rights advice meeting, the patient can request a supporter.",
-  "Say which meeting you mean. Try “I’d like my sister there for support. Whose permission do we need?”",
+  "At a private review hearing, both the patient and the panel usually need to agree. At a rights advice meeting, you can ask to bring someone for support.",
+  "Say which meeting you mean. Ask “I’d like my sister to come with me. Who needs to say yes?”",
   [
    "service-apply",
    "service-advisor"
@@ -45,8 +45,8 @@ const geePractical=(()=>{
  ],
  "disclosure": [
   "How do I see the hospital’s evidence before my hearing?",
-  "Ask the hospital now for the documents it plans to use, including the doctor’s hearing case note. A request for your whole chart is a separate task.",
-  "Give the hearing date. Ask “When can I read these with my representative?” If you have your own documents, bring a copy for the hospital presenter.",
+  "Ask the hospital now for the papers it plans to use at your hearing. Ask for the doctor’s case note too. To get your whole medical file, make a separate request.",
+  "Give your hearing date. Ask “When can I read these with the person speaking for me?” Bring a copy of your own papers for the person speaking for the hospital.",
   [
    "service-prepare",
    "service-records"
@@ -56,8 +56,8 @@ const geePractical=(()=>{
  ],
  "witness": [
   "What if my witness cannot attend in person?",
-  "The Board suggests bringing a letter and arranging for the witness to answer questions by phone during the hearing.",
-  "Ask them to describe what they personally saw, when they saw it and what support they can offer. Check their availability early.",
+  "The Board suggests you bring a letter from your witness. Make plans for them to answer questions by phone during the hearing.",
+  "Ask them to write what they saw, when they saw it and how they can help. Check early that they can take the call.",
   [
    "service-prepare"
   ],
@@ -66,8 +66,8 @@ const geePractical=(()=>{
  ],
  "delay": [
   "Should I withdraw or postpone if I need more time?",
-  "Postponing means asking for a later date. Withdrawing ends this application. If you withdraw and want another hearing, the Board’s form says to submit a new Form 7.",
-  "Before signing, ask how the choice affects your timing. Confirm the date with the Board before assuming the hearing has moved.",
+  "To postpone means to ask for a later date. To withdraw means to end this request. If you withdraw and want another hearing, the Board’s form says to send a new Form 7.",
+  "Before you sign, ask how each choice affects your dates. Check with the Board before you assume the date has changed.",
   [
    "service-reschedule",
    "service-apply"
@@ -77,8 +77,8 @@ const geePractical=(()=>{
  ],
  "reasons": [
   "When will I get the decision and written reasons?",
-  "The panel must issue its decision within 48 hours after the hearing ends. It must issue reasons within 14 days after issuing that decision. These time limits concern issuance. Delivery can take longer.",
-  "Record both dates. Ask “Has the decision been issued, and how will I receive the written reasons?”",
+  "The panel must make its decision official within 48 hours after the hearing ends. It must give its written reasons within 14 days after it issues the decision. It may take longer for them to reach you.",
+  "Write down both dates. Ask “Has the panel issued its decision? How will I get the written reasons?”",
   [
    "service-result",
    "96288_01-s25"
@@ -88,8 +88,8 @@ const geePractical=(()=>{
  ],
  "challenge": [
   "Can I appeal if the review panel got it wrong?",
-  "The Board has no formal internal appeal. A court can review a decision in limited circumstances. Reopening at the panel is a narrow option for a jurisdictional defect, a problem with the panel’s legal authority.",
-  "Get advice promptly about deadlines. Keep the decision and explain which fact or step you dispute. Ask which process could address it.",
+  "The Board has no formal appeal of its own. A court can review the decision in some cases. The panel can only reopen a case in limited situations involving its legal power to decide it.",
+  "Ask for legal advice about time limits right away. Keep the decision. Point out what you think went wrong and ask how to raise it.",
   [
    "service-result",
    "96288_01-s25.1-5"
@@ -99,8 +99,8 @@ const geePractical=(()=>{
  ],
  "clarify": [
   "What if the panel decision is unclear or has a typo?",
-  "A party can ask for clarification within 30 days of being served with the final decision. The panel may clarify it. Correcting a typing or arithmetic mistake is a separate process with its own timing rule.",
-  "Quote the exact line, say what is unclear and keep the date you received it. Ask about any other deadlines separately.",
+  "If you’re a party to the case, you can ask the panel to explain the final decision. Ask within 30 days of being served with it. The panel may explain it. Fixing a typing or math error has a different rule about timing.",
+  "Copy the exact line and say what you don’t understand. Note when you got the decision. Ask about other time limits too.",
   [
    "96288_01-s25.1"
   ],
@@ -109,8 +109,8 @@ const geePractical=(()=>{
  ],
  "advisor": [
   "Can a rights advisor help me fill out forms in private?",
-  "Yes. You can ask for help with forms during a confidential meeting. You can also ask for a support person to join you.",
-  "Try “Could we find a private space first? I’d like help with one form at a time.”",
+  "Yes. You can ask for help with forms in a private meeting. You can also ask to bring someone for support.",
+  "Try “Can we talk in private? Can we do one form at a time?”",
   [
    "service-advisor"
   ],
@@ -119,8 +119,8 @@ const geePractical=(()=>{
  ],
  "lawyer": [
   "What if I need free legal help but cannot access my money?",
-  "Request representation on Form 7. After applying, call the Community Legal Assistance Society (CLAS) at 604-685-3425 or 1-888-685-6222. Ask about the Mental Health Law Program. Income, access to money and other program limits can matter.",
-  "Explain what money you can actually use. Ask about special circumstances and the self-help guide. A request does not guarantee representation.",
+  "Use Form 7 to ask for someone to speak for you. After you apply, call the Community Legal Assistance Society at 604-685-3425 or 1-888-685-6222. Ask for the Mental Health Law Program. Your income, the money you can use and other rules may affect who gets help.",
+  "Say how much money you can use. Ask about special cases and the self-help guide. Asking doesn’t mean someone will be able to speak for you.",
   [
    "service-clas",
    "service-apply"
@@ -130,8 +130,8 @@ const geePractical=(()=>{
  ],
  "hospital": [
   "Where do I complain about hospital care?",
-  "Start with the Patient Care Quality Office (PCQO) for the health authority responsible for your care. If you are unhappy with how it handled your concern or its response, you can ask the Patient Care Quality Review Board for a review.",
-  "Write down the service, date, what happened and what you want changed. Keep the reply and reference number.",
+  "Start with the Patient Care Quality Office (PCQO) for the health authority in charge of your care. If you’re unhappy with how the office handled your concern or its answer, you can ask the Patient Care Quality Review Board to look into it.",
+  "Write down the care you got, the date, what happened and what you want to change. Keep the reply and the number for your case.",
   [
    "service-pcqo",
    "service-review"
@@ -141,8 +141,8 @@ const geePractical=(()=>{
  ],
  "escalation": [
   "What do I send if the PCQO response missed my concern?",
-  "Attach the reply. Identify the office, facility, dates, steps already taken, what remains unanswered and the result you want. Include contact details. The Board asks for consent to obtain relevant records.",
-  "For translation or help making the request, call 1-866-952-2448. If acting for someone else, check the third-party consent form.",
+  "Send a copy of the reply. Name the office and place of care. Give dates and say what you’ve tried. List your open questions, what you want and how to reach you. The Board asks for permission to get records about your case.",
+  "For help with the request or a translation, call 1-866-952-2448. If you’re helping someone else, check the form for their permission.",
   [
    "service-review"
   ],
@@ -151,8 +151,8 @@ const geePractical=(()=>{
  ],
  "doctor": [
   "How do I file a formal complaint about a doctor or physician?",
-  "Use the College of Physicians and Surgeons of BC (CPSBC) instructions. The College asks for a signed written complaint, the patient’s birth date and personal health number. It accepts mail, fax or email.",
-  "Use the College’s current form and send identifiers directly to the College. Leave them out of chat. Check authorization requirements if helping someone else.",
+  "Follow the steps from the College of Physicians and Surgeons of BC (CPSBC). Write and sign your complaint. The College asks for the patient’s birth date and personal health number. It takes complaints by mail, fax or email.",
+  "Use the latest form. Give private details only to the College. Keep them out of chat. If you’re helping someone else, check what permission you need.",
   [
    "service-doctors"
   ],
@@ -161,8 +161,8 @@ const geePractical=(()=>{
  ],
  "nurse": [
   "How do I file a formal complaint about a nurse?",
-  "Use the BC College of Nurses and Midwives (BCCNM) complaint form or a written submission. Explain who was involved, what happened, when and where. Include relevant witnesses or documents.",
-  "Use the College’s submission instructions. If filing for another person, check its authorization form. Keep a copy of what you submit.",
+  "Use the BC College of Nurses and Midwives (BCCNM) form or write a complaint. Say who was there, what happened, when and where. List anyone who saw it and include papers that help explain it.",
+  "Follow the College’s steps to send it. If you’re helping someone else, check the form for their permission. Keep a copy.",
   [
    "service-nurses"
   ],
@@ -171,8 +171,8 @@ const geePractical=(()=>{
  ],
  "chart": [
   "How do I ask for a copy of my medical records?",
-  "Write to the organization that holds them. Specify which records you want and keep a copy of the request.",
-  "Try “I’m requesting the admission notes and certificates for my stay from [start] to [end] at [facility].” Ask where to send the request securely.",
+  "Write to the place that keeps your records. Say which records you want. Keep a copy of your request.",
+  "Try “Please send my notes and forms from when I came to [hospital] for my stay from [start] to [end].” Ask how to send your request safely.",
   [
    "service-records"
   ],
@@ -181,8 +181,8 @@ const geePractical=(()=>{
  ],
  "missing": [
   "What if my chart is missing pages or has blacked out text?",
-  "For missing pages, tell the organization why you believe more records exist. If unresolved, you can complain to the information and privacy commissioner (OIPC). For redactions, you can request an OIPC review.",
-  "List the missing dates separately from the page numbers with blacked out text. Keep the response letter and check deadlines promptly.",
+  "For missing pages, tell the office why you think there are more records. If that doesn’t help, you can complain to the privacy commissioner (OIPC). For words that are blacked out, you can ask the OIPC to review that choice.",
+  "Make one list of missing dates and another of pages with text blocked out. Keep the reply. Check time limits right away.",
   [
    "service-records"
   ],
@@ -332,8 +332,8 @@ const geePractical=(()=>{
  "filing": [
   [
    "How do I get Form 7 to the Review Board?",
-   "Ask hospital staff or your community team for the form. You can apply yourself or have someone apply for you. Send it to the Board by fax, email, post or hand delivery, or ask staff to send it.",
-   "Try asking “Can we fill this out together and check when the Board received it?” Keep a copy if possible.",
+   "Ask hospital staff or your community team for Form 7. You or someone helping you can apply. You can send the form by fax, email or mail, or take it to the Board. Staff can help send it.",
+   "Ask “Can we fill it out together and check when the Board got it?” Keep a copy if you can.",
    [
     "service-apply",
     "forms-p16"
@@ -363,8 +363,8 @@ const geePractical=(()=>{
  "interpreter": [
   [
    "Can I get a free interpreter at my hearing?",
-   "Ask the Board when you apply, or at least three business days before the hearing. The Board can arrange a qualified interpreter at no cost to you.",
-   "Give the language and dialect you use. If the hearing is closer, contact the Board now and ask what it can arrange.",
+   "The Board can arrange a free interpreter who is trained to help you. Ask when you apply or at least three business days before your hearing.",
+   "Tell the Board which language you speak and which kind, or dialect. If there’s less time, call the Board now to ask what it can do.",
    [
     "service-apply"
    ],
@@ -389,8 +389,8 @@ const geePractical=(()=>{
  "access": [
   [
    "I need an accommodation to participate. What can I ask for?",
-   "Write to the Board as soon as you can. It prefers at least seven days’ notice. The Board says there is no charge and it will try to arrange support.",
-   "Describe the barrier and what would help. For example, “I need breaks to follow the evidence. Could you confirm what is possible?”",
+   "Write to the Board as soon as you can. It prefers at least seven days’ notice. It will try to get you the help you need at no cost.",
+   "Say what is hard for you and what would help. Try “I need breaks so I can follow what people say. Can we plan for that?”",
    [
     "service-apply"
    ],
@@ -415,8 +415,8 @@ const geePractical=(()=>{
  "support": [
   [
    "Can a friend or family member come with me?",
-   "For a private review hearing, the patient and panel usually both need to agree. At a rights advice meeting, the patient can request a supporter.",
-   "Say which meeting you mean. Try “I’d like my sister there for support. Whose permission do we need?”",
+   "At a private review hearing, both the patient and the panel usually need to agree. At a rights advice meeting, you can ask to bring someone for support.",
+   "Say which meeting you mean. Ask “I’d like my sister to come with me. Who needs to say yes?”",
    [
     "service-apply",
     "service-advisor"
@@ -438,8 +438,8 @@ const geePractical=(()=>{
  "disclosure": [
   [
    "How do I see the hospital’s evidence before my hearing?",
-   "Ask the hospital now for the documents it plans to use, including the doctor’s hearing case note. A request for your whole chart is a separate task.",
-   "Give the hearing date. Ask “When can I read these with my representative?” If you have your own documents, bring a copy for the hospital presenter.",
+   "Ask the hospital now for the papers it plans to use at your hearing. Ask for the doctor’s case note too. To get your whole medical file, make a separate request.",
+   "Give your hearing date. Ask “When can I read these with the person speaking for me?” Bring a copy of your own papers for the person speaking for the hospital.",
    [
     "service-prepare",
     "service-records"
@@ -465,8 +465,8 @@ const geePractical=(()=>{
  "witness": [
   [
    "What if my witness cannot attend in person?",
-   "The Board suggests bringing a letter and arranging for the witness to answer questions by phone during the hearing.",
-   "Ask them to describe what they personally saw, when they saw it and what support they can offer. Check their availability early.",
+   "The Board suggests you bring a letter from your witness. Make plans for them to answer questions by phone during the hearing.",
+   "Ask them to write what they saw, when they saw it and how they can help. Check early that they can take the call.",
    [
     "service-prepare"
    ],
@@ -487,8 +487,8 @@ const geePractical=(()=>{
  "delay": [
   [
    "Should I withdraw or postpone if I need more time?",
-   "Postponing means asking for a later date. Withdrawing ends this application. If you withdraw and want another hearing, the Board’s form says to submit a new Form 7.",
-   "Before signing, ask how the choice affects your timing. Confirm the date with the Board before assuming the hearing has moved.",
+   "To postpone means to ask for a later date. To withdraw means to end this request. If you withdraw and want another hearing, the Board’s form says to send a new Form 7.",
+   "Before you sign, ask how each choice affects your dates. Check with the Board before you assume the date has changed.",
    [
     "service-reschedule",
     "service-apply"
@@ -518,8 +518,8 @@ const geePractical=(()=>{
  "reasons": [
   [
    "When will I get the decision and written reasons?",
-   "The panel must issue its decision within 48 hours after the hearing ends. It must issue reasons within 14 days after issuing that decision. These time limits concern issuance. Delivery can take longer.",
-   "Record both dates. Ask “Has the decision been issued, and how will I receive the written reasons?”",
+   "The panel must make its decision official within 48 hours after the hearing ends. It must give its written reasons within 14 days after it issues the decision. It may take longer for them to reach you.",
+   "Write down both dates. Ask “Has the panel issued its decision? How will I get the written reasons?”",
    [
     "service-result",
     "96288_01-s25"
@@ -545,8 +545,8 @@ const geePractical=(()=>{
  "challenge": [
   [
    "Can I appeal if the review panel got it wrong?",
-   "The Board has no formal internal appeal. A court can review a decision in limited circumstances. Reopening at the panel is a narrow option for a jurisdictional defect, a problem with the panel’s legal authority.",
-   "Get advice promptly about deadlines. Keep the decision and explain which fact or step you dispute. Ask which process could address it.",
+   "The Board has no formal appeal of its own. A court can review the decision in some cases. The panel can only reopen a case in limited situations involving its legal power to decide it.",
+   "Ask for legal advice about time limits right away. Keep the decision. Point out what you think went wrong and ask how to raise it.",
    [
     "service-result",
     "96288_01-s25.1-5"
@@ -576,8 +576,8 @@ const geePractical=(()=>{
  "clarify": [
   [
    "What if the panel decision is unclear or has a typo?",
-   "A party can ask for clarification within 30 days of being served with the final decision. The panel may clarify it. Correcting a typing or arithmetic mistake is a separate process with its own timing rule.",
-   "Quote the exact line, say what is unclear and keep the date you received it. Ask about any other deadlines separately.",
+   "If you’re a party to the case, you can ask the panel to explain the final decision. Ask within 30 days of being served with it. The panel may explain it. Fixing a typing or math error has a different rule about timing.",
+   "Copy the exact line and say what you don’t understand. Note when you got the decision. Ask about other time limits too.",
    [
     "96288_01-s25.1"
    ],
@@ -610,8 +610,8 @@ const geePractical=(()=>{
  "advisor": [
   [
    "Can a rights advisor help me fill out forms in private?",
-   "Yes. You can ask for help with forms during a confidential meeting. You can also ask for a support person to join you.",
-   "Try “Could we find a private space first? I’d like help with one form at a time.”",
+   "Yes. You can ask for help with forms in a private meeting. You can also ask to bring someone for support.",
+   "Try “Can we talk in private? Can we do one form at a time?”",
    [
     "service-advisor"
    ],
@@ -636,8 +636,8 @@ const geePractical=(()=>{
  "lawyer": [
   [
    "What if I need free legal help but cannot access my money?",
-   "Request representation on Form 7. After applying, call the Community Legal Assistance Society (CLAS) at 604-685-3425 or 1-888-685-6222. Ask about the Mental Health Law Program. Income, access to money and other program limits can matter.",
-   "Explain what money you can actually use. Ask about special circumstances and the self-help guide. A request does not guarantee representation.",
+   "Use Form 7 to ask for someone to speak for you. After you apply, call the Community Legal Assistance Society at 604-685-3425 or 1-888-685-6222. Ask for the Mental Health Law Program. Your income, the money you can use and other rules may affect who gets help.",
+   "Say how much money you can use. Ask about special cases and the self-help guide. Asking doesn’t mean someone will be able to speak for you.",
    [
     "service-clas",
     "service-apply"
@@ -671,8 +671,8 @@ const geePractical=(()=>{
  "hospital": [
   [
    "Where do I complain about hospital care?",
-   "Start with the Patient Care Quality Office (PCQO) for the health authority responsible for your care. If you are unhappy with how it handled your concern or its response, you can ask the Patient Care Quality Review Board for a review.",
-   "Write down the service, date, what happened and what you want changed. Keep the reply and reference number.",
+   "Start with the Patient Care Quality Office (PCQO) for the health authority in charge of your care. If you’re unhappy with how the office handled your concern or its answer, you can ask the Patient Care Quality Review Board to look into it.",
+   "Write down the care you got, the date, what happened and what you want to change. Keep the reply and the number for your case.",
    [
     "service-pcqo",
     "service-review"
@@ -694,8 +694,8 @@ const geePractical=(()=>{
  "escalation": [
   [
    "What do I send if the PCQO response missed my concern?",
-   "Attach the reply. Identify the office, facility, dates, steps already taken, what remains unanswered and the result you want. Include contact details. The Board asks for consent to obtain relevant records.",
-   "For translation or help making the request, call 1-866-952-2448. If acting for someone else, check the third-party consent form.",
+   "Send a copy of the reply. Name the office and place of care. Give dates and say what you’ve tried. List your open questions, what you want and how to reach you. The Board asks for permission to get records about your case.",
+   "For help with the request or a translation, call 1-866-952-2448. If you’re helping someone else, check the form for their permission.",
    [
     "service-review"
    ],
@@ -728,8 +728,8 @@ const geePractical=(()=>{
  "doctor": [
   [
    "How do I file a formal complaint about a doctor or physician?",
-   "Use the College of Physicians and Surgeons of BC (CPSBC) instructions. The College asks for a signed written complaint, the patient’s birth date and personal health number. It accepts mail, fax or email.",
-   "Use the College’s current form and send identifiers directly to the College. Leave them out of chat. Check authorization requirements if helping someone else.",
+   "Follow the steps from the College of Physicians and Surgeons of BC (CPSBC). Write and sign your complaint. The College asks for the patient’s birth date and personal health number. It takes complaints by mail, fax or email.",
+   "Use the latest form. Give private details only to the College. Keep them out of chat. If you’re helping someone else, check what permission you need.",
    [
     "service-doctors"
    ],
@@ -758,8 +758,8 @@ const geePractical=(()=>{
  "nurse": [
   [
    "How do I file a formal complaint about a nurse?",
-   "Use the BC College of Nurses and Midwives (BCCNM) complaint form or a written submission. Explain who was involved, what happened, when and where. Include relevant witnesses or documents.",
-   "Use the College’s submission instructions. If filing for another person, check its authorization form. Keep a copy of what you submit.",
+   "Use the BC College of Nurses and Midwives (BCCNM) form or write a complaint. Say who was there, what happened, when and where. List anyone who saw it and include papers that help explain it.",
+   "Follow the College’s steps to send it. If you’re helping someone else, check the form for their permission. Keep a copy.",
    [
     "service-nurses"
    ],
@@ -788,8 +788,8 @@ const geePractical=(()=>{
  "chart": [
   [
    "How do I ask for a copy of my medical records?",
-   "Write to the organization that holds them. Specify which records you want and keep a copy of the request.",
-   "Try “I’m requesting the admission notes and certificates for my stay from [start] to [end] at [facility].” Ask where to send the request securely.",
+   "Write to the place that keeps your records. Say which records you want. Keep a copy of your request.",
+   "Try “Please send my notes and forms from when I came to [hospital] for my stay from [start] to [end].” Ask how to send your request safely.",
    [
     "service-records"
    ],
@@ -810,8 +810,8 @@ const geePractical=(()=>{
  "missing": [
   [
    "What if my chart is missing pages or has blacked out text?",
-   "For missing pages, tell the organization why you believe more records exist. If unresolved, you can complain to the information and privacy commissioner (OIPC). For redactions, you can request an OIPC review.",
-   "List the missing dates separately from the page numbers with blacked out text. Keep the response letter and check deadlines promptly.",
+   "For missing pages, tell the office why you think there are more records. If that doesn’t help, you can complain to the privacy commissioner (OIPC). For words that are blacked out, you can ask the OIPC to review that choice.",
+   "Make one list of missing dates and another of pages with text blocked out. Keep the reply. Check time limits right away.",
    [
     "service-records"
    ],

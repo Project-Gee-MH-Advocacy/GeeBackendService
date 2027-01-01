@@ -70,8 +70,9 @@ async function exercise(browser,original,list,corrupt){
   await field.press('Control+Enter')
   const guide=reply.locator('details.local-reference')
   if(!first&&await guide.count()){
-   assert(!await guide.evaluate(d=>d.open))
-   await guide.locator('summary').first().click()
+   // Offline mode opens a checked guide once the status request completes.
+   await guide.locator('.answer-text').waitFor({state:'visible'})
+   assert(await guide.evaluate(d=>d.open))
   }
   await counted
   assert.equal(await reply.locator('.gp-vote,.answer-feedback').count(),0)
@@ -93,7 +94,7 @@ async function exercise(browser,original,list,corrupt){
   if(expected===1)assert.match(text,/B\.C\. reference edition/)
   if(expected>1){
    assert.match(text,/withheld/)
-   assert(!text.includes(corrupt[1]))
+   assert(!text.includes(corrupt[1]||corrupt[0]))
    assert.equal(await reply.locator('a').count(),0)
   }
   assert.doesNotMatch(text,/FictionalMarker42/)
@@ -109,13 +110,15 @@ async function exercise(browser,original,list,corrupt){
   const n=await exercise(b,patient,cases)+await exercise(b,founder,shared)
   console.log(n+' chat checks passed, including typed questions and follow-ups.')
   const faults=[
-   [patient,'Can I ask for a review hearing?',3,'Timing rules apply.','Timing rules never apply.'],
+   [patient,'What are my rights?',3,'They must also explain your rights aloud.',''],
+   [patient,'What are my rights?',3,'as soon as they think you can understand it','whenever they want'],
+   [patient,'Can I ask for a review hearing?',3,'There are rules about when you can ask.','Timing rules never apply.'],
    [patient,'Can I ask for a review hearing?',4,'within a prescribed time after the commencement','without any limit after the commencement'],
-   [patient,'How long can I be held?',3,'allows detention for up to 48 hours','allows detention for up to 72 hours'],
+   [patient,'How long can I be held?',3,'lets the hospital keep you for up to 48 hours','lets the hospital keep you for up to 72 hours'],
    [patient,'How long can I be held?',4,'within the 48 hour period following the time of admission','within the 72 hour period following the time of admission'],
    [patient,'How do I ask for free legal help?',4,'toll free at 1-888-685-6222','toll free at 1-888-555-0100'],
-   [patient,'Do I have to sign Form 13.1?',3,'Signing it is optional.','Signing it is mandatory.'],
-   [patient,'I would like a second opinion about my treatment',3,'A change in treatment isn’t guaranteed.','A change in treatment is guaranteed.'],
+   [patient,'Do I have to sign Form 13.1?',3,'You can choose whether to sign it.','Signing it is mandatory.'],
+   [patient,'I would like a second opinion about my treatment',3,'Your treatment may stay the same.','A change in treatment is guaranteed.'],
    [patient,'How do I book a meeting?',4,'not currently booking','currently booking'],
    [patient,'How do I get an independent rights advisor?',4,'"part":"A36030D4"','"part":"FFFFFFFF"'],
    [patient,'Why can’t I leave?',4,'"seq":0','"seq":1'],

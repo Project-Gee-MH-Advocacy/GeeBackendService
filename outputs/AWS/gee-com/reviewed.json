@@ -2,42 +2,42 @@
  "limits": {
   "time": [
    "How long can I be held?",
-   "Which certificate or renewal applies to me right now, and what dates does it cover?",
+   "Which form says I have to stay? What dates does it cover?",
    ""
   ],
   "certificates": [
    "What are Forms 4.1 and 4.2?",
-   "Could we look at the certificate together and go over the reasons?",
+   "Can we read the reasons on my form together?",
    ""
   ],
   "applied": [
    "I’ve applied for a hearing. What next?",
-   "Could you help me confirm the hearing date and call about representation?",
+   "Can we check my hearing date and call for legal help?",
    ""
   ],
   "reason": [
    "Why can’t I leave?",
-   "Could we look at the reasons on my certificate together?",
+   "Can we read the reasons on my form together?",
    ""
   ],
   "notice": [
    "What are my rights?",
-   "I couldn’t take it all in. Could you go over my rights with me again?",
+   "Can you explain my rights again, one at a time?",
    ""
   ],
   "sign": [
    "Do I have to sign Form 13.1?",
-   "Can you explain what signing this form means?",
+   "What does it mean if I sign this form?",
    ""
   ],
   "advisor": [
    "How do I find a rights advisor?",
-   "I’d like to meet with a rights advisor. Can we send the request together?",
+   "I’d like to talk to a rights advisor. Can you help me ask?",
    ""
   ],
   "meeting": [
    "How do I book a meeting?",
-   "Could you help me send my request today?",
+   "Can you help me send the form today?",
    ""
   ],
   "leave": [
@@ -47,17 +47,17 @@
   ],
   "panel": [
    "How do I request a review hearing?",
-   "I’d like to ask for a review hearing. Can you help me get Form 7?",
+   "I want a review hearing. Can you help me get Form 7?",
    ""
   ],
   "form": [
    "What is Form 7?",
-   "Could you show me where I can ask for representation on Form 7?",
+   "Where on Form 7 can I ask for someone to speak for me?",
    ""
   ],
   "lawyer": [
    "How do I ask for free legal help?",
-   "I’ve applied for a hearing. Is someone available to represent me?",
+   "I asked for a hearing. Can someone speak for me?",
    ""
   ],
   "unavailable": [
@@ -67,58 +67,58 @@
   ],
   "opinion": [
    "Can I get a second opinion?",
-   "Can we check when I can ask for a second opinion and how to request it?",
+   "When can I ask for a second opinion? How do I ask?",
    ""
   ],
   "care": [
    "How can I ask about treatment?",
-   "Can you walk me through my options and what each one would mean for me?",
-   "You deserve a clear explanation. I can’t decide whether you should accept, refuse or change a treatment. Ask a qualified clinician about the benefits, risks and alternatives for you."
+   "What are my choices? What could happen with each one?",
+   "You can ask questions about your care. I can’t tell you to start, stop or change treatment. Ask your doctor or nurse what could help, what could go wrong and what else you could try."
   ],
   "concern": [
    "How can I raise a concern?",
-   "I have a concern about my care. Who can I speak with privately about making a complaint?",
-   "It can feel hard to speak up. You could ask someone outside your care team to help you decide what to do. Nothing has been filed here."
+   "I’m worried about my care. Who can I talk to in private about a complaint?",
+   "Speaking up can be hard. You can ask someone outside your care team to help you decide what to do. This chat hasn’t sent a complaint."
   ],
   "quiet": [
    "I feel alone.",
-   "I’m having a hard time. Could you sit with me for a few minutes?",
-   "I’m glad you reached out. You don’t need perfect words to ask for company. If there’s someone nearby you feel safe with, you can show them this."
+   "I’m having a hard time. Can you sit with me for a bit?",
+   "I’m glad you told me. You can show this to someone nearby if you feel safe with them."
   ],
   "practice": [
    "What can I say?",
-   "Could you give me a moment to explain what matters to me? I’d like to be heard before we decide what comes next.",
-   "Here’s one way to start. Change the words so they feel like yours."
+   "Can I tell you what matters to me before we decide what to do?",
+   "Try this in your own words."
   ],
   "private": [
    "Keep personal details private",
    "",
-   "Please keep personal details private. I can help with a general question, such as “How do I ask for a review hearing?”"
+   "Please keep personal details private. Leave out names and health numbers. Try asking “How do I ask for a review hearing?”"
   ],
   "help": [
    "How can I ask for help?",
-   "Could you stay with me while we work out the next step?",
+   "Can you stay with me while we work out what to do?",
    ""
   ],
   "urgent": [
    "Give me words to ask for help.",
    "",
-   "Please use the call button now or tell someone nearby, “I need urgent help. Please stay with me and get help.” I can’t call anyone from this chat. If staff are unavailable or unsafe, tell another nearby person or contact local emergency services."
+   "Please use the call button now or tell someone nearby, “I need urgent help. Please stay with me and get help.” I can’t call anyone for you. If staff aren’t there or you feel unsafe with them, tell someone else nearby or call local emergency services."
   ],
   "safety": [
    "I’m worried about safety.",
    "",
-   "Are you in immediate danger right now? If so, use the call button or tell someone safe nearby now. I can’t call for help."
+   "Are you in danger right now? If so, use the call button now or tell someone safe nearby. I can’t call for help."
   ],
   "welcome": [
    "How can Gee help?",
    "",
-   "I can explain common questions about involuntary care in B.C. and help you find words for a conversation. What would help most right now?"
+   "I can explain your rights if you have to stay in a B.C. hospital against your will. I can help you plan what to say. What do you need?"
   ],
   "unknown": [
    "Try another question",
    "",
-   "I don’t have a reliable answer for that. Try asking one general question about your rights in B.C., or reach out to an independent rights advisor."
+   "I’m not sure about that. Try one question about your rights in B.C., or ask an independent rights advisor."
   ]
  },
  "sources": {

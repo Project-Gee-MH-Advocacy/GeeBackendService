@@ -94,48 +94,48 @@ const geeEvidence=(()=>{
   // the independent primary text, even if a proposed edit changes both copies.
   // Pairs describe direction, scope, actors, modality and substantive limits.
   const predicates={
-   'notice.scope':[/detained under section 22\(1\)/,/detention .*section 22 \(1\)/],
+   'notice.scope':[/(?:detained|held) under section 22\(1\)/,/detention .*section 22 \(1\)/],
    'notice.duty':[/must (give|receive)/,/director must give/],
-   'notice.modes':[/in writing and .*aloud/,/in writing .*and orally/],
-   'notice.repeat':[/director is satisfied .*couldn’t understand .*must give it again as soon as .*can understand/,/director is satisfied .*unable to understand .*must give the notice again .*as soon as .*capable of understanding/],
+   'notice.modes':[/in writing(?: and|\. They must also explain your rights) .*aloud/,/in writing .*and orally/],
+   'notice.repeat':[/director thinks .*couldn’t understand .*must give it to you again as soon as .*can understand/,/director is satisfied .*unable to understand .*must give the notice again .*as soon as .*capable of understanding/],
    'advisor.scope':[/When you .*rights notice under section 34 or 34\.1/,/On giving a notice .*section 34 or 34\.1/],
-   'advisor.contact':[/can ask .*to be contacted/,/must ask .*desires to be contacted/],
+   'advisor.contact':[/can ask .*to be contacted|can ask .*for an advisor to contact you/,/must ask .*desires to be contacted/],
    'advisor.modes':[/aloud or in writing/,/orally or in writing/],
    'advisor.independent':[/independent/,/entitled to meet with an independent/],
-   'panel.request':[/If you’re detained under section 22, you or someone acting for you can .*review panel/,/detained under section 22 .*patient or a person on the patient's behalf/],
-   'panel.timing':[/^Timing rules apply\./,/within a prescribed time/],
-   'panel.purpose':[/decide whether your detention should continue/,/determine whether the detention of the patient should continue/],
+   'panel.request':[/If you’re (?:detained|held) under section 22, you or someone acting for you can .*review panel/,/detained under section 22 .*patient or a person on the patient's behalf/],
+   'panel.timing':[/^Timing rules apply\.|^There are rules about when you can ask\./,/within a prescribed time/],
+   'panel.purpose':[/decide if you still have to stay/,/determine whether the detention of the patient should continue/],
    'form.purpose':[/review (panel )?hearing/i,/APPLICATION FOR REVIEW PANEL HEARING/],
-   'form.free':[/request free representation|ask about representation/,/Request free legal representation/],
-   'form.records':[/consent to share health records if the program can represent/,/If .*able to represent .*consent .*release of your health records/],
-   'form.available':[/availability/,/availability of an advocate/],
+   'form.free':[/ask for someone to speak for you/,/Request free legal representation/],
+   'form.records':[/If the program can speak for you, .*agree to share your health records/,/If .*able to represent .*consent .*release of your health records/],
+   'form.available':[/someone must be free to help/,/availability of an advocate/],
    'form.friend':[/family member, friend or near relative/,/family member, friend or near relative/],
-   'form.alone':[/attending on your own/,/without a representative/],
-   'form.lawyer':[/hiring a lawyer/,/Hire a lawyer/],
+   'form.alone':[/go on your own/,/without a representative/],
+   'form.lawyer':[/hire a lawyer/,/Hire a lawyer/],
    'reason.why':[/must be told why/,/must be informed why/],
    'reason.certificate':[/can ask to see the certificate/,/can ask to see this certificate/],
    'reason.title':[/explains your rights/,/YOUR RIGHTS/],
-   'reason.optional':[/^Signing it is optional\./,/may sign .*if you wish/],
+   'reason.optional':[/^You can choose whether to sign it\./,/may sign .*if you wish/],
    'reason.regardless':[/can ask .*rights advisor/,/can ask to meet .*whether I sign this or not/],
    'reason.independence':[/independent/,/do not work for .*treatment team/],
    'reason.cost':[/meeting is free/,/help is free/],
-   'reason.help':[/rights advisor can help .*legal support/,/Rights Advisor can help .*legal help/],
+   'reason.help':[/rights advisor can help .*legal help/,/Rights Advisor can help .*legal help/],
    'reason.opinion':[/ask for another medical opinion/,/ask for a second medical opinion/],
    'admission.initial':[/section 22/,/up to 48 hours .*one medical certificate/],
    'admission.receipt':[/second certificate/,/receipt by the director .*second medical certificate .*by a physician/],
-   'admission.extension':[/Continuing|continuing detention/,/may be continued beyond/],
-   'admission.within':[/examination and certificate must both be completed within/,/not valid unless both .*completed within/],
+   'admission.extension':[/To keep you longer|second certificate for a longer stay/,/may be continued beyond/],
+   'admission.within':[/exam and certificate must both be done within/,/not valid unless both .*completed within/],
    'first.type':[/first medical certificate|different from a second opinion/,/FIRST MEDICAL CERTIFICATE/],
    'second.type':[/second certificate|different from a second opinion/,/SECOND MEDICAL CERTIFICATE/],
    'opinion.right':[/another medical opinion|limits on how often|different from a second opinion/,/may request a second medical opinion .*once in each/],
-   'opinion.decision':[/director must consider|change in treatment isn’t guaranteed/,/must consider whether changes .*authorize changes the director considers/],
-   'meeting.submit':[/care team .*submit/,/submit it on your behalf/],
-   'meeting.access':[/interpreter|communication support/,/interpreter or other communication support/],
+   'opinion.decision':[/director must consider|treatment may stay the same/,/must consider whether changes .*authorize changes the director considers/],
+   'meeting.submit':[/care team .*fill out and send/,/submit it on your behalf/],
+   'meeting.access':[/interpreter|help to communicate/,/interpreter or other communication support/],
    'meeting.booking':[/doesn’t take bookings/,/not currently booking/],
-   'meeting.leave':[/can request .*on extended leave/,/available to people on Extended Leave/],
-   'lawyer.after':[/after applying/i,/Once you have applied/],
-   'lawyer.eligible':[/Eligibility/,/eligibility criteria/],
-   'lawyer.capacity':[/availability/,/resource constraints/]
+   'meeting.leave':[/can ask .*on extended leave/,/available to people on Extended Leave/],
+   'lawyer.after':[/after you apply/i,/Once you have applied/],
+   'lawyer.eligible':[/You must qualify/,/eligibility criteria/],
+   'lawyer.capacity':[/someone must be free to help/,/resource constraints/]
   }
   function entail(actual,ids,evidence){
    if(/\b(?:never|mandatory|prohibited|automatically|always|forbidden|cannot)\b|is guaranteed|must sign|must pay|not required|is not |no longer/i.test(actual))return 2
@@ -150,7 +150,7 @@ const geeEvidence=(()=>{
     }
     if(id==='admission.initial'&&key==='time'&&!actual.includes('up to '+passage.match(/\d+/)[0]+' hours'))return 4
     if(id==='admission.within'&&!actual.includes('within those '+passage.match(/\d+/)[0]+' hours'))return 5
-    if(id==='admission.receipt'&&key==='time'&&!/director to receive a valid second certificate from a physician/.test(actual))return 4
+    if(id==='admission.receipt'&&key==='time'&&!/director must get a valid second certificate from a doctor/.test(actual))return 4
     if(id==='reason.regardless'&&key==='sign'&&!/even if you don’t sign/.test(actual))return 4
    }
    return 1
@@ -200,10 +200,10 @@ const geeEvidence=(()=>{
     break
    case 'founderForm':
    case 'form':
-    claim('form.id form.purpose',n=>`Form ${n} is the application for a review panel hearing.`)
+    claim('form.id form.purpose',n=>key==='form'?`Use Form ${n} to ask for a review panel hearing.`:`Form ${n} is the application for a review panel hearing.`)
     if(key==='form'){
-     plain('Ask your care team for a current copy and help submitting it.')
-     plain('Gee can’t file a request for you.')
+     plain('Ask your care team for the latest form and help sending it.')
+     plain('I can’t send it for you.')
      requireFact('form.free')
     }else plain('Ask staff for a current copy and help with the form.')
     break
@@ -212,53 +212,53 @@ const geeEvidence=(()=>{
     claim('form.id form.purpose',n=>`“I’d like a review hearing. Could you help me get Form ${n}?”`)
     break
    case 'time':
-    plain('I can’t determine a release date.')
-    claim('admission.initial',h=>`Under B.C. section 22, a valid first certificate allows detention for up to ${h} hours.`)
-    claim('admission.receipt admission.extension','Continuing under that section requires the director to receive a valid second certificate from a physician.')
-    claim('admission.within',h=>`The second examination and certificate must both be completed within those ${h} hours.`)
-    plain('Other rules can apply.')
+    plain('I can’t tell you when you can leave.')
+    claim('admission.initial',h=>`Under B.C. section 22, a valid first certificate lets the hospital keep you for up to ${h} hours.`)
+    claim('admission.receipt admission.extension','To keep you longer under this rule, the director must get a valid second certificate from a doctor.')
+    claim('admission.within',h=>`The second exam and certificate must both be done within those ${h} hours.`)
+    plain('Other rules may apply.')
     break
    case 'certificates':
-    claim('first.id first.type admission.initial',n=>`In B.C., Form ${n} is the first medical certificate for involuntary admission under section 22.`)
-    claim('second.id second.type admission.receipt admission.extension',n=>`Form ${n} is the second certificate for continuing detention.`)
-    claim('first.type second.type opinion.right','These are different from a second opinion about treatment.')
-    plain('I can’t check your papers here.')
+    claim('first.id first.type admission.initial',n=>`In B.C., Form ${n} is the first medical certificate for a hospital stay you didn’t choose under section 22.`)
+    claim('second.id second.type admission.receipt admission.extension',n=>`Form ${n} is the second certificate for a longer stay.`)
+    claim('first.type second.type opinion.right','These forms are different from a second opinion about treatment.')
+    plain('I can’t check your forms here.')
     break
    case 'reason':
-    plain('It can be frightening to hear you have to stay.')
-    claim('reason.why','In B.C., you must be told why you’re an involuntary patient.')
-    claim('reason.certificate','You can ask to see the certificate with the reasons.')
+    plain('It can be scary to hear you have to stay.')
+    claim('reason.why','In B.C., if you’re held in hospital against your will, you must be told why.')
+    claim('reason.certificate','You can ask to see the certificate that says why.')
     plain('I can’t tell when you can leave.')
     break
    case 'notice':
-    claim('notice.scope notice.duty notice.modes',s=>`If you’re detained under section ${s}(1) in B.C., you must receive your rights notice in writing and have it explained aloud.`)
-    claim('notice.repeat','If the director is satisfied you couldn’t understand it at the time, they must give it again as soon as they think you can understand it.')
+    claim('notice.scope notice.duty notice.modes',s=>`Are you being held under section ${s}(1) in B.C.? The director must give you a notice about your rights in writing. They must also explain your rights aloud.`)
+    claim('notice.repeat','What if the director thinks you couldn’t understand the notice at first? They must give it to you again as soon as they think you can understand it.')
     break
    case 'sign':
-    claim('reason.id reason.title',n=>`Form ${n} explains your rights as an involuntary patient.`)
-    claim('reason.optional','Signing it is optional.')
+    claim('reason.id reason.title',n=>`Form ${n} explains your rights if you’re held in hospital against your will.`)
+    claim('reason.optional','You can choose whether to sign it.')
     claim('reason.regardless','You can ask to meet a rights advisor even if you don’t sign.')
     break
    case 'advisor':
     claim('reason.independence advisor.independent','A rights advisor is independent of your care team.')
     claim('reason.cost','The meeting is free.')
-    claim('advisor.scope advisor.contact advisor.modes',s=>`When you get your rights notice under section ${s}, you can ask aloud or in writing to be contacted.`)
+    claim('advisor.scope advisor.contact advisor.modes',s=>`When you get your rights notice under section ${s}, you can ask aloud or in writing for an advisor to contact you.`)
     break
    case 'meeting':
-    claim('meeting.submit','In hospital, ask your care team to complete and submit the request with you.')
-    claim('meeting.access','You can ask for an interpreter.')
-    claim('meeting.help',n=>`If the form isn’t completed, call the Independent Rights Advice Service at ${n} for help.`)
+    claim('meeting.submit','In hospital, ask your care team to fill out and send the form with you.')
+    claim('meeting.access','You can ask for an interpreter to help with your language.')
+    claim('meeting.help',n=>`If the form isn’t filled out, call the Independent Rights Advice Service at ${n} for help.`)
     claim('meeting.booking','That line doesn’t take bookings.')
     break
    case 'leave':
-    claim('meeting.leave','You can request a meeting while on extended leave.')
-    plain('Open the booking instructions below and choose “While on Extended Leave”.')
-    claim('meeting.access','You can ask for communication support.')
+    claim('meeting.leave','You can ask for a meeting while on extended leave.')
+    plain('Open the booking link and choose “While on Extended Leave”.')
+    claim('meeting.access','You can ask for help to communicate.')
     break
    case 'panel':
-    claim('panel.request panel.purpose',s=>`If you’re detained under section ${s}, you or someone acting for you can ask a review panel to decide whether your detention should continue.`)
-    claim('panel.timing','Timing rules apply.')
-    plain('Ask about the dates for your situation as soon as you can.')
+    claim('panel.request panel.purpose',s=>`If you’re held under section ${s}, you or someone acting for you can ask for a review panel hearing. The panel will decide if you still have to stay.`)
+    claim('panel.timing','There are rules about when you can ask.')
+    plain('Ask staff which dates apply to you as soon as you can.')
     requireFact('form.id');requireFact('form.purpose')
     break
    case 'applied':
@@ -266,38 +266,48 @@ const geeEvidence=(()=>{
     const phone=requireFact('form.phone')
     if(requireFact('lawyer.phone')!==phone)throw Error('conflict')
     if(key==='applied'){
-     plain('I can’t see the date of your hearing.')
-     plain('Ask staff to check the hearing notice with you as soon as possible.')
-     claim('form.phone lawyer.phone form.free lawyer.after',`To ask about representation after applying, you can call the Mental Health Law Program at ${phone}.`)
-     claim('form.available lawyer.eligible lawyer.capacity','Eligibility and availability apply.')
+     plain('I can’t see your hearing date.')
+     plain('Ask staff to check the date on your hearing notice with you now.')
+     claim('form.phone lawyer.phone form.free lawyer.after',`After you apply, call the Mental Health Law Program at ${phone} to ask for someone to speak for you.`)
+     claim('form.available lawyer.eligible lawyer.capacity','You must qualify and someone must be free to help.')
     }else{
-     claim('form.id form.free',n=>`For a review hearing, you can request free representation on Form ${n}.`)
-     claim('form.available lawyer.eligible lawyer.capacity','Eligibility and availability matter.')
-     claim('form.records','The form explains consent to share health records if the program can represent you.')
-     claim('form.phone lawyer.phone lawyer.after',`After applying, call the Mental Health Law Program at ${phone}.`)
+     claim('form.id form.free',n=>`Use Form ${n} to ask for someone to speak for you for free at your review hearing.`)
+     claim('form.available lawyer.eligible lawyer.capacity','You must qualify and someone must be free to help.')
+     claim('form.records','If the program can speak for you, the form explains how you agree to share your health records.')
+     claim('form.phone lawyer.phone lawyer.after',`After you apply, call the Mental Health Law Program at ${phone}.`)
     }
     break
    }
    case 'unavailable':
-    claim('form.id form.friend form.lawyer form.alone',n=>`Form ${n} also lists asking a family member, friend or near relative to represent you, hiring a lawyer, or attending on your own.`)
-    claim('reason.help','A rights advisor can help you explore legal support.')
+    claim('form.id form.friend form.lawyer form.alone',n=>`Form ${n} lists other choices. You can ask a family member, friend or near relative to speak for you. You can also hire a lawyer or go on your own.`)
+    claim('reason.help','A rights advisor can help you find legal help.')
     break
    case 'opinion':
-    claim('reason.opinion opinion.right','For involuntary treatment in B.C., you can ask for another medical opinion on your treatment.')
-    claim('opinion.right','There are limits on how often you can request one.')
-    claim('opinion.decision','The director must consider the opinion.')
-    claim('opinion.decision','A change in treatment isn’t guaranteed.')
+    claim('reason.opinion opinion.right','If you’re being treated against your will in B.C., you can ask for another medical opinion about your care.')
+    claim('opinion.right','There are limits on how often you can ask.')
+    claim('opinion.decision','The director must consider what the other doctor says.')
+    claim('opinion.decision','Your treatment may stay the same.')
     break
    case 'help':
-    claim('reason.independence reason.regardless','If you need someone independent to talk to about your rights, you can ask for a rights advisor.')
-    plain('If you need help right now, use the call button or tell someone nearby.')
+    claim('reason.independence reason.regardless','You can ask for a rights advisor who is independent of your care team.')
+    plain('If you need help now, use the call button or tell someone nearby.')
     break
    // End patient claims
    default:return 0
   }
   // Account for every part of the actual proposed response. Unknown additions,
   // deletions, modal reversals and unsupported quantities cannot inherit a pass.
-  const pieces=answer.split(/(?<!B\.C\.)(?<=[.!?])\s+(?=[A-Z“])/)
+  const splitText=s=>s.split(/(?<!B\.C\.)(?<=[.!?])\s+(?=[A-Z“])/)
+  const pieces=splitText(answer)
+  // Group only verbatim, adjacent sentences that share one legal condition.
+  // Missing or edited sentences still go through the mismatch checks below.
+  for(const {phrase} of rows){
+   if(!phrase)continue
+   const parts=splitText(phrase)
+   if(parts.length<2)continue
+   const at=pieces.indexOf(parts[0])
+   if(at>=0&&parts.every((part,i)=>pieces[at+i]===part))pieces.splice(at,parts.length,phrase)
+  }
   let issue=0
   function finding(actual,expected){
    if(actual===expected)return 1
