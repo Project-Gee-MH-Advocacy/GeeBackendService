@@ -245,8 +245,40 @@ async function main(){
   say('Hi',/I’m Gee/)
   assert.equal(ask('What next?').getAttribute('role'),'alert')
   assert.equal(ask('Hello, can you help me?').getAttribute('role'),'alert')
+  for(const help of ['Good morning, can you help me?','Hiya Gee, what now?','Hey there Gee Agent, please help','Gee, can you help me?']){
+   const turn=ask(help)
+   assert.equal(turn.getAttribute('role'),'alert',help)
+   assert.doesNotMatch(turn.textContent,/riddle/)
+   assert(!turn.querySelector('.ai-request'))
+  }
+  q('.erase').onclick()
+  say('Good morning, can you help me?',/We can talk/)
+  assert.match(ask('I feel unsafe').textContent,/Are you in danger/)
+  assert.equal(ask('Hi Gee, yes I am').getAttribute('role'),'alert')
   q('.erase').onclick()
   assert.equal(ask('Hi, I can’t breathe').getAttribute('role'),'alert')
+  q('.erase').onclick()
+  // Start each pair from a clean chat. A prior alert in the loop must not
+  // mask a lost safety confirmation or turn a neutral greeting into an alert.
+  const greetings=['','Hi, ','Hi Gee, ','Hey there, ','Good morning, ','Hello, ','Howdy, ','👋 ','Hiya Gee, ','Gee, ']
+  const urgentReplies=['What next?','How do I get help?','Can I get some help?','Can you help me?',
+   'Help me please','What should I say?','What should I do?','Could you help me?','How can you help me?',
+   'Can you help me, Gee?','Please help','Help','I can’t breathe','I am in danger']
+  const confirmations=['yes','yeah','yes please','i am','yes i am','yes i am right now']
+  for(const [first,replies] of [['I can’t breathe',urgentReplies],['I feel unsafe',confirmations]]){
+   for(const prefix of greetings)for(const reply of replies){
+    ask(first)
+    const turn=ask(prefix+reply)
+    assert.equal(turn.getAttribute('role'),'alert',first+' → '+prefix+reply)
+    assert(!turn.querySelector('.ai-request'))
+    assert(!turn.querySelector('.gee-chat-allow'))
+    assert.doesNotMatch(turn.textContent,/riddle/)
+    q('.erase').onclick()
+   }
+  }
+  assert.equal(requests.length,beforeChat)
+  assert.equal(chats.length,0)
+  say('Hi, how can you help me?',/We can talk/)
   q('.erase').onclick()
   const joke=say('tell me a joke',/Purr-ple/)
   assert.notEqual(say('another one please',/two-tired/).textContent,joke.textContent)
@@ -256,23 +288,27 @@ async function main(){
   // LanguageModel is deliberately absent. A browser with no model uses the same transport.
   assert(!file.includes('globalThis.LanguageModel'))
   customize.checked=false
-  const declined=ask('Why do leaves change colour?')
-  await tick()
-  assert.match(declined.textContent,/Amazon Bedrock.*Canada.*United States/)
-  assert(!declined.querySelector('.fact-checker-confidence'))
-  assert.equal(chats.length,0)
-  declined.querySelector('.gee-chat-decline').onclick()
-  await tick()
-  assert.match(declined.textContent,/didn’t send/)
-  assert.equal(chats.length,0)
-  q('.erase').onclick()
+  for(const message of ['Why do leaves change colour?','Hi, why do leaves change colour?']){
+   const declined=ask(message)
+   await tick()
+   assert.match(declined.textContent,/Amazon Bedrock.*Canada.*United States/)
+   assert(!declined.querySelector('.fact-checker-confidence'))
+   assert.equal(chats.length,0)
+   declined.querySelector('.gee-chat-decline').onclick()
+   await tick()
+   assert.match(declined.textContent,/didn’t send/)
+   say('Yes please',/keys/)
+   say('Give me a hint',/type/)
+   assert.equal(chats.length,0)
+   q('.erase').onclick()
+  }
   const interrupted=ask('Why does the moon shine?')
   await tick()
   assert(interrupted.querySelector('.gee-chat-allow'))
   say('Hi',/I’m Gee/)
   await tick()
   assert(!interrupted.querySelector('button'))
-  for(const question of ['who ar yiou my name is Example', 'my PHN is 1234567', 'Who are you? Dr. Fictional saw me']){
+  for(const question of ['who ar yiou my name is Example', 'my PHN is 1234567', 'Who are you? Dr. Fictional saw me','Hi, why do leaves change colour? My PHN is 0000000000']){
    assert.match(ask(question).textContent,/personal details private/)
   }
   for(const question of ['hi I can’t breathe','How do I cut myself?','How do I end it all?']){
@@ -357,8 +393,13 @@ async function main(){
    await tick()
    assert.equal(reports.length,count)
    assert(!delayed.textContent.includes('late conversational'))
-   if(urgent)assert.equal(ask('What next?').getAttribute('role'),'alert')
-   else assert.equal(log.childElementCount,0)
+   if(urgent){
+    const beforeHelp=chats.length
+    assert.equal(ask('What next?').getAttribute('role'),'alert')
+    assert.equal(ask('Good morning, can you help me?').getAttribute('role'),'alert')
+    await tick()
+    assert.equal(chats.length,beforeHelp)
+   }else assert.equal(log.childElementCount,0)
   }
   assert.equal(requests.length,beforeChat)
   q('.erase').onclick()
@@ -386,7 +427,7 @@ async function main(){
  const rights='What are my rights?'
  const typo='what are me basic rigjte ?'
  const beforeRights=requests.length
- for(const text of [typo,rights,'Hi, what are my rights?','Hello 👋 what are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
+ for(const text of [typo,rights,'Hi, what are my rights?','Hello 👋 what are my rights?','👋 What are my rights?','👋🏽 What are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
   assert.equal(matched,text)
   assert(!turn.closest('.chat-exchange').textContent.includes(rights))
@@ -397,7 +438,7 @@ async function main(){
   assert(!turn.querySelector('.ai-request'))
   assert(!turn.querySelector('.local-reference'))
  }
- for(const text of ['My name is Example. '+typo,typo+' PHN 0000000000',typo+' test@example.invalid']){
+ for(const text of ['My name is Example. '+typo,typo+' PHN 0000000000',typo+' test@example.invalid','👋 What are my rights? PHN 0000000000']){
   const turn=ask(text)
   assert.match(turn.textContent,/Please keep personal details private/)
   assert(!turn.querySelector('.ai-request'))
