@@ -738,7 +738,9 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     for(const type of ['strong','link','literal','marker'])assert(await editor.locator('.md-'+type).count()>0)
     assert.equal(await editor.locator('a,h1,h2,script').count(),0)
     const md=await editor.textContent()
-    assert(md.startsWith('# Gee Operating Contract '+edition+'\n\n**Scope.**'))
+    const note='> This prompt follows [Anthropic’s prompting best practices for Claude][anthropic].'
+    const guideLink='[anthropic]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices'
+    assert(md.startsWith('# Gee Operating Contract '+edition+'\n\n'+note+'\n\n'+guideLink+'\n\n**Scope.**'))
     assert.match(md,/^## 7\. Topics$/m)
     const identity=md.slice(md.indexOf('## 1. Who you are'),md.indexOf('## 2. What you'))
     assert(identity.includes('bring a little delight')&&identity.includes('darkest moment'))
