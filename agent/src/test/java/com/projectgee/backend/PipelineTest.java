@@ -1,10 +1,13 @@
 package com.projectgee.backend;
 
+import com.projectgee.businesslogic.GeeAgentBusinessLogicImpl.Sources;
+import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Event;
 import com.projectgee.orchestration.AgentOrchestrator.Result;
 import com.projectgee.orchestration.AgentOrchestrator.Verdict;
 import com.projectgee.rpc.v1.RpcFormat;
+import com.projectgee.telemetry.AttemptMetrics;
 import com.projectgee.telemetry.ServiceMetric;
 import com.projectgee.testing.AgentContract;
 import java.io.ByteArrayOutputStream;
@@ -14,6 +17,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Executes against the exact packaged JAR. No model or AWS client is needed. */
@@ -24,6 +29,7 @@ public final class PipelineTest {
         publicContract();
         versionedContract();
         metricLogs();
+        stageMetrics();
         closedLog();
         incompleteEvidence();
         handlerRecovery();
@@ -122,6 +128,52 @@ public final class PipelineTest {
         require(lines.get(3).contains("\"UNRESOLVED\":0,") && lines.get(3).contains("\"UNAVAILABLE_DURATION_US\":"));
         require(!lines.get(5).contains("\"UNAVAILABLE_DURATION_US\":"));
         require(lines.get(7).contains("\"READY_DURATION_US\":"));
+        require(!lines.get(3).contains("MODEL_") && !lines.get(3).contains("LOOKUP_"));
+        require(!lines.get(5).contains("MODEL_") && !lines.get(5).contains("LOOKUP_"));
+        require(lines.get(7).contains("\"DRAFT_MODEL_CALLS\":1,"));
+        require(lines.get(7).contains("\"REVIEW_MODEL_CALLS\":1,"));
+        require(lines.get(7).contains("\"MODEL_COST_MICRO_USD\":0"));
+    }
+
+    private static void stageMetrics() {
+        // Fail the build if the two independent stage vocabularies ever drift apart.
+        for (var stage : AgentOrchestrator.Stage.values()) AttemptMetrics.Stage.valueOf(stage.name());
+        for (var result : AgentOrchestrator.StageResult.values()) AttemptMetrics.StageResult.valueOf(result.name());
+        var metrics = new AttemptMetrics(AttemptMetrics.Population.SERVICE);
+        var fixture = new LibraryFixture(DevProtocol.Scenario.MAP);
+        try (var service = new AgentService()) {
+            var first = metrics.start();
+            var source = fixture.sources(first);
+            var reads = new AtomicInteger();
+            var retry = new Sources((selection, remaining) -> {
+                if (reads.incrementAndGet() == 1) throw new AgentOrchestrator.TransientCatalogueException();
+                return fixture.lookup(selection, remaining);
+            }, source.labels(), source.drafter(), source.reviewer());
+            require(service.run(fixture.selection(), retry, first, () -> false).outcome() == Event.READY);
+            var data = metrics.serviceMetrics();
+            require(reads.get() == 2 && data.get(ServiceMetric.LOOKUP_RETRIES) == 1);
+            require(data.get(ServiceMetric.LOOKUP_ERRORS) == 1 && data.get(ServiceMetric.LOOKUP_SAMPLES) == 2);
+            require(data.get(ServiceMetric.DRAFT_MODEL_CALLS) == 1 && data.get(ServiceMetric.REVIEW_MODEL_CALLS) == 1);
+            require(data.get(ServiceMetric.MODEL_COST_MICRO_USD) == 0);
+
+            var second = metrics.start();
+            var slow = new Sources(fixture, source.labels(), (input, remaining) -> {
+                second.recordModelCall(AttemptMetrics.ModelRole.DRAFT, OptionalInt.empty());
+                throw new TimeoutException();
+            }, (input, remaining) -> { throw new AssertionError("review after timeout"); });
+            require(service.run(fixture.selection(), slow, second, () -> false).outcome() == Event.TIMED_OUT);
+            data = metrics.serviceMetrics();
+            require(data.get(ServiceMetric.DRAFT_TIMEOUTS) == 1 && !data.containsKey(ServiceMetric.DRAFT_ERRORS));
+            require(data.get(ServiceMetric.DRAFT_MODEL_CALLS) == 2 && !data.containsKey(ServiceMetric.MODEL_COST_MICRO_USD));
+
+            var third = metrics.start();
+            var broken = new Sources(fixture, source.labels(), fixture.sources(third).drafter(),
+                    (input, remaining) -> { throw new IllegalStateException("synthetic checker failure"); });
+            require(service.run(fixture.selection(), broken, third, () -> false).outcome() == Event.UNAVAILABLE);
+            data = metrics.serviceMetrics();
+            require(data.get(ServiceMetric.CHECK_ERRORS) == 1 && !data.containsKey(ServiceMetric.CHECK_REJECTED));
+            require(metrics.snapshot().started() == 3 && metrics.snapshot().observed() == 3);
+        }
     }
 
     private static void closedLog() {
@@ -179,6 +231,13 @@ public final class PipelineTest {
                     .filter(entry -> entry.getKey().name().startsWith("DURATION_"))
                     .mapToLong(Map.Entry::getValue).sum();
             require(samples == batch.observed() && samples == 17);
+            require(readings.get(ServiceMetric.WORKER_STARTS) == 8 && readings.containsKey(ServiceMetric.WORKER_QUEUE_US));
+            require(readings.get(ServiceMetric.LOOKUP_SAMPLES) == 8 && readings.get(ServiceMetric.LOOKUP_REJECTED) == 2);
+            require(readings.get(ServiceMetric.LOOKUP_TIMEOUTS) == 1 && !readings.containsKey(ServiceMetric.LOOKUP_RETRIES));
+            require(readings.get(ServiceMetric.DRAFT_SAMPLES) == 4 && readings.get(ServiceMetric.CHECK_SAMPLES) == 4);
+            require(readings.get(ServiceMetric.CHECK_REJECTED) == 2 && !readings.containsKey(ServiceMetric.CHECK_ERRORS));
+            require(readings.get(ServiceMetric.DRAFT_MODEL_CALLS) == 4 && readings.get(ServiceMetric.REVIEW_MODEL_CALLS) == 4);
+            require(readings.get(ServiceMetric.MODEL_COST_MICRO_USD) == 0);
             deliveries.add(batch.started());
         });
         try (DevHandler handler = new DevHandler(counters)) {

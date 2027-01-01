@@ -10,9 +10,12 @@ import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Passage;
 import com.projectgee.orchestration.AgentOrchestrator.Selection;
+import com.projectgee.telemetry.AttemptMetrics.Attempt;
+import com.projectgee.telemetry.AttemptMetrics.ModelRole;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.concurrent.TimeoutException;
 
 /** An isolated, deterministic DEV model. No network access, records or live rights catalogue. */
@@ -30,8 +33,15 @@ final class LibraryFixture implements AgentOrchestrator.Catalogue {
         return new Selection(7, List.of(0), "next", EDITION);
     }
 
-    Sources sources() {
-        return new Sources(this, TOPICS, this::draft, this::review);
+    Sources sources(Attempt attempt) {
+        // Only this local fixture knows that both calls are free. No price comes from the event.
+        return new Sources(this, TOPICS, (input, remaining) -> {
+            attempt.recordModelCall(ModelRole.DRAFT, OptionalInt.of(0));
+            return draft(input, remaining);
+        }, (input, remaining) -> {
+            attempt.recordModelCall(ModelRole.REVIEW, OptionalInt.of(0));
+            return review(input, remaining);
+        });
     }
 
     @Override

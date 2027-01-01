@@ -29,7 +29,7 @@ public final class DevHandler implements AutoCloseable {
                 return DevProtocol.unavailable(versioned);
             }
             var fixture = new LibraryFixture(scenario);
-            return DevProtocol.response(service.run(fixture.selection(), fixture.sources(),
+            return DevProtocol.response(service.run(fixture.selection(), fixture.sources(attempt),
                     attempt, () -> scenario == Scenario.CANCEL), versioned);
         } catch (RuntimeException failure) {
             attempt.finish(AttemptMetrics.Outcome.UNAVAILABLE);
