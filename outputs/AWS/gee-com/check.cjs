@@ -3,10 +3,10 @@ async function checkSuggestionIcons(panel){
  assert.equal(await panel.locator('.practical-picker,select[aria-label="Browse questions by topic"]').count(),0)
  const valid=await panel.locator('.chat-prompts button').evaluateAll(buttons=>buttons.every(button=>{
    const icons=button.querySelectorAll(':scope > svg.gee-external')
-   return icons.length===1&&icons[0].matches('[aria-hidden="true"]:not([aria-label])')&&
+   return icons.length===0&&
      !getComputedStyle(button,'::after').content.includes('↗')
  }))
- assert(valid,'Use one decorative Cloudscape icon for each same-tab suggestion')
+ assert(valid,'Same-tab questions must not carry new-tab icons')
 }
 async function checkButtonIcons(page){
  // Exercise native submit targets and controls using window.open without opening a tab.
@@ -53,10 +53,79 @@ async function checkNewTabIcons(page){
  }).map(link=>link.textContent.trim()))
  assert.deepEqual(mismatches,[])
 }
+async function checkPhoneChat(browser,html){
+ const viewport={width:375,height:667}
+ const p=await browser.newPage({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+ p.setDefaultTimeout(5000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ const [before,home,,,after]=html.split('<!--GEE_PAGE-->')
+ await p.route('**/*',r=>{
+   const path=new URL(r.request().url()).pathname
+   if(path==='/')return r.fulfill({contentType:'text/html',body:before+home+after})
+   if(path==='/gee-answer'){
+     assert.equal(r.request().postData(),'status')
+     return r.fulfill({json:{state:'ready'}})
+   }
+   return r.fulfill({body:'123'})
+ })
+ await p.goto('https://projectgee.com/#gee')
+ const panel=p.locator('dialog [data-panel=gee]'),field=panel.locator('textarea')
+ const stream=panel.locator('.chat-stream'),latest=panel.locator('.latest')
+ const ask=async text=>{
+   const replies=panel.locator('.chat-exchange'),count=await replies.count()
+   await field.fill(text)
+   await panel.locator('.send-question').tap()
+   await replies.nth(count).waitFor()
+ }
+ const visible=el=>{
+   const box=el.getBoundingClientRect(),area=el.closest('.chat-stream').getBoundingClientRect()
+   return box.top>=area.top-1&&box.bottom<=area.bottom+1
+ }
+ await panel.locator('.chat-status').filter({hasText:'AI can make mistakes'}).waitFor()
+ assert(await panel.locator('#send-keys').isHidden())
+ for(const question of await panel.locator('.chat-prompts button').all()){
+   assert(await question.evaluate(visible),'Starter above the input')
+   assert(await question.evaluate(el=>{
+     const text=document.createRange()
+     text.selectNodeContents(el)
+     return el.offsetHeight>=48&&text.getClientRects().length===1
+   }),'Each starter has one line of text and a full tap target')
+ }
+ await ask('Hi')
+ assert(await panel.locator('.chat-prompts').evaluate(visible),'All follow-ups visible after Hi')
+ await ask('What are my rights?')
+ const answer=panel.locator('.answer-text').last()
+ assert(await answer.evaluate(visible),'Keep the entire opening paragraph on screen')
+ await stream.evaluate(el=>el.scrollTop=0)
+ await latest.tap()
+ assert(await latest.isHidden())
+ assert(await answer.evaluate(visible))
+ assert(await panel.locator('.gee-bubble').last().evaluate(el=>el===document.activeElement))
+ await ask('Why does the moon shine?')
+ for(const choice of ['.gee-chat-allow','.gee-chat-decline']){
+   const button=panel.locator(choice)
+   assert(await button.evaluate(visible))
+   assert((await button.boundingBox()).height>=44)
+ }
+ await panel.locator('.gee-chat-decline').tap()
+ await panel.locator('.answer-text').filter({hasText:'I didn’t send that message'}).waitFor()
+ await field.fill('Unsent draft')
+ for(const size of [{width:375,height:310},{width:844,height:390},viewport]){
+   await p.setViewportSize(size)
+   await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+   assert.equal(await field.inputValue(),'Unsent draft')
+   const send=await panel.locator('.send-question').boundingBox()
+   assert(send.y>=0&&send.y+send.height<=size.height)
+ }
+ assert.deepEqual(errors,[])
+ await p.close()
+}
 (async()=>{
  const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
  try {
  const [static,essay]=fs.readFileSync(process.argv[2],'utf8').replaceAll('GEE_NONCE','ZmFrZV90ZXN0').replaceAll('VISITORS','1,234').split('<!--GEE_ESSAY-->')
+ await checkPhoneChat(browser,static)
  assert.doesNotMatch(essay, /<article id="how-it-works">|function mountKnowledgeBase\(/)
  const errors=[]
  for (const width of [1440,390,320,768,1024]){
@@ -354,16 +423,19 @@ async function checkNewTabIcons(page){
        await checkSuggestionIcons(chatPanel)
        const fills=items=>items.map(el=>getComputedStyle(el).backgroundImage)
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
-       assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
-       assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
+       if(width>=680){
+         assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
+         assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
+       }else assert(gradients.every(fill=>fill==='none'))
        assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
          const first=items[0].getBoundingClientRect()
-         return items.every(el=>{
+         return items.every((el,i)=>{
            const r=el.getBoundingClientRect()
-           return Math.abs(r.top-first.top)<1 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
-             r.left>=0 && r.right<=innerWidth
+           const aligned=innerWidth>=680?Math.abs(r.top-first.top)<1:
+             r.left===first.left&&r.width===first.width&&(!i||r.top>=items[i-1].getBoundingClientRect().bottom)
+           return aligned&&r.height>=48&&el.scrollWidth<=el.clientWidth+1&&r.left>=0&&r.right<=innerWidth
          })
-       }),'All three suggested questions fit on one row at '+width)
+       }),'All three suggested questions fit at '+width)
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
          const r=el.getBoundingClientRect()
@@ -387,6 +459,12 @@ async function checkNewTabIcons(page){
            parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
        }),'Five visible lines with space above the input at '+width)
        await fiveRows()
+       const sendBox=await send.boundingBox()
+       for(const length of [359,360,400]){
+         await input.fill('a'.repeat(length))
+         assert.equal(await chatPanel.locator('.draft-status').isVisible(),length>=360)
+         assert.deepEqual(await send.boundingBox(),sendBox,'Send must stay put at '+length)
+       }
        await input.fill('one\ntwo\nthree\nfour\nfive')
        await fiveRows()
        assert(await keys.isHidden())
@@ -438,7 +516,7 @@ async function checkNewTabIcons(page){
          const banner=dialog.querySelector('.chat-tools'),r=banner.getBoundingClientRect()
          const controls=['#heading','.chat-more summary','#close']
          return Math.abs(r.top-dialog.getBoundingClientRect().top)<1 && r.height<=(innerWidth>700?80:120) &&
-           getComputedStyle(banner).backgroundImage.includes('gradient') &&
+           getComputedStyle(banner).backgroundColor==='rgb(12, 48, 70)' &&
            controls.every(selector=>{
              const el=banner.querySelector(selector)||dialog.querySelector(selector),b=el.getBoundingClientRect()
              return b.width>0 && b.height>0 && b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom &&

@@ -67,14 +67,17 @@ assert(!(await request('GET', '', cookie)).body.includes('class="rights-warning"
 class Element {
   constructor(tag, className = '') {
     Object.assign(this, { tag, className, children: [], text: '', value: '', checked: false,
-      dataset: {}, classList: { add() {}, remove() {} } })
+      dataset: {}, classList: { add() {}, remove() {}, toggle() {} } })
   }
   closest(selector) {
     const [tag, name] = selector.split('.')
-    if (this.tag === tag && (!name || this.className.split(' ').includes(name))) return this
+    if ((!tag || this.tag === tag) && (!name || this.className.split(' ').includes(name))) return this
     return this.parent?.closest(selector) ?? null
   }
   get childNodes() { return this.children }
+  get childElementCount() { return this.children.length }
+  get firstElementChild() { return this.children[0] }
+  get lastElementChild() { return this.children.at(-1) }
   get parentElement() { return this.parent }
   get isConnected() { return this.tag === 'body' || Boolean(this.parent?.isConnected) }
   get textContent() { return this.children.map(child => child.textContent).join('') + this.text }
@@ -83,6 +86,8 @@ class Element {
   getAttribute(key) { return this[key] }
   addEventListener() {}
   focus() {}
+  contains(el) { return this === el || this.children.some(child => child.contains(el)) }
+  before(node) { this.parent.insertBefore(node, this) }
   blur() { this.blurred = true }
   get parentNode() { return this.parent }
   scrollIntoView() {}
@@ -122,6 +127,7 @@ const body = new Element('body')
 const page = new Element('article')
 body.append(page)
 for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
+  'turn-cue', 'latest', 'follow-label',
   'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
   page.append(new Element('div', name))
 }
@@ -205,6 +211,9 @@ while (!q('.about-chat').textContent.includes('This development build') && perfo
   await new Promise(resolve => setTimeout(resolve, 5))
 }
 assert.match(q('.about-chat').textContent, /This development build uses prepared replies/)
+assert.equal(q('.turn-cue').textContent, 'Ask Gee')
+assert.equal(q('.latest').hidden, true)
+assert(script.includes('chat:null'), 'The local simulator only accepts topic codes')
 // Default Send routes the application to the guided catalogue. The simulator
 // has no bound evidence for that topic and must withhold the answer.
 field.value = 'How do I ask for a review hearing in BC?'
@@ -230,4 +239,5 @@ assert(q('.ai-answer').textContent.includes('Simulated reply'))
 assert(q('.ai-answer').querySelector('a').href.endsWith('#section25'))
 q('.erase').onclick()
 assert(!q('.ai-answer'))
+assert.equal(q('.follow-label').textContent, 'Tap to ask')
 console.log('Verified both site bundles, local links, guest sign-in and sign-out, source index, chat preview, simulated reply, citation and clear.')

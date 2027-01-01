@@ -219,19 +219,22 @@
 <div class="chat-stream" tabindex="0" aria-label="Conversation">
 <div class="chat-hello">
 <h3>Hi, I’m Gee <span aria-hidden="true">👋</span></h3>
-<p>We can just chat, or I can explain your rights in B.C. and help you ask for what you need.</p>
+<p>Let’s talk about your rights in B.C. or just chat.</p>
 <p class="about-chat"><span class="chat-status">I’m checking whether AI is available. No one monitors this chat. I can’t contact anyone for you.</span> My <a href="https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md" rel="noreferrer" target="_blank">operating contract</a>.</p>
 </div>
 <div class="chat-log response" role="log" aria-label="Send times and Gee’s replies" aria-live="polite" aria-relevant="additions"></div>
-<p class="follow-label">You can ask</p>
+<p class="follow-label">Tap to ask</p>
 <div class="chat-prompts" role="group" aria-label="Suggested questions"></div>
 </div>
 <div class="ask-area">
+<div class="turn-bar">
 <div class="turn-cue" role="status" aria-atomic="true"></div>
+<span class="draft-status" role="status"></span>
+<button type="button" class="latest" hidden aria-label="Go to latest reply">Latest <span aria-hidden="true">↓</span></button>
+</div>
 <label><span>Ask Gee</span><textarea rows="5" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask a question…" aria-label="Ask Gee" aria-describedby="send-keys"></textarea><span id="send-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send</span></label>
 <button type="button" class="send-question" disabled aria-label="Send"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20.12 2.66 3.3 9.21c-1.37.53-1.33 2.48.07 2.95l5.77 1.93L16.9 7.1l-6.99 7.76 1.93 5.77c.47 1.4 2.42 1.44 2.95.07l6.55-16.82c.3-.77-.45-1.52-1.22-1.22Z"/></svg></button>
 <small class="ask-hint">Questions may use AI in Canada or the US. Leave out personal details.</small>
-<span class="draft-status" role="status"></span>
 </div>
 </article>
 <article id="practice"><h2>Practise a conversation</h2><p>Sometimes the hardest part is starting the conversation. Pick what’s closest to how you feel, and we’ll try a few words together.</p><p class="note"><strong>Practice</strong> · I use prepared replies in your browser. I’m not connected to a live person or Amazon Bedrock. I can’t contact anyone for you. Gee automatically counts each reply. Your choice and the words stay on this page.</p>
