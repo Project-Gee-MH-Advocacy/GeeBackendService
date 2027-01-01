@@ -78,12 +78,6 @@ public final class SiteBuild {
         return text.replace(anchor, value);
     }
 
-    private static String insertStyle(String text, String css) {
-        int end = text.indexOf("</style>");
-        check(end >= 0 && !css.toLowerCase(Locale.ROOT).contains("</style"), "Invalid stylesheet");
-        return text.substring(0, end) + css + text.substring(end);
-    }
-
     private static void exclude(String text, String... forbidden) {
         for (String entry : forbidden) check(!text.contains(entry), "Forbidden public content: " + entry);
     }
@@ -159,14 +153,26 @@ public final class SiteBuild {
             .collect(joining("\n")).replaceAll("(?<=[{};,])\\n+", "");
     }
 
-    private static String style(boolean offline) throws IOException {
+    // Keep the main chat immediately usable while secondary reading styles unpack.
+    private static String packedStyle(String css) throws IOException {
+        exclude(css.toLowerCase(Locale.ROOT), "</style");
+        return """
+            ;(async()=>{
+             const bytes=Uint8Array.from(atob('%s'),c=>c.charCodeAt(0))
+             const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
+             document.querySelector('style').append(await new Response(stream).text())
+            })().catch(()=>{})
+            """.formatted(Stack.deflate(css.getBytes(UTF_8)));
+    }
+
+    private static String style(boolean offline, String styles) throws IOException {
         String shared = PublicSite.PRACTICAL_CSS + PublicSite.FACT_CHECKER_CSS;
         if (!offline) {
             String admin = PublicSite.ADMIN_CSS;
             if (admin.startsWith(PublicSite.PRACTICAL_CSS)) admin = admin.substring(PublicSite.PRACTICAL_CSS.length());
             shared += admin;
         }
-        String styles = compactCss(read("style.css"));
+        styles = compactCss(styles);
         return replace(styles, PUBLIC_STYLES, compactCss(shared) + STORY_STYLES);
     }
 
@@ -180,7 +186,11 @@ public final class SiteBuild {
         String policy = pinned("../check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
         String reviewed = pinned("reviewed.json", "d690dd8a9785044fdfa7490977fcb8255e13b2e666e2ab6bc16a57b724da5b13");
         String site = read("site.js");
-        String ask = read("ask.js");
+        String prompt = read("conversation.md").strip();
+        check(!prompt.isEmpty() && prompt.length() < 2000, "Invalid on-device prompt");
+        exclude(prompt, "<", ">", "GEE_NONCE", "VISITORS");
+        String chat = replace(read("conversation.js"), "__LOCAL_PROMPT__", Json.stringify(prompt));
+        String ask = chat + "\n" + read("ask.js");
         String practical = PublicSite.practicalScript();
         // Compact only the three JSON literals in the pinned guide shared by both pages.
         for (String key : List.of("items", "sources", "checks")) {
@@ -308,7 +318,7 @@ public final class SiteBuild {
         exclude(script, "/admin", "/live-answers", "/site-logs", "/site-totals", "localStorage",
             "sessionStorage", "document.cookie");
         check((script + css).getBytes(UTF_8).length < 42_000, "Statistics assets too large");
-        return insertStyle(replace(frame, STATS, script), css);
+        return replace(frame, STATS, packedStyle(css) + script);
     }
 
     private static String image(String file, String type) throws IOException {
@@ -325,15 +335,23 @@ public final class SiteBuild {
         exclude(css.toLowerCase(Locale.ROOT), "</style");
         List<?> entries = array(Json.parse(data));
         check(entries.size() >= 250, "Incomplete public catalogue");
-        String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(css, data));
+        String base = read("style.css");
+        // These controls only exist when the catalogue is available.
+        String search = section(base, "/* Source search */", "/* End source search */");
+        base = replace(base, search, "");
+        String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(compactCss(search) + css, data));
         String icons = section(styles, "/* Shared new-tab icons */", "/* End new-tab icons */");
-        page = replace(page, "STYLES", style(offline) + icons);
+        String origin = section(base, "/* Origin styles */", "/* End origin styles */");
+        String how = section(base, "/* How Gee works */", "/* Same-tab pages and inline controls. */");
+        base = replace(replace(base, origin, ""), how, "");
+        page = replace(page, "STYLES", style(offline, base) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(origin + "\n" + how)));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");
-        page = page.replace("PAINTING", image("inlet.webp", "image/webp"))
+        String landscape = image("inlet.webp", "image/webp");
+        page = page.replace("PAINTING", landscape)
             .replace("SHIELD", "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(
                 read("Project-G.svg").replaceAll(">\\s+<", "><").getBytes(UTF_8)));
         check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page");
@@ -342,7 +360,10 @@ public final class SiteBuild {
             "document.cookie");
         if (!offline) page = PublicSite.adminFooter(page);
         // Build the standalone story before adding the patient-only guide and statistics.
-        String story = storyDocument(page, styles);
+        // The story never displays the landing illustration. Use the same soft
+        // colours in its chat welcome instead of embedding another 470 KB image.
+        String story = storyDocument(replace(page, "url(\"" + landscape + "\")",
+            "linear-gradient(125deg,#daf0ed,#b0d4db)"), styles);
         for (String block : List.of(
                 "const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'\n",
                 "isStats?null:", "isStats?nav.querySelector('.stats-link'):", "if(isStats){\n" + STATS + "\n}else ")) {

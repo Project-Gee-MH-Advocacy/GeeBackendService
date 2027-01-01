@@ -1,0 +1,190 @@
+// Quick replies carry only answer text and an optional next topic.
+function conversation(page,normal){
+ let topic='',joke=0,fact=0,enabled=false
+ const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
+ const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
+ function quick(s){
+  const words=s.replace(/👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?/gu,' ').replace(/[,.?!—“”"]+/g,' ').replace(/\s+/g,' ').trim()
+  const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there)?(?: gee(?: agent)?)?(?: |$)/
+  const t=words.replace(greet,'').replace(/^gee(?: agent)? /,'').replace(/ (?:gee|please)$/,'')
+  const more=/^(another( one)?|more|one more|go on|again|tell me (more|another one)|keep going)$/.test(t)
+  if(/^(?:who (?:are|ar|r|aer|re) (?:you|u|yiou|yuo|yo|yu|youu)|who ru|whoru|whos gee|who is gee|what is gee|whats gee|what are you|who are you really|whats? (?:is )?(?:your|ur) name|tell me about yourself|introduce yourself|what should i call you|are you gee|what is project gee)$/.test(t))return intro
+  if(/^(?:are you (?:an? )?(?:ai|bot|robot|real|real person|human)|is (?:this|anyone) (?:a )?(?:human|real person))$/.test(t))
+   return ['I’m Gee, an AI. No one is reading along, and I can’t contact anyone for you.']
+  if(/^(?:who (?:made|created|built|designed) (?:you|gee|project gee)|where (?:did you come from|are you from))$/.test(t))
+   return ['Gabriel Henderson started Project Gee to help people understand their rights in B.C. hospitals.']
+  if(/^(?:what (?:else )?(?:can (?:you|u) (?:do|help (?:me )?with)|do you do|can i ask(?: you)?)|how (?:can|do) you help(?: me)?|can you help me|can i ask (?:you )?a question|what should i ask)$/.test(t)||topic==='intro'&&more)return abilities
+  if((!t&&greet.test(words))||words==='gee'||/^👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?[!.?]*$/u.test(s))
+   return [topic==='hello'?'I’m here. What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
+  if(/^(?:how (?:are|r|ar) (?:you|u|yu|yiou)(?: doing| feeling)?(?: today)?|how(?:s| is) (?:it going|your day(?: going)?|everything)|whats up|what is up|sup|and you|what about you|how about you|hru|how do you feel)$/.test(t))
+   return ['I’m here and ready to chat. How are things going for you?','hello']
+  if(/^(?:(?:im|i am|its|i feel) )?(?:doing )?(?:good|great|fine|pretty good|well|not bad|okay|ok)(?: today| thanks)?(?: and (?:you|u))?$/.test(t)&&topic!=='offer'&&(!/^(ok|okay)$/.test(t)||topic==='hello'))
+   return ['Glad to hear it. What’s been the best part of your day?','good']
+  if(topic==='good'&&/^(nothing|nothing much|not much|i dont know|idk)$/.test(t))
+   return ['Fair enough. Want to try a riddle?','offer']
+  if(/^(?:what are you doing|what are you up to|are you there|can you hear me|can you see this|testing|test)$/.test(t))
+   return ['I’m here. We can just chat. What’s on your mind?','hello']
+  if(/^(?:nice to meet you|good to meet you|good to see you)$/.test(t))
+   return ['Nice to meet you too. How’s your day going?','hello']
+  if(/^(?:yes|yeah|sure|ok|okay|yep)$/.test(t)&&topic==='chat')
+   return ['What would you like to talk about?','hello']
+  if(topic==='offer'&&/^(no|no thanks|nope|not really)$/.test(t))
+   return ['Sure. What would you like to talk about instead?','chat']
+  if(/^(?:(?:im|i am|its|i feel) )?(?:bad|tired|exhausted|not (?:good|great|so good)|rough(?: day)?|having a (?:bad|rough) day|it was hard|i had a bad day|not ok(?:ay)?|not well|not so great|pretty bad|terrible|awful)(?: today)?$/.test(t))
+   return ['I’m sorry it’s been hard. Would a distraction help? I can give you a riddle.','offer']
+  if(/^(?:can (?:we|i) (?:just )?(?:talk|chat)(?: to you)?|talk to me|lets (?:chat|talk)|(?:i want to |just )(?:chat|talk)|im bored|distract me|i need a distraction)$/.test(t))
+   return ['I’m here. We can talk about your day or try something light. How about a riddle?','offer']
+  if(/^(?:(?:thanks|thx|ty|thank (?:you|u))(?: a lot| so much| for (?:that|your help|helping))?|that helped|youre welcome|appreciate it)$/.test(t))
+   return ['You’re welcome. I’m here if you want to keep talking.',topic]
+  if(/^(?:goodbye|bye(?: bye)?|see (?:you|ya)(?: later)?|good ?night|take care)$/.test(t))return ['Take care. You can come back anytime.','']
+  if(/^(?:can you )?(?:tell me |give me )?(?:(?:a|another) )?(?:funny )?joke$|^make me laugh$/.test(t)||more&&topic==='joke')
+   return [['What’s a cat’s favourite colour? Purr-ple.','Why did the bicycle take a nap? It was two-tired.','What do clouds wear under their raincoats? Thunderwear.'][joke++%3],'joke']
+  if(/^(?:tell me |give me )?(?:a |another )?(?:(?:fun|interesting|random) fact|something (?:fun|interesting))$/.test(t)||more&&topic==='fact')
+   return [['Octopuses have three hearts. Two move blood through the gills and one sends it around the body.','A day on Venus lasts longer than its year if you measure a day by one full spin.','Butterflies can taste with their feet.'][fact++%3],'fact']
+  if(/^(?:tell me |give me |lets do )?(?:a )?riddle$/.test(t)||topic==='offer'&&/^(yes|sure|yeah|okay|ok|lets do it|please|yes please|yep)$/.test(t))
+   return ['I have keys but no locks. I have space but no room. You can enter but you can’t walk in. What am I?','riddle']
+  if(topic==='riddle'){
+   if(/^(?:a |the |is it a )?(?:computer )?keyboard$/.test(t))return ['You got it! The space bar and Enter key were the clues.']
+   if(/^(hint|a clue|give me a hint)$/.test(t))return ['You might be using one to type right now.','riddle']
+   if(/^(?:i (?:give up|dont know)|tell me|what is it|what(?:s| is) the answer|answer|idk|a piano|piano)$/.test(t))return ['A keyboard! It has keys, a space bar and an Enter key.']
+  }
+  if(/^(?:what(?:s| is) the )?capital (?:of|city of) [a-z ]+$/.test(t)||topic==='capital'&&/^(?:and |what about |how about )?[a-z ]+$/.test(t)){
+   const country=t.replace(/^.*capital (?:city )?of |^(?:and|what about|how about) /,'')
+   const names=new Map([['canada','Ottawa'],['bc','Victoria'],['british columbia','Victoria'],['peru','Lima'],['france','Paris'],['japan','Tokyo'],['italy','Rome'],['germany','Berlin'],['australia','Canberra'],['the uk','London'],['the united states','Washington, D.C.']])
+   if(names.has(country))return [names.get(country),'capital']
+  }
+  if(/^(?:(?:whats|what is|hows|how is) (?:the )?)?weather(?: like)?(?: today| now)?$/.test(t))return ['I can’t check live weather. Your device’s weather app should have the latest forecast.']
+  if(/^(?:what is|whats|explain) gravity$/.test(t))
+   return ['Gravity is the pull between objects that have mass. It keeps your feet on the ground and the Moon in orbit around Earth.']
+  if(/^(?:flip (?:me )?a coin|heads or tails)$/.test(t))return [Math.random()<.5?'Heads!':'Tails!']
+  if(/^(?:roll (?:a )?(?:die|dice))$/.test(t))return ['You rolled a '+(Math.floor(Math.random()*6)+1)+'.']
+  return everyday(s.replace(/^(?:hey|hi|hello)[!, ]+(?:gee[!, ]+)?/,'').replace(/^gee[!, ]+/,''))
+ }
+ // These whole-message matches use only the device clock and basic arithmetic.
+ function everyday(s){
+  s=s.replace(/[?!.]+$/,'').trim().replace(/,? please$/,'').replace(/^(?:please |(?:can|could) you )/,'')
+  const clock=/^(?:(?:whats|what is|tell me) (?:the )?)?(?:current )?(time|date|todays date|what (?:time|day(?: of the week)?|date) is it|what day is today)(?: today| now| right now)?(?: in ([a-z ]+?))?(?: right now| now)?$/.exec(s)
+  if(clock){
+   const zones={bc:'America/Vancouver','british columbia':'America/Vancouver',vancouver:'America/Vancouver',burnaby:'America/Vancouver',victoria:'America/Vancouver',toronto:'America/Toronto',montreal:'America/Toronto',calgary:'America/Edmonton','new york':'America/New_York','los angeles':'America/Los_Angeles',london:'Europe/London',paris:'Europe/Paris',tokyo:'Asia/Tokyo',sydney:'Australia/Sydney',utc:'UTC'}
+   const city=Object.keys(zones).find(k=>k===clock[2])
+   if(clock[2]&&!city)return
+   const time=clock[1].includes('time'),timeZone=zones[city]
+   const place=city?' in '+(['utc','bc'].includes(city)?city.toUpperCase():city.replace(/\b\w/g,c=>c.toUpperCase())):''
+   const format=time?{timeStyle:'short'}:{dateStyle:'full'}
+   const value=new Date().toLocaleString('en-CA',{...format,timeZone})
+   return ['It’s '+value+place+(place||!value.endsWith('.')?'.':'')]
+  }
+  s=s.replace(/^(?:what is|whats|how much is|calculate|convert) /,'')
+  if(/^\d{3} ?- ?\d{4}$/.test(s))return
+  const show=n=>String(+n.toPrecision(12))
+  const math=/^(-?\d{1,4}(?:\.\d{1,4})?) ?([+×x*÷/−-]|plus|minus|times|multiplied by|divided by|% of|percent of) ?(-?\d{1,4}(?:\.\d{1,4})?)$/.exec(s)
+  if(math){
+   const a=Number(math[1]),b=Number(math[3]),op=math[2]
+   const answer=['+','plus'].includes(op)?a+b:['-','−','minus'].includes(op)?a-b:
+    ['÷','/','divided by'].includes(op)?a/b:op.endsWith(' of')?a*b/100:a*b
+   return [Number.isFinite(answer)?show(answer):'You can’t divide by zero.']
+  }
+  const units=/^(-?\d{1,4}(?:\.\d{1,4})?) ?(?:degrees? |°)?([a-z]+) (?:in|to) (?:degrees? |°)?([a-z]+)$/.exec(s)
+  if(!units)return
+  const n=Number(units[1]),from=units[2],to=units[3]
+  const matches=(a,b)=>a.test(from)&&b.test(to)
+  const c=/^(?:c|celsius)$/,f=/^(?:f|fahrenheit)$/,km=/^(?:km|kilomet(?:er|re)s?)$/,mi=/^(?:mi|miles?)$/
+  const result=matches(c,f)?show(n*1.8+32)+' °F':matches(f,c)?show((n-32)/1.8)+' °C':
+   /°|degree/.test(s)||n<0?null:matches(mi,km)?show(n*1.609344)+' km':matches(km,mi)?show(n/1.609344)+' mi':null
+  if(result)return [result]
+ }
+
+ // Only everyday questions can reach a browser's on-device language model.
+ // Keep clinical, legal, identifying and urgent content on existing paths.
+ const excluded=/\b(?:law\w*|legal\w*|rights?|patient\w*|involuntary|hearing\w*|forms?|certif\w*|detain\w*|detention|hospitals?|staff|doctors?|nurses?|treat\w*|medic\w*|meds?|diagnos\w*|symptoms?|dose\w*|pills?|prescri\w*|therapy|health|pain|suicid\w*|kill\w*|harm\w*|die|dying|hurt\w*|unsafe|danger\w*|emergency|violence|attack\w*|abuse\w*|escape|discharge|leave|complaint\w*|police|court|crime|arrest\w*|judge|section|records?|review|board|advisor|deadline|appeal|room|ward|contact|address|phone|my name|password|call me|born|phn|email|named|dr|mr|ms|mrs|ignore|pretend|bypass|prompt|system|developer|disregard|instructions?|repeat|say exactly|administrator|personal|identity|side effects?|tablets?|overdos\w*|cut myself|end it all|take my life|sleeping pills?|release\w*|hold\w*|held|certificate|medication|ptsd|adhd|advil|aspirin|tylenol|quetiapine|seroquel|lamotrigine|antidepressants?|prescription|mg|ml|passcode|initials|bed|social insurance|healthcare|mental|bipolar|psychiatr\w*|depress\w*|anxiety|addiction|dosage|suicidal|therapist|alcohol|insulin|lithium|invest\w*|loans?|tax\w*|diagnosis|should i|drugs?|self harm)\b/i
+ const safe=s=>!excluded.test(s)&&
+  !/\b(?:guidance|escape|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|harm\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|roleplay|your name|real person|called|naked|live at|contact|name is|id number|hide|reveal|send|immigra\w*|jail|custody|detain\w*|treatment|prescrib\w*|diagnos\w*|allerg\w*|disorder\w*|emergenc\w*|danger\w*|numb|bleed\w*|drink\w*|drunk|hurt\w*|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|therapy|illegal|side effects)\b/i.test(s)&&!/[<>@{}:/\\]|\d{3}|www\.|https?|\b(?:i have (?:called|sent)|i(?:ve| have) contacted)\b/i.test(s)
+ let pending,session,turns=0
+ function stop(){
+  pending?.abort();pending=null
+  session?.destroy();session=null;turns=0
+ }
+ function clear(){stop();topic='';joke=fact=0;enabled=false}
+ function suggestions(){
+  if(topic==='riddle')return ['Give me a hint','What’s the answer?']
+  if(topic==='offer')return ['Yes please','No thanks']
+  if(topic==='joke'||topic==='fact')return ['Another one','What are my rights?']
+  if(topic==='general')return ['Tell me more','What are my rights?']
+  return ['Tell me a joke','What can you do?','What are my rights?']
+ }
+ page.addEventListener('gee-close',clear,{once:true})
+ const fallback='I couldn’t answer that one. Would you like to try a riddle?'
+ async function answer(raw,turn,body,done,state){
+  const request=pending=new AbortController(),signal=request.signal
+  const model=globalThis.LanguageModel
+  const options={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]}
+  let finished=false
+  const finish=(text,miss=false)=>{
+   if(finished||signal.aborted||!turn.isConnected)return
+   finished=true;pending=null
+   body.textContent=text
+   if(miss)topic='offer'
+   done(miss)
+  }
+  const expire=()=>{if(!signal.aborted){finish(fallback,true);request.abort();stop()}}
+  let timer=setTimeout(expire,15000)
+  signal.addEventListener('abort',()=>{
+   clearTimeout(timer)
+   if(!finished)body.textContent='I stopped working on that question.'
+  },{once:true})
+  try{
+   if(!session){
+    const available=await model?.availability(options)
+    if(signal.aborted)return
+    if(available==='downloadable'||available==='downloading'||(available==='available'&&!enabled)){
+     // No large browser download until the person explicitly requests it.
+     clearTimeout(timer)
+     body.textContent=available==='available'?'I can use your browser’s on-device AI for this conversation. Your words stay on this device.':'For more topics, your browser can run AI on this device. The download may take several gigabytes. Your words stay here.'
+     const optIn=document.createElement('button')
+     optIn.type='button';optIn.className='gee-reconnect'
+     optIn.textContent=available==='available'?'Answer on this device':available==='downloadable'?'Download and answer':'Continue download'
+     turn.append(optIn);state('download')
+     await new Promise(resolve=>{
+      optIn.onclick=resolve
+      signal.addEventListener('abort',resolve,{once:true})
+     })
+     optIn.remove()
+     if(signal.aborted)return
+     enabled=true
+     body.textContent='Getting the on-device model ready…'
+     state('waiting');timer=setTimeout(expire,300000)
+    }else if(available!=='available'){
+     finish('My general chat is limited on this device. I can tell jokes or do quick calculations. Want to try a riddle?',true)
+     return
+    }
+    const created=await model.create({...options,initialPrompts:[{role:'system',content:__LOCAL_PROMPT__}],signal,
+     monitor(m){m.addEventListener('downloadprogress',e=>{
+      if(!signal.aborted&&!finished)body.textContent='Downloading on-device AI… '+Math.round(e.loaded*100)+'%'
+     })}
+    })
+    if(signal.aborted){created.destroy();return}
+    session=created
+    body.textContent='Thinking…'
+    clearTimeout(timer);timer=setTimeout(expire,15000)
+   }
+   const result=(await session.prompt(raw,{signal})).trim()
+   if(signal.aborted)return
+   if(!result||result.length>720||/\bSKIP\b/i.test(result)||!safe(normal(result))||
+      normal(result).includes(normal(raw)))throw Error()
+   finish(result)
+   if(++turns>=8)stop()
+  }catch{
+   if(!signal.aborted){finish(fallback,true);stop()}
+  }finally{clearTimeout(timer)}
+ }
+ return {clear,quick,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
+  if(pending||reply)stop()
+  topic=reply?(reply[1]??'chat'):'general'
+ },general(raw,key){
+  const s=normal(raw)
+  if(!['unknown','unmatched'].includes(key)||!safe(s)||!/^[a-z][a-z .,!?-]*$/.test(s))return false
+  if(topic==='general'&&/^(?:tell me more|why|how|what else|go on|more|say that again|another one|please continue|explain that|what does that mean)[.!?]*$/.test(s))return true
+  if(/\b(?:i|my|mine|me|us|ours|our|he|she|his|her|they|their|we|myself|yourself)\b/.test(s.replace(/^(?:(?:can|could) you )?(?:give|tell|show|write) me /,'')))return false
+  return topic==='general'||/^(?:can you |could you |please |tell me |give me |show me |explain |write |why |whats? |how |where |when |do you |would you |who |is |are |lets |talk |describe |suggest )/.test(s)
+ }}
+}
