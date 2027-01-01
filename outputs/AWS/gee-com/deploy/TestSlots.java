@@ -75,8 +75,14 @@ public final class TestSlots {
         router.put("Handler", "index.handler");
         router.put("Code", Map.of("ZipFile", "previous"));
         reject(() -> deployed.stage(live, build(C), NEXT));
-        var direct = deployed.drain(live);
         var color = live.equals(A) ? BLUE : GREEN;
+        String gate = color + "_CHAT";
+        deployed.vars("Router").remove(gate);
+        reject(() -> deployed.drain(live));
+        deployed.vars("Router").put(gate, C);
+        reject(() -> deployed.drain(live));
+        deployed.vars("Router").put(gate, live);
+        var direct = deployed.drain(live);
         check(direct.active(live) == color);
         check(props(direct, "Target").get("IntegrationUri").equals(Map.of("Fn::GetAtt", List.of(color.answer(), "Arn"))));
         var staged = direct.stage(live, build(C), NEXT);
@@ -103,6 +109,19 @@ public final class TestSlots {
         var stale = build(B);
         props(stale, "Answer").put("Runtime", "retired");
         reject(() -> build(A).stage(A, stale, ART));
+
+        var drift = build(A).stage(A, build(B), ART);
+        props(drift, "GreenAnswer").put("Code", props(drift, "Answer").get("Code"));
+        reject(() -> drift.enable(A, B));
+        var permission = build(A).stage(A, build(B), ART);
+        Slots.map(permission.template, "Resources").remove("RouterInvoke");
+        reject(() -> permission.enable(A, B));
+        for (Object version : List.of("null", " ", Map.of("Ref", "CodeVersion"))) {
+            var mutable = build(A).stage(A, build(B), ART);
+            props(mutable, "Router").put("Code", Map.of("S3Bucket", Map.of("Ref", "CodeBucket"),
+                    "S3Key", "gateway", "S3ObjectVersion", version));
+            reject(() -> mutable.enable(A, B));
+        }
     }
 
     private static void guards(Slots both) throws IOException {
