@@ -1,11 +1,13 @@
 package com.projectgee.rpc.v1;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 /** Every schema gets an accepted example and missing, extra and mistyped field tests. */
 public final class FormatTest {
@@ -18,6 +20,8 @@ public final class FormatTest {
         media();
         references();
         messages();
+        var ambiguous = Rules.oneOf(Rules.constant("map"), Rules.strings("map", "cancel"));
+        if (ambiguous.test("map") || !ambiguous.test("cancel")) throw new AssertionError("Expected exactly one match");
         if (!tested.equals(RpcFormat.types())) throw new AssertionError("Incomplete RPC coverage");
         System.out.println("GeeRpcFormat passed " + checks + " checks across " + tested.size() + " schemas");
     }
@@ -43,24 +47,33 @@ public final class FormatTest {
         var blank = with(text, "pages", List.of(" "));
         check(false, "text", blank);
         check(true, "text", with(blank, "needsOCR", true));
+        check(true, "text", with(text, "pageUIDs", image.get("pageUIDs")));
         check(false, "text", with(text, "pageUIDs", List.of("0123456789ABCDEF", "1123456789ABCDEF")));
         check(false, "image", with(image, "needsOCR", false));
         check(false, "image", with(image, "pages", List.of("hidden")));
         check(false, "audio", with(audio, "references", List.of(0)));
         check(false, "video", with(video, "references", List.of(1, 30)));
         check(false, "video", with(video, "turns", List.of(with(turn, "end", 31))));
+        check(false, "audio", with(audio, "turns", List.of(turn, with(turn, "start", 1))));
         check(false, "turn", with(turn, "start", 4));
-        for (Object value : List.of(-1, 0, 86401, Double.NaN, Double.POSITIVE_INFINITY, "3")) {
+        for (Object value : List.of(-1, 0, 86401, Double.NaN, Double.POSITIVE_INFINITY, Float.NaN, "3")) {
             check(false, "audio", with(audio, "duration", value));
+        }
+        for (Object v : List.of(BigInteger.ONE, (byte) 1, (short) 1, 1.0f)) {
+            check(true, "asset", with(asset, "version", v));
         }
         for (Object v : List.of("1", true, 0, -1, 2, 1.5, new BigDecimal("1.00000000000000001"))) {
             check(false, "asset", with(asset, "version", v));
         }
         check(false, "asset", with(asset, "seq", -1));
+        check(false, "asset", with(asset, "seq", 1.5));
         check(false, "asset", with(asset, "created", "2024-02-30"));
+        check(true, "asset", with(asset, "event", "2024-02-29"));
         check(false, "asset", with(asset, "event", "2026-02-29"));
         check(false, "asset", with(asset, "updated", "2023-02-28 12:00:00 UTC"));
-        check(false, "asset", with(asset, "id", "DEADBEEF\n"));
+        for (String id : List.of("DEAD", "deadbeef", "DEADBEEF\n", "A".repeat(17))) {
+            check(false, "asset", with(asset, "id", id));
+        }
         check(false, "asset", with(asset, "matters", List.of("Medical", "Medical")));
         check(false, "asset", with(asset, "output", with(text, "extra", "secret")));
     }
@@ -75,6 +88,7 @@ public final class FormatTest {
         example("evidence", ref);
         example("evidence", provider);
         check(false, "evidence", with(ref, "url", "https://user@example.invalid/"));
+        check(false, "evidence", with(ref, "url", "https:///page"));
         check(false, "evidence", with(ref, "sha256", "bad"));
         check(false, "evidence", with(provider, "spans", List.of("unexpected")));
         check(false, "evidence", with(provider, "provider", with(detail, "checked", "2026-13-01")));
@@ -82,6 +96,7 @@ public final class FormatTest {
 
     private static void messages() {
         var request = example("request", Map.of("version", 1, "scenario", "map"));
+        RpcFormat.require("request", request);
         check(false, "request", with(request, "version", 2));
         check(false, "request", with(request, "scenario", "MAP"));
         var withheld = example("response", Map.of("version", 1, "outcome", "unavailable"));
@@ -94,10 +109,17 @@ public final class FormatTest {
                 "citations", List.of("guide")));
         check(false, "draft", with(draft, "segments", List.of("x".repeat(580), "y")));
         var selection = example("selection", Map.of("intent", 1, "topics", List.of(0), "style", "plain", "edition", "A"));
+        check(false, "selection", with(selection, "topics", List.of()));
+        check(false, "selection", with(selection, "topics", List.of("1")));
+        check(false, "selection", with(selection, "topics", IntStream.range(0, 9).boxed().toList()));
         check(false, "selection", with(selection, "topics", List.of(1, 1L)));
         var generation = example("generation", Map.of("instruction", "Draft", "question", "Where?",
                 "style", "Explain simply.", "sources", List.of(passage)));
         check(false, "generation", with(generation, "sources", List.of(passage, with(passage, "text", "Changed"))));
+        var sources = IntStream.range(0, 8).mapToObj(i -> with(passage, "id", "source" + i + ":1")).toList();
+        check(true, "generation", with(generation, "sources", sources.subList(0, 7)));
+        check(false, "generation", with(generation, "sources", sources));
+        check(false, "generation", with(generation, "sources", List.of(passage, with(sources.getFirst(), "edition", "B"))));
         var review = example("review", Map.of("instruction", "Check", "question", "Where?",
                 "candidate", draft, "originals", List.of(passage)));
         check(false, "review", with(review, "originals", List.of(with(passage, "id", "other:1"))));
