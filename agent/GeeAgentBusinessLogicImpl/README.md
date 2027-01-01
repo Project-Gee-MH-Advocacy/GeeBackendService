@@ -1,6 +1,6 @@
 # GeeAgentBusinessLogicImpl
 
-[GeeBackendService](../../README.md) · [Agent guide](../README.md) · [Local checks](../../README.md#java-agent-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
+[GeePrivateBackend](../../README.md) · [Agent guide](../README.md) · [Local checks](../../README.md#java-agent-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
 
 **Private Java 21 package · DEV** · [Java entry point](src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java)
 
@@ -12,7 +12,7 @@ The backend owns the Lambda event, worker pool, cancellation signal and metrics 
 
 ## Run the package by itself
 
-From the GeeBackendService root with JDK 21 and the [build tools](../README.md#1-build-and-test), run
+From the GeePrivateBackend root with JDK 21 and the [build tools](../README.md#1-build-and-test), run
 
 ```bash
 bash agent/build.sh --logic-only

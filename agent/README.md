@@ -1,6 +1,6 @@
-# GeeBackendService · Java agent
+# GeePrivateBackend · Java agent
 
-[GeeBackendService](../README.md) · [Local checks](../README.md#run-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
+[GeePrivateBackend](../README.md) · [Local checks](../README.md#run-checks) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/README.md#java-development-stack)
 
 **Private · Java 21 · Synthetic DEV requests**
 

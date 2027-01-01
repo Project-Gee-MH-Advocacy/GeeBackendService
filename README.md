@@ -1,13 +1,10 @@
-# GeeBackendService
+# GeePrivateBackend
 
 [ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [Service contract](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/architecture/service-contract.md)
 
 **Private application** · This repository contains the [website and answer service](outputs/), a
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
-
-**Moving an existing checkout** · Run `git remote set-url origin https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git` and `git fetch origin`.
-Compare your branch with `origin/main` before merging. The import preserved the branch history, and edits made during the move were copied in separate commits.
 
 **Table of contents**
 
@@ -20,8 +17,8 @@ Compare your branch with `origin/main` before merging. The import preserved the 
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused, including [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
-> Record the revision, commands and local results with every change.
+> GitHub Actions is paused except for [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
+> Record local results for all other changes.
 
 ## Java answer service
 
@@ -114,8 +111,8 @@ run `node dev/snapshot/web/run.cjs` from this repository’s root. The README in
 paths relative to the original public checkout. Keep its files identical to the recorded revision.
 
 ```bash
-git clone https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git
-cd GeeBackendService
+git clone https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend.git
+cd GeePrivateBackend
 ./gee check
 ./gee local
 ```
@@ -132,7 +129,7 @@ this project. The revision is the public version used in the development workflo
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
 git -C GeeTestingPlatform switch --detach 7cb6620ab933be94545059c107e6af91d40cd349
-cd GeeBackendService
+cd GeePrivateBackend
 ./gee local --smoke
 ```
 
@@ -411,29 +408,30 @@ Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-Keep all GitHub Actions workflows disabled, including DEV web, DEV workers, preview and promotion.
+The production preview, Alpha, Gamma and production promotion workflows stay paused. Keep
+the backend repository enabled for DEV web and DEV workers. The other repositories remain disabled.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
 local records and generated data. Never add that entire directory.
 
-When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
+When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml) checks the served landing page, style sheet and logo every six hours.
 It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
 
 ### GitHub Actions for DEV web
 
-The [DEV web workflow](.github/workflows/dev-web.yml) is paused. The procedure below records the previous deployment path.
-The workflow and AWS trust policy reference the former repository. The web build also requires private visibility. Copying source does not grant deployment access.
-The embedded Node.js application is separate from the public websites, the Java agent,
+[DEV web build and deploy](.github/workflows/dev-web.yml) runs on main for changes to
+`outputs/AWS/Dev.json`, `ci/dev-web/` or the workflow itself. To recheck main, select **Run workflow**
+on that workflow. The web build requires private repository visibility and skips runs while the repository is public. The embedded Node.js application is separate from the public websites, the Java agent,
 personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
 
 1. The build runs the offline release checks, exercises the actual inline handler with fictional requests
    and builds `index.js`. Reproduce with Node 24 and JDK 21 using `bash ci/check-release.sh` and
    `node ci/dev-web/build.cjs "$(mktemp -d)/index.js"`. No AWS credentials are needed.
 2. Only a successful build permits the deploy job to use GitHub OIDC. The [trust policy](ci/dev-web/trust.json)
-   limits the role to the original repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
+   limits the role to this repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
    scope writes to the existing private stack and its web function through CloudFormation.
 3. The deployer checks the identical source digest at the same commit, the branch head, IAM URL protection
    and live code against the deployed template. Only `Resources.Web.Properties.Code.ZipFile` changes.
@@ -461,8 +459,9 @@ A commit that skips GitHub CI also skips the push trigger. Use the main-branch m
 
 ### GitHub Actions for DEV workers
 
-The [DEV worker workflow](.github/workflows/dev-workers.yml) is paused. Its identity checks belong to the original repository.
-Use the local tests below. Leave the AWS roles and repository identity checks unchanged.
+[DEV worker build and deploy](.github/workflows/dev-workers.yml) runs on relevant main pushes and
+manual runs on main. Use **Run workflow** on the current main branch to retry. The repository and
+owner IDs are fixed. Pull requests and forks cannot deploy. Keep the other four backend workflows off.
 
 1. With JDK 21 and Node, run `bash outputs/tests/services.sh processing` and
    `node --test ci/dev-workers/test.cjs`. Follow the [bundle guide](outputs/AWS/dev/README.md).
@@ -483,14 +482,16 @@ Use the local tests below. Leave the AWS roles and repository identity checks un
 migrated all four consumers from Python to Java 21. All eight processing cases and six deployment tests passed.
 The live functions matched SHA-256 `f9003f71b449341d4b026a24f52e73df3bb855a6a866c7c12013e7f688f09564`.
 All seven fixture checks passed. Keep CloudFormation read access to the object key metadata and the
-two existing notification rules. Missing access caused earlier rollbacks. Run the [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh) before any future release.
+two existing notification rules. Missing access caused earlier rollbacks. Keep the exact download action
+revision on the repository allowlist. Do not disable repository Actions during unrelated publishing.
+Use path filters and the [read-only audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh).
 
 [Repeat run 53073396773](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53073396773)
 verified the unchanged ZIP and all seven fixtures without writing the stack.
 
 ### Manual AWS DEV verification
 
-**Historical procedure.** The previous DEV web workflow is paused. This earlier synthetic
+**Historical procedure.** GitHub Actions now builds and deploys DEV web directly. This earlier synthetic
 build remains separate. Do not start it as a prerequisite for DEV web.
 
 The Canada Central synthetic build is independent of GitHub Actions. A GitHub push does not copy a change
@@ -588,7 +589,7 @@ Recheck the counts after the merge. Keep promotion and AWS verification separate
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml) is paused. Its release checks require a successful push run on the current private `main` branch.
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) is paused. Its release checks require a successful push run on the current private `main` branch.
 It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
@@ -640,7 +641,7 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 
 ### Retrieve the verified package
 
-When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml)
+When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
 downloads the exact run's archive with read-only access and checks its digest and all ten files. Use an authenticated GitHub CLI and JDK 21
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
 
@@ -650,7 +651,7 @@ bash ci/release.sh fetch-release --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID"
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
 Do not apply them to start a new schedule. Keep GitHub dispatches paused.
-For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/production-preview.yml).
+For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
 Older AWS dashboards and local feeds may continue to display their last recorded value.
 
 <details>
