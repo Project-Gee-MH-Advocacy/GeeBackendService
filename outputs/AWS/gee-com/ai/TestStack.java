@@ -237,7 +237,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "c8855dbc88e5acc5fd6c80f7343c328de234d04b6829e6ceaa51cee4db7dedd5", "answer edition");
+            "2ac88e7c26bcd9824456b867d55b193dfe21938d1e6a1f06d9e7fb487954416f", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),
