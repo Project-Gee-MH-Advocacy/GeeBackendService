@@ -36,10 +36,21 @@ public final class Stack {
     private int core = -1;
 
     private Stack() throws IOException {
-        catalogue = map(read("public.json"));
-        laws = map(pinned("sources.json", "b0b8faea45231f1e49e1c2c13a997dee71fa9c075b5d9c9578d0a333635e3fff"));
-        guide = map(pinned("guide.json", "25aa15f9bec11565bc044e987ef738943b29f552d29da4de6d31bfffa4d21275"));
-        focus = map(read("focus.json"));
+        this(map(read("public.json")),
+            map(pinned("sources.json", "b0b8faea45231f1e49e1c2c13a997dee71fa9c075b5d9c9578d0a333635e3fff")),
+            map(pinned("guide.json", "25aa15f9bec11565bc044e987ef738943b29f552d29da4de6d31bfffa4d21275")),
+            map(read("focus.json")),
+            map(pinned("provisions.json", "cad679e5c0d38e0e337616f700fa36bdedaf2387ebfbbb8aaff62cf4d0b5c07d")),
+            map(read("reader-topics.json")));
+    }
+
+    // Validate the decoded documents separately from loading and pinning the edition.
+    Stack(Map<String, Object> catalogue, Map<String, Object> laws, Map<String, Object> guide,
+          Map<String, Object> focus, Map<String, Object> provisions, Map<String, Object> readerTopics) throws IOException {
+        this.catalogue = catalogue;
+        this.laws = laws;
+        this.guide = guide;
+        this.focus = focus;
         config = new LinkedHashMap<>(catalogue);
         config.put("terms", terms);
         config.put("focus", focus);
@@ -69,7 +80,6 @@ public final class Stack {
 
         // Preserve existing IDs for older tabs. Specific procedural patterns have priority in the browser.
         procedure = verified.size();
-        var provisions = map(pinned("provisions.json", "cad679e5c0d38e0e337616f700fa36bdedaf2387ebfbbb8aaff62cf4d0b5c07d"));
         var procedures = new LinkedHashMap<String, Object>();
         for (Object topic : list(provisions.get("topics")))
             addProcedure(list(topic), map(provisions.get("focus")), procedures);
@@ -81,7 +91,6 @@ public final class Stack {
         reviewed.put("representation and legal help",
             reviewed("representation and legal help", "legal representation for review hearings"));
         config.put("reviewed_focus", reviewed);
-        var readerTopics = map(read("reader-topics.json"));
         config.put("reader_topics", readerTopics);
         // Three requirements share the same complete passage. Its evidence seal uses unique pairs.
         String label = "authorization for recall from leave";
@@ -182,6 +191,10 @@ public final class Stack {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
         verify(contract.getBytes(UTF_8), "c15ca438f627a3b85857c77c6850dd3092f8adf3003c5c7f3556be1b9ba0a5de", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
+        return rules(contract, fixtures);
+    }
+
+    static Map<String, Object> rules(String contract, List<?> fixtures) {
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();
         String label = contract.split("\n", 4)[2];
@@ -222,7 +235,10 @@ public final class Stack {
         browser.put("start", start);
         browser.put("sources", sources);
         browser.put("procedure", procedure);
-        byte[] bytes = Json.stringify(browser).getBytes(UTF_8);
+        return manifest(version, Json.stringify(browser).getBytes(UTF_8));
+    }
+
+    static String manifest(String version, byte[] bytes) throws IOException {
         require(bytes.length <= 500_000, "Answer catalogue too large");
         var manifest = new LinkedHashMap<String, Object>();
         manifest.put("version", version);
@@ -230,6 +246,13 @@ public final class Stack {
         String inline = Json.stringify(manifest);
         require(!inline.contains("<"), "Unsafe inline catalogue");
         return inline;
+    }
+
+    static String template(String template, String version, String workerHash) {
+        require(template.split("@REVISION@", -1).length == 4 && template.split("@WORKERS_SHA256@", -1).length == 3,
+            "Expected a gateway revision and two matching worker bindings");
+        return Json.stringify(Json.parse(template.replace("@REVISION@", version)
+            .replace("@WORKERS_SHA256@", workerHash)));
     }
 
     private void write(Path directory) throws IOException {
@@ -247,11 +270,7 @@ public final class Stack {
         data.put("LAWS", laws);
         data.put("PROCEDURE", procedure);
         data.put("VERSION", version);
-        String template = Files.readString(Path.of("answer-template.json"));
-        require(template.split("@REVISION@", -1).length == 4 && template.split("@WORKERS_SHA256@", -1).length == 3,
-            "Expected a gateway revision and two matching worker bindings");
-        template = Json.stringify(Json.parse(template.replace("@REVISION@", version)
-            .replace("@WORKERS_SHA256@", workerHash)));
+        String template = template(Files.readString(Path.of("answer-template.json")), version, workerHash);
 
         Files.createDirectories(directory);
         Files.writeString(directory.resolve("bundle.json"), bundle);
@@ -264,11 +283,15 @@ public final class Stack {
 
     // The worker build independently fingerprints these exact source bytes in the same order.
     static byte[] workerSources() throws IOException {
+        return workerSources(Path.of("workers"));
+    }
+
+    static byte[] workerSources(Path directory) throws IOException {
         var output = new ByteArrayOutputStream();
         for (String source : List.of("FindAnswerHandler.java", "FactCheckHandler.java", "ModelWorker.java",
                 "AwsClient.java", "Json.java")) {
             if (output.size() != 0) output.write(0);
-            byte[] bytes = Files.readAllBytes(Path.of("workers", source));
+            byte[] bytes = Files.readAllBytes(directory.resolve(source));
             require(bytes.length > 0, "Empty worker source");
             output.write(bytes);
         }
@@ -325,7 +348,7 @@ public final class Stack {
         return data;
     }
 
-    private static Object resolve(Object item, String prefix, Map<String, String> parts) {
+    static Object resolve(Object item, String prefix, Map<String, String> parts) {
         if (item instanceof String ref && ref.contains(".md#")) {
             require(ref.startsWith(prefix), "Unexpected prompt document");
             String value = parts.remove(ref.substring(prefix.length()));

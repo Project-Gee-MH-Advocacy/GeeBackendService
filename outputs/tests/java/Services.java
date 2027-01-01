@@ -6,6 +6,11 @@ public final class Services {
             case "all" -> {
                 IdentityTools.test();
                 AuthTests.main(args);
+                AwsTransportTests.main(args);
+                LoginBoundaryTests.main(args);
+                PageRequestTests.main(args);
+                SummaryBoundaryTests.main(args);
+                WidgetReportTests.main(args);
                 DevTests.main(args);
                 ChatTests.main(new String[]{"test_advocacy"});
             }

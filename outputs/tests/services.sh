@@ -23,7 +23,8 @@ fi
 case "${1:-}" in
   identity|build_identity) [[ $# == 2 ]] || exit 2; set -- "$1" "$dest";;
 esac
-"${compiler[@]}" -d "$stage/classes" "${runtime[@]}" outputs/AWS/dev/java/*.java outputs/AWS/dev/chat/java/*.java outputs/tests/java/*.java
+"${compiler[@]}" -d "$stage/classes" "${runtime[@]}" outputs/AWS/dev/java/*.java outputs/AWS/dev/chat/java/*.java \
+  outputs/tests/java/*.java test/java/services/*.java
 # Preserve stdin for the line-oriented login broker. Forward shutdown to long-lived previews.
 java -ea -Djava.awt.headless=true -cp "$stage/classes:outputs/AWS/prod/resources" Services "$@" <&0 &
 child=$!

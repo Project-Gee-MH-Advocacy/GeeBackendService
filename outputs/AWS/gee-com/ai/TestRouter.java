@@ -77,6 +77,48 @@ public final class TestRouter {
         } catch (IllegalStateException expected) { /* ambiguous revision */ }
     }
 
+    private static void singleSlot() {
+        for (var bad : List.of(Map.of("BLUE", "stale", "BLUE_FN", "old"),
+                Map.of("BLUE", A), Map.of("BLUE", A, "BLUE_FN", "old/alias"))) {
+            try {
+                new Router(bad, (n, e) -> Map.of());
+                throw new AssertionError("Accepted invalid slot");
+            } catch (IllegalStateException expected) {
+                check(expected.getMessage().equals("Invalid route configuration"));
+            }
+        }
+        var calls = new AtomicInteger();
+        var router = new Router(Map.of("GREEN", B, "GREEN_FN", "new"), (name, payload) -> {
+            check(name.equals("new"));
+            return switch (calls.incrementAndGet()) {
+                case 1 -> Map.of("statusCode", 400, "body", "{}");
+                case 2 -> Map.of("statusCode", 403, "body", "{}");
+                case 3 -> Map.of("statusCode", "200", "body", "private");
+                default -> throw new AssertionError("Unexpected forwarding");
+            };
+        });
+        var base = event(B, "status");
+        var ctx = Slots.map(base, "requestContext");
+        var headers = Slots.map(base, "headers");
+        status(router, event(A, "status"), 403);
+        for (Object item : List.of(false, with(ctx, "http", 1), with(ctx, "domainName", 1),
+                with(ctx, "domainName", "invalid.example")))
+            status(router, with(base, "requestContext", item), 403);
+        var mixed = new LinkedHashMap<Object,Object>(headers);
+        mixed.put(42, "ignored");
+        for (Object item : List.of(false, mixed, with(headers, "x-gee-answer", 1)))
+            status(router, with(base, "headers", item), 403);
+        check(calls.get() == 0);
+        var full = with(base, "headers", with(headers, "sec-fetch-site", "same-origin"));
+        full.put("cookies", List.of());
+        full.put("rawQueryString", "");
+        full.put("isBase64Encoded", false);
+        status(router, full, 400);
+        status(router, full, 403);
+        check(router.handleRequest(full).get("body").equals("{\"state\":\"offline\"}"));
+        check(calls.get() == 3);
+    }
+
     private static void chat() {
         var received = new ArrayList<Map<String,Object>>();
         var router = new Router(ENV, (name, payload) -> {
@@ -91,7 +133,7 @@ public final class TestRouter {
                 with(CHAT, "history", List.of(with(PAIR, "assistant", "x".repeat(721)))),
                 with(CHAT, "history", List.of(with(PAIR, "user", 4))),
                 with(CHAT, "history", List.of(with(PAIR, "extra", "x"))),
-                with(CHAT, "history", "bad"), with(CHAT, "extra", true)))
+                with(CHAT, "history", List.of(false)), with(CHAT, "history", "bad"), with(CHAT, "extra", true)))
             status(router, event(B, "chat/" + Json.stringify(invalid)), 400);
         for (String invalid : List.of("plain text", "[]", good + " ".repeat(16_384),
                 "{\"consent\":false," + good.substring(1), "[".repeat(1500),
@@ -115,6 +157,7 @@ public final class TestRouter {
 
     public static void main(String[] args) {
         forward();
+        singleSlot();
         chat();
         System.out.println("PASS packaged router, origin and chat boundaries, redaction, signed invoke and no replay");
     }

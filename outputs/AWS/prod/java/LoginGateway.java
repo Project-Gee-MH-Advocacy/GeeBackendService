@@ -1,4 +1,6 @@
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 public final class LoginGateway extends Web {
     static final String SESSION="__Host-gee",STEP="__Host-gee-step";
@@ -54,13 +56,16 @@ public final class LoginGateway extends Web {
         catch(Aws.Failure e) {return DENIALS.contains(e.code)?denied():unavailable();}
     }
     public Map<String,Object> handleRequest(Map<String,Object> event) {
+        return handle(event,Aws::new,System::getenv);
+    }
+    static Map<String,Object> handle(Map<String,Object> event,Supplier<Aws> factory,Function<String,String> env) {
         Map<String,Object> result;
         try {
-            var a=new Aws();
-            String pool=System.getenv("POOL"),client=System.getenv("CLIENT");
+            var a=factory.get();
+            String pool=env.apply("POOL"),client=env.apply("CLIENT");
             var details=a.call("cognito-idp","DescribeUserPoolClient",Map.of("UserPoolId",pool,"ClientId",client));
-            var auth=new MemberAuth(a,pool,client,str(details,"UserPoolClient","ClientSecret"),System.getenv("TABLE"),()->System.currentTimeMillis()/1000);
-            result=dispatch(event,auth,Boolean.parseBoolean(System.getenv("DEV")));
+            var auth=new MemberAuth(a,pool,client,str(details,"UserPoolClient","ClientSecret"),env.apply("TABLE"),()->System.currentTimeMillis()/1000);
+            result=dispatch(event,auth,Boolean.parseBoolean(env.apply("DEV")));
         } catch(RuntimeException e) { result=unavailable(); }
         String path=str(event,"rawPath");
         System.out.println(Json.stringify(map("action",PATHS.contains(path)?path:"unknown","id",str(event,"requestContext","requestId"),

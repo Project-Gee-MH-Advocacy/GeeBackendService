@@ -77,7 +77,7 @@ public final class TestStack {
             Stack.require(files.allMatch(file -> expected.remove(file.getFileName().toString())) && expected.isEmpty(),
                 "Unexpected prompt file");
         }
-        for (String invalid : List.of("no heading", "## blank\n\n  ", "## id\n\na\n\n## id\n\nb")) {
+        for (String invalid : List.of("no heading", "## missing", "## Bad\n\ntext", "## blank\n\n  ", "## id\n\na\n\n## id\n\nb")) {
             try {
                 Prompts.sections(invalid);
                 throw new AssertionError("Accepted invalid Markdown");
@@ -94,10 +94,136 @@ public final class TestStack {
         }
     }
 
+    @FunctionalInterface
+    private interface Build { void run() throws IOException; }
+
+    private static void reject(String reason, Build build) throws IOException {
+        try {
+            build.run();
+            throw new AssertionError("Accepted invalid input: " + reason);
+        } catch (IllegalStateException expected) {
+            if (!expected.getMessage().startsWith(reason)) throw expected;
+        }
+    }
+
+    private static void invalidPackage(Path directory) throws IOException {
+        try {
+            Stack.main(new String[0]);
+            throw new AssertionError("Missing destination");
+        } catch (IllegalArgumentException expected) {
+            Stack.require(expected.getMessage().startsWith("Usage:"), "Wrong usage error");
+        }
+        var parts = new LinkedHashMap<>(Map.of("key", "value"));
+        Stack.require(Stack.resolve("a.md#key", "a.md#", parts).equals("value"), "Unresolved section");
+        reject("Missing or duplicate", () -> Stack.resolve("a.md#key", "a.md#", parts));
+        reject("Incomplete contract", () -> Stack.rules("", List.of()));
+        var samples = java.util.Collections.nCopies(132, "sample");
+        for (String version : List.of("v x", "v 1.2"))
+            reject("Inconsistent operating", () -> Stack.rules("Header\n\n" + version + "\nEnd", samples));
+        reject("Answer catalogue too large", () -> Stack.manifest("demo", new byte[500_001]));
+        reject("Unsafe inline", () -> Stack.manifest("<", new byte[1]));
+        for (String template : List.of("{}", "@REVISION@".repeat(3)))
+            reject("Expected a gateway", () -> Stack.template(template, "demo", "hash"));
+        Path empty = Files.createTempDirectory(directory, "empty-");
+        Path source = Files.createFile(empty.resolve("FindAnswerHandler.java"));
+        try {
+            reject("Empty worker source", () -> Stack.workerSources(empty));
+        } finally {
+            Files.delete(source);
+            Files.delete(empty);
+        }
+    }
+
+    // Mutate independent decoded copies. Production pins and packaged files stay intact.
+    private static final class Edition {
+        final Map<String,Object> catalogue, laws, guide, focus, provisions, reader;
+        final List<Object> terms, goal, facts, topic, steps;
+
+        Edition() throws IOException {
+            catalogue = document("public");
+            laws = document("sources");
+            guide = document("guide");
+            focus = document("focus");
+            provisions = document("provisions");
+            reader = document("reader-topics");
+            terms = list(catalogue.get("terms"));
+            goal = list(list(guide.get("goals")).getFirst());
+            facts = list(goal.get(2));
+            topic = list(list(provisions.get("topics")).getFirst());
+            steps = list(topic.get(2));
+        }
+
+        private static Map<String,Object> document(String name) throws IOException {
+            return Stack.map(Json.parse(Files.readString(Path.of(name + ".json"))));
+        }
+
+        List<Object> facts(String title) {
+            for (Object item : list(guide.get("goals")))
+                if (title.equals(list(item).getFirst())) return list(list(item).get(2));
+            throw new AssertionError("No goal " + title);
+        }
+
+        void build() throws IOException {
+            new Stack(catalogue, laws, guide, focus, provisions, reader);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> list(Object value) { return (List<Object>) value; }
+
+    private static void invalid(String reason, java.util.function.Consumer<Edition> edit) throws IOException {
+        var edition = new Edition();
+        edit.accept(edition);
+        reject(reason, edition::build);
+    }
+
+    private static void invalidCatalogue() throws IOException {
+        new Edition().build();
+        invalid("Unknown public source", e -> e.terms.add(List.of()));
+        invalid("Unknown public source", e -> e.terms.add(List.of("test", List.of(), List.of("missing"))));
+        invalid("Missing section", e -> e.terms.clear());
+        invalid("Unmatched focus", e -> e.focus.put("extra", List.of()));
+        invalid("Unmatched focus", e -> e.focus.put("review hearings", List.of("wrong", 1, "hint", "ask")));
+        invalid("Duplicate source", e -> Stack.map(e.guide.get("sources")).put("A25", e.laws.get("A25")));
+        invalid("Invalid source", e -> e.laws.put("extra", List.of()));
+        invalid("Invalid source", e -> e.laws.put("extra", List.of("title", "http://invalid", "date", "text")));
+        invalid("Invalid guided", e -> e.facts.clear());
+        invalid("Invalid guided", e -> e.goal.set(2, java.util.Collections.nCopies(7, e.facts.getFirst())));
+        for (String bad : List.of("No question", "x".repeat(194) + "?"))
+            invalid("Invalid guided", e -> e.goal.set(3, bad));
+        invalid("Missing reading", e -> e.facts.removeLast());
+        invalid("Unverified excerpt", e -> list(e.facts.getFirst()).set(0, "No period"));
+        for (String bad : List.of("", "missing excerpt"))
+            invalid("Unverified excerpt", e -> list(e.facts.getFirst()).set(2, bad));
+        invalid("Invalid procedure", e -> e.topic.set(0, ""));
+        invalid("Invalid procedure", e -> e.topic.set(1, List.of()));
+        invalid("Invalid procedure", e -> e.steps.clear());
+        invalid("Invalid procedure", e -> e.topic.set(2, java.util.Collections.nCopies(7, e.steps.getFirst())));
+        invalid("Invalid procedure", e -> e.topic.set(0, list(e.terms.getFirst()).getFirst()));
+        for (String bad : List.of("", "x".repeat(721), "missing excerpt"))
+            invalid("Unverified procedure", e -> list(e.steps.getFirst()).set(1, bad));
+        invalid("Unverified procedure", e -> list(e.steps.getFirst()).set(2, ""));
+        invalid("Procedure note count", e -> Stack.map(e.provisions.get("focus")).put((String)e.topic.getFirst(), List.of()));
+        String copies = "copies of your records";
+        invalid("Invalid reviewed focus", e -> e.facts(copies).set(1, e.facts(copies).getLast()));
+        invalid("Invalid reviewed focus", e -> {
+            String longText = "a".repeat(721);
+            var law = list(e.laws.get("P5"));
+            law.set(3, law.get(3) + longText);
+            list(e.facts(copies).getFirst()).set(2, longText);
+        });
+        String recall = "authorization for recall from leave";
+        invalid("Missing recall", e -> e.facts(recall).set(2, e.facts(recall).getFirst()));
+        invalid("Missing recall", e -> list(e.facts(recall).getLast()).set(2, "A patient may not be recalled"));
+        invalid("Incomplete recall", e -> list(e.reader.get(recall)).set(1, List.of()));
+    }
+
     public static void main(String[] args) throws IOException {
         checkPrompts();
         if (args.length != 1) throw new IllegalArgumentException("Usage: TestStack OUTPUT_DIRECTORY");
         Path directory = Path.of(args[0]);
+        invalidPackage(directory);
+        invalidCatalogue();
         String bundle = Files.readString(directory.resolve("bundle.json"));
         String revision = Files.readString(directory.resolve("version.txt"));
         String workerHash = Files.readString(directory.resolve("worker.sha256"));

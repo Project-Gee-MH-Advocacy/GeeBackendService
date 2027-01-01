@@ -49,11 +49,16 @@ public class Aws {
         if(!region.matches("[a-z]{2}-[a-z]+-[0-9]")) throw new IllegalArgumentException();
         this.profile=profile; this.region=region; this.timeout=timeout;
     }
+    String environment(String name) { return System.getenv(name); }
+    Process start(ProcessBuilder command) throws IOException { return command.start(); }
+    HttpResponse<InputStream> send(HttpRequest request) throws IOException,InterruptedException {
+        return HTTP.send(request,HttpResponse.BodyHandlers.ofInputStream());
+    }
     private String[] credentials() throws Exception {
-        if(profile==null) return new String[]{Objects.requireNonNull(System.getenv("AWS_ACCESS_KEY_ID")),
-            Objects.requireNonNull(System.getenv("AWS_SECRET_ACCESS_KEY")),System.getenv("AWS_SESSION_TOKEN")};
-        var p=new ProcessBuilder("aws","configure","export-credentials","--profile",profile,"--format","process")
-            .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        if(profile==null) return new String[]{Objects.requireNonNull(environment("AWS_ACCESS_KEY_ID")),
+            Objects.requireNonNull(environment("AWS_SECRET_ACCESS_KEY")),environment("AWS_SESSION_TOKEN")};
+        var p=start(new ProcessBuilder("aws","configure","export-credentials","--profile",profile,"--format","process")
+            .redirectError(ProcessBuilder.Redirect.DISCARD));
         try (var in=p.getInputStream()) {
             var c=(Map<?,?>)Json.parse(new String(in.readNBytes(65536),UTF_8));
             if(p.waitFor()!=0) throw new Failure("Profile",0);
@@ -128,7 +133,7 @@ public class Aws {
     public Response exchange(String service,String method,String path,Map<String,String> query,Map<String,String> headers,byte[] body) {
         try {
             var req=sign(service,method,path,query,headers,body,Instant.now(),credentials());
-            var reply=HTTP.send(req,HttpResponse.BodyHandlers.ofInputStream());
+            var reply=send(req);
             byte[] bytes;
             try(var in=reply.body()) {
                 var timer=java.util.concurrent.Executors.newSingleThreadScheduledExecutor();

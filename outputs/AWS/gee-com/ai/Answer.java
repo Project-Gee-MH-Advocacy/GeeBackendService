@@ -433,18 +433,24 @@ final class Answer {
         for (Object row : list(data.get("models"))) actual.add(path(row, "modelArn"));
         if (!actual.equals(expected)) return "routing";
         // Every destination must be checked on every call before sending any model input.
+        String status;
         try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             var checks = destinations.stream().map(region -> CompletableFuture.supplyAsync(
                     () -> aws.call("bedrock", region, "get_model_invocation_logging_configuration", Map.of()),
                     workers)).toList();
-            for (var check : checks) {
-                var state = Objects.requireNonNull(check.join());
-                // Bedrock returns {"loggingConfig":null} over HTTP when no configuration exists.
-                // The SDK omits that field. Failed calls and malformed non-null values still stop the request.
-                if (state.get("loggingConfig") != null) {
-                    var settings = obj(state.get("loggingConfig"));
-                    if (!Boolean.FALSE.equals(settings.getOrDefault("textDataDeliveryEnabled", false))) return "logging";
-                }
+            status = loggingStatus(checks);
+        }
+        return status;
+    }
+
+    static String loggingStatus(List<CompletableFuture<Map<String,Object>>> checks) {
+        for (var check : checks) {
+            var state = Objects.requireNonNull(check.join());
+            // Bedrock returns {"loggingConfig":null} over HTTP when no configuration exists.
+            // The SDK omits that field. Failed calls and malformed non-null values still stop the request.
+            if (state.get("loggingConfig") != null) {
+                var settings = obj(state.get("loggingConfig"));
+                if (!Boolean.FALSE.equals(settings.getOrDefault("textDataDeliveryEnabled", false))) return "logging";
             }
         }
         return "ready";
@@ -1358,6 +1364,11 @@ final class Answer {
 
     // A bounded sequence of public goal codes is the only context carried between turns.
     Map<String, Object> continueChat(int intent, List<Integer> ids, String turns, String profile) {
+        return continueChat(intent, ids, turns, profile, bound -> java.util.concurrent.ThreadLocalRandom.current().nextInt(bound));
+    }
+
+    Map<String, Object> continueChat(int intent, List<Integer> ids, String turns, String profile,
+                                     java.util.function.IntUnaryOperator chooseVariant) {
         if (!turns.matches("[shnwpdrocm]{1,10}")) throw new IllegalArgumentException();
         Object plan = path(config, "plans", ids.getFirst().toString());
         var pairs = followSources(intent, ids, plan);
@@ -1391,7 +1402,7 @@ final class Answer {
         }
         var packet = map("topic", topic, "already_discussed", discussed, "task", goal);
         if (explain) packet.put("evidence", material);
-        int variant = script ? java.util.concurrent.ThreadLocalRandom.current().nextInt(2 * STYLES.size() * DRAFT_TONES.size()) : 0;
+        int variant = script ? chooseVariant.applyAsInt(2 * STYLES.size() * DRAFT_TONES.size()) : 0;
         String reviewGoal = goal;
         String anchor = script && ids.size() == 1 ? switch (topic) {
             case "booking rights advice and getting help from intake" -> "rights advisor";
