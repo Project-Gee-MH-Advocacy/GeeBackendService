@@ -125,6 +125,7 @@ for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 
   'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
   page.append(new Element('div', name))
 }
+page.querySelector('.about-chat').append(new Element('span', 'chat-status'))
 const field = new Element('textarea')
 page.append(field)
 const env = {
