@@ -4,21 +4,27 @@ const {plan,release,kinds,queues,fn}=require('./deploy.cjs')
 const digest='c'.repeat(64), old='b'.repeat(64)
 const t={Resources:{Bucket:{keep:true}}}, configs={}
 for(const k of kinds){
-  const base={FunctionName:fn(k),Runtime:'python3.12',Handler:'pipeline.handler'}
+  const base={FunctionName:fn(k),Runtime:'java21',Handler:'Pipeline::handleRequest'}
   configs[k]={...base,State:'Active',LastUpdateStatus:'Successful',CodeSha256:Buffer.from(old,'hex').toString('base64'),
     Environment:{Variables:{KIND:k.toLowerCase(),SOURCE_ARN:'arn:aws:sqs:ca-central-1:436001847949:'+queues[k].split('/').pop()}}}
   t.Resources[k]={Type:'AWS::Lambda::Function',Properties:{...base,Role:{'Fn::GetAtt':[k+'Role','Arn']},
     Code:{S3Bucket:{Ref:'Bucket'},S3Key:'build/'+old+'.zip'}}}
 }
 const next=plan(t,configs,digest,'v2')
-test('only four code references and runtime pairs change',()=>{
+test('only four code references change',()=>{
   const expected=structuredClone(t)
   for(const k of kinds){
     const p=expected.Resources[k].Properties
-    Object.assign(p,{Runtime:'java21',Handler:'Pipeline::handleRequest'})
     Object.assign(p.Code,{S3Key:'build/'+digest+'.zip',S3ObjectVersion:'v2'})
   }
   a.deepEqual(next,expected)
+})
+test('reject runtime or handler drift even if live and deployed values match',()=>{
+  for (const key of ['Runtime','Handler']) {
+    const before=structuredClone(t), live=structuredClone(configs)
+    before.Resources.Text.Properties[key]=live.Text[key]='retired'
+    a.throws(()=>plan(before,live,digest,'v'))
+  }
 })
 test('reject wrong target, missing version and digest drift',()=>{
   const x=structuredClone(configs)

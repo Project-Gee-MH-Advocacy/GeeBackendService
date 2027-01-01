@@ -57,14 +57,16 @@ cd ai
 runtime="$tmp/runtime"
 mkdir "$runtime" "$runtime/prompts"
 cp prompts/runtime/*.md "$runtime/prompts/"
-"${compiler[@]}" -d "$runtime" Answer.java AwsClient.java Json.java LambdaHandler.java Prompts.java
-"${compiler[@]}" -cp "$runtime" -d "$classes" Stack.java TestStack.java TestAi.java TestRuntime.java
+"${compiler[@]}" -d "$runtime" Answer.java AwsClient.java Json.java LambdaHandler.java Router.java Prompts.java
+"${compiler[@]}" -cp "$runtime" -d "$classes" Stack.java TestStack.java TestAi.java TestRuntime.java TestRouter.java ../deploy/*.java
 java -cp "$classes:$runtime" Stack "$data"
 java -cp "$classes:$runtime" TestStack "$data"
 cp "$data/bundle.json" "$data/version.txt" "$runtime/"
 jar="$tmp/gee-answer.jar"
 java -m jdk.jartool/sun.tools.jar.Main --create --file "$jar" --date=2025-01-01T00:00:00Z -C "$runtime" .
 # Run against the actual deployment bytes. The test and generator classes remain outside the JAR.
+java -ea -cp "$jar:$classes" TestRouter
+java -ea -cp "$jar:$classes" TestSlots "$data/template.json" "$tmp"
 java -ea -cp "$jar:$classes" TestRuntime "$data"
 GEE_SLOT=green java -ea -cp "$jar:$classes" TestRuntime "$data"
 java -ea -cp "$jar:$classes" TestAi "$data" "$tmp/replay"
