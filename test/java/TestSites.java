@@ -83,6 +83,40 @@ final class TestSites {
         reject(() -> SiteBuild.main(new String[]{"home", "data", "--unexpected"}));
     }
 
+    private static void pageOnly(Path work) throws Exception {
+        Path bridge = work.resolve("data/bridge.json");
+        String generated = Files.readString(bridge);
+        String original = generated.replaceFirst("[a-f0-9]{16}", "1234567890abcdef");
+        String prefix = "<!doctype html>\n<script>\nconst catalog=";
+        String suffix = "\n</script></html>";
+        String rendered = prefix + original + suffix;
+        String page = prefix + original + "\n" + PAGE.repeat(4) + suffix;
+        String bundle = page + ESSAY + rendered;
+        check(SiteBuild.matchingCatalogue(rendered, generated).equals(original));
+        check(SiteBuild.matchingCatalogue(bundle, generated).equals(original));
+        for (String bad : List.of("", page, bundle + ESSAY, page + ESSAY + prefix + generated + suffix,
+                rendered + rendered, rendered.replace("</html>", ""), prefix + original + "</html>",
+                prefix + "{}" + suffix, rendered.replace("1234567890abcdef", "bad"),
+                rendered.replace("\"packed\":\"", "\"packed\":\"x"),
+                rendered.replace("\"packed\":", "\"extra\":true,\"packed\":"))) {
+            reject(() -> SiteBuild.matchingCatalogue(bad, generated));
+        }
+        Path source = work.resolve("snapshot.html"), output = work.resolve("paired.html");
+        String[] args = {output.toString(), bridge.toString(), "--match-page", source.toString()};
+        reject(() -> SiteBuild.main(new String[]{"out", "in", "--other", "source"}));
+        Files.writeString(source, "x".repeat(8_388_609));
+        reject(() -> SiteBuild.main(args));
+        Files.writeString(source, rendered.replace("\"packed\":\"", "\"packed\":\"x"));
+        reject(() -> SiteBuild.main(args));
+        check(Files.notExists(output));
+        Files.writeString(source, bundle.replace("<script>", "<script>oldCodeMustNotRun()"));
+        SiteBuild.main(args);
+        String result = Files.readString(output);
+        check(SiteBuild.matchingCatalogue(result, generated).equals(original));
+        check(!result.contains("oldCodeMustNotRun"));
+        check(result.contains("Go to latest reply"));
+    }
+
     private static void catalogue() throws Exception {
         reject(() -> SiteBuild.catalogue("[]"));
         for (var row : List.of(Map.of(), Map.of("note", ""), Map.of("note", "x"),
@@ -157,6 +191,7 @@ final class TestSites {
     public static void main(String[] args) throws Exception {
         markup();
         frame(Files.createDirectory(Path.of(args[0], "site-cases")));
+        pageOnly(Path.of(args[0]));
         catalogue();
         statistics();
         System.out.println("PASS site markup, story links, offline paths, statistics and size limits");

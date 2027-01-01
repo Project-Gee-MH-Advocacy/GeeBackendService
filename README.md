@@ -84,6 +84,8 @@ node outputs/AWS/gee-com/fact-checker-test.cjs ../gee-sites/gee-com.html
 bash ci/check-release.sh
 ```
 
+For a website-only change, [build against the existing gateway](outputs/AWS/gee-com/deploy/README.md#build-a-page-for-the-existing-gateway) with `patient FILE --match-page SNAPSHOT`. This option requires an identical public catalogue. The default builds still pair the page with the gateway from the same checkout.
+
 For a release that includes the [V22 local rights guide](outputs/AWS/gee-com/rights21/README.md), run the Java 21 assembler on the base page before calculating the final digest. Keep the classic page for deep links and fallback. The ordinary site build leaves the base unchanged.
 
 - **Output** — `gee-answer.jar` and `gee-answer.json`
