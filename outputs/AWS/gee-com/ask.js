@@ -256,7 +256,9 @@ function startQuestions(page,countAnswer,activity){
    const question=rightsPrompt.test(normal(field.value))?cards.notice[0]:field.value
    key=route(question)
    const eligible=!['urgent','safety','blocked','override'].includes(key)
-   if(eligible)query=ai.prepare(question,key)
+   // The complete generic prompt has a reviewed answer. Show it immediately,
+   // including while the answer service is starting or unavailable.
+   if(eligible&&question!==cards.notice[0])query=ai.prepare(question,key)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
    if(local){

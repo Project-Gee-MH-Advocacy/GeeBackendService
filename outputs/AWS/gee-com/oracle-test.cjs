@@ -90,24 +90,20 @@ async function main(){
  const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.oracle-confidence')).onclick()
  assert.equal(rating(ask('I feel alone.')),'Not scored')
  assert.equal(rating(ask('My name is TestExample.')),'Not scored')
- // A privacy warning must not trap the next general question. Only the approved
- // question and the same public topic code as the original prompt may appear.
+ // A privacy warning must not trap the next general question. The reviewed
+ // answer is visible immediately, without an AI request or a disclosure.
  const rights='What are my rights?'
  const typo='what are me basic rigjte ?'
- const reference=ask(rights)
- const prepared=reference.querySelector('.answer-text').textContent
- await reference.querySelector('.ask-ai').onclick()
- const topic=requests.at(-1)
- assert.match(topic,/^ask\/0\/\d+\/next\/0$/)
- for(const text of [typo,'What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
-  const before=requests.length
+ const beforeRights=requests.length
+ for(const text of [typo,rights,'What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
   assert.equal(turn.parentNode.querySelector('.chat-question')?.textContent,rights,text)
-  assert.equal(turn.querySelector('.answer-text').textContent,prepared)
+  assert.match(turn.querySelector('.answer-text').textContent,/rights notice in writing/)
+  assert.match(turn.querySelector('.direct-source').href,/#section34$/)
   assert.equal(rating(turn),'High')
   assert.doesNotMatch(turn.parentNode.textContent,/rigjte|rigite|rigths/i)
-  await turn.querySelector('.ask-ai').onclick()
-  assert.deepEqual(requests.slice(before),[topic])
+  assert(!turn.querySelector('.ai-request'))
+  assert(!turn.querySelector('.local-reference'))
  }
  for(const text of ['My name is Example. '+typo,typo+' PHN 0000000000',typo+' test@example.invalid']){
   const turn=ask(text)
@@ -118,6 +114,7 @@ async function main(){
  const urgent=ask(typo+' I can’t breathe')
  assert.equal(urgent.getAttribute('role'),'alert')
  assert(!urgent.querySelector('.ai-request'))
+ assert.equal(requests.length,beforeRights)
  q('.erase').onclick()
  assert.equal(rating(ask('How do I complain about my nurse?')),'High')
  const goal=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'ai/guide.json'))).goals
