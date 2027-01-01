@@ -442,6 +442,17 @@ public final class TestAi {
             request(400, follow + suffix);
         }
         eq(aws.routes, List.of());
+        String plain = "Could someone arrange an interpreter for my review hearing?";
+        String generic = "Can I have an interpreter at my review hearing?";
+        for (boolean reversed : List.of(false, true)) {
+            aws.structured(obj("message", reversed ? plain : generic, "alternative", reversed ? generic : plain),
+                    obj("s1", "X", "safe", true, "relevant", true));
+            eq(request(200, follow + "s").get("answer"), plain);
+            eq(aws.routes, List.of(FIND, CHECK));
+            eq(aws.message(1).get("sentences"), obj("s1", plain));
+        }
+        check(Answer.draftQuality("Any news about my request to meet a rights advisor?", "d", "rights advisor")
+                > Answer.draftQuality("Can you tell me if my request to the rights advisor has moved forward?", "d", "rights advisor"), "check-in phrasing");
         var draft = obj("message", "Could I get help finding an interpreter?", "alternative", "");
         for (String grade : List.of("X", "U", "1")) {
             aws.structured(draft, obj("s1", grade, "safe", true, "relevant", true));

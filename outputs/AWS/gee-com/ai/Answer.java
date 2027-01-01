@@ -1072,6 +1072,29 @@ final class Answer {
         };
     }
 
+    // Compare only the two drafts for this turn. Ties retain the randomized order.
+    static int draftQuality(String text, String move, String anchor) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        int score = text.contains("?") ? 1 : 0;
+        if (has("^((can|could|would) you help|i.d like to|please help me|could you please provide|can i (have|get) (an?|my) )", lower)) score -= 2;
+        if (has("how (do|can|should) i ask|help me ask|can we connect me|has moved forward|start a second opinion|start (my|a) review hearing[.?]|help me with that", lower)) score -= 4;
+        if (!anchor.isEmpty() && lower.indexOf(anchor) != lower.lastIndexOf(anchor)) score -= 4;
+        if (text.split(" +").length > 25 || text.indexOf('?') != text.lastIndexOf('?')) score -= 2;
+        if (move.equals("w") && has("let me know|reply|where to start|next step|what do i need", lower)) score++;
+        if (move.equals("d") && has("heard|news|update|checking|where .*stand", lower)) score++;
+        return score;
+    }
+
+    private static final List<String> INTERPRETER_STYLES = List.of(
+            "Ask about arranging one for me.",
+            "Ask for help booking one.",
+            "Start with my need for an interpreter.",
+            "Ask if someone can arrange one.",
+            "Mention my hearing first.",
+            "Ask for help so I can follow the discussion.",
+            "Open with a request to book one.",
+            "Explain I want to understand what is said.");
+
     private static String communicationGoal(String goal, String move, String topic) {
         if ("sw".contains(move) && topic.contains("delivering a review hearing request")) {
             goal += " Ask only for help sending a hearing request. Do not assume it is filled out. No other requests.";
@@ -1079,8 +1102,8 @@ final class Answer {
         if ("sw".contains(move) && topic.contains("booking rights advice")) goal = move.equals("w") ? "a short note asking for a meeting with a rights advisor and a reply." : "a direct request to meet a rights advisor. No other service.";
         if (move.equals("w") && topic.contains("second opinion")) goal = "a short written request for help asking for a second opinion about treatment. Mention treatment, not medical details. Ask how to get started.";
         if (move.equals("s")) {
-            if (topic.equals("an interpreter at a review hearing")) goal = "one question requesting an interpreter at my review hearing only. No other tasks.";
-            if (topic.equals("applications for review hearings")) goal = "a spoken request for help starting my review hearing application. Make the action clear. No forms or other services.";
+            if (topic.equals("an interpreter at a review hearing")) goal = "a spoken request to arrange an interpreter for my review hearing. Only this request.";
+            if (topic.equals("applications for review hearings")) goal = "one short question asking for help applying for a review hearing. No forms or other services.";
             if (topic.contains("second opinion")) goal = "a direct question asking for help requesting a second opinion about treatment. No eligibility, treatment decision or medical details.";
             if (topic.equals("copies of your records")) goal = "a direct question asking for a copy of my records. Do not name any place, institution, role or process.";
             if (topic.contains("complaint")) goal = "a first-person request for help raising a concern about care.";
@@ -1143,7 +1166,12 @@ final class Answer {
                 goal += " Include the words " + anchor + " in both versions.";
                 packet.put("task", goal);
             }
-            var styles = move.equals("d") ? CHECK_INS : move.equals("w") ? NOTES : STYLES;
+            if (move.equals("d") && anchor.equals("rights advisor")) {
+                goal = "Ask for news about my request to meet a rights advisor. Include rights advisor in both. Do not assume who received it.";
+                packet.put("task", goal);
+            }
+            var styles = move.equals("d") ? CHECK_INS : move.equals("w") ? NOTES
+                    : move.equals("s") && anchor.equals("interpreter") ? INTERPRETER_STYLES : STYLES;
             packet.put("style", styles.get(variant % styles.size()) + (move.equals("d") ? "" : " " + DRAFT_TONES.get(variant / (2 * STYLES.size()))));
         }
         String instruction = FOLLOW_PROMPT.replace("{field}", field)
@@ -1167,11 +1195,10 @@ final class Answer {
                         && candidate.substring(end).toLowerCase(Locale.ROOT).contains(anchor)) {
                     candidate = candidate.substring(0, end + 1);
                 }
-                if (text == null) text = candidate;
-                if (!script || !has("^((can|could|would) you help|i.d like to|please help me|could you please provide)", candidate)) {
+                if (text == null || draftQuality(candidate, move, anchor) > draftQuality(text, move, anchor)) {
                     text = candidate;
-                    break;
                 }
+                if (!script) break;
             }
         }
         if (text == null) return null;
