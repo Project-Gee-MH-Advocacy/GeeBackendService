@@ -366,6 +366,34 @@ async function checkPhoneChat(browser,html){
    assert.equal(await footer.locator('.crisis-help a').count(),2)
    assert.equal(await footer.locator('a').count(),3)
    assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
+   const language=p.getByRole('combobox',{name:'Language',exact:true})
+   assert.deepEqual(await language.locator('option').allTextContents(),['English'])
+   assert.equal(await language.inputValue(),await p.locator('html').getAttribute('lang'))
+   const markE=p.locator('header .language span')
+   assert(await markE.isVisible())
+   assert.equal(await markE.innerText(),'E')
+   assert(await language.evaluate(select=>{
+     const r=select.getBoundingClientRect()
+     for(let x=r.left+1;x<r.right;x++)
+       if(document.elementFromPoint(x,r.top+r.height/2)!==select)return false
+     return true
+   }),'The globe, letter and arrow must all open the language selector')
+   const left=await language.boundingBox(),right=await p.locator('#zoom').boundingBox()
+   assert(left.width>=44&&left.height>=44&&left.width===right.width&&left.y===right.y)
+   if(width<=960){
+     const menu=await p.locator('#phone-nav-toggle').boundingBox()
+     const brand=await p.locator('.masthead .brand').boundingBox()
+     assert(menu.x+menu.width<=left.x&&left.x+left.width<=brand.x&&brand.x+brand.width<=right.x)
+   }else{
+     const nav=await p.locator('header nav').boundingBox()
+     assert(left.x+left.width<=nav.x&&nav.x+nav.width<=right.x)
+     assert(Math.abs(left.x+right.x+right.width-width)<1)
+   }
+   await language.focus()
+   assert(await language.evaluate(el=>getComputedStyle(el.parentElement).outlineStyle==='solid'))
+   await language.selectOption({label:'English'})
+   await language.press('Escape')
+   assert.equal(await p.locator('#zoom').getAttribute('aria-expanded'),'false')
    const inline=p.locator('header nav > a')
    const toggle=p.locator('#phone-nav-toggle')
    assert.equal(await toggle.isVisible(),width<=960)
