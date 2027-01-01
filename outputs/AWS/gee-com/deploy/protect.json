@@ -1,0 +1,7 @@
+{
+  "Statement": [
+    {"Effect":"Allow","Action":"Update:*","Principal":"*","Resource":"*"},
+    {"Effect":"Deny","Action":"Update:Delete","Principal":"*",
+     "Resource":["LogicalResourceId/Router","LogicalResourceId/RouterInvoke","LogicalResourceId/Answer","LogicalResourceId/GreenAnswer"]}
+  ]
+}

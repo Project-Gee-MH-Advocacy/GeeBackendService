@@ -66,8 +66,6 @@ Choose new directories for both builds. Verify `SHA256SUMS` against `gee-answer.
 The stack needs `Gateway` and `KeyArn` plus `CodeBucket`, `CodeKey` and `CodeVersion` for the gateway
 and `WorkerBucket`, `WorkerKey` and `WorkerVersion` for the two private handlers. Each version is the
 S3 object version ID. Keep the old object versions and the matching site for rollback.
-Check that the two fixed function names are available on first deployment.
-Both private handlers use the same versioned JAR and check its embedded
-source digest at startup. Build the site, gateway template and workers from the
-same checkout. Verify the new revision with the scheduled probe before serving
-the updated site. A website-only release cannot install these functions.
+For ProjectGee.com follow the [two-slot production runbook](../deploy/README.md).
+Use the generated template as planner input. The live service retains the previous answer revision during the page switch.
+Each slot has its own private workers and readiness marker. Keep the scheduled probe disabled.

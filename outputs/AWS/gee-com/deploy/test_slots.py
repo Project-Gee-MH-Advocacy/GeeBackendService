@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 import router
 import slots
+import plan
 
 def build(v):
     s = Path(__file__).parents[1].joinpath('ai/answer-template.json').read_text()
@@ -65,6 +66,26 @@ class TestSlots(unittest.TestCase):
             raise TimeoutError()
         self.assertIn('offline',router.route(event,{B:'new'},fail)['body'])
         self.assertEqual(len(calls),3)
+    def test_deployed_plan(self):
+        def page(v):
+            return ('const catalog={"version":"'+v+'"}\n').encode()*2
+        original=build(A)
+        with self.assertRaises(ValueError):
+            plan.observed(page(A)+page(B))
+        staged, args, dest=plan.plan(original, page(A), 'stage', build(B), artifacts)
+        self.assertEqual((args,dest),({},'GreenAnswer'))
+        both, _, _=plan.plan(staged,page(A),'enable',verified=B)
+        with self.assertRaises(ValueError):
+            plan.plan(both,page(C),'drain')
+        drained,_,dest=plan.plan(both,page(B),'drain')
+        self.assertEqual(dest,'Answer')
+        self.assertEqual(slots.active(drained,B),'Green')
+        policy=json.loads(Path(__file__).with_name('protect.json').read_text())
+        deny=policy['Statement'][1]
+        self.assertEqual(deny['Action'],'Update:Delete')
+        for name in deny['Resource']:
+            self.assertIn(name.split('/')[1],both['Resources'])
+
     def test_reader(self):
         template=Path(__file__).parents[1].joinpath('Site.yml').read_text()
         self.assertIn("Path: !Sub '/project-gee/pages/${PageKey}/'",template)
