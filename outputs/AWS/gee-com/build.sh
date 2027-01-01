@@ -39,7 +39,9 @@ if [[ $mode == founder ]]; then
   exit 0
 fi
 if [[ $mode == patient || $mode == sites ]]; then
-  "${compiler[@]}" -d "$classes" ai/Json.java ai/Stack.java ai/TestStack.java ../prod/PublicSite.java SiteBuild.java
+  "${compiler[@]}" -d "$classes" ai/Json.java ai/Prompts.java ai/Stack.java ai/TestStack.java ../prod/PublicSite.java SiteBuild.java
+  mkdir "$classes/prompts"
+  cp ai/prompts/runtime/*.md "$classes/prompts/"
   (cd ai && java -cp "$classes" Stack "$data" && java -cp "$classes" TestStack "$data" >&2)
   if [[ $mode == sites ]]; then
     mkdir -- "$dest"
@@ -53,8 +55,9 @@ fi
 
 cd ai
 runtime="$tmp/runtime"
-mkdir "$runtime"
-"${compiler[@]}" -d "$runtime" Answer.java AwsClient.java Json.java LambdaHandler.java
+mkdir "$runtime" "$runtime/prompts"
+cp prompts/runtime/*.md "$runtime/prompts/"
+"${compiler[@]}" -d "$runtime" Answer.java AwsClient.java Json.java LambdaHandler.java Prompts.java
 "${compiler[@]}" -cp "$runtime" -d "$classes" Stack.java TestStack.java TestAi.java TestRuntime.java
 java -cp "$classes:$runtime" Stack "$data"
 java -cp "$classes:$runtime" TestStack "$data"

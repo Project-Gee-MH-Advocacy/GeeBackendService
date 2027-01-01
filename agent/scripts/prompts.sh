@@ -8,15 +8,17 @@ destination=$2
 bash "$catalogue/scripts/verify.sh"
 mkdir "$destination"
 for mode in single multiple audit audit-form; do
-  bash "$catalogue/scripts/render.sh" v2 "$mode" > "$destination/$mode.txt"
+  bash "$catalogue/scripts/render.sh" v2 "$mode" > "$destination/$mode.md"
 done
-question="$catalogue/prompts/ask-gee/question.json"
-jq -erj '.template' "$question" > "$destination/question.txt"
-jq -erj '.separator' "$question" > "$destination/separator.txt"
-jq -er '.intents[]' "$question" > "$destination/intents.txt"
+question="$destination/question.json"
+bash "$catalogue/scripts/catalogue.sh" ask-gee/question > "$question"
+jq -erj '.template' "$question" > "$destination/question.md"
+jq -erj '.separator' "$question" > "$destination/separator.md"
+jq -er '.intents[]' "$question" > "$destination/intents.md"
 for style in plain next written words; do
-  jq -erj --arg style "$style" '.styles[$style]' "$question" > "$destination/$style.txt"
+  jq -erj --arg style "$style" '.styles[$style]' "$question" > "$destination/$style.md"
 done
+rm -- "$question"
 # An independent baseline makes a catalogue change an explicit backend review.
 (
   cd "$destination"

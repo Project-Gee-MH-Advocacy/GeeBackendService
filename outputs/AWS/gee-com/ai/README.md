@@ -19,6 +19,26 @@ The gateway checks the route and revision before reading a result. It withholds
 unverified answers on timeout, incomplete review, unsupported claims or a
 mismatched reply. It never retries a review through the drafting function.
 
+## Editing prompts
+
+Edit the [Markdown instructions](prompts/runtime/) for drafting, review, follow-ups, tool fields and synthetic probes.
+Each full instruction has its own file. Short fragments use named Markdown sections in the matching
+`*-parts.md` file. The loader removes the heading and final newline. Java selects the variant and fills the slots.
+Topic-specific hints, styles, practice questions and probe messages live in the [catalogue](prompts/catalogue/).
+The corresponding JSON files refer to those sections by filename and heading. The build rejects missing,
+duplicated and unused sections. Keep evidence, source identifiers and routing metadata in the JSON files.
+
+The [operating contract](../../../Gee-Operating-Contract.md) supplies both the website and the gateway.
+The gateway receives the part before the examples. The website displays the whole file.
+The gateway JAR includes the Markdown instructions and resolved catalogue, so it needs no repository
+checkout or network connection to load prompts. Run the compatibility check from the repository root
+after changing a shared instruction.
+
+```bash
+bash agent/compatibility/check.sh
+bash outputs/AWS/gee-com/build.sh test
+```
+
 ## Verify locally
 
 From the repository root, use Bash and JDK 21. The tests run locally with synthetic requests.

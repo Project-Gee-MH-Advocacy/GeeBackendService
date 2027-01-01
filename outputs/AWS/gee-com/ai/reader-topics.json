@@ -1,72 +1,72 @@
 {
   "delivering a review hearing request": [
-    "How do I get Form 7 to the Review Board?",
+    "reader-topics.md#delivering-a-review-hearing-request-question",
     [
-      "Start with Use. Name the required form and its purpose. No section numbers.",
-      "Use active voice. Explain when the director must have received your second medical certificate before you can apply.",
-      "Who to give your request to and where the director must send it. Say review panel office.",
-      "Only staff help sending the form. No delivery methods."
+      "reader-topics.md#delivering-a-review-hearing-request-1",
+      "reader-topics.md#delivering-a-review-hearing-request-2",
+      "reader-topics.md#delivering-a-review-hearing-request-3",
+      "reader-topics.md#delivering-a-review-hearing-request-4"
     ]
   ],
   "an interpreter at a review hearing": [
-    "Can I get a free interpreter at my hearing?",
+    "reader-topics.md#an-interpreter-at-a-review-hearing-question",
     [
-      "Start with Yes, then explain who can arrange a qualified interpreter at no cost to you.",
-      "Tell me who to ask and both timing options. Preserve at least and business days."
+      "reader-topics.md#an-interpreter-at-a-review-hearing-1",
+      "reader-topics.md#an-interpreter-at-a-review-hearing-2"
     ]
   ],
   "copies of your records": [
-    "How do I get a copy of my own medical records from a public body?",
+    "reader-topics.md#copies-of-your-records-question",
     [
-      "Start with Write. Name the public body you think holds the records and say to describe them clearly. Under 22 words.",
-      "Only the choice between getting a copy and looking at your records. No extra conditions, location or examples.",
-      "Start with You. Explain which usual access fees you do not pay when requesting your own personal information. No blanket promises."
+      "reader-topics.md#copies-of-your-records-1",
+      "reader-topics.md#copies-of-your-records-2",
+      "reader-topics.md#copies-of-your-records-3"
     ]
   ],
   "booking rights advice on extended leave": [
-    "Can I arrange rights advice while on extended leave?",
+    "reader-topics.md#booking-rights-advice-on-extended-leave-question",
     [
-      "Tell someone on extended leave in the community what to select in the IRAS portal.",
-      "What to enter there, never in chat.",
-      "How you choose a time."
+      "reader-topics.md#booking-rights-advice-on-extended-leave-1",
+      "reader-topics.md#booking-rights-advice-on-extended-leave-2",
+      "reader-topics.md#booking-rights-advice-on-extended-leave-3"
     ]
   ],
   "giving evidence at a review hearing": [
-    "Can a family member give evidence at my review hearing?",
+    "reader-topics.md#giving-evidence-at-a-review-hearing-question",
     [
-      "Explain what your family member must show the panel before they can speak. Explain they must show the panel a real stake in the hearing or knowledge that matters to it."
+      "reader-topics.md#giving-evidence-at-a-review-hearing-1"
     ]
   ],
   "court review of detention": [
-    "Can I ask a court to review my detention?",
+    "reader-topics.md#court-review-of-detention-question",
     [
-      "Can you or someone acting for you apply to court? Keep both alternatives about why you believe the certificate is unjustified or lacks legal authority.",
-      "Only discuss when the court may order your release. Keep both alternative grounds. No citations."
+      "reader-topics.md#court-review-of-detention-1",
+      "reader-topics.md#court-review-of-detention-2"
     ]
   ],
   "authorization for recall from leave": [
-    "Who can recall me from extended leave?",
+    "reader-topics.md#authorization-for-recall-from-leave-question",
     [
-      "Use you and doctor. Who can give a doctor written permission to call you back?",
-      "What if you do not meet your leave conditions? Keep the other requirements. No numbers or jargon.",
-      "Use you. First requirement only. Director or authorized doctor must be satisfied you need treatment in the facility.",
-      "Next requirement. You must also need care, supervision and control there to prevent serious mental or physical deterioration or protect you or others.",
-      "Final additional requirement. They must also be satisfied you will not return voluntarily."
+      "reader-topics.md#authorization-for-recall-from-leave-1",
+      "reader-topics.md#authorization-for-recall-from-leave-2",
+      "reader-topics.md#authorization-for-recall-from-leave-3",
+      "reader-topics.md#authorization-for-recall-from-leave-4",
+      "reader-topics.md#authorization-for-recall-from-leave-5"
     ]
   ],
   "notice to a near relative after discharge": [
-    "Does a family member have to be notified when I am discharged?",
+    "reader-topics.md#notice-to-a-near-relative-after-discharge-question",
     [
-      "Explain directly that your chosen near relative can be a friend, caregiver or companion outside your family.",
-      "Who must tell your near relative immediately when you are discharged.",
-      "If the director or chair cannot identify a near relative explain who can receive notice instead."
+      "reader-topics.md#notice-to-a-near-relative-after-discharge-1",
+      "reader-topics.md#notice-to-a-near-relative-after-discharge-2",
+      "reader-topics.md#notice-to-a-near-relative-after-discharge-3"
     ]
   ],
   "filing a discrimination complaint": [
-    "Can I complain about disability discrimination?",
+    "reader-topics.md#filing-a-discrimination-complaint-question",
     [
-      "Explain protection against refusal or unfair treatment by public services for mental or physical disability. Keep the genuine and reasonable justification exception.",
-      "How you or a group can complain to the Human Rights Tribunal about an alleged violation using a form it accepts."
+      "reader-topics.md#filing-a-discrimination-complaint-1",
+      "reader-topics.md#filing-a-discrimination-complaint-2"
     ]
   ]
 }

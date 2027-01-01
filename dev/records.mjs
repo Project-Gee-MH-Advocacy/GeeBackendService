@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { fork } from 'node:child_process'
 
 const sources = [
-  'index.html', 'style.css', 'app.js', 'Project-G.svg', 'story-first-night.jpg',
+  'index.html', 'style.css', 'app.js', 'Gee-Operating-Contract.md', 'Project-G.svg', 'story-first-night.jpg',
   'story-harbour.jpg', 'story-flight.jpg', 'story-mug.jpg', 'story-wedding.jpg', 'story-home.jpg',
   'form-signed.png', 'form-admission.png',
   'rights-advisor.jpg', 'rights-scenes.jpg', 'rights-phone.jpg', 'rights-forms.jpg',

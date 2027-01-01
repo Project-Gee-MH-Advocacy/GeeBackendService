@@ -75,6 +75,11 @@ final class Snapshot {
 
     static void verifyGuards(Path local, Path here) throws IOException {
         require(Files.mismatch(local.resolve("Guards.java"), here.resolve("Guards.java")) == -1);
+        try (var prompts = Files.newDirectoryStream(here.resolve("prompts"), "*.md")) {
+            for (Path prompt : prompts) {
+                require(Files.mismatch(local.resolve("prompts").resolve(prompt.getFileName()), prompt) == -1);
+            }
+        }
     }
 
     public static void main(String[] args) throws IOException {
