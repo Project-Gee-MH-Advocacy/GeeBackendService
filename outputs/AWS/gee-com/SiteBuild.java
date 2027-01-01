@@ -188,7 +188,7 @@ public final class SiteBuild {
         String compactEvidence = Json.stringify(Json.parse(evidence));
         exclude(compactEvidence, "<");
         check(Json.parse(compactEvidence).equals(Json.parse(evidence)), "Changed public evidence");
-        String checker = replace(policy, "__APPROVED_PUBLIC_EVIDENCE__", compactEvidence + "\n");
+        String checker = replace(compact(policy, null), "__APPROVED_PUBLIC_EVIDENCE__", compactEvidence + "\n");
         String questions = Json.stringify(Json.parse(reviewed));
         exclude(questions, "<");
         check(Json.parse(questions).equals(Json.parse(reviewed)), "Changed reply data");
