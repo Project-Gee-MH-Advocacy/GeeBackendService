@@ -30,3 +30,24 @@ for (const target of ['web','workers']) {
   assert.ok(workflow.includes('      - .github/workflows/dev-'+target+'.yml'))
 }
 console.log('Both DEV workflows, deployment guards and trust policies agree')
+
+// Never let a deployment silently introduce an unapproved action or event.
+const actions = new Set()
+for (const target of ['web','workers']) {
+  const yaml = fs.readFileSync('.github/workflows/dev-'+target+'.yml','utf8')
+  const events = yaml.split('\non:\n')[1].split('\npermissions:')[0]
+  assert.deepEqual(events.split('\n').filter(line=>/^  \S/.test(line)),['  push:','  workflow_dispatch:'])
+  const [build,deploy] = yaml.split('\n  deploy:\n')
+  assert.doesNotMatch(build,/id-token: write|configure-aws-credentials/)
+  assert.match(deploy,/^    needs: build$/m)
+  assert.match(deploy,/^      id-token: write$/m)
+  for (const [,action] of yaml.matchAll(/\buses:\s+(\S+)/g)) {
+    assert.match(action,/^[\w-]+\/[\w-]+@[0-9a-f]{40}$/)
+    actions.add(action.split('@')[0])
+  }
+}
+assert.deepEqual([...actions].sort(),[
+  'actions/checkout','actions/download-artifact','actions/setup-node',
+  'actions/upload-artifact','aws-actions/configure-aws-credentials'
+])
+console.log('Only main pushes and manual runs accepted. All five dependencies pinned.')
