@@ -153,7 +153,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  }
  let prior=null
  let indices,rules,loading
- function prepare(raw,key,casual=false){
+ function prepare(raw,key,casual=false,continuing=false){
   if(!production||!rules||['urgent','safety','quiet'].includes(key))return null
   const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
   // A question about the panel's remit can end in “which medication I take”.
@@ -298,6 +298,9 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    chosen=[{id:indices.get('general patient rights'),label:'general patient rights'}]
   }
   if(chosen.length===0||chosen.every(m=>['reasons and criteria','timing and deadlines','notification or contacting someone'].includes(m.label)&&!/\b(ward|hospital|patient|staff|nurse|doctor)\b/.test(s)))return null
+  // A pronoun can refer to a previous Bedrock subject, even when the
+  // verb alone ("sleep" or "eat") is also a catalogue keyword.
+  if(casual&&continuing&&!mixed&&/^(?:and |but )?(?:how(?: long| much| often| fast)?|when|where|why|what) (?:do they|does it|can they|can it) (?:eat|sleep|live|grow|swim|fly|move|drink|stay|work)(?: for| at night| in winter)?$/.test(s))return null
   // "Eat", "long" and "book" alone aren't evidence of a rights question.
   // Keep exact procedures, checked follow-ups, mixed requests and needs on their existing paths.
   if(casual&&!mixed&&chosen.every(m=>/^(?:eat|food|water|sleep|long|length|days|hours|time|outside|book|film|computer|move|return|stay|english|language|cost|change)$/.test(m.phrase))&&

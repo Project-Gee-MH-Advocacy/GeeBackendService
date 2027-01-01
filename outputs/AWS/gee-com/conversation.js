@@ -131,6 +131,11 @@ function conversation(page,normal,node,sendChat){
    .replace(/\b(?:basketball|tennis|volleyball|badminton|pickleball|on the) court\b/g,'sport')
   // "Form" can be a verb in a science answer. Keep numbered forms blocked.
   if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
+  // Match the meaning in reviewed everyday output. Keep input screening strict.
+  if(reply)words=words
+   .replace(/\b(?:river|stream|lake) ?banks?\b/g,'shore')
+   .replace(/\bhold(?:s|ing)? (?:their |the |a )?(?:hands|paws|food|prey|rocks?|shells?|fish|water|tools?|objects?)\b/g,'grip')
+   .replace(/\b(?:theyre|also|are|is|sometimes|often) called\b/g,'known as')
   return words&&!/[<>{}\[\]@\\]|\b[\w-]+\.(?:com|org|net|ca|io|me|gov|edu|co)\b|www\.|https?:/i.test(text)&&
    safe(words)&&!sensitive.test(words)
  }
@@ -224,7 +229,7 @@ function conversation(page,normal,node,sendChat){
    finish(text)
   }catch{finish(fallback,true)}
  }
- return {clear,resetTopic,quick,hint,greetedRights,answer,suggestions,interrupt,select(reply){
+ return {clear,resetTopic,quick,hint,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
   interrupt()
   if(reply)history=[]
   topic=reply?(reply[1]??'chat'):'general'

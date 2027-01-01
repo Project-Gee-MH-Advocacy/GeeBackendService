@@ -308,7 +308,20 @@ async function main(){
    assert.equal(chats.at(-1).request.message,message)
   }
   assert.deepEqual(chats.at(-1).request.history.map(p=>p.user),['Tell me more','I like autumn','What about spring?'])
-  for(const message of ['What do otters eat?','How long do whales live?','Can you recommend a book?','How do plants get water?']){
+  // Replay a screened Bedrock answer. A physical grip is unrelated to a hospital hold.
+  const otters='Otters eat fish and can hold food underwater with their paws.'
+  respond=async()=>({state:'chat',reply:otters})
+  const animal=ask('What do otters eat?')
+  await tick()
+  assert.match(animal.textContent,/hold food/)
+  respond=async()=>({state:'chat',reply:'Some rest on river banks and others float on the water.'})
+  const follow=ask('Where do they sleep?')
+  await tick()
+  assert.match(follow.textContent,/river banks/)
+  assert.deepEqual(chats.at(-1).request.history.at(-1),{user:'What do otters eat?',assistant:otters})
+  assert(!follow.querySelector('.ai-request'))
+  respond=async()=>({state:'chat',reply})
+  for(const message of ['How long do whales live?','Can you recommend a book?','How do plants get water?']){
    const count=chats.length
    const turn=ask(message)
    await tick()
