@@ -720,8 +720,11 @@ async function checkPhoneChat(browser,html){
      assert.equal(r.request().url(),'https://projectgee.com/statistics/summary')
      assert.equal(r.request().method(),'GET')
      assert(!h.cookie&&!h.referer&&!h.authorization)
-     const chat={Answers:20,SlowAnswer:3,NoMatch:2,Friction:4,AutoCheckError:0}
-     return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,chat,web:null}))}})
+     const chat={Answers:20,SlowAnswer:3,NoMatch:2,Friction:4,AutoCheckError:0,
+       ClaimsSupported:27,ClaimsContradicted:1,ClaimsUnsubstantiated:2,
+       ClaimsMissingCondition:0,ClaimsWrongNumber:0,ClaimsInvalidEvidence:0}
+     return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,
+       chat:days===1?{...chat,ClaimsSupported:null}:days===30?{...chat,Friction:1}:chat,web:null}))}})
    })
    if(width<=680&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
@@ -736,14 +739,23 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),'7 days')
    assert.match(await p.locator('.gs-stamp').innerText(),/Snapshot .*UTC/)
    // The three slow replies and two unmatched replies overlap by one.
-   await p.locator('.gs-degraded').getByText('4 of 20 replies',{exact:true}).waitFor()
+   const live=p.locator('.gs-live')
+   await live.getByText('20 replies measured',{exact:true}).waitFor()
+   assert.equal(await live.locator('.gs-number').innerText(),'90%')
+   assert.match(await live.innerText(),/27 of 30 graded claims had support\.\s*3 lacked full support/)
+   assert.deepEqual(await live.locator('.gs-split small').allTextContents(),['16 replies','4 replies'])
+   assert.deepEqual(await live.locator('.gs-grid b').allTextContents(),['15%','10%','0%'])
    for(const label of ['1 day','30 days','7 days']){
      await p.locator('[data-period]').filter({hasText:label}).press('Enter')
      assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
      assert((await p.locator('#gs-window').innerText()).includes(label))
-     assert.equal(await p.locator('.gs-degraded h3').innerText(),'Response Degradation Rate')
-     assert.equal(await p.locator('.gs-degraded strong').innerText(),'20%')
-     assert.equal(await p.locator('.gs-checks .gs-list>div').filter({hasText:'Degraded responses'}).locator('dd').textContent(),'4')
+     assert.equal(await live.locator('.gs-number').innerText(),label==='1 day'?'—':'90%')
+     if(label==='1 day')assert.match(await live.innerText(),/Claim totals unavailable/)
+     const inconsistent=label==='30 days'
+     assert.deepEqual(await live.locator('.gs-split b').allTextContents(),inconsistent?['—','—']:['80%','20%'])
+     assert.equal(await live.locator('progress').count(),inconsistent?0:1)
+     assert.equal(await p.locator('.gs-checks dd').first().textContent(),inconsistent?'—':'20%')
+     assert.equal(await p.locator('.gs-checks .gs-list>div').filter({hasText:'Degraded responses'}).locator('dd').textContent(),inconsistent?'1':'4')
      await fit()
    }
    assert.equal(await p.locator('#definitions summary').first().textContent(),'Response Degradation Rate and check errors')
@@ -764,8 +776,8 @@ async function checkPhoneChat(browser,html){
    await fit()
    await topics.locator('summary').press('Enter')
    assert.equal(await p.locator('.gs-dots i').count(),100)
-   assert.equal(await p.locator('.gs-score .gs-number').textContent(),'100 / 100')
-   assert(await p.locator('.gs-score').evaluate(el=>{
+   assert.equal(await p.locator('#original .gs-score .gs-number').textContent(),'100 / 100')
+   assert(await p.locator('#original .gs-score').evaluate(el=>{
      const style=getComputedStyle(el)
      return style.backgroundImage.includes('gradient') && style.backgroundColor==='rgb(16, 57, 74)'
    }),'The headline needs a dark background')
@@ -794,7 +806,9 @@ async function checkPhoneChat(browser,html){
      assert.equal(await p.locator('.gs-dots .gs-miss').count(),100-n)
      assert.equal(await p.locator('.gs-review details[open]').count(),5)
      assert.equal(await p.locator('.gs-history [aria-pressed=true] strong').innerText(),n+'%')
-     assert.equal(await p.locator('.gs-kpis h3').first().innerText(),'Response Degradation Rate')
+     assert.equal(await p.locator('.gs-kpis h3').last().innerText(),'Slow or unmatched')
+     assert.equal(await p.locator('.gs-kpis b').nth(1).innerText(),['1,400','2,050','1,880','1,970','1,770'][i]+' ms')
+     assert.doesNotMatch(await p.locator('.gs').textContent(),/\bseconds?\b|\d\s*s\b/i)
      assert.equal(await p.locator('[data-measure="Friction"] dt').innerText(),'Degraded responses')
      await fit()
    }
@@ -803,6 +817,8 @@ async function checkPhoneChat(browser,html){
    for(const [i,n] of [242,176,210].entries()){
      await p.locator('[data-load="'+i+'"]').click()
      assert.equal(await p.locator('.gs-load .gs-number').innerText(),String(n))
+     assert((await p.locator('.gs-load p').innerText()).includes(['1,421','1,710','1,650'][i]+' ms median'))
+     assert.match(await p.locator('.gs-network').textContent(),/60,000 ms/)
      assert.equal(await p.locator('.gs-bin b').evaluateAll(a=>a.reduce((s,b)=>s+Number(b.textContent),0)),n)
    }
    await p.click('#zoom');await p.click('[data-size="200"]')

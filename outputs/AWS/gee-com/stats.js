@@ -8,7 +8,11 @@
  const list = selector => Array.from(page.querySelectorAll(selector))
  const valid = n => Number.isSafeInteger(n) && n>=0
  const fmt = n => valid(n) ? n.toLocaleString('en-CA') : '—'
- const sum = a => a.every(valid) ? a.reduce((v,n)=>v+n,0) : null
+ const ms = n => n.toLocaleString('en-CA')+' ms'
+ const sum = a => {
+  const total=a.every(valid)?a.reduce((v,n)=>v+n,0):null
+  return valid(total)?total:null
+ }
  const pct = (m,n) => {
   if(!valid(m)||!valid(n)||!n||m>n)return '—'
   const value=100*m/n
@@ -19,7 +23,7 @@
  const table = rows => `<dl class="gs-list">${rows.map(([label,value,key])=>`<div${key?' data-measure="'+key+'"':''}><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`
  const tile = (label,value,note='') => `<div><h3>${label}</h3><b>${value}</b><small>${note}</small></div>`
  const periods=['1 day','7 days','30 days']
- const degradationRateLabel='Response Degradation Rate'
+ const rate='Response Degradation Rate'
  const buttons = (name,label,items) => `<div class="gs-switch" role="group" aria-label="${label}">
   ${items.map((text,i)=>`<button type="button" data-${name}="${i}" aria-pressed="false">${text}</button>`).join('')}</div>`
  const picked=(name,i)=>list('[data-'+name+']').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
@@ -30,6 +34,7 @@
  const difficult=sum(hard.topics.map(t=>t[3]))
  page.innerHTML = `
   <div class="gs-hero"><div class="gs-in">
+   <p>Gee checks claims in draft answers against <a href="/rights/data-sources">published sources</a>.</p>
    <div class="gs-jump"><a href="#chat-stats">Chat</a><a href="#website">Website</a><a href="#answers">Tests</a><a href="#definitions">Definitions</a></div>
   </div></div>
   <div class="gs-in gs-body">
@@ -52,19 +57,19 @@
     </div>
    </section>
    <section id="answers" aria-labelledby="gs-answers">
-    <div class="gs-title"><h2 id="gs-answers">Answer tests</h2><span>${date}</span></div>
+    <div class="gs-title"><h2 id="gs-answers">Answer tests</h2><span>Fictional questions · ${date}</span></div>
     <div class="gs-report">
      <div class="gs-rings">
-      ${ring('Earlier test',difficult,hard.start)}
+      ${ring('After update',difficult,hard.start)}
       ${ring('Retest',hard.passed,hard.retest)}
      </div>
      <div class="gs-gaps"><h3>100 harder questions</h3>
-      <p>One incorrect answer. One withheld. Both passed on the retest.</p>
-      <small>AI review of fictional cases. Your results may differ.</small>
+      <p>Only ${sum(hard.topics.map(t=>t[2]))} passed the first run, which had ten outages. After an update, Gee gave one wrong answer and held one back. Both passed on retest.</p>
+      <small>AI reviewed the same questions each time. New questions may give different results.</small>
      </div>
     </div>
     <details class="gs-topics">
-     <summary>Earlier scores by topic</summary>
+     <summary>Scores by topic after the update · ${hard.start} UTC</summary>
      <ul>${hard.topics.map(([topic,n,,ok])=>`<li><span>${topic}</span><span aria-hidden="true">${'<i></i>'.repeat(ok)}${'<i class="gap"></i>'.repeat(n-ok)}</span><b>${ok} / ${n}</b></li>`).join('')}</ul>
     </details>
    </section>
@@ -84,22 +89,21 @@
     <div class="gs-kpis"></div>
    </section>
    <section id="speed" aria-labelledby="gs-speed">
-    <div class="gs-title"><h2 id="gs-speed">Speed tests</h2><span>6 simulated chats · 1 minute</span></div>
+    <div class="gs-title"><h2 id="gs-speed">Speed tests</h2><span>6 simulated chats · 60,000 ms</span></div>
     ${buttons('load','Speed test, time in UTC',load.map(l=>l.time+' UTC <small>'+(l.place==='Mac'?'Mac':'AWS')+'</small>'))}
     <div class="gs-load" role="status" aria-atomic="true"></div>
    </section>
    <section id="definitions" aria-labelledby="gs-def">
     <h2 id="gs-def">How to read the numbers</h2>
     <div class="gs-folds">
-     ${group(degradationRateLabel+' and check errors',`<p>This rate is the percentage of reported replies that took at least two seconds to prepare or had no matching topic. A reply that meets both conditions counts once.</p>
-     <p>Check errors count automatic checks that stopped without a verdict. Both percentages use all reported replies.</p>
-     <p>Chat totals combine ProjectGee.com and the founder’s site. Browser reports can arrive late, repeat or include automated traffic. Separate validation runs are excluded. Periods end at the time shown and include that partial UTC day. A dash means a measurement is missing or a rate can’t be calculated. Chat totals need at least five replies.</p>`)}
-     ${group('Answers, claims and feedback',`<p>The average score measures four structural checks. A low score means two or fewer passed. A flag records the first mismatch. The pass rate uses only answers with a verdict. We hide it when reported totals disagree. Ungraded replies include checker errors.</p>
-     <p>Each proposed answer can contain several claims. Claim support counts claims backed by sources out of all graded claims, including those in drafts held back. Source support alone can’t tell you whether an answer is correct or complete. Readers can send ratings or report a problem separately.</p>`)}
-     ${group('Website activity and privacy',`<p>Page loads count ProjectGee.com, including reloads and reported restores. How Gee Works and Our Stats share a route. Entry page loads combine both sites over all time and refresh every five seconds. Neither count measures unique visitors. Checking the counter adds no visit.</p>
+     ${group(rate+' and check errors',`<p>The rate counts replies that took at least 2,000 ms to prepare or lacked a matching topic. Replies with both issues count once. Check errors mean no verdict. Both rates use all replies reported by browsers.</p>
+     <p>Chat covers ProjectGee.com and the founder’s site through the time shown, including the partial UTC day. Reports may repeat, arrive late or include bots. Validation runs are excluded. We need five replies to show totals. A dash means missing data or an unavailable rate.</p>`)}
+     ${group('Answers, claims and feedback',`<p>Low scores pass at most two of four structural checks. Flags record the first mismatch. Pass rates use only graded replies with consistent totals. Ungraded replies include check errors.</p>
+     <p>One draft can make several claims. Support counts all graded claims, even in withheld drafts. It can’t prove accuracy or completeness. Ratings and problem reports are separate.</p>`)}
+     ${group('Website activity and privacy',`<p>ProjectGee.com loads include reloads and reported restores. How Gee Works and Our Stats share a route. All-time entry loads cover both sites and refresh every 5,000 ms without adding visits. Neither count measures unique visitors.</p>
      <p>Browser reports cover participating page loads. A compact screen is at most 760 pixels wide. Automated traffic is estimated from browser signals. Each source ID and address counts once, even if several entries use it.</p>
      <p>These totals contain no conversations, visitor identifiers, logs or individual events. <a href="/rights/privacy">Privacy and page counts</a></p>`)}
-     ${group('What changed in the harder test?',`<p>At ${hard.before} UTC, 8 of 100 passed, with ten service outages. After an update, ${difficult} passed. One reply misstated who could change leave conditions. Another missed a condition about transfers and warrants, so Gee withheld it. Both passed on the final run.</p><p>The topic chart marks a pass with a dot and a missed question with a square. A separate AI review checked directness and support against the sources.</p>`)}
+     ${group('What changed in the harder test?',`<p>The first run started at ${hard.before} UTC. After the update one reply misstated who could change leave conditions. Gee withheld another that missed a condition about transfers and warrants.</p><p>A separate AI review checked directness and source support. Dots show passes and squares show gaps.</p>`)}
     </div>
     <div class="gs-sub"><h3 id="gs-more"></h3><button type="button" class="gs-expand">Expand all</button></div>
     <div class="gs-folds gs-review"></div>
@@ -115,7 +119,7 @@
 
  // Only names from this dictionary and nonnegative integer values can enter the report.
  const labels={
-  Answers:'Reported replies',Friction:'Degraded responses',SlowAnswer:'Slow replies',NoMatch:'No match',
+  Answers:'Replies measured',Friction:'Degraded responses',SlowAnswer:'Slow replies',NoMatch:'No match',
   Confidence:'Mean checklist score',LowConfidence:'Low scores',AutoPass:'Passed',AutoWrongAnswer:'Flagged',
   AutoUngraded:'Ungraded',AutoCheckError:'Check errors',HighConfidenceMismatch:'Flagged with full marks',
   IntentMismatch:'Wrong topic',WordingMismatch:'Changed wording',SourceMismatch:'Source mismatch',
@@ -134,7 +138,7 @@
  function chat(c){
   const box=find('.gs-live'),folds=find('.gs-checks')
   if(!c||!valid(c.Answers)||c.Answers<5){
-   box.innerHTML=empty('No chat totals available for this period.')
+   box.innerHTML=empty('Chat totals unavailable. We need at least five replies.')
    folds.replaceChildren()
    return
   }
@@ -143,21 +147,33 @@
   const claims=sum([c.ClaimsSupported,c.ClaimsContradicted,c.ClaimsUnsubstantiated,c.ClaimsMissingCondition,c.ClaimsWrongNumber,c.ClaimsInvalidEvidence])
   const graded=sum([c.AutoPass,c.AutoWrongAnswer])
   const checked=sum([graded,c.AutoUngraded])===n&&c.AutoWrongAnswer===sum([c.IntentMismatch,c.WordingMismatch,c.SourceMismatch])
-  const ratio=(x,y)=>valid(x)&&valid(y)&&x<=y?fmt(x)+' / '+fmt(y):''
+  const support=claims?`${fmt(c.ClaimsSupported)} of ${fmt(claims)} graded claims had support.<br>${fmt(claims-c.ClaimsSupported)} lacked full support.`:
+   claims===0?'No claims graded.':'Claim totals unavailable.'
+  const replies=x=>valid(x)?fmt(x)+(x===1?' reply':' replies'):'—'
   box.innerHTML=`<div class="gs-report">
-   <div class="gs-degraded">
-    <div class="gs-dial">${ok?dial(100*f/n):''}<strong>${ok?pct(f,n):'—'}</strong></div>
-    <div><h3>${degradationRateLabel}</h3><b>${ok?fmt(f)+' of ':''}${fmt(n)} replies</b><small>Slow or unmatched</small></div>
+   <div class="gs-score">
+    <h3>Claims backed by sources</h3>
+    <strong class="gs-number">${pct(c.ClaimsSupported,claims)}</strong>
+    <p>${support}</p>
+    <small>Includes drafts Gee held back. This doesn’t measure how often answers are correct.</small>
    </div>
-   <div class="gs-grid">
-    ${tile('Claims supported',pct(c.ClaimsSupported,claims),ratio(c.ClaimsSupported,claims))}
-    ${tile('Slow replies',pct(slow,n),fmt(slow)+' at 2 s or more')}
-    ${tile('No match',pct(miss,n),ratio(miss,n))}
-    ${tile('Check errors',pct(c.AutoCheckError,n),ratio(c.AutoCheckError,n))}
+   <div class="gs-replies">
+    <h3>${fmt(n)} replies measured</h3>
+    ${ok?meter(n-f,n):''}
+    <div class="gs-split">
+     ${tile('Topic matched, under 2,000 ms',ok?pct(n-f,n):'—',ok?replies(n-f):'')}
+     ${tile('Slow or unmatched',ok?pct(f,n):'—',ok?replies(f):'')}
+    </div>
+    <div class="gs-grid">
+     ${tile('Slow replies',pct(slow,n),replies(slow))}
+     ${tile('No topic match',pct(miss,n),replies(miss))}
+     ${tile('Check errors',pct(c.AutoCheckError,n),replies(c.AutoCheckError))}
+    </div>
+    <small>Slow replies took at least 2,000 ms to prepare. Replies with both issues count once. Check errors mean the checker stopped without a verdict.</small>
    </div>
   </div>`
   fillGroups(folds,
-   group('Answer checks',table([['Pass rate',checked?pct(c.AutoPass,graded):'—'],...measures(c,0,14)]),fmt(c.AutoPass)+' passed · '+fmt(c.AutoWrongAnswer)+' flagged')+
+   group('Answer checks',table([[rate,ok?pct(f,n):'—'],['Pass rate',checked?pct(c.AutoPass,graded):'—'],...measures(c,0,14)]),fmt(c.AutoPass)+' passed · '+fmt(c.AutoWrongAnswer)+' flagged · '+fmt(c.AutoUngraded)+' ungraded')+
    group('Claims and evidence',table(measures(c,14,27)),fmt(c.ClaimsSupported)+' supported · '+fmt(c.ClaimRepliesBlocked)+' drafts blocked')+
    group('Ratings and reports',table(measures(c,27,35)),!valid(c.RatedAnswer)&&!valid(c.BugReports)?'No data':fmt(c.RatedAnswer)+' ratings · '+fmt(c.BugReports)+' reports'))
  }
@@ -181,15 +197,15 @@
     ${values.map(([name,value])=>bar(name,value,total)).join('')}</div>
    <div class="gs-speed"><h3>Page speed</h3>
     <strong>${valid(w.speed_loadslow)&&valid(w.speed_load)?pct(w.speed_load-w.speed_loadslow,w.speed_load):'—'}</strong>
-    <small>under 3 seconds · ${fmt(w.speed_load)} timed loads</small>
-    ${table([timing('First byte ≥ 0.8 s','first'),timing('First paint ≥ 1.8 s','paint'),timing('Page ready ≥ 2 s','dom'),timing('Full load ≥ 3 s','load')])}</div>
+    <small>under 3,000 ms · ${fmt(w.speed_load)} timed loads</small>
+    ${table([timing('First byte ≥ 800 ms','first'),timing('First paint ≥ 1,800 ms','paint'),timing('Page ready ≥ 2,000 ms','dom'),timing('Full load ≥ 3,000 ms','load')])}</div>
   </div>`
   fillGroups(folds,
    group('Traffic sources',table([...by('src',['Unknown','Direct','Same origin','Same site','External','Founder’s site']),
     ['User action reported',fmt(w.traffic_activation)],['Entry requests',fmt(w.traffic_entrances)],['Marked automated',fmt(w.traffic_marked_entrances)]]))+
    group('Traffic by browser signal',table(by('tool',['No automation detected','Browser automation','Search crawlers','Link previews','Uptime checks','Request tools'])))+
-   group('Devices and browser errors',table([['Browser reports',fmt(w.speed_reports)],['Compact',fmt(w.speed_compact)],timing('Compact ≥ 3 s','compact'),
-    ['Wide',fmt(w.speed_wide)],timing('Wide ≥ 3 s','wide'),['Reloads',fmt(w.speed_reload)],['History navigations',fmt(w.speed_history)],['Restores',fmt(w.restores)],
+   group('Devices and browser errors',table([['Browser reports',fmt(w.speed_reports)],['Compact',fmt(w.speed_compact)],timing('Compact ≥ 3,000 ms','compact'),
+    ['Wide',fmt(w.speed_wide)],timing('Wide ≥ 3,000 ms','wide'),['Reloads',fmt(w.speed_reload)],['History navigations',fmt(w.speed_history)],['Restores',fmt(w.restores)],
     ['Script errors',fmt(w.speed_script)],['Resource errors',fmt(w.speed_resource)],['Promise errors',fmt(w.speed_promise)]])))
  }
  let snapshot=report,period=1,pending
@@ -205,7 +221,7 @@
   const time=new Date(snapshot.at*1000).toISOString()
   const dates=new Date(snapshot.at*1000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
   find('#gs-window').textContent='ProjectGee.com · '+periods[i]+' · '+dates+' at '+time.slice(11,16)+' UTC'
-  stamp.textContent='Both sites · Snapshot '+dates+' at '+time.slice(11,16)+' UTC'
+  stamp.textContent='Both sites · '+(retry.hidden?'Snapshot':'Last snapshot')+' '+dates+' at '+time.slice(11,16)+' UTC'
  }
  list('[data-period]').forEach((button,i)=>button.onclick=()=>showPeriod(i))
  showPeriod(period)
@@ -220,8 +236,8 @@
    if(data?.version!==1||!valid(data.at)||data.at>1e11||data.at<snapshot?.at||data.periods?.length!==3||
     ![1,7,30].every((days,i)=>data.periods[i]?.days===days))throw Error()
    snapshot=data
-   showPeriod(period)
    retry.hidden=true
+   showPeriod(period)
   }catch{
    stamp.textContent=snapshot?stamp.textContent.replace('Snapshot','Last snapshot'):'Chat and website totals unavailable.'
    retry.hidden=false
@@ -276,20 +292,21 @@
   }
   const id=`Test ${i+1} · ${r.name} · ${r.time} UTC`
   picked('test',i)
-  find('.gs-score').innerHTML=`<small>${id}</small>
+  find('#original .gs-score').innerHTML=`<small>${id}</small>
    <div class="gs-result">
     <div><div class="gs-number">${r.clean}<span> / ${n}</span></div><h3>Direct and supported</h3></div>
     <div class="gs-dots" aria-hidden="true">${Array.from({length:n},(_,j)=>r.gaps.includes(j+1)?'<i class="gs-miss"></i>':'<i></i>').join('')}</div>
    </div><small>${r.clean} passed · ${n-r.clean} fell short</small>`
-  find('.gs-kpis').innerHTML=tile(degradationRateLabel,pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')+
-   tile('Source checks',r.ok+' / '+r.total,i?'Sentences':'Groups of claims')+
-   tile('Median wait',r.median+' s','95% within '+r.p95+' s')
+  const median=ms(r.median*1000),p95=ms(r.p95*1000)
+  find('.gs-kpis').innerHTML=tile('Source checks',r.ok+' / '+r.total,i?'Sentences':'Groups of claims')+
+   tile('Median wait',median,'95% within '+p95)+
+   tile('Slow or unmatched',pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')
   find('#gs-more').textContent=id
   fillGroups(find('.gs-review'),
    group('Review results',table([
     ['Direct and supported',r.clean+' / '+n],['Direct',r.direct],['Partial',r.partial],['Unresolved',r.missed],
     ['Shown',r.shown],['Fully supported',r.backed+' / '+r.shown],['Evidence gaps',r.shown-r.backed],
-    ['Median confirmation',r.median+' s'],['95th percentile',r.p95+' s']
+    ['Median confirmation',median],['95th percentile',p95]
    ]))+
    group('Replies and timing',table(measures(results,0,6,true)))+
    group('Automatic checks',table([['Checks completed',pct(a[1]+r.held,n)],['Pass rate',pct(a[1],a[1]+r.held)],...measures(results,6,14,true)]))+
@@ -301,24 +318,24 @@
  list('[data-test]').forEach((b,i)=>b.onclick=()=>showTest(i))
  showTest(review.length-1)
  function showLoad(i){
-  const s=load[i],ms=n=>n.toLocaleString('en-CA')+' ms'
-  const bins=['Under 1 s','1–1.5 s','1.5–2 s','2–2.5 s','2.5 s or more']
+  const s=load[i]
+  const bins=['Under 1,000 ms','1,000–1,500 ms','1,500–2,000 ms','2,000–2,500 ms','2,500 ms or more']
   const name=s.place+' · '+s.time+' UTC'
   picked('load',i)
   find('.gs-load').innerHTML=`
    <div><small>${name}</small><div class="gs-number">${s.responses}</div><h3>Replies per minute</h3>
-    <p>${s.cited} with citations · ${(s.p50all/1000).toFixed(2)} s median</p></div>
+    <p>${s.cited} with citations · ${ms(s.p50all)} median</p></div>
    <div>${s.bins.map((n,j)=>`<div class="gs-bin"><span>${bins[j]}</span>${meter(n,s.timed)}<b>${n}</b></div>`).join('')}</div>`
   find('#gs-load-name').textContent=name
   fillGroups(find('.gs-network'),
    group('Wait times and citations',table([
-    ['Simultaneous chats',s.sessions],['Duration',s.seconds+' s'],['With citations',s.cited],['Other responses',s.other],['Records questions',s.records],
+    ['Simultaneous chats',s.sessions],['Duration',ms(s.seconds*1000)],['With citations',s.cited],['Other responses',s.other],['Records questions',s.records],
     ['Cited records answers',s.recordsCited],['Cited median',ms(s.median)],['Cited 95th percentile',ms(s.p95)],
     ['Average total',ms(s.mean)],['Inside the service',ms(s.gateway)],['Outside the service',ms(s.outside)]
    ]))+
    group('Requests and errors',table([
     ['Requests per minute',s.responses],['Request errors (4xx)',s.client],['Service errors (5xx)',s.server],
-    ['Error rate',pct(s.client+s.server,s.responses)],['Timed responses',s.timed],['At least 1 second',s.slow],
+    ['Error rate',pct(s.client+s.server,s.responses)],['Timed responses',s.timed],['At least 1,000 ms',s.slow],
     ...[50,95,99].map(p=>['P'+p,ms(s['p'+p+'all'])])
    ])+'<p>Six chats repeated ten questions. Each bar includes its lower limit. P95 means 95% arrived within that time. These runs used different builds and checked for citations only.</p>'))
  }
