@@ -355,7 +355,14 @@ async function checkNewTabIcons(page){
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
        assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
        assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
-       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
+       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
+         const first=items[0].getBoundingClientRect()
+         return items.every(el=>{
+           const r=el.getBoundingClientRect()
+           return Math.abs(r.top-first.top)<1 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+             r.left>=0 && r.right<=innerWidth
+         })
+       }),'All three suggested questions fit on one row at '+width)
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
          const r=el.getBoundingClientRect()
@@ -473,11 +480,18 @@ async function checkNewTabIcons(page){
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
-       await input.press('End');await input.press('Shift+Enter')
-       assert((await input.inputValue()).endsWith('\n'))
+       assert.equal(await input.getAttribute('aria-keyshortcuts'),'Control+Enter Meta+Enter')
+       assert.equal(await input.getAttribute('enterkeyhint'),'enter')
+       await input.press('End');await input.press('Enter');await input.press('Shift+Enter')
+       assert((await input.inputValue()).endsWith('\n\n'))
+       for(const modifier of [{repeat:true},{isComposing:true},{keyCode:229},{shiftKey:true},{altKey:true}]){
+         await input.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,...modifier})
+       }
        assert(await hello.isVisible())
        assert.equal(counts.length,0)
-       await showReply(()=>input.press(width===1440?'Control+Enter':'Enter'))
+       await showReply(()=>input.press(width===1440?'Meta+Enter':'Control+Enter'))
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
+       assert.equal(await input.inputValue(),'')
        assert.match(await last.innerText(),/section 22/)
        assert(await last.evaluate(el=>{
          const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()

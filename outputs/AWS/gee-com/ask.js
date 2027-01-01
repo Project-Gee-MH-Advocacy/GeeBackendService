@@ -427,8 +427,8 @@ function startQuestions(page,countAnswer,activity){
   q('.draft-status').textContent=left>40?'':left?left+' characters remaining':'400 character limit reached.'
  }
  field.onkeydown=e=>{
-  // Leave Shift+Enter for a new line and Enter during composition for the IME.
-  if(e.key==='Enter'&&!e.shiftKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
+  // Preserve newlines and let the input method finish composing text.
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
    e.preventDefault()
    if(!e.repeat)show()
   }

@@ -780,9 +780,6 @@ body>dialog:has([data-panel=gee]) #close:hover,[data-panel=gee] .chat-tools butt
 body>dialog:has([data-panel=gee]) #close:focus-visible,[data-panel=gee] .chat-tools button:focus-visible{outline:3px solid white;outline-offset:1px}
 [data-panel=gee] .chat-prompts button:is(:hover,:focus-visible){border-color:#07756a;background:#e2f6ef}
 [data-panel=gee] :is(.gee-turn p,.gee-turn li,.gee-turn blockquote){max-width:72ch}
-@media(min-width:901px) and (min-height:621px){
- html:not(.enlarged) [data-panel=gee] .chat-prompts{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.1vw,22px)}
-}
 @media(max-width:900px),(max-height:620px){
  body>dialog[open]:has([data-panel=gee]){width:100%;border:0}
 }
@@ -869,7 +866,7 @@ header>#sizes button{width:auto;min-height:44px}
 
 .gee-reconnect{min-height:44px;background:#00675f;color:white;border-radius:6px;padding:.6em 1em}
 
-@media(pointer:fine) and (min-width:901px){.ask-area .ask-hint:after{content:" · Ctrl or ⌘ + Enter to send"}}
+@media(pointer:fine){.ask-area .ask-hint:after{content:" · Enter for a new line · Ctrl+Enter or ⌘+Enter to send"}}
 [data-panel=gee] .ask-area textarea:focus-visible{outline:2px solid #00675f;outline-offset:2px}
 [data-panel=gee] .draft-status{color:#744111}
 
@@ -1020,6 +1017,20 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 [data-panel=gee].has-replies .chat-prompts{display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
 [data-panel=gee].has-replies .chat-prompts button{font-size:.92em;font-weight:500;box-shadow:none;min-height:44px;border-radius:6px;background:transparent;border-color:#bfd7d2;padding:.55em .8em}
 [data-panel=gee].has-replies .chat-prompts button:hover{background:#e2f6ef}
+/* Keep three suggestions together. Let enlarged text flow at its chosen size. */
+html:not(.enlarged) [data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child){
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.5vw,14px)
+}
+@media(max-width:760px){
+ html:not(.enlarged) [data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button{
+  position:relative;flex-direction:column;gap:6px;padding:var(--prompt-top,10px) 4px 10px;min-width:0;
+  text-align:center;text-wrap:balance;overflow-wrap:anywhere;font-size:clamp(.875rem,3.8vw,1rem)
+ }
+ .has-replies .chat-prompts{--prompt-top:1.5em}
+ html:not(.enlarged) [data-panel=gee] .chat-prompts:has(>button:nth-child(3):last-child)>button>svg.gee-external{
+  position:absolute;top:5px;right:5px;font-size:.82em
+ }
+}
 [data-panel=gee] .ask-area{
  flex:none;padding:clamp(14px,2.5dvh,24px) max(var(--right),var(--line)) var(--bottom) max(var(--left),var(--line));
  gap:9px 12px;border-top:1px solid #daebe7;box-shadow:0 -6px 24px #193f4506
