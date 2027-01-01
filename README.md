@@ -354,7 +354,7 @@ resource check stops the operation. Investigate it in your personal account befo
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
 Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
-need separate checkouts, including the private `GeeLargeLanguageModelPrompts` and `GeePrivacySafeguards` repositories. Run those from GeeTestingPlatform. To exercise the release launcher
+need separate checkouts, including the `GeeLargeLanguageModelPrompts` and `GeePrivacySafeguards` repositories. Run those from GeeTestingPlatform. To exercise the release launcher
 offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
 
 The bundled snapshot is sufficient for `check` and all three runtime modes.
@@ -376,7 +376,7 @@ uses topic codes and its own answer contract. Keep those entry points separate.
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
 
-The business logic and complete agent builds need read access to the private prompt catalogue pinned in
+The business logic and complete agent builds use the prompt catalogue pinned in
 [sources.lock](agent/sources.lock). The RPC-only build and contributor preview work without that access.
 
 | What to check | Command | Expected result |
