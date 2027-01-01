@@ -92,7 +92,8 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    let ready=false
    try{
     if(!rules){
-     const loaded=await unpack(catalog)
+     loading=unpack(catalog)
+     const loaded=await loading
      if(closed||signal.aborted)throw Error()
      Object.assign(catalog,loaded)
      indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
@@ -119,7 +120,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   retry.hidden=false
  }
  let prior=null
- let indices,rules
+ let indices,rules,loading
  function prepare(raw,key){
   if(!production||!rules||['urgent','safety','quiet'].includes(key))return null
   const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
@@ -683,7 +684,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   else void request()
  }
  void check()
- return {prepare,stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
+ return {prepare,get loading(){return !rules&&loading},stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
   const history=prior
   stop();prior=null
   if(!production||!query)return

@@ -4,7 +4,7 @@ const file=fs.readFileSync(process.argv[2],'utf8')
 const script=file.split('<script nonce="GEE_NONCE">')[1].split('(()=>{\nconst $=s=>document.querySelector(s)')[0]
 class El {
  constructor(tag,cls='',text=''){
-  Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){}}})
+  Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){},toggle(){}}})
  }
  get childNodes(){return this.children}
  get parentNode(){return this.parent}
@@ -21,7 +21,13 @@ class El {
  getAttribute(k){return this[k]}
  addEventListener(){}
  getBoundingClientRect(){return {top:0}}
- closest(){return null}
+ closest(selector){
+  for(let node=this;node;node=node.parent){
+   if(selector==='.'+node.className)return node
+  }
+  return null
+ }
+ before(n){n.remove();this.parent.insertBefore(n,this)}
  focus(){}
  scrollIntoView(){}
  add(e){this.append(e)}
@@ -46,7 +52,7 @@ class El {
 async function main(){
  const page=new El('article'),body=new El('body'),field=new El('textarea')
  body.append(page)
- for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','draft-status','erase','about-chat'])page.append(new El('div',cls))
+ for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','turn-cue','draft-status','erase','about-chat'])page.append(new El('div',cls))
  page.querySelector('.about-chat').append(new El('span','chat-status'))
  const customize=new El('input','customize-gee')
  customize.checked=true
@@ -97,11 +103,11 @@ async function main(){
  const beforeRights=requests.length
  for(const text of [typo,rights,'What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
-  assert.equal(turn.parentNode.querySelector('.chat-question')?.textContent,rights,text)
+  assert.equal(turn.closest('.chat-exchange').querySelector('.chat-question')?.textContent,rights,text)
   assert.match(turn.querySelector('.answer-text').textContent,/rights notice in writing/)
   assert.match(turn.querySelector('.direct-source').href,/#section34$/)
   assert.equal(rating(turn),'High')
-  assert.doesNotMatch(turn.parentNode.textContent,/rigjte|rigite|rigths/i)
+  assert.doesNotMatch(turn.closest('.chat-exchange').textContent,/rigjte|rigite|rigths/i)
   assert(!turn.querySelector('.ai-request'))
   assert(!turn.querySelector('.local-reference'))
  }
@@ -109,7 +115,7 @@ async function main(){
   const turn=ask(text)
   assert.match(turn.textContent,/Please keep personal details private/)
   assert(!turn.querySelector('.ai-request'))
-  assert(!turn.parentNode.querySelector('.chat-question'))
+  assert(!turn.closest('.chat-exchange').querySelector('.chat-question'))
  }
  const urgent=ask(typo+' I can’t breathe')
  assert.equal(urgent.getAttribute('role'),'alert')

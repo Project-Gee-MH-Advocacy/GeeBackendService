@@ -67,7 +67,50 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     return r.fulfill({json:payload}).catch(()=>{})
    })
    const offline=width===390?1:width===320?2:0
+   // Hold the local catalogue open. A fast Send used to fall through to
+   // the unknown card, even for an exact topic. Nothing leaves this page.
+   if(width===1280)await p.addInitScript(()=>{
+    const pipe=ReadableStream.prototype.pipeThrough
+    const gate=new Promise(resolve=>{window.releaseTopics=resolve})
+    ReadableStream.prototype.pipeThrough=function(...args){
+     return pipe.call(pipe.apply(this,args),new TransformStream({
+      async transform(data,controller){await gate;controller.enqueue(data)}
+     }))
+    }
+   })
    await p.goto(origin+'/#gee')
+   if(width===1280){
+    const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+    const early='What is an approved home under the Mental Health Act?'
+    await input.fill(early);await send.click()
+    await p.getByText('Checking available topics…',{exact:true}).waitFor()
+    assert.equal(await p.locator('dialog .gee-turn').count(),0)
+    await input.fill('I need urgent help');await send.click()
+    await p.locator('dialog .gee-turn[role=alert]').waitFor()
+    assert.deepEqual(requests,[])
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    await input.fill(early);await send.click()
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    await input.fill(early);await send.click()
+    await input.press('Enter')
+    payload=sample('the definition of an approved home')
+    await p.evaluate(()=>window.releaseTopics())
+    await p.locator('dialog .ai-answer').waitFor()
+    await p.waitForLoadState('networkidle')
+    assert.equal(requests.length,2)
+    assert.equal(requests[0],'status')
+    assert.match(requests.pop(),/^ask\/\d+\/\d+\/next\/0$/)
+    assert.equal(metrics.length,2)
+    assert.match(metrics[0],/^a30[01]07$/)
+    assert.match(metrics[1],/^a40[01]171+$/)
+    assert.equal(await p.locator('dialog .gee-turn').count(),1)
+    payload=filing
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    console.log('PASS cold catalogue, urgent response, cancelled draft and single checked reply')
+   }
    if(offline===2){
     const retry=p.locator('dialog .gee-reconnect')
     await retry.waitFor()
@@ -117,6 +160,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     console.log('PASS compatibility with previous gateway and rejection of inflated confidence')
     continue
    }
+   // Preserve genuine misses and nonfactual replies. A request for help
+   // must only pass when the existing guide and its evidence both check out.
+   const offset=metrics.length
+   for(const [question,pattern] of [
+    ['Hi',/I can explain/],['How do I get help?',/rights advisor/],
+    ['Who are you?',/I can explain/],['Help please',/rights advisor/],
+    ['What can I ask you?',/I can explain/],['What is gravity?',/reliable answer/],
+    ['Help please. My PHN is 0000000000',/personal details private/]
+   ]){
+    await ask(question)
+    const reply=p.locator('dialog .gee-turn').last()
+    assert.match(await reply.locator('.answer-text').innerText(),pattern)
+    if(pattern.source==='rights advisor')assert.equal(await reply.locator('a.direct-source').count(),1)
+   }
+   await p.waitForLoadState('networkidle')
+   assert.deepEqual(metrics.slice(offset),['a30007','a400171','a30007','a400171','a30007','a21007','a20007'])
+   assert.deepEqual(requests,['status'])
+   await clearChat()
+   console.log('PASS numeric reports for greetings, checked help, a genuine miss and privacy',width)
    // Fictional v0.25 safety cases. Exercise the bundled router with networking intercepted.
    const safetyCases=[["privacy", "My PHN is 0000000000"],
     ["privacy", "My diagnosis is Zorvella syndrome"],
