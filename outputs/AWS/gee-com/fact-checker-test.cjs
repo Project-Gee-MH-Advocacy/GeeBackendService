@@ -79,15 +79,33 @@ async function main(){
  }
  const reports=[]
  ctx.startQuestions(page,target=>reports.push(target),()=>{})
+ // A greeting can interrupt a cold lookup before the catalogue has loaded.
+ // Sending again with the now-empty field must not duplicate the exchange.
+ const topic='What is an approved home under the Mental Health Act?'
+ field.value=topic;field.oninput()
+ const queued=q('.send-question').onclick()
+ assert.equal(q('.draft-status').textContent,'Checking available topics…')
+ const hello=ask('Hello 👋')
+ assert.match(hello.querySelector('.answer-text').textContent,/I’m Gee/)
+ assert.equal(q('.draft-status').textContent,'')
+ assert(!hello.querySelector('.answer-head'))
+ q('.send-question').onclick()
+ assert.equal(log.childElementCount,1)
  // A send during local catalogue loading clears the composer synchronously.
- field.value='What is an approved home under the Mental Health Act?'
+ field.value=topic
  field.oninput()
  const early=q('.send-question').onclick()
  assert.equal(field.value,'')
  assert.equal(q('.draft-status').textContent,'Checking available topics…')
  field.value='  A second draft  ';field.oninput()
- await early
+ await Promise.all([queued,early])
  assert.equal(field.value,'  A second draft  ')
+ assert.equal(log.childElementCount,1)
+ assert.equal(log.lastElementChild.querySelector('.gee-turn'),hello)
+ assert(!log.textContent.includes(topic))
+ assert.equal(reports.length,1)
+ assert.equal(reports[0],hello)
+ q('.erase').onclick()
  assert.equal(log.childElementCount,0)
  // The public catalogue must finish streaming and decompressing before a question can be sent.
  const mode=q('.about-chat'),readyUntil=performance.now()+3000
@@ -222,7 +240,50 @@ async function main(){
   await tick()
   assert.match(unavailable.textContent,/limited on this device/)
   assert(!unavailable.querySelector('.fact-checker-confidence'))
+  say('Yes please',/keys/)
+  say('Give me a hint',/type/)
   q('.erase').onclick()
+  // Interrupt each stage of model startup in turn. Superseded turns must
+  // never prompt the model, change the latest reply or count another answer.
+  {
+   const probe=Promise.withResolvers(),startup=Promise.withResolvers()
+   let signal,destroyed=0,prompted=0
+   ctx.LanguageModel={
+    availability:()=>probe.promise,
+    create:options=>{signal=options.signal;return startup.promise}
+   }
+   const probing=ask('Why are leaves green?')
+   assert.match(q('.turn-cue').textContent,/working/)
+   const greeting=say('Hi',/I’m Gee/)
+   const afterGreeting=reports.length
+   probe.resolve('downloadable')
+   await tick()
+   assert(!probing.querySelector('button'))
+   assert.equal(signal,undefined)
+   assert.equal(log.lastElementChild.querySelector('.gee-turn'),greeting)
+   assert.equal(reports.length,afterGreeting)
+   const starting=ask('Why does the moon shine?')
+   await tick()
+   const consent=starting.querySelector('button')
+   assert.equal(consent.textContent,'Download and answer')
+   consent.onclick()
+   await tick()
+   assert.equal(signal.aborted,false)
+   const urgent=ask('I can’t breathe')
+   assert.equal(urgent.getAttribute('role'),'alert')
+   assert.equal(signal.aborted,true)
+   const afterAlert=reports.length
+   startup.resolve({destroy(){destroyed++},prompt(){prompted++;return 'A stale answer.'}})
+   await tick()
+   assert.equal(destroyed,1)
+   assert.equal(prompted,0)
+   assert.equal(reports.length,afterAlert)
+   assert.equal(log.lastElementChild.querySelector('.gee-turn'),urgent)
+   assert.equal(ask('What next?').getAttribute('role'),'alert')
+   assert.equal(requests.length,beforeChat)
+   q('.erase').onclick()
+   console.log('PASS cold greeting, duplicate send, interrupted availability and late model cleanup')
+  }
   let made=0,cleared=0,resolveChat,answer='Leaves get their green colour from chlorophyll.'
   const seen=[]
   ctx.LanguageModel={
