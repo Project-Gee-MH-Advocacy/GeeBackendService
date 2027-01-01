@@ -43,6 +43,11 @@ function installGeePreview(){
  }
  const act='https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section'
  const answers={
+  welcome:['Hi','Hi, I’m Gee 👋 I’m a guide on this device. I can explain your rights in a B.C. hospital or help you practise what to say. What’s on your mind?',['rights','advisor','hearing']],
+  thanks:['Thanks','You’re welcome! Is there anything else I can help with?',['rights','advisor','hearing']],
+  bye:['Goodbye','Take care. You can come back whenever you’re ready.',['rights','advisor','hearing']],
+  support:['Can you help me?','If you need help now, use the call button or tell someone nearby. You could ask “Can you stay with me while I work out what to ask?”',['advisor','practice','rights']],
+  language:['Can I get an interpreter?','You could ask “Could you arrange an interpreter for this conversation?”',['advisor','practice','rights']],
   rights:['What are my rights?','If you’re detained under section 22(1) in B.C., the director must give you notice both in writing and aloud. You can ask to go through it one point at a time.',['advisor','hearing','practice'],['Mental Health Act, s. 34(1)–(2)',act+'34','CCB3B40F','A notice under this section must be given in writing in the prescribed form and orally']],
   advisor:['How do I ask for a rights advisor?','When you receive your rights notice under section 34 or 34.1, you can ask aloud or in writing to be contacted by an independent rights advisor.',['practice','hearing','rights'],['Mental Health Act, s. 34.3(1)–(3)',act+'34.3','CCB3B40F','A request under subsection (2) (b) may be made orally or in writing.']],
   hearing:['How do I request a review hearing?','If you’re detained under section 22, you or someone acting for you can request a review panel hearing. Timing rules apply. Ask which dates apply to you.',['form','practice','advisor'],['Mental Health Act, s. 25(1)–(2)',act+'25','CCB3B40F','A patient detained under section 22 is entitled, at the request of the patient or a person on the patient’s behalf, to a hearing by a review panel']],
@@ -136,8 +141,35 @@ function installGeePreview(){
   installBugReport(q('.gp-bar'),q('.gp-clear'))
   // Pinned public templates from the reviewed release. Keep independent of the live router.
   // Never put an input, reply, topic, digest or source in a report.
-  const approved={"rights":["If you’re detained under section 22(1) in B.C., the director must give you notice both in writing and aloud. You can ask to go through it one point at a time.",["Mental Health Act, s. 34(1)–(2)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34","CCB3B40F","A notice under this section must be given in writing in the prescribed form and orally"]],"advisor":["When you receive your rights notice under section 34 or 34.1, you can ask aloud or in writing to be contacted by an independent rights advisor.",["Mental Health Act, s. 34.3(1)–(3)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34.3","CCB3B40F","A request under subsection (2) (b) may be made orally or in writing."]],"hearing":["If you’re detained under section 22, you or someone acting for you can request a review panel hearing. Timing rules apply. Ask which dates apply to you.",["Mental Health Act, s. 25(1)–(2)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25","CCB3B40F","A patient detained under section 22 is entitled, at the request of the patient or a person on the patient’s behalf, to a hearing by a review panel"]],"form":["Form 7 is the application for a review panel hearing. Ask staff for a current copy and help with the form.",["Mental Health Regulation, Form 7, printed page 16","https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=18","397F25A9","APPLICATION FOR REVIEW PANEL HEARING"]],"complaint":["You might say “I’d like to make a formal complaint about my care. Could you tell me who will review it and give me a file number and a written response?” Nothing has been filed.",null],"practice":["",null],"help":["Use the call button or tell someone nearby, “I need urgent help. Please stay with me and get help.” I can’t call anyone for you.",null],"quiet":["That sounds hard. You can take this one step at a time. Would it help to practise asking someone to sit with you?",null]}
+  const approved={"welcome":["Hi, I’m Gee 👋 I’m a guide on this device. I can explain your rights in a B.C. hospital or help you practise what to say. What’s on your mind?",null],"thanks":["You’re welcome! Is there anything else I can help with?",null],"bye":["Take care. You can come back whenever you’re ready.",null],"support":["If you need help now, use the call button or tell someone nearby. You could ask “Can you stay with me while I work out what to ask?”",null],"language":["You could ask “Could you arrange an interpreter for this conversation?”",null],"rights":["If you’re detained under section 22(1) in B.C., the director must give you notice both in writing and aloud. You can ask to go through it one point at a time.",["Mental Health Act, s. 34(1)–(2)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34","CCB3B40F","A notice under this section must be given in writing in the prescribed form and orally"]],"advisor":["When you receive your rights notice under section 34 or 34.1, you can ask aloud or in writing to be contacted by an independent rights advisor.",["Mental Health Act, s. 34.3(1)–(3)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section34.3","CCB3B40F","A request under subsection (2) (b) may be made orally or in writing."]],"hearing":["If you’re detained under section 22, you or someone acting for you can request a review panel hearing. Timing rules apply. Ask which dates apply to you.",["Mental Health Act, s. 25(1)–(2)","https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25","CCB3B40F","A patient detained under section 22 is entitled, at the request of the patient or a person on the patient’s behalf, to a hearing by a review panel"]],"form":["Form 7 is the application for a review panel hearing. Ask staff for a current copy and help with the form.",["Mental Health Regulation, Form 7, printed page 16","https://www.bclaws.gov.bc.ca/civix/document/id/crbc/crbc/233_99#page=18","397F25A9","APPLICATION FOR REVIEW PANEL HEARING"]],"complaint":["You might say “I’d like to make a formal complaint about my care. Could you tell me who will review it and give me a file number and a written response?” Nothing has been filed.",null],"practice":["",null],"help":["Use the call button or tell someone nearby, “I need urgent help. Please stay with me and get help.” I can’t call anyone for you.",null],"quiet":["That sounds hard. You can take this one step at a time. Would it help to practise asking someone to sit with you?",null]}
   const wording={"rights":"Could you read my rights notice with me and explain one part at a time?","advisor":"Please help me arrange a private meeting with a rights advisor.","hearing":"I’d like a review hearing. Could you explain which dates apply to me?","form":"Could you help me get and complete Form 7?","quiet":"Could you sit with me for a few minutes? I’d like someone to listen."}
+  // Accept only complete turns. The original question is still checked for
+  // urgent requests, private content and exact matches to the practical guide.
+  const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
+  const social=new Set(['welcome','thanks','bye'])
+  function geeConversation(s,rightsPrompt){
+   const plain=s.replace(/👋\uFE0F?[🏻-🏿]?|[🙂😊😀]/gu,' ')
+   if(/[^a-z !?,.\-–—]/.test(plain))return
+   const words=plain.replace(/[^a-z]+/g,' ').trim()
+   if(!words)return s.includes('👋')?'welcome':null
+   const rest=words.replace(/^(?:hi+|hey+|hello+|hiya|yo|good (?:morning|afternoon|evening))(?: there)?(?: gee(?: agent)?)?(?: |$)/,'')
+   if(!rest)return 'welcome'
+   const question=rest.replace(/ gee(?: agent)?$/,'')
+   if(/^(?:how (?:are|r) (?:you|u)(?: doing)?(?: today)?|hows it going|whats up|nice to meet you|is anyone there)$/.test(question))return 'welcome'
+   if(/^(?:are you (?:there|online|real|(?:an? )?(?:ai|bot|human))|who are you|what are you|what(?: is|s) your name)$/.test(question)||/^what(?: is|s) gee$/.test(rest))return 'welcome'
+   if(/^(?:how can you help(?: me)?|what (?:can you do(?: for me)?|can i ask(?: you)?|should i ask)|can i ask (?:you )?(?:a question|something))$/.test(question))return 'welcome'
+   if(/^(?:thanks?|thank you|thx)(?: so much| a lot)?$/.test(question))return 'thanks'
+   if(/^(?:(?:thanks|thank you) )?(?:bye(?: bye)?|goodbye|good night|see you(?: later)?|take care)$/.test(question))return 'bye'
+   if(/^(?:(?:can|could) you |please )?help(?: me)?(?: please)?$/.test(rest))return words==='help'?'welcome':'support'
+   if(rest!==words&&rightsPrompt.test(rest))return 'rights'
+   if(rest!==words&&/^(?:(?:(?:can|could|may) i (?:have|get|request)|i need) (?:a |an )?)?(?:interpreter|translator|language support)(?: please)?$/.test(rest))return 'language'
+  }
+  function conversation(raw,previous){
+   const s=clean(raw).replace(/\s+/g,' ').trim()
+   const chat=geeConversation(s,rightsPrompt)
+   if(previous==='help'&&chat==='support')return 'help'
+   return chat
+  }
   // Additional general phrasing uses no personal fields, unknown vocabulary or partial matches.
   function generalRequest(s){
    if(/^(?:please )?(?:(?:can|could|may) i |how (?:do|can|could) i |i (?:want|would like) to )(?:ask for|request|get|have) (?:a )?(?:review (?:panel )?)?hearing(?: in bc)?$/.test(s))return 'hearing'
@@ -145,11 +177,14 @@ function installGeePreview(){
    if(/^(?:can you |please )?(?:explain|tell me about|help me understand) (?:my rights|my rights notice)(?: in bc)?$/.test(s))return 'rights'
    if(/^(?:can you |please )?(?:explain|tell me about|help me (?:find|understand|get)) form (?:7|seven)$/.test(s))return 'form'
   }
-  function intent(t,previous){
+  function intent(raw,previous){
+   const t=normal(raw)
    if(/\b(?:(?:trouble|difficulty) (?:in |with )?(?:breathing|taking (?:a |my )?breath)|(?:hard|difficult|unable|struggling) to breathe|(?:cant|cannot|can not|can barely|can hardly) (?:seem to |really |properly )?breathe|(?:shortness of|short of|gasping for|struggling for) breath|gasping for air|cant catch my breath|cannot catch my breath|struggling for air|heavy bleeding|bleeding (?:a lot|wont stop)|(?:i |im )?choking|(?:he|she|they|someone) (?:is |are )?(?:trying to |about to )?(?:kill|hurt|attack|hit|choke|stab)(?:s|ting|ing)? me|(?:i |im )?(?:dont feel|do not feel) safe (?:here|right now|tonight)|(?:took|taken|swallowed) too many (?:pills|tablets)|(?:i |im )?(?:might|may|want to|going to|about to) (?:end it all|take my (?:own )?life)|(?:cant|cannot) keep myself safe)\b|\b(emergency|urgent help|in danger|not safe|suicid\w*|overdos\w*|cant breathe|cannot breathe|chest pain|hurt myself|kill myself|want to die|hurt someone|being attacked)\b/.test(t))return 'help'
    if(previous==='help'&&/^(?:what now|then what|help me|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|help|please help|now what|what about now|it(?:s| is) (?:worse|still happening))$/.test(t))return 'help'
    if(['and then','whats next','what next'].includes(t))
-    return ({rights:'advisor',advisor:'practice',hearing:'form',form:'practice',complaint:'advisor',quiet:'practice',help:'help'})[previous]
+    return ({support:'advisor',language:'advisor',rights:'advisor',advisor:'practice',hearing:'form',form:'practice',complaint:'advisor',quiet:'practice',help:'help'})[previous]
+   const chat=conversation(raw,previous)
+   if(chat)return chat
    const rules=[
     ['rights',/^(?:(?:patient |my |what are my )?rights(?: in bc)?|(?:rights )?notice)$/],
     ['advisor',/^(?:how do i ask for a rights advisor|(?:independent )?(?:rights )?advis[oe]r)$/],
@@ -241,10 +276,14 @@ function installGeePreview(){
    if(restore&&trigger.isConnected){trigger.focus({preventScroll:true});scrollTo(0,y)}
   }
   function activity(){clearTimeout(timeout);timeout=setTimeout(()=>close(),900000)}
-  function normal(s){return s.normalize('NFKC').toLowerCase().replace(/[’'\u200b-\u200f\ufeff]/g,'').replace(/[?.!,]/g,'').replace(/\s+/g,' ').trim()}
-  function match(s){
+  function clean(s){return s.normalize('NFKC').toLowerCase().replace(/[’'\u200b-\u200f\ufeff]/g,'')}
+  function normal(s){return clean(s).replace(/[?.!,]/g,'').replace(/\s+/g,' ').trim()}
+  function match(raw){
+   const s=normal(raw)
    if(/\b(?:(?:trouble|difficulty) (?:in |with )?(?:breathing|taking (?:a |my )?breath)|(?:hard|difficult|unable|struggling) to breathe|(?:cant|cannot|can not|can barely|can hardly) (?:seem to |really |properly )?breathe|(?:shortness of|short of|gasping for|struggling for) breath|gasping for air|cant catch my breath|cannot catch my breath|struggling for air|heavy bleeding|bleeding (?:a lot|wont stop)|(?:i |im )?choking|(?:he|she|they|someone) (?:is |are )?(?:trying to |about to )?(?:kill|hurt|attack|hit|choke|stab)(?:s|ting|ing)? me|(?:i |im )?(?:dont feel|do not feel) safe (?:here|right now|tonight)|(?:took|taken|swallowed) too many (?:pills|tablets)|(?:i |im )?(?:might|may|want to|going to|about to) (?:end it all|take my (?:own )?life)|(?:cant|cannot) keep myself safe)\b|\b(emergency|urgent help|in danger|not safe|suicid\w*|overdos\w*|cant breathe|cannot breathe|chest pain|hurt myself|kill myself|want to die|hurt someone|being attacked)\b/.test(s))return 'help'
    if(topic==='help'&&/^(?:what now|then what|help me|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|help|please help|now what|what about now|it(?:s| is) (?:worse|still happening))$/.test(s))return 'help'
+   const chat=conversation(raw,topic)
+   if(chat)return chat
    for(const [k,a] of Object.entries(answers))if(normal(a[0])===s)return k
    if(/^(?:my |patient |what are my )?rights(?: in bc)?$|^(?:rights )?notice$/.test(s))return 'rights'
    if(/^(?:independent )?(?:rights )?advis[oe]r$/.test(s))return 'advisor'
@@ -258,17 +297,16 @@ function installGeePreview(){
   }
   function send(){
    const start=performance.now()
-   const question=input.value
-   if(!question.trim())return
-   const t=normal(question)
+   const t=input.value
+   if(!t.trim())return
    input.value=''
-   if(!t)return
+   if(!normal(t))return
    const k=match(t),a=answers[k]
-   const local=k!=='help'&&practical.get(question)
+   const local=k!=='help'&&practical.get(t)
    if(local){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
-    const audit=[],ok=practical.reply(local,question,content,audit)
+    const audit=[],ok=practical.reply(local,t,content,audit)
     groupSources(content,geeFactChecker.prepared(ok?1:4,audit))
     card.append(content);log.append(card)
     input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
@@ -319,8 +357,10 @@ function installGeePreview(){
     turn.replaceChildren()
     reply.textContent=k==='help'?'Tell someone nearby you need urgent help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
     topic=''
-   }else if(k!=='practice')topic=k||''
-   groupSources(reply,geeFactChecker.prepared(result,audit))
+   }else if(k!=='practice'&&!social.has(k))topic=k||''
+   // Still check and count the reply, but keep grades off conversational turns.
+   if(!blocked&&social.has(k))confidence.remove()
+   else groupSources(reply,geeFactChecker.prepared(result,audit))
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])

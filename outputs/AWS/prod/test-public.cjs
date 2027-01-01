@@ -90,6 +90,50 @@ const root=process.argv[2]
   await demo.getByText('Report sent. Thank you.',{exact:true}).waitFor()
   await demo.locator('.gp-issue button').click()
   assert.deepEqual(bodies,['b2'])
+  const lastTurn=demo.locator('.gp-log>div').last()
+  const greetings=[
+   'hi','  HELLO, Gee Agent!  ','Hey there','Hi 👋🏽','👋','hi -','hi how are you?',
+   'who are you?','Hello,are you there?','Hi Gee, are you online?','Hiya','Good morning',
+   'Hii','How’s it going?','What’s your name?','How r u doing today?','Can I ask you something?'
+  ]
+  const socialTurns=[
+   ...greetings.map(s=>[s,/^Hi, I’m Gee 👋 I’m a guide on this device\./]),
+   ['thanks',/^You’re welcome!/],['Thanks so much Gee',/^You’re welcome!/],
+   ['bye',/^Take care\./],['Thank you, goodbye!',/^Take care\./]
+  ]
+  for(const [message,expected] of socialTurns){
+   await ask(message)
+   assert.match(await lastTurn.innerText(),expected)
+   assert.equal(await lastTurn.locator('a,details,.gp-check-warning').count(),0)
+   assert.equal(await field.inputValue(),'')
+  }
+  assert.deepEqual(bodies.slice(1),socialTurns.map(()=>'a30007'))
+  await ask('Hi, what are my rights?')
+  assert.match(await lastTurn.innerText(),/in writing and aloud/)
+  assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
+  assert.match(bodies.at(-1),/^a400171+$/)
+  const boundaryOffset=bodies.length
+  await ask('Hi, can you help me?')
+  assert.match(await lastTurn.innerText(),/stay with me while I work out what to ask/)
+  assert.equal(await lastTurn.locator('[role=alert]').count(),0)
+  await ask('Hello, I need an interpreter')
+  assert.match(await lastTurn.innerText(),/arrange an interpreter/)
+  // A greeting must not swallow a longer message, reveal a name or reset urgent context.
+  for(const question of ['Hi, my name is FictionalMarker42','Hello 👋 what are my rights? My ID is 0000000000','Hi, what is gravity?']){
+   await ask(question)
+   assert.match(await lastTurn.innerText(),/leave out private details/)
+   assert.doesNotMatch(await lastTurn.textContent(),/FictionalMarker42|0000000000|Hi, I’m Gee|in writing and aloud/)
+  }
+  await ask('Hi, I can’t breathe')
+  assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
+  await ask('Hi')
+  await ask('Hello, can you help me?')
+  assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
+  await ask('What next?')
+  assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
+  assert.deepEqual(bodies.slice(boundaryOffset),['a30007','a30007','a21007','a21007','a21007','a30007','a30007','a30007','a30007'])
+  const checkedOffset=bodies.length
+  await demo.click('.gp-clear')
   await ask('   ')
   await ask('rights advisor')
   const details=demo.locator('.gp-sources').first()
@@ -117,11 +161,12 @@ const root=process.argv[2]
   await demo.click('.gp-close')
   assert.equal(await demo.evaluate(()=>localStorage.length+sessionStorage.length),0)
   assert.deepEqual(leaks,[])
-  assert.deepEqual(bodies.map(s=>s.slice(0,5)),['b2','a4001','a2100','a3000','a4001','a2100','a4001'])
+  assert.deepEqual(bodies.slice(checkedOffset).map(s=>s.slice(0,5)),['a4001','a2100','a3000','a4001','a2100','a4001'])
   await demo.close()
   // Substitute faults only in an intercepted local package. Never send test data.
   const clean=fs.readFileSync(path.join(root,'index.html'),'utf8')
-  for(const [needle,broken,code] of [
+  for(const [needle,broken,code,question='rights advisor'] of [
+   ["welcome:['Hi','Hi, I’m Gee","welcome:['Hi','Synthetic incorrect reply",'a3003','hello'],
    ['const k=match(t),a=answers[k]',"const k='form',a=answers[k]",'a4002'],
    ['reply.textContent=!a?', "reply.textContent=true?'Synthetic incorrect reply':!a?",'a4003'],
    ['link.href=url;', "link.href=url.replace('#section34.3','#section25');",'a3004']
@@ -137,7 +182,7 @@ const root=process.argv[2]
     return route.abort()
    })
    await bad.goto(origin+'/landing#gee-preview')
-   await bad.fill('.gp-compose textarea','rights advisor')
+   await bad.fill('.gp-compose textarea',question)
    const counted=bad.waitForResponse(origin+'/answer-metrics')
    await bad.click('.gp-send')
    await counted
@@ -284,8 +329,12 @@ const root=process.argv[2]
   assert.equal(await score.innerText(),'Answer checks · 4/4 checks')
   await score.click()
   assert.match(await page.innerText('.gp-confidence'),/cannot tell you whether an answer is true/)
+  await page.fill('.gp-compose textarea','Hello Gee')
+  await page.click('.gp-send')
+  assert.match(await page.locator('.gp-log>div').last().innerText(),/^Hi, I’m Gee 👋/)
   await page.fill('.gp-compose textarea','What can I say?')
   await page.press('.gp-compose textarea','Control+Enter')
+  assert.match(await page.locator('.gp-log>div').last().innerText(),/arrange a private meeting with a rights advisor/)
   await checks.last().click()
   assert.equal(await score.last().innerText(),'Answer checks · 3/4 checks')
   await page.fill('.gp-compose textarea','FictionalMarker42')

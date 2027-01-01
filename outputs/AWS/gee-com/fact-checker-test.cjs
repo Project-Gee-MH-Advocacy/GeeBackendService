@@ -129,7 +129,7 @@ async function main(){
  // with no language model. A greeting must never become an answer request.
  {
   const beforeChat=requests.length
-  for(const greeting of ['hello','  Hi!  ','HELLO\nGee','helo','hello 👋','👋🏽','hellooo','“Hello!”']){
+  for(const greeting of ['hi','hi -','Hi –','Hi 👋🏽','hey there 😊','hello','  Hi!  ','HELLO\nGee','helo','hello 👋','👋🏽','hellooo','“Hello!”']){
    const turn=ask(greeting)
    assert.equal(matched,undefined)
    assert.match(turn.querySelector('.answer-text').textContent,/I’m Gee|I’m here/)
@@ -150,6 +150,10 @@ async function main(){
   assert(!introduction.closest('.chat-exchange').querySelector('.chat-question'))
   assert.equal(q('.chat-prompts').childElementCount,3)
   for(const [question,expected] of [
+   ['Hi, how are you doing today?',/ready to chat/],['Hi. Who are you?',/I’m Gee/],
+   ['Hey Gee, are you online?',/I’m here/],['Hello, is anyone there?',/I’m here/],
+   ['What is Gee?',/I’m Gee/],['Are you Gee?',/I’m Gee/],['What can you do for me?',/riddle/],
+   ['Hi, can I ask you something?',/We can talk/],['Thanks, bye!',/Take care/],
    ['Hello, how are you?',/ready to chat/],['Hello, who are you?',/I’m Gee/],['WHO ARE YOU???',/I’m Gee/],['hi, gee. who r u?',/I’m Gee/],['what is your name?',/I’m Gee/],
    ['what can you do?',/riddle/],['hey',/How’s your day/],['I’m doing great today',/best part/],
    ['How are you?',/How are things/],['I’m tired',/hard/],['Can we just talk?',/riddle/],
@@ -157,6 +161,20 @@ async function main(){
    ['what time is it in Toronto?',/Toronto/],['what’s 11 times 4?',/^44$/],['32 F to C',/^0 °C$/],
    ['What is the capital of Peru?',/^Lima$/],['And Japan?',/^Tokyo$/],['bye',/Take care/]
   ])say(question,expected)
+  for(const input of ['Hi, my name is TestExample','Hello 👋 what are my rights? PHN 0000000000','Hi, how are you? test@example.invalid']){
+   const turn=ask(input)
+   assert.match(turn.textContent,/personal details private/)
+   assert(!turn.querySelector('.ai-request'))
+  }
+  assert.match(ask('Hi, I feel unsafe').textContent,/Are you in danger/)
+  say('Thanks',/welcome/)
+  assert.equal(ask('Yes').getAttribute('role'),'alert')
+  say('Hi',/I’m Gee/)
+  assert.equal(ask('What next?').getAttribute('role'),'alert')
+  assert.equal(ask('Hello, can you help me?').getAttribute('role'),'alert')
+  q('.erase').onclick()
+  assert.equal(ask('Hi, I can’t breathe').getAttribute('role'),'alert')
+  q('.erase').onclick()
   const joke=say('tell me a joke',/Purr-ple/)
   assert.notEqual(say('another one please',/two-tired/).textContent,joke.textContent)
   q('.chat-prompts').firstElementChild.onclick()
@@ -261,7 +279,7 @@ async function main(){
  const rights='What are my rights?'
  const typo='what are me basic rigjte ?'
  const beforeRights=requests.length
- for(const text of [typo,rights,'What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
+ for(const text of [typo,rights,'Hi, what are my rights?','Hello 👋 what are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
   assert.equal(matched,text)
   assert(!turn.closest('.chat-exchange').textContent.includes(rights))

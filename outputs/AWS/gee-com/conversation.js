@@ -3,17 +3,27 @@ function conversation(page,normal){
  let topic='',joke=0,fact=0,enabled=false
  const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
  const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
+ const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there)?(?: gee(?: agent)?)?(?: |$)/
+ // Accept greeting punctuation without dropping identifiers or changing arithmetic.
+ const conversationalWords=s=>s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
+  .replace(/[,.?!—–“”"]+/g,' ').replace(/\s+-+\s*$/,'').replace(/\s+/g,' ').trim()
+ function greetedRights(s,pattern){
+  const words=conversationalWords(s)
+  return greet.test(words)&&pattern.test(words.replace(greet,''))
+ }
  function quick(s){
-  const words=s.replace(/👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?/gu,' ').replace(/[,.?!—“”"]+/g,' ').replace(/\s+/g,' ').trim()
-  const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there)?(?: gee(?: agent)?)?(?: |$)/
-  const t=words.replace(greet,'').replace(/^gee(?: agent)? /,'').replace(/ (?:gee|please)$/,'')
+  const words=conversationalWords(s)
+  const phrase=words.replace(greet,'').replace(/^gee(?: agent)? /,'')
+  const t=phrase.replace(/ (?:gee(?: agent)?|please)$/,'')
+  if(/^(?:who is|whos|what is|whats) gee$/.test(phrase))return intro
+  if(phrase==='are you gee')return intro
   const more=/^(another( one)?|more|one more|go on|again|tell me (more|another one)|keep going)$/.test(t)
   if(/^(?:who (?:are|ar|r|aer|re) (?:you|u|yiou|yuo|yo|yu|youu)|who ru|whoru|whos gee|who is gee|what is gee|whats gee|what are you|who are you really|whats? (?:is )?(?:your|ur) name|tell me about yourself|introduce yourself|what should i call you|are you gee|what is project gee)$/.test(t))return intro
   if(/^(?:are you (?:an? )?(?:ai|bot|robot|real|real person|human)|is (?:this|anyone) (?:a )?(?:human|real person))$/.test(t))
    return ['I’m Gee, an AI. No one is reading along, and I can’t contact anyone for you.']
   if(/^(?:who (?:made|created|built|designed) (?:you|gee|project gee)|where (?:did you come from|are you from))$/.test(t))
    return ['Gabriel Henderson started Project Gee to help people understand their rights in B.C. hospitals.']
-  if(/^(?:what (?:else )?(?:can (?:you|u) (?:do|help (?:me )?with)|do you do|can i ask(?: you)?)|how (?:can|do) you help(?: me)?|can you help me|can i ask (?:you )?a question|what should i ask)$/.test(t)||topic==='intro'&&more)return abilities
+  if(/^(?:what (?:else )?(?:can (?:you|u) (?:do(?: for me)?|help (?:me )?with)|do you do|can i ask(?: you)?)|how (?:can|do) you help(?: me)?|can you help me|can i ask (?:you )?(?:a question|something)|what should i ask)$/.test(t)||topic==='intro'&&more)return abilities
   if((!t&&greet.test(words))||words==='gee'||/^👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?[!.?]*$/u.test(s))
    return [topic==='hello'?'I’m here. What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
   if(/^(?:how (?:are|r|ar) (?:you|u|yu|yiou)(?: doing| feeling)?(?: today)?|how(?:s| is) (?:it going|your day(?: going)?|everything)|whats up|what is up|sup|and you|what about you|how about you|hru|how do you feel)$/.test(t))
@@ -22,7 +32,7 @@ function conversation(page,normal){
    return ['Glad to hear it. What’s been the best part of your day?','good']
   if(topic==='good'&&/^(nothing|nothing much|not much|i dont know|idk)$/.test(t))
    return ['Fair enough. Want to try a riddle?','offer']
-  if(/^(?:what are you doing|what are you up to|are you there|can you hear me|can you see this|testing|test)$/.test(t))
+  if(/^(?:what are you doing|what are you up to|are you (?:there|online)|is anyone there|can you hear me|can you see this|testing|test)$/.test(t))
    return ['I’m here. We can just chat. What’s on your mind?','hello']
   if(/^(?:nice to meet you|good to meet you|good to see you)$/.test(t))
    return ['Nice to meet you too. How’s your day going?','hello']
@@ -36,7 +46,7 @@ function conversation(page,normal){
    return ['I’m here. We can talk about your day or try something light. How about a riddle?','offer']
   if(/^(?:(?:thanks|thx|ty|thank (?:you|u))(?: a lot| so much| for (?:that|your help|helping))?|that helped|youre welcome|appreciate it)$/.test(t))
    return ['You’re welcome. I’m here if you want to keep talking.',topic]
-  if(/^(?:goodbye|bye(?: bye)?|see (?:you|ya)(?: later)?|good ?night|take care)$/.test(t))return ['Take care. You can come back anytime.','']
+  if(/^(?:(?:thanks|thank you) )?(?:goodbye|bye(?: bye)?|see (?:you|ya)(?: later)?|good ?night|take care)$/.test(t))return ['Take care. You can come back anytime.','']
   if(/^(?:can you )?(?:tell me |give me )?(?:(?:a|another) )?(?:funny )?joke$|^make me laugh$/.test(t)||more&&topic==='joke')
    return [['What’s a cat’s favourite colour? Purr-ple.','Why did the bicycle take a nap? It was two-tired.','What do clouds wear under their raincoats? Thunderwear.'][joke++%3],'joke']
   if(/^(?:tell me |give me )?(?:a |another )?(?:(?:fun|interesting|random) fact|something (?:fun|interesting))$/.test(t)||more&&topic==='fact')
@@ -177,7 +187,7 @@ function conversation(page,normal){
    if(!signal.aborted){finish(fallback,true);stop()}
   }finally{clearTimeout(timer)}
  }
- return {clear,quick,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
+ return {clear,quick,greetedRights,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
   if(pending||reply)stop()
   topic=reply?(reply[1]??'chat'):'general'
  },general(raw,key){
