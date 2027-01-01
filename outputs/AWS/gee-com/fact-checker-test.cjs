@@ -134,7 +134,7 @@ async function main(){
   assert.deepEqual(exchange.children.map(n=>n.className),['patient-bubble','gee-bubble'])
   const patient=exchange.firstElementChild,time=patient.querySelector('time')
   assert(time.textContent&&Number.isFinite(Date.parse(time.dateTime)))
-  assert.equal(patient.textContent,'Patient'+time.textContent)
+  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy')
   return time.dateTime
  }
  function ask(s='How do I challenge my detention?'){
@@ -551,6 +551,6 @@ async function main(){
  await waitFor('.ai-answer')
  assert.equal(requests.length,beforeRetry+2)
  assert.equal(requests.at(-1),requests.at(-2))
- console.log('PASS Fact Checker, unchanged input, timestamp-only patient bubbles, retry, prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
+ console.log('PASS Fact Checker, unchanged input, redacted patient bubbles, retry, prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

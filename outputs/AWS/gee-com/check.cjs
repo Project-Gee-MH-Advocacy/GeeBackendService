@@ -371,6 +371,15 @@ async function checkNewTabIcons(page){
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+       const keys=chatPanel.locator('#send-keys')
+       assert.equal(await chatPanel.getByRole('textbox',{name:'Ask Gee',exact:true}).count(),1)
+       assert.equal(await input.getAttribute('placeholder'),'Ask a question…')
+       assert.equal(await keys.textContent(),'Ctrl+Enter to send')
+       assert(await keys.isVisible())
+       assert(await keys.evaluate(el=>{
+         const hint=el.getBoundingClientRect(),box=el.previousElementSibling.getBoundingClientRect()
+         return hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
+       }))
        const fiveRows=async()=>assert(await input.evaluate(el=>{
          const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
          return el.rows===5&&Math.abs(el.clientHeight-padding-5*parseFloat(css.lineHeight))<2&&
@@ -379,6 +388,7 @@ async function checkNewTabIcons(page){
        await fiveRows()
        await input.fill('one\ntwo\nthree\nfour\nfive')
        await fiveRows()
+       assert(await keys.isHidden())
        assert(await input.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
        await input.fill('')
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
@@ -476,7 +486,9 @@ async function checkNewTabIcons(page){
        assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===2&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
        const patient=chatPanel.locator('.chat-exchange > .patient-bubble')
        assert(await patient.isVisible())
-       assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent())
+       assert(await patient.locator('.privacy-note').isVisible())
+       assert(await keys.isVisible())
+       assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy')
        assert((await patient.evaluate(composerFill)).startsWith('linear-gradient(150deg'))
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
        assert((await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)).startsWith('linear-gradient(150deg'))

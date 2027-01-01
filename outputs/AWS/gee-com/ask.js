@@ -173,11 +173,11 @@ function startQuestions(page,countAnswer,activity){
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
  }
- // The patient bubble receives only a timestamp. Never copy text or inferred topics into it.
+ // Only the byline and a fixed privacy notice belong here. Never copy text or inferred topics into it.
  function appendReply(turn,sentAt){
   const exchange=node('div','','chat-exchange')
   const patient=node('div','','patient-bubble')
-  patient.append(byline('Patient',sentAt))
+  patient.append(byline('Patient',sentAt),node('div','Message redacted for privacy','privacy-note'))
   const reply=node('div','','gee-bubble')
   speakers.set(turn,byline('Gee Agent'))
   reply.append(turn)

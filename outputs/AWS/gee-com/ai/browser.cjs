@@ -135,7 +135,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')
     assert.equal(await p.locator('dialog .chat-log :is(.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
     const patient=p.locator('dialog .chat-exchange').last().locator('.patient-bubble')
-    assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent())
+    assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy')
     assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
    }
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
