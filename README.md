@@ -447,6 +447,16 @@ built and deployed revision `993bc8b0`. The running handler matched the build SH
 An earlier attempt rolled back because CloudFormation could not read the runtime role.
 Keep the scoped runtime role and key metadata permissions in the deployment policy.
 
+**Repeat verification · 1 January 2027 UTC** · [Push run 53069272120](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53069272120)
+passed all nine DEV tests, confirmed the same live digest and repeated both HTTP checks without a stack write.
+CloudFormation returned nine punctuation characters as question marks for the December template.
+The workflow accepts this historical representation only for the exact verified December Lambda digest
+and matching substitution pattern. Rollback uses the verified live source. New template submissions
+escape non-ASCII characters in JSON and verify the stack source again after updating.
+
+Keep the trigger paths in mind. Public website edits and documentation-only pushes do not deploy this app.
+A commit that skips GitHub CI also skips the push trigger. Use the main-branch manual run to reconcile a skipped build.
+
 ### Manual AWS DEV verification
 
 **Historical procedure.** GitHub Actions now builds and deploys DEV web directly. This earlier synthetic
