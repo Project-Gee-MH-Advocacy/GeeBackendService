@@ -56,6 +56,8 @@ public final class TestRuntime {
                             yield Map.of("loggingConfig", Map.of("textDataDeliveryEnabled", true));
                         }
                         if (invocation == 3 && region.equals("us-east-2")) throw new IllegalStateException("private test marker");
+                        if (invocation == 1) yield java.util.Collections.singletonMap("loggingConfig", null);
+                        if (invocation == 5 && region.equals("us-east-2")) yield Map.of("loggingConfig", "invalid");
                         yield Map.of();
                     }
                     default -> throw new AssertionError("Status check attempted model input or a write");
@@ -66,12 +68,12 @@ public final class TestRuntime {
         var event = Map.<String, Object>of("rawPath", "/gee-answer", "body", "status", "isBase64Encoded", false,
                 "headers", Map.of("origin", "https://www.projectgee.com", "x-gee-answer", version),
                 "requestContext", Map.of("domainName", "www.projectgee.com", "http", Map.of("method", "POST")));
-        for (String state : List.of("ready", "offline", "offline", "ready")) {
+        for (String state : List.of("ready", "offline", "offline", "ready", "offline")) {
             var result = handler.handleRequest(event);
             check(result.get("statusCode").equals(200));
             check(Json.parse((String) result.get("body")).equals(Map.of("state", state)));
         }
-        check(instances.get() == 4 && checks.get() == 16);
+        check(instances.get() == 5 && checks.get() == 20);
     }
 
     private static Map<String, Object> invocation(String version, String route, String name) {

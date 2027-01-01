@@ -498,7 +498,7 @@
         "Runtime": "java21",
         "Handler": "LambdaHandler::handleRequest",
         "Timeout": 25,
-        "MemorySize": 256,
+        "MemorySize": 1024,
         "Environment": {
           "Variables": {
             "TABLE": {
@@ -575,7 +575,7 @@
       "Type": "AWS::Events::Rule",
       "Properties": {
         "ScheduleExpression": "rate(30 minutes)",
-        "State": "ENABLED",
+        "State": "DISABLED",
         "Targets": [
           {
             "Arn": {

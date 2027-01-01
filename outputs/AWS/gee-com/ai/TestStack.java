@@ -134,7 +134,7 @@ public final class TestStack {
         }
         // Pin the exact role restrictions, resource names, encryption, retention, probing and API routing.
         Stack.verify(Json.stringifySorted(resources).getBytes(UTF_8),
-            "ebf7fb36e9218c27c9e5ffa7cfccc6531556bdfe3292904a3b2be9a19f9f7025", "gateway and worker configuration");
+            "13a04bcafa628dbd6c42eda2c964845ae2b868e6259718da174969dd325f529b", "gateway and worker configuration");
         System.out.println("PASS Java 21 gateway, isolated model roles, catalogue and revision " + revision);
     }
 

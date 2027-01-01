@@ -276,7 +276,9 @@ final class Answer {
                     workers)).toList();
             for (var check : checks) {
                 var state = Objects.requireNonNull(check.join());
-                if (state.containsKey("loggingConfig")) {
+                // Bedrock returns {"loggingConfig":null} over HTTP when no configuration exists.
+                // The SDK omits that field. Failed calls and malformed non-null values still stop the request.
+                if (state.get("loggingConfig") != null) {
                     var settings = obj(state.get("loggingConfig"));
                     if (!Boolean.FALSE.equals(settings.getOrDefault("textDataDeliveryEnabled", false))) return "logging";
                 }
