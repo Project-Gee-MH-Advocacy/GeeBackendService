@@ -430,13 +430,11 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  }
  // Put the separate, checked guide above retry controls on short screens.
  function prepared(guide,open){
-  const turn=guide.parentNode,reading=open&&inView(turn)
   guide.querySelector('summary').hidden=open
   guide.querySelector('.answer-label').textContent='Prepared guide'
   if(open)guide.parentNode.prepend(guide)
   else guide.parentNode.append(guide)
   guide.open=open
-  if(reading)reveal(turn)
  }
  // Keep a reader's place when a pending message turns into a prepared or checked reply.
  function inView(node){
@@ -534,10 +532,6 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   let attempts=0
   // Keep an independently checked guide separate from an unavailable draft.
   const guide=turn.querySelector('.local-reference')
-  function showGuide(){
-   if(customize||standalone||!guide||guide.open||!record.recheck())return
-   prepared(guide,true)
-  }
   const request=async()=>{
    if(pending||current!==record||!turn.isConnected||!area.open)return
    if(!Object.hasOwn(catalog.styles,select.value)||!record.recheck()){
@@ -557,7 +551,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    const moves={words:'s',how:'h',next:'n',written:'w',plain:'p',waiting:'d',refused:'r',other:'o',clarify:'c',more:'m'}
    const move=select.value==='next'?query.follow:select.value
    const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
-   let findings=[],state='offline',sent=false
+   let findings=[],state='offline',sent=false,reading=false
 
    topics.remove();edit.remove();submit.disabled=select.disabled=box.disabled=true
    try{
@@ -679,14 +673,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
-    const reading=!guide?.open&&inView(area)
+    reading=!guide?.open&&inView(area)
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3
     const slow=performance.now()-started>=2000
     displayAnswer(turn,result,!standalone&&guide,()=>countAnswer(result,checks,false,slow,1,Array(number).fill(1)))
     current=null
-    if(reading)reveal(turn)
     activity()
    }catch{
     if(turn.isConnected&&current===record){
@@ -700,7 +693,10 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       state==='incomplete'?'The accuracy check returned an incomplete result. I held back the draft.':
       state==='insufficient'?'I couldn’t verify an answer from these sources. Try asking about one topic at a time.':
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
-     showGuide()
+     if(!customize&&!standalone&&guide&&!guide.open&&record.recheck()){
+      reading=inView(turn)
+      prepared(guide,true)
+     }
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
      // A failed customization form no longer needs a disclosure or its controls.
@@ -725,7 +721,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
      }
      if(sent)void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
-   }finally{clearTimeout(timer);if(pending===controller){pending=null;setTurn(turn)}}
+   }finally{
+    clearTimeout(timer)
+    if(pending===controller){
+     pending=null
+     // Measure the conversation after the follow-up questions return.
+     setTurn(turn)
+     if(reading)reveal(turn)
+    }
+   }
   }
   if(customize){submit.onclick=request;setTurn(turn,'review')}
   else void request()
@@ -753,10 +757,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    note.setAttribute('role','status')
    current.cancel=()=>{note.textContent='This question is closed.'}
    current.offline=()=>{
+    const reading=!reference.open&&inView(turn)
     setTurn(turn)
     note.textContent='I couldn’t connect. Try this question again.'
-    if(!standalone&&!reference.open&&recheck())prepared(reference,true)
     note.after(retry)
+    if(!standalone&&!reference.open&&recheck()){
+     prepared(reference,true)
+     if(reading)reveal(turn)
+    }
    }
    if(!ticket)void check()
   }

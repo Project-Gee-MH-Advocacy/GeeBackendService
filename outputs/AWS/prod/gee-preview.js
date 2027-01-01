@@ -1,6 +1,6 @@
 function installGeePreview(){
  const liveLink=document.createElement('template')
- liveLink.innerHTML='<a href="https://projectgee.com/#gee" target="_blank" rel="noopener noreferrer">Start a new AI chat on Project Gee</a>'
+ liveLink.innerHTML='<a href="https://projectgee.com/#gee" target="_blank" rel="noopener noreferrer">Open Project Gee AI</a>'
  const key='projectGee.nickname.v1'
  const valid=name=>typeof name==='string'&&/^[\p{L}\p{M}0-9_’-]{1,32}$/u.test(name)
  function saved(){
@@ -69,7 +69,7 @@ function installGeePreview(){
   root.setAttribute('aria-label','Gee Agent')
   root.innerHTML=`<div class="gp-bar"><b>Gee Agent</b><button type="button" class="gp-clear">Clear chat</button><button type="button" class="gp-close">Close</button></div>
    <div class="gp-scroll" tabindex="0" aria-label="Conversation">
-    <div class="gp-intro"><span>On this device · ${liveLink.innerHTML}</span>
+    <div class="gp-intro"><span>Local chat · ${liveLink.innerHTML}</span>
      <h1 tabindex="-1"></h1><p>I’m a guide for involuntary patients in B.C. I can help you understand your rights and practise what to say.</p>
      <details class="gp-stats" hidden>
       <summary>Gee counts each reply. Your words stay here.</summary>
@@ -81,7 +81,8 @@ function installGeePreview(){
     <div class="gp-log" role="log" aria-label="Gee’s replies" aria-live="polite"></div>
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
-   <div class="gp-compose"><div><textarea rows="5" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask about rights or Form 7"></textarea><button type="button" class="gp-send">Send</button></div>
+   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask about rights or Form 7"></textarea>
+    <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small>Keep names and medical details out of chat. I’m not a doctor or lawyer. My answers never replace your care team’s instructions.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
   const badge=document.querySelector('.masthead .securityText span')
@@ -249,9 +250,21 @@ function installGeePreview(){
    q('h1').textContent=name?'Hi '+name+', I’m Gee!':'Hi, I’m Gee!'
    q('.gp-forget').hidden=!name
   }
+  const sendButton=q('.gp-send')
+  function updateSend(){
+   sendButton.disabled=!input.value.trim()
+   if(!('fieldSizing' in input.style)){
+    input.style.height='auto'
+    input.style.height=input.scrollHeight+2+'px'
+   }
+  }
+  function setDraft(value){
+   input.value=value
+   updateSend()
+  }
   function choose(prompt){
    if(input.value){input.focus();return}
-   input.value=prompt;input.focus();input.select()
+   setDraft(prompt);input.focus();input.select()
   }
   function suggest(keys){
    options.replaceChildren()
@@ -266,7 +279,7 @@ function installGeePreview(){
   const practical=geePractical.chat(options,choose)
   function restart(){
    practical.clear()
-   log.replaceChildren();input.value='';topic=''
+   log.replaceChildren();setDraft('');topic=''
    greet();suggest(['rights','advisor','complaint'])
    scroll.scrollTop=0
   }
@@ -303,7 +316,7 @@ function installGeePreview(){
    const start=performance.now()
    const t=input.value
    if(!t.trim())return
-   input.value=''
+   setDraft('')
    if(!normal(t))return
    const k=match(t),a=answers[k]
    const local=k!=='help'&&practical.get(t)
@@ -379,7 +392,8 @@ function installGeePreview(){
   }
   q('.gp-clear').onclick=()=>{restart();q('h1').focus()}
   q('.gp-close').onclick=()=>close()
-  q('.gp-send').onclick=send
+  input.oninput=updateSend
+  sendButton.onclick=send
   root.onkeydown=e=>{
    if(e.key==='Escape'){e.preventDefault();close()}
    if(e.target===input&&e.key==='Enter'&&e.ctrlKey&&!e.shiftKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){

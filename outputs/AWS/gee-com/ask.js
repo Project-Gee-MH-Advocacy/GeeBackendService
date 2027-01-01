@@ -136,7 +136,13 @@ function startQuestions(page,countAnswer,activity){
   if(text)e.textContent=text
   return e
  }
- const updateButton=()=>{send.disabled=!field.value.trim()}
+ function updateButton(){
+  send.disabled=!field.value.trim()
+  if(field.style&&!('fieldSizing' in field.style)){
+   field.style.height='auto'
+   field.style.height=field.scrollHeight+2+'px'
+  }
+ }
  const practical=geePractical.chat(prompts,choose)
  // Suggestions have their own path. Never write them into the composer.
  function choose(prompt){
@@ -144,11 +150,13 @@ function startQuestions(page,countAnswer,activity){
   q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
   field.focus({preventScroll:true})
  }
- const cue=q('.turn-cue'),latest=q('.latest')
+ const cue=q('.turn-cue'),latest=q('.latest'),jump=q('.jump-prompts')
  // Offer a way back when reading older replies. Never move the reader on scroll.
  function updateLatest(){
+  const view=stream.getBoundingClientRect()
   latest.hidden=log.childElementCount<2||stream.scrollHeight-stream.clientHeight-stream.scrollTop<2||
-   log.lastElementChild.getBoundingClientRect().top<=stream.getBoundingClientRect().top+32
+   log.lastElementChild.getBoundingClientRect().top<=view.top+32
+  jump.hidden=!latest.hidden||!log.childElementCount||prompts.getBoundingClientRect().bottom<=view.bottom+1
  }
  stream.addEventListener('scroll',updateLatest,{passive:true})
  if(typeof ResizeObserver!=='undefined'){
@@ -156,7 +164,12 @@ function startQuestions(page,countAnswer,activity){
   const resize=new ResizeObserver(()=>requestAnimationFrame(updateLatest))
   resize.observe(stream)
   resize.observe(log)
+  resize.observe(prompts)
   page.addEventListener('gee-close',()=>resize.disconnect(),{once:true})
+ }
+ jump.onclick=()=>{
+  prompts.scrollIntoView({block:'start'})
+  prompts.querySelector('button')?.focus({preventScroll:true})
  }
  latest.onclick=()=>{
   const reply=log.lastElementChild.querySelector('.gee-bubble')
@@ -274,7 +287,7 @@ function startQuestions(page,countAnswer,activity){
   page.classList.remove('has-replies')
   prompts.classList.add('starters')
   q('.follow-label').textContent='Tap to ask'
-  latest.hidden=true
+  latest.hidden=jump.hidden=true
   setTurn()
   updateButton();suggest(['reason','panel','advisor'])
   stream.scrollTop=0

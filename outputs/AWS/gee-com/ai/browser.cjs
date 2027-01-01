@@ -498,6 +498,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    requests.splice(1)
    // A temporary outage must not fabricate an evidence failure or replay the ask.
    const again=offer.locator('.gee-again')
+   await ask('What are my rights?')
    const beforeOffline=metrics.length
    payload={state:'offline'}
    await ask('How do I ask for a review hearing in BC?')
@@ -507,6 +508,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(metrics.slice(beforeOffline).filter(v=>/^a00[01]578$/.test(v)).length,1)
    assert(await p.locator('dialog .local-reference[open] .answer-text').isVisible())
    assert.equal(await p.locator('dialog .local-reference .answer-label').innerText(),'Prepared guide')
+   assert(await p.locator('dialog .local-reference[open]').evaluate(guide=>{
+    const stream=guide.closest('.chat-stream').getBoundingClientRect()
+    const answer=guide.querySelector('.answer-text').getBoundingClientRect()
+    return answer.top>=stream.top && answer.top<stream.top+stream.height/2
+   }),'Read the guide from the start when a follow-up loses its connection')
    assert.equal(await checked.count(),0)
    await fit()
    payload=filing
