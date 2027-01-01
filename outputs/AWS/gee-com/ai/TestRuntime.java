@@ -92,7 +92,7 @@ public final class TestRuntime {
             var op = AwsClient.operation("lambda", HOME, "invoke", input);
             check(op.host().equals("lambda.ca-central-1.amazonaws.com") && op.signingName().equals("lambda"));
             check(op.method().equals("POST") && op.timeout() == 11);
-            check(op.path().equals("/2015-03-31/functions/" + target + "/invocations"));
+            check(op.path().equals("/2015-03-31/functions/" + target + Answer.SLOT + "/invocations"));
             check(Json.parse(op.body()).equals(input.get("Payload")));
             var request = AwsClient.signed(op, Instant.parse("2025-12-31T00:00:00Z"), "EXAMPLE", "example", "session");
             check(request.headers().firstValue("x-amz-invocation-type").orElseThrow().equals("RequestResponse"));
@@ -119,12 +119,18 @@ public final class TestRuntime {
 
     public static void main(String[] args) throws Exception {
         String version = Files.readString(Path.of(args[0], "version.txt"));
+        check(Answer.slotSuffix(null).isEmpty() && Answer.slotSuffix("blue").isEmpty());
+        check(Answer.slotSuffix("green").equals("-green"));
+        try {
+            Answer.slotSuffix("green/other");
+            throw new AssertionError("invalid slot accepted");
+        } catch (IllegalStateException expected) { }
         warmInvocations(version);
         workerTransport(version);
         AtomicInteger reads = new AtomicInteger();
         var handler = new LambdaHandler("demo", () -> (service, region, operation, input) -> {
             check(service.equals("dynamodb") && operation.equals("get_item") && region.equals(HOME));
-            check(input.equals(Map.of("TableName", "demo", "Key", Map.of("pk", Map.of("S", "checked")),
+            check(input.equals(Map.of("TableName", "demo", "Key", Map.of("pk", Map.of("S", Answer.READINESS)),
                 "ConsistentRead", true)));
             reads.incrementAndGet();
             return Map.of();

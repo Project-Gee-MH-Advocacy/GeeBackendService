@@ -134,7 +134,7 @@ final class AwsClient implements Answer.Aws {
                 String worker = Answer.workerFor(request);
                 if (!worker.equals(payload.get("FunctionName"))) throw unavailable();
                 return new Operation("lambda." + HOME + ".amazonaws.com", "lambda", HOME,
-                        "/2015-03-31/functions/" + worker + "/invocations", "", Json.stringify(event));
+                        "/2015-03-31/functions/" + worker + Answer.SLOT + "/invocations", "", Json.stringify(event));
             }
             case "service-quotas/get_service_quota" -> {
                 endpoint = "servicequotas";

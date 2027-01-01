@@ -43,6 +43,15 @@ final class Answer {
     private final Map<String, Object> config;
     private final Map<String, Object> law;
     private final Map<String, Object> rules;
+    // Infrastructure alone selects the slot. Request data cannot change a worker or readiness key.
+    static String slotSuffix(String slot) {
+        if (slot == null || slot.equals("blue")) return "";
+        if (slot.equals("green")) return "-green";
+        throw new IllegalStateException("Invalid deployment slot");
+    }
+
+    static final String SLOT = slotSuffix(System.getenv("GEE_SLOT"));
+    static final String READINESS = "checked" + SLOT;
     private final String version;
     private final String table;
     private final Aws aws;
@@ -198,7 +207,7 @@ final class Answer {
 
     private String activeModel() {
         var response = aws.call("dynamodb", REGION, "get_item", map("TableName", table,
-                "Key", map("pk", map("S", "checked")), "ConsistentRead", true));
+                "Key", map("pk", map("S", READINESS)), "ConsistentRead", true));
         return version.equals(path(response, "Item", "version", "S"))
                 ? (String) path(response, "Item", "model", "S") : null;
     }
@@ -223,7 +232,7 @@ final class Answer {
         var sample = generate(0, List.of(index), "next", target);
         if (sample == null || empty(sample.get("proof"))) return map("state", "unavailable");
         aws.call("dynamodb", REGION, "put_item", map("TableName", table,
-                "Item", map("pk", map("S", "checked"), "version", map("S", version), "model", map("S", target))));
+                "Item", map("pk", map("S", READINESS), "version", map("S", version), "model", map("S", target))));
         return map("state", "verified", "model", target);
     }
 

@@ -23,6 +23,8 @@ Resources:
   Reader:
     Type: AWS::IAM::Role
     Properties:
+      # Replacement creates a new reader before retiring the exact-key grant for the live page.
+      Path: !Sub '/project-gee/pages/${PageKey}/'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:

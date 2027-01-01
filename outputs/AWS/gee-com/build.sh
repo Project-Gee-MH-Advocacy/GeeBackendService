@@ -66,6 +66,7 @@ jar="$tmp/gee-answer.jar"
 java -m jdk.jartool/sun.tools.jar.Main --create --file "$jar" --date=2025-01-01T00:00:00Z -C "$runtime" .
 # Run against the actual deployment bytes. The test and generator classes remain outside the JAR.
 java -ea -cp "$jar:$classes" TestRuntime "$data"
+GEE_SLOT=green java -ea -cp "$jar:$classes" TestRuntime "$data"
 java -ea -cp "$jar:$classes" TestAi "$data" "$tmp/replay"
 # Replay the actual gateway requests in a separate JVM. Each package owns its JSON and AWS classes.
 GEE_REVISION=$(<"$data/version.txt") GEE_EXPECTED_WORKER_SHA256=$(<"$data/worker.sha256") \
