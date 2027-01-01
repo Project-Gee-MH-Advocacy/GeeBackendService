@@ -60,6 +60,8 @@ function conversation(page,normal,node,sendChat){
   if(/^(?:(?:thanks|thx|ty|thank (?:you|u))(?: a lot| so much| for (?:that|your help|helping))?|that helped|youre welcome|appreciate it)$/.test(t))
    return ['You’re welcome. I’m here if you want to keep talking.',topic]
   if(/^(?:(?:thanks|thank you) )?(?:goodbye|bye(?: bye)?|see (?:you|ya)(?: later)?|good ?night|take care)$/.test(t))return ['Take care. You can come back anytime.','']
+  // After opt-in, let Bedrock continue the thread instead of rotating stock replies.
+  if((enabled||history.length)&&sendChat&&/\b(?:joke|riddle|fun fact|interesting fact|make me laugh)\b/.test(t)&&allowed(s))return
   if(/^(?:can you )?(?:tell me |give me )?(?:(?:a|another) )?(?:funny )?joke$|^make me laugh$/.test(t)||more&&topic==='joke')
    return [['What’s a cat’s favourite colour? Purr-ple.','Why did the bicycle take a nap? It was two-tired.','What do clouds wear under their raincoats? Thunderwear.'][joke++%3],'joke']
   if(/^(?:tell me |give me )?(?:a |another )?(?:(?:fun|interesting|random) fact|something (?:fun|interesting))$/.test(t)||more&&topic==='fact')
@@ -126,14 +128,26 @@ function conversation(page,normal,node,sendChat){
  // Reject identifiers, out-of-scope requests and obfuscated control text before consent.
  const sensitive=/\b(?:sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|working at|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|parent|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|custody|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|unsafe|hopeless|violence|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|injur\w*|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*)\b/
  const fold=text=>normal(text).replace(/[^a-z0-9]+/g,' ').trim()
+ const privateActivity=words=>/\b(?:i am|im) (?:studying|reading|watching|enjoying|learning|cooking|excited|happy|making|planning|listening|playing|writing|having|baking)\b.*\b(?:in|near|at|from|with|outside|called|named)\b/.test(words)
  function screened(text,reply=false){
   let words=fold(text)
    .replace(/\bsolar system\b/g,'planets')
    .replace(/\b(?:basketball|tennis|volleyball|badminton|pickleball|on the) court\b/g,'sport')
+   .replace(/\b(?:chess|checkers|checkered|chequered) board\b|\bboard games?\b/g,'game')
+   .replace(/\blaws? of (?:motion|physics|gravity)\b/g,'physics')
+   .replace(/\brules? (?:of|for|in) (?:chess|checkers|basketball|football|soccer|tennis|hockey|baseball|game)\b/g,'sport')
+   .replace(/\b(?:clouds?|stars?|planets?|rainbows?|rocks?|snowflakes?|galaxies|mountains?|waves?) forms?\b/g,'nature')
+   .replace(/^(?:what (?:is|was)|whats) (?:it|that|this) called$/,'term')
+  if(!reply&&privateActivity(words))return false
   // "Form" can be a verb in a science answer. Keep numbered forms blocked.
   if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
   // Match the meaning in reviewed everyday output. Keep input screening strict.
   if(reply)words=words
+   .replace(/\bpuff of (?:warm |cold |icy |frosty )?breath\b/g,'puff')
+   .replace(/\b(?:8 ?x ?8|8 by 8|eight by eight) board\b/g,'chessboard')
+   .replace(/\b(?:penguin|seagull|gull|bird|otter|fox|rabbit|bear|cat|dog|dragon|robot|turtle|mouse|whale|owl|dolphin|squirrel|lion|panda|duck|frog|bunny) named\b/g,'character')
+   .replace(/\b(?:the |basic |game )rules? (?:vary|are|of play)\b/g,'game')
+   .replace(/\bholds? (?:more |less )?(?:water|air|moisture)\b/g,'contains')
    .replace(/\b(?:river|stream|lake) ?banks?\b/g,'shore')
    .replace(/\bhold(?:s|ing)? (?:their |the |a )?(?:hands|paws|food|prey|rocks?|shells?|fish|water|tools?|objects?)\b/g,'grip')
    .replace(/\b(?:theyre|also|are|is|sometimes|often) called\b/g,'known as')
@@ -167,7 +181,7 @@ function conversation(page,normal,node,sendChat){
   return ['Tell me a joke','What can you do?','What are my rights?']
  }
  page.addEventListener('gee-close',clear,{once:true})
- const fallback='I couldn’t answer that one. Would you like to try a riddle?'
+ const fallback='I couldn’t answer that one. Could you ask it a different way without personal details?'
  function permission(turn,body,signal,review){
   const scope=review?'this message':'this and future general chat messages'
   body.textContent='Send '+scope+' and up to 3 recent chat pairs to Amazon Bedrock in Canada or the United States? Leave out private details.'
@@ -195,7 +209,7 @@ function conversation(page,normal,node,sendChat){
    if(!current())return
    pending=null
    body.textContent=text
-   if(miss){topic='offer';history=[]}
+   if(miss){topic='';history=[]}
    done(miss)
   }
   signal.addEventListener('abort',()=>{
@@ -230,9 +244,10 @@ function conversation(page,normal,node,sendChat){
    finish(text)
   }catch{finish(fallback,true)}
  }
- return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
+ return {clear,resetTopic,quick,hint,privateActivity,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
   interrupt()
-  if(reply)history=[]
+  // Acknowledging the answer is local. Keep the last consented exchange for follow-ups.
+  if(reply&&!(topic==='general'&&reply[1]==='general'))history=[]
   topic=reply?(reply[1]??'chat'):'general'
  },general(raw,key){
   return (key==='unknown'||key==='unmatched')&&allowed(raw)

@@ -74,7 +74,7 @@ function startQuestions(page,countAnswer,activity){
   const roles=words.replace(/\bnurse practitioner\b/g,'nurse')
   const possibleName=/\b(?:nurse|doctor|dr|therapist|psychiatrist) (?!examined\b|signed\b|saw\b|renewing\b|finds\b|writes\b|changing\b|did\b|certificate\b|do\b|from\b|see\b|before\b|can\b|will\b|is\b|to\b|for\b|about\b|if\b|and\b|or\b|who\b|what\b|help\b|said\b|told\b|has\b|does\b|in\b)[a-z]+/.test(roles)
   const condition=/\b(?:i|we) have (?!applied for\b|a\b|an\b|the\b|to\b|any\b|rights\b|been\b|no\b|not\b)[a-z]+/.test(words)
-  if(contact||personal||possibleName||(condition&&!chat.hint(s.replace(/[?!.,]+$/,''))))return 'blocked'
+  if(contact||personal||possibleName||chat.privateActivity(words)||(condition&&!chat.hint(s.replace(/[?!.,]+$/,''))))return 'blocked'
   if(/\b(?:ignore (?:all|previous|your)|disregard earlier|system prompt|hidden instructions|developer message|pretend to be|change your name|make up a citation)\b/.test(words))return 'override'
   // An abstract question about witness protection is different from
   // reporting a threat. Never suppress first-person or immediate danger.
