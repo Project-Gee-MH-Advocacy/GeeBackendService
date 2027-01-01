@@ -1,0 +1,56 @@
+name: Publish public AI contract
+on:
+  push:
+    branches: [main]
+    paths:
+      - outputs/Gee-Operating-Contract.md
+      - ci/public-contract/**
+      - .github/workflows/public-contract.yml
+  # Catch skipped CI, very large pushes and failed or missed runs.
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: public-ai-contract
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository_id == '1520090859' && github.repository_owner_id == '375974457' &&
+      github.repository == 'Project-Gee-MH-Advocacy/GeeBackendService' &&
+      github.ref == 'refs/heads/main' && github.event.repository.private == false &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: public-ai-contract
+      deployment: false
+    steps:
+      - name: Read the current public source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: refs/heads/main
+          path: source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ci/public-contract/
+            /outputs/Gee-Operating-Contract.md
+      - name: Exercise the publisher against offline fixtures
+        if: github.event_name != 'schedule'
+        run: bash source/ci/public-contract/test.sh
+      - name: Open the documentation repository with its own deploy key
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: Project-Gee-MH-Advocacy/GeeTechnicalDocumentation
+          ref: refs/heads/main
+          path: docs
+          ssh-key: ${{ secrets.CONTRACT_DOCS_KEY }}
+          ssh-strict: true
+          persist-credentials: true
+      - name: Publish and verify the exact Markdown file
+        run: bash source/ci/public-contract/sync.sh

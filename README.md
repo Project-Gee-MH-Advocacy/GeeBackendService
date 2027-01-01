@@ -468,7 +468,7 @@ Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-Keep Actions enabled here for the two DEV workflows. The other four workflows stay disabled manually.
+Keep Actions enabled here for the two DEV workflows and [contract publication](#public-ai-contract). The four legacy workflows stay disabled manually.
 Never toggle repository permissions when publishing. Use main pushes without skip-CI directives for DEV
 changes. The migration pause ended on 1 January 2027 UTC. The former public repository has been deleted.
 
@@ -483,8 +483,8 @@ the changed paths and commit message. Only after resolving the cause, use **Run 
 **If Actions turns off again** · On 1 January 2027 UTC the GitHub security log showed browser
 changes to the repository policy (`repo.update_actions_settings` with `new_policy=none`).
 The two workflow definitions still showed active. The log did not identify who operated the browser.
-Review both levels of settings. Keep only the two DEV definitions active before enabling the repository,
-require full commit SHAs and allow only the five exact revisions used in these two files. Check the
+Review both levels of settings. Keep only the two DEV definitions and contract publication active,
+require full commit SHAs and allow only the five exact action revisions already in use. Check the
 current main revision for missed DEV changes. A disabled repository cannot run its own recovery job.
 
 After the settings were restored, a second main push (`afc71bab`) automatically ran
@@ -500,6 +500,24 @@ When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/Ge
 It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
+
+### Public AI contract
+
+Edit [the source Markdown](outputs/Gee-Operating-Contract.md). A push changing that file on `main`
+[updates the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/contract/Gee-Operating-Contract.md).
+The [publisher](.github/workflows/public-contract.yml) compares file contents, including edits within
+one version. It reads the latest public main branch even on a rerun. Edits made directly to the copy
+will be overwritten. Feature branches and private source repositories cannot publish.
+
+The hourly check catches missed pushes, including commits that skip CI. To retry sooner, run
+[Publish public AI contract](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/public-contract.yml)
+on main. Check the log for matching Git blob IDs. If validation fails, check the title, line 3 version
+and closing line. Missing files and symlinks leave the last published copy intact.
+
+The main-only `public-ai-contract` environment holds `CONTRACT_DOCS_KEY`, a write deploy key for
+GeeTechnicalDocumentation. The key has repository-wide write access there. The script checks the
+single changed path before a fast-forward push and verifies both remote files afterward. The job has
+no AWS permissions. Run `bash ci/public-contract/test.sh` offline to test with temporary repositories.
 
 ### GitHub Actions for DEV web
 
