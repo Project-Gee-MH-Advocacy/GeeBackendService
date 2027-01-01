@@ -1,12 +1,15 @@
-"""Add the V21 rights guide to an existing verified Project Gee patient package."""
+"""Add the V22 rights guide to an existing verified Project Gee patient package."""
 import base64, hashlib, sys, zlib
 from pathlib import Path
 def assemble(original):
     before, home, guide, sources, tail=original.split('<!--GEE_PAGE-->')
     assert 'geeRights21' not in original and original.count('GEE_NONCE')==4
     asset=Path(__file__).with_name('guide.html').read_bytes()
+    if b"dataset.release='gee-22'" not in asset or b'Version 22' not in asset:
+        raise ValueError('Missing V22 guide')
     digest=hashlib.sha256(asset).hexdigest()
     packed=base64.b64encode(zlib.compress(asset,9)).decode()
+    if len(packed)>256*1024 or len(asset)>512*1024:raise ValueError('Guide exceeds monitor limits')
     overlay='<template id="geeRights21">'+packed+'</template>'
     start='<script nonce="GEE_NONCE">'
     prefix,script=tail.split(start,1)
