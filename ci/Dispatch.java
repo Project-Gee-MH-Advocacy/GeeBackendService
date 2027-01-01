@@ -38,7 +38,7 @@ final class Dispatch {
         String run(List<String> args, int timeoutSeconds, boolean sending) throws IOException, InterruptedException;
     }
 
-    private static String execute(List<String> args, int timeout, boolean sending)
+    static String execute(List<String> args, int timeout, boolean sending)
             throws IOException, InterruptedException {
         var builder = new ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.DISCARD);
         builder.environment().put("GH_PROMPT_DISABLED", "1");

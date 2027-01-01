@@ -6,11 +6,13 @@ public final class PageSwitch extends ReleaseSupport {
     private static final Set<String> FIELDS = Set.of("stack_id","previous_key","page_key","token");
 
     public Map<String,Object> handleRequest(Map<String,Object> input) throws IOException {
-        String templateHash;
-        try (var in = Objects.requireNonNull(PageSwitch.class.getResourceAsStream("/site.sha256"))) {
-            templateHash = text(in.readAllBytes()).strip();
-        }
+        String templateHash = readTemplateHash(PageSwitch.class.getResourceAsStream("/site.sha256"));
         return switchPage(input, System.getenv(), templateHash, new ReleaseCloud(new Aws(null,ReleaseCloud.REGION,8)));
+    }
+    static String readTemplateHash(InputStream resource) throws IOException {
+        try (var in = Objects.requireNonNull(resource)) {
+            return text(in.readAllBytes()).strip();
+        }
     }
     static Map<String,Object> switchPage(Map<String,Object> input, Map<String,String> env,
                                          String templateHash, ReleaseCloud cloud) {

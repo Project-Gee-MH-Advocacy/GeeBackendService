@@ -1,3 +1,4 @@
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.file.*;
@@ -253,10 +254,11 @@ final class SiteTargets extends ReleaseSupport {
                     "Unexpected public page or privacy headers.");
         }
     }
-    private static void probe(HttpClient client, String url, String mime, String marker, byte[] expected) throws Exception {
+    interface Fetch { HttpResponse<InputStream> send(HttpRequest request) throws Exception; }
+    private static void probe(Fetch client, String url, String mime, String marker, byte[] expected) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(url)).GET().timeout(Duration.ofSeconds(20))
                 .headers("Sec-Purpose","prefetch","Purpose","prefetch","DNT","1","Sec-GPC","1","Accept-Encoding","identity").build();
-        var reply = client.send(request, BodyHandlers.ofInputStream());
+        var reply = client.send(request);
         try (var in = reply.body()) {
             response(reply.statusCode(),reply.headers(),in.readNBytes(6_000_001),mime,marker,expected);
         }
@@ -264,17 +266,20 @@ final class SiteTargets extends ReleaseSupport {
     static void verifyPublic(Map<String,byte[]> files, String answer) throws Exception {
         try (var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(Duration.ofSeconds(5)).proxy(HttpClient.Builder.NO_PROXY).build()) {
-            for (String host : List.of("https://","https://www.")) {
-                if (files.containsKey(PAGE)) {
-                    probe(client,host+"projectgee.com/","text/html",answer,null);
-                    probe(client,host+"projectgee.com/rights","text/html","<html",null);
-                }
-                if (files.containsKey("index.html")) {
-                    String base = host+"gabrielisntcrazy.com/";
-                    probe(client,base+"landing","text/html","gee-launch",null);
-                    for (String name : List.of("Project-G.svg","style.css"))
-                        probe(client,base+name,MIME.get(name),"",files.get(name));
-                }
+            verifyPublic(files,answer,request -> client.send(request, BodyHandlers.ofInputStream()));
+        }
+    }
+    static void verifyPublic(Map<String,byte[]> files, String answer, Fetch client) throws Exception {
+        for (String host : List.of("https://","https://www.")) {
+            if (files.containsKey(PAGE)) {
+                probe(client,host+"projectgee.com/","text/html",answer,null);
+                probe(client,host+"projectgee.com/rights","text/html","<html",null);
+            }
+            if (files.containsKey("index.html")) {
+                String base = host+"gabrielisntcrazy.com/";
+                probe(client,base+"landing","text/html","gee-launch",null);
+                for (String name : List.of("Project-G.svg","style.css"))
+                    probe(client,base+name,MIME.get(name),"",files.get(name));
             }
         }
     }

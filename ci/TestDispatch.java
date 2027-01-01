@@ -2,6 +2,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ final class TestDispatch {
         final List<List<String>> requests = new ArrayList<>();
         int calls, reads;
         String nextTip = SHA;
+        Object firstRef = Map.of("ref","refs/heads/main","object",Map.of("type","commit","sha",SHA));
         String output;
         boolean missing, failure;
         Runnable changed = () -> {};
@@ -54,8 +56,8 @@ final class TestDispatch {
             String path = command.getLast().substring(base.length());
             if (path.equals("git/ref/heads/main")) {
                 check(timeout == 30);
-                String tip = reads++ == 0 ? SHA : nextTip;
-                return Json.stringify(Map.of("ref", "refs/heads/main", "object", Map.of("type", "commit", "sha", tip)));
+                if (reads++ == 0) return Json.stringify(firstRef);
+                return Json.stringify(Map.of("ref", "refs/heads/main", "object", Map.of("type", "commit", "sha", nextTip)));
             }
             check(timeout == 180);
             if (path.equals("actions/workflows/local-development.yml/runs?branch=main&event=push&head_sha=" + SHA + "&per_page=1")) {
@@ -79,6 +81,8 @@ final class TestDispatch {
 
     private static void readOnly() {
         var f = new Fake();
+        for (String help : List.of("-h", "--help"))
+            check(f.invoke(help) == 0 && f.output.contains(Dispatch.URL) && f.output.contains("--offline"));
         check(f.invoke("--scope", "patient", "--offline") == 0 && f.calls == 0);
         check(f.invoke("--scope=patient") == 0 && f.output.contains(SHA));
         check(f.invoke("--scope", "patient", "--check", "--sha", SHA) == 0);
@@ -127,6 +131,13 @@ final class TestDispatch {
 
     private static void refuseWrongCandidate() {
         var edits = List.<Consumer<Fake>>of(f -> f.listing.put("total_count", 2),
+                f -> f.firstRef = List.of(), f -> f.firstRef = Map.of("ref","wrong","object",Map.of()),
+                f -> f.firstRef = Map.of("ref","refs/heads/main","object",Map.of("type","tag")),
+                f -> f.firstRef = Map.of("ref","refs/heads/main","object",Map.of("type","commit","sha",1)),
+                f -> f.firstRef = Map.of("ref","refs/heads/main","object",Map.of("type","commit","sha","abc")),
+                f -> f.listing.put("workflow_runs", Map.of()), f -> f.listing.put("workflow_runs", List.of()),
+                f -> f.run.put("id", 124), f -> f.run.put("head_repository", Map.of("id", 42)),
+                f -> f.source.put("repository_id", 17), f -> f.item.put("digest","sha256:short"),
                 f -> f.listing.put("workflow_runs", List.of(Map.of("id", true))),
                 f -> f.run.put("status", "queued"), f -> f.run.put("conclusion", "failure"),
                 f -> f.run.put("path", "other.yml"), f -> f.run.put("head_sha", OTHER),
@@ -142,6 +153,9 @@ final class TestDispatch {
             edit.accept(f);
             check(f.invoke("--scope", "patient", "--stage") == 1 && f.requests.isEmpty());
         }
+        var large = new Fake();
+        large.item.put("id", 4_000_000_000L);
+        check(large.invoke("--scope=both") == 0 && large.output.contains("artifact 4000000000,"));
     }
 
     private static void errors() {
@@ -154,15 +168,60 @@ final class TestDispatch {
         check(unknown.invoke("--scope", "founder", "--publish", "--sha", SHA) == 1);
         check(unknown.requests.size() == 1 && unknown.output.contains("unconfirmed"));
         check(!unknown.output.contains("private marker"));
+        var log = new ByteArrayOutputStream();
+        try (var out = new PrintStream(log)) {
+            var interrupted = new Dispatch((args, timeout, sending) -> { throw new InterruptedException(); });
+            check(interrupted.run(new String[]{"--scope=patient"}, out, out) == 1);
+            check(Thread.interrupted() && log.toString().contains("Unable to verify"));
+        }
     }
 
-    public static void main(String[] args) {
+    // A local Java child exercises process I/O without invoking a command-line client.
+    static final class Child {
+        public static void main(String[] args) throws InterruptedException {
+            switch (args[0]) {
+                case "ok" -> System.out.print(System.getenv("GH_HOST") + ":" + System.getenv("GH_PROMPT_DISABLED")
+                        + ":" + System.getenv("GH_NO_UPDATE_NOTIFIER"));
+                case "error" -> System.exit(7);
+                case "large" -> System.out.writeBytes(new byte[8 * 1024 * 1024 + 1]);
+                case "wait" -> { System.out.close(); Thread.sleep(30_000); }
+                default -> throw new AssertionError();
+            }
+        }
+    }
+
+    private static List<String> child(String mode) {
+        return List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-cp", System.getProperty("java.class.path"), Child.class.getName(), mode);
+    }
+
+    private static void process() throws Exception {
+        check(Dispatch.execute(child("ok"), 10, false).equals("github.com:1:1"));
+        check(Dispatch.execute(child("ok"), 10, true).isEmpty());
+        try {
+            Dispatch.execute(List.of(Path.of(System.getProperty("java.home"), "missing-command").toString()), 1, false);
+            throw new AssertionError("Missing CLI accepted");
+        } catch (FileNotFoundException expected) { }
+        try {
+            Dispatch.execute(child("large"), 10, false);
+            throw new AssertionError("Oversized output accepted");
+        } catch (IllegalArgumentException expected) { check(expected.getMessage().contains("Oversized")); }
+        for (String mode : List.of("error", "wait")) {
+            try {
+                Dispatch.execute(child(mode), 2, false);
+                throw new AssertionError("Failed command accepted");
+            } catch (IOException expected) { check(expected.getMessage() == null); }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
         readOnly();
         explicit();
         invalidOptions();
         changes();
         refuseWrongCandidate();
         errors();
+        process();
         System.out.println("PASS offline launcher, scope, explicit approval, metadata, branch changes and dispatch failures");
     }
 }

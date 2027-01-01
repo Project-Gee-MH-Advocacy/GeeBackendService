@@ -1,7 +1,10 @@
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.*;
 
 /** Synthetic GitHub artifacts and public pages. No live GitHub, AWS, browser, credentials or dispatch. */
@@ -73,6 +76,169 @@ class TestRelease extends ReleaseSupport {
     }
     static Map<String,byte[]> all() throws Exception {
         return changed(founder(),PAGE,bytes(patient(RECORDS)));
+    }
+    private static void pageBoundaries() throws Exception {
+        var index=text(founder().get("index.html"));
+        var article=patient(RECORDS).split(SitePackage.ESSAY)[1];
+        SitePackage.page(index.replace("</form>","<input name=nickname /><input name=role type=text /></form>")
+                .replace("</script>","if (a < b) {} </script>"),null);
+        for (var invalid : List.of(index.substring(1),index+"</html>",index.replace("Project Gee","Other"),
+                index.replace("Gee","Gee\0"),index.replace("<button","<!--<button"),
+                index.replace("<button","<button ="),index.replace("<button","<button formaction='/other'"),
+                index.replace("<button","<button CLASS='other'"),index.replace("<script","<script src='/other'"),
+                index.replace("</script>",""),index.replace("id=\"auth\"","id='other'"),
+                index.replace("post","get"),index.replace("radio","r&#97;dio"),
+                index.replace("<form ","<section "),index.replace("gee-launch","other")))
+            reject(() -> SitePackage.page(invalid,null),"Unexpected public page");
+        for (var invalid : List.of(article.replace("VISITORS","<form>VISITORS"),
+                article.replace("<script ","<script  "),article.replace("<style ","<style  "),
+                article.replace("version","revision"),article.replace(ANSWER,SHA.substring(0,16)),
+                article.replace("</script>","\"version\":\""+ANSWER+"\"</script>")))
+            reject(() -> SitePackage.page(invalid,ANSWER),"Unexpected public page");
+        // The tag scanner is also bounded on incomplete input, before a closing tag is available.
+        ok(SitePackage.scanTags(FRAME+"<",true,new ArrayList<>())==0);
+        for (var end : List.of("<button","<button  "))
+            reject(() -> SitePackage.scanTags(FRAME+end,false,new ArrayList<>()),"Unexpected public page");
+
+        var masks=java.util.regex.Pattern.compile("url\\(data:image/svg\\+xml;base64,[A-Za-z0-9+/=]+\\)")
+                .matcher(Files.readString(ROOT.resolve("outputs/style.css"))).results().map(m -> m.group()).toList();
+        ok(masks.size()==2);
+        for (var mask : masks) SitePackage.assets(changed(founder(),"style.css",bytes("a{mask:"+mask+"}")));
+        for (var css : List.of("body","body{"))
+            reject(() -> SitePackage.assets(changed(founder(),"style.css",bytes(css))),"Unexpected public page");
+        String svg="<svg xmlns='http://www.w3.org/2000/svg'>";
+        SitePackage.assets(changed(founder(),"Project-G.svg",bytes(svg+"<use href='#mask'/></svg>")));
+        for (var invalid : List.of("<!DOCTYPE svg>"+svg+"</svg>","<g><path/></g>",svg+"</svg>","<svg><path/></svg>",
+                svg+"<path onload='x'/></svg>",svg+"<path style='x'/></svg>",svg+"<path fill='url(other)'/></svg>"))
+            reject(() -> SitePackage.assets(changed(founder(),"Project-G.svg",bytes(invalid))),"Unexpected public page");
+        for (var invalid : List.of(index.replace(SitePackage.KB,""),index.replace("/rights/data-sources",""),
+                index.replace(RECORDS,""),index.replace("Guide"," "),index.replace("Public reference"," ")))
+            reject(() -> SitePackage.catalogue(invalid,false),"Unexpected public page");
+        reject(() -> SitePackage.catalogue(patient("body{\0"+RECORDS),true),"Unexpected public page");
+        var packed=patient(RECORDS);
+        var data=packed.substring(packed.indexOf(SitePackage.KB)+SitePackage.KB.length(),packed.indexOf(KB_END));
+        var compressed=Base64.getDecoder().decode(data);
+        for (int delta : List.of(-1,1)) {
+            String damaged=Base64.getEncoder().encodeToString(Arrays.copyOf(compressed,compressed.length+delta));
+            reject(() -> SitePackage.catalogue(packed.replace(data,damaged),true),"Unexpected public page");
+        }
+    }
+
+    private static void fileChecks(Path tmp) throws Exception {
+        ok(!pageKeyValid(null));
+        reject(() -> checkSha(null),"reviewed GitHub SHA");
+        reject(() -> checkDigest(null),"SHA-256 digest");
+        reject(() -> text(new byte[]{(byte)0xff}),"Invalid UTF-8");
+        reject(() -> positive("1"),"positive integer");
+        reject(() -> object(List.of()),"Expected an object");
+        reject(() -> list(Map.of()),"Expected a list");
+        reject(() -> newFolder(tmp.resolve("absent/child")),"existing parent");
+        var file=Files.createFile(tmp.resolve("bounded"));
+        reject(() -> read(file,1),"Invalid file size");
+        Files.writeString(file,"ok");
+        reject(() -> read(file,1),"Invalid file size");
+        for (var size : List.of(1,3))
+            reject(() -> read(new ByteArrayInputStream(bytes("ok")),size),"Release file changed");
+        var files=new LinkedHashMap<String,byte[]>();
+        files.put("first",bytes("one"));
+        files.put("absent/second",bytes("two"));
+        var target=tmp.resolve("partial");
+        reject(() -> save(target,files),"second");
+        ok(Files.notExists(target));
+    }
+
+    private static ByteBuffer little(byte[] data) {
+        return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);
+    }
+    private static void archiveChecks(Path tmp) throws Exception {
+        var limits=Map.of("a",4);
+        var bytes=new ByteArrayOutputStream();
+        try (var out=new ZipOutputStream(bytes)) {
+            var entry=new ZipEntry("a");
+            var crc=new CRC32();
+            crc.update(bytes("data"));
+            entry.setMethod(ZipEntry.STORED);
+            entry.setSize(4);
+            entry.setCrc(crc.getValue());
+            out.putNextEntry(entry);
+            out.write(bytes("data"));
+        }
+        var zip=bytes.toByteArray();
+        int end=zip.length-22, dir=little(zip).getInt(end+16);
+        zip[dir+41]=(byte)0x80; // regular Unix file
+        ok(text(ReleaseArchive.unpack(zip,limits,4).get("a")).equals("data"));
+        reject(() -> ReleaseArchive.unpack(zip,limits,3),"Invalid release ZIP");
+        var empty=zip(Map.of());
+        for (var bad : List.of(new byte[65558],empty,Arrays.copyOf(zip,zip.length+1)))
+            reject(() -> ReleaseArchive.unpack(bad,limits,4),"Invalid release ZIP");
+        // Corrupt one end record, directory field, local header or CRC at a time.
+        for (int offset : new int[]{end+4,end+10,end+12,dir,dir+8,dir+32,dir+16,dir+24,0,6,8,26,30}) {
+            var bad=zip.clone();
+            bad[offset]^=1;
+            reject(() -> ReleaseArchive.unpack(bad,limits,4),"Invalid release ZIP");
+        }
+        for (var bad : List.of(little(zip.clone()).putInt(dir+24,3).array(),
+                little(zip.clone()).putInt(end+16,0).array(),little(zip.clone()).putInt(end+12,0).array(),
+                little(zip.clone()).putInt(dir+42,dir).array(),little(zip.clone()).putShort(dir+38,(short)16).array()))
+            reject(() -> ReleaseArchive.unpack(bad,limits,4),"Invalid release ZIP");
+
+        // One member, with a ZIP64 end-of-directory record and its locator.
+        var wide=little(new byte[zip.length+76]);
+        wide.put(zip,0,end).putInt(0x06064b50).putLong(44).putShort((short)45).putShort((short)45)
+                .putLong(0).putLong(1).putLong(1).putLong(end-dir).putLong(dir)
+                .putInt(0x07064b50).putInt(0).putLong(end).putInt(1).put(zip,end,22);
+        ok(text(ReleaseArchive.unpack(wide.array(),limits,4).get("a")).equals("data"));
+        for (int offset : new int[]{0,16,24,32,60,72}) {
+            var bad=wide.array().clone();
+            bad[end+offset]^=1;
+            reject(() -> ReleaseArchive.unpack(bad,limits,4),"Invalid release ZIP");
+        }
+        var duplicate=zip(new TreeMap<>(Map.of("a",bytes("one"),"b",bytes("two"))));
+        int second=little(duplicate).getInt(duplicate.length-6)+47;
+        duplicate[second+46]=duplicate[little(duplicate).getInt(second+42)+30]='a';
+        reject(() -> ReleaseArchive.unpack(duplicate,Map.of("a",3,"b",3),6),"Invalid release ZIP");
+
+        // The JDK rejects unknown methods during open. Check the reader's own guard separately.
+        var file=Files.write(tmp.resolve("stored.zip"),zip);
+        try (var archive=new ZipFile(file.toFile()) {
+            @Override public Enumeration<? extends ZipEntry> entries() {
+                var unknown=new ZipEntry("a");
+                unknown.setSize(4);
+                return Collections.enumeration(List.of(unknown));
+            }
+        }) {
+            reject(() -> ReleaseArchive.unpack(archive,Map.of(),4),"Invalid release ZIP");
+            reject(() -> ReleaseArchive.unpack(archive,limits,4),"Invalid release ZIP");
+        }
+    }
+
+    private static void downloadChecks() throws Exception {
+        var command=FetchRelease.command("runs/18");
+        ok(command.command().equals(List.of("gh","api","--hostname","github.com","--method","GET",
+                "repos/"+REPO+"/actions/runs/18")));
+        ok(command.environment().get("GH_PROMPT_DISABLED").equals("1")
+                && command.environment().get("GH_NO_UPDATE_NOTIFIER").equals("1"));
+        class Download extends Process {
+            boolean destroyed;
+            final int exit;
+            Download(int exit) { this.exit=exit; }
+            @Override public OutputStream getOutputStream() { return OutputStream.nullOutputStream(); }
+            @Override public InputStream getInputStream() { return new ByteArrayInputStream(bytes("abc")); }
+            @Override public InputStream getErrorStream() { throw new AssertionError(); }
+            @Override public int waitFor() { throw new AssertionError(); }
+            @Override public boolean waitFor(long n,TimeUnit unit) { ok(unit.toSeconds(n)==2); return exit>=0; }
+            @Override public int exitValue() { ok(exit>=0); return exit; }
+            @Override public void destroy() { destroyed=true; }
+        }
+        for (int exit : List.of(-1,0,1)) {
+            var child=new Download(exit);
+            if (exit==0) ok(text(FetchRelease.download(child,3)).equals("abc"));
+            else reject(() -> FetchRelease.download(child,3),"GitHub download failed");
+            ok(child.destroyed);
+        }
+        var large=new Download(0);
+        reject(() -> FetchRelease.download(large,2),"GitHub download failed");
+        ok(large.destroyed);
     }
     static void packages(Path tmp) throws Exception {
         Path answer=tmp.resolve("gee-answer.json"), publicZip=tmp.resolve("public.zip"), page=tmp.resolve(PAGE);
@@ -255,6 +421,10 @@ class TestRelease extends ReleaseSupport {
     public static void main(String[] args) throws Exception {
         var tmp = Files.createTempDirectory("gee-release-test-");
         try {
+            fileChecks(tmp);
+            downloadChecks();
+            archiveChecks(tmp);
+            pageBoundaries();
             fetch(tmp);
             packages(tmp);
             TestStage.run(tmp);

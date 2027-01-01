@@ -53,6 +53,20 @@ final class SitePackage extends ReleaseSupport {
         check(lower.startsWith("<!doctype html>") && source.stripTrailing().endsWith("</html>")
                 && count(lower, "</html>") == 1 && source.contains("Project Gee") && source.indexOf(0) < 0);
         var roles = new ArrayList<String>();
+        int forms = scanTags(source,patient,roles);
+        if (patient) {
+            var versions = REVISION.matcher(source);
+            check(count(source,"VISITORS") == 1 && source.contains("<script nonce=\"GEE_NONCE\">")
+                    && source.contains("<style nonce=\"GEE_NONCE\">") && versions.find()
+                    && revision.equals(versions.group(1)) && !versions.find());
+        } else {
+            check(forms == 1 && roles.equals(List.of("0","1","2","3")) &&
+                    List.of("href=\"/style.css\"","href=\"/Project-G.svg\"","gee-launch","ENTRY_NONCE","BOOK_NONCE")
+                            .stream().allMatch(source::contains));
+        }
+    }
+
+    static int scanTags(String source, boolean patient, List<String> roles) {
         int forms = 0, pos = 15;
         var attr = ATTRIBUTE.matcher(source);
         while ((pos = source.indexOf('<', pos)) >= 0) {
@@ -100,16 +114,7 @@ final class SitePackage extends ReleaseSupport {
                 if (name.equals("role") && type.equals("radio")) roles.add(attrs.get("value"));
             }
         }
-        if (patient) {
-            var versions = REVISION.matcher(source);
-            check(count(source,"VISITORS") == 1 && source.contains("<script nonce=\"GEE_NONCE\">")
-                    && source.contains("<style nonce=\"GEE_NONCE\">") && versions.find()
-                    && revision.equals(versions.group(1)) && !versions.find());
-        } else {
-            check(forms == 1 && roles.equals(List.of("0","1","2","3")) &&
-                    List.of("href=\"/style.css\"","href=\"/Project-G.svg\"","gee-launch","ENTRY_NONCE","BOOK_NONCE")
-                            .stream().allMatch(source::contains));
-        }
+        return forms;
     }
 
     static void assets(Map<String,byte[]> files) throws Exception {

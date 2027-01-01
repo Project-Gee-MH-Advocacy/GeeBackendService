@@ -15,8 +15,10 @@ class ReleaseCloud extends ReleaseSupport {
     ReleaseCloud(Aws aws) { this.aws = aws; }
 
     String account() {
-        String id = string(aws.call("sts","GetCallerIdentity",Map.of()).get("Account"));
-        require(id.matches("[0-9]{12}") && digest(bytes(id)).equals(ACCOUNT_HASH), "Unexpected AWS account.");
+        return verifyAccount(string(aws.call("sts","GetCallerIdentity",Map.of()).get("Account")),ACCOUNT_HASH);
+    }
+    static String verifyAccount(String id, String expectedHash) {
+        require(id.matches("[0-9]{12}") && digest(bytes(id)).equals(expectedHash), "Unexpected AWS account.");
         return id;
     }
 
@@ -70,10 +72,11 @@ class ReleaseCloud extends ReleaseSupport {
             if (status.equals("UPDATE_COMPLETE")) return;
             require(status.equals("UPDATE_IN_PROGRESS") || status.equals("UPDATE_COMPLETE_CLEANUP_IN_PROGRESS"),
                     "Page switch was not accepted.");
-            Thread.sleep(5000);
+            pause();
         }
         throw new Refused("Page switch did not complete.");
     }
+    void pause() throws InterruptedException { Thread.sleep(5000); }
     String latestToken(String id) {
         var result = aws.call("cloudformation","DescribeStackEvents", Map.of("StackName",id));
         for (var item : list(result.get("StackEvents"))) {

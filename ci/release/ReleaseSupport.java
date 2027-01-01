@@ -73,10 +73,13 @@ class ReleaseSupport {
         long size = Files.size(file);
         require(size > 0 && size <= limit, "Invalid file size.");
         try (var stream = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
-            byte[] data = stream.readNBytes((int)size + 1);
-            require(data.length == size, "Release file changed.");
-            return data;
+            return read(stream,(int)size);
         }
+    }
+    static byte[] read(InputStream stream, int size) throws IOException {
+        byte[] data = stream.readNBytes(size + 1);
+        require(data.length == size, "Release file changed.");
+        return data;
     }
     static void newFolder(Path target) {
         require(Files.notExists(target, LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(target.toAbsolutePath().getParent()),
