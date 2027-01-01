@@ -189,7 +189,7 @@ public final class Stack {
 
     private static Map<String, Object> rules() throws IOException {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "61c977d4440fe59a7f932ef8a42c1dbe6c23d37bad436d385ab962df137bc245", "operating contract");
+        verify(contract.getBytes(UTF_8), "28eb84b5111c026731e82af566bf5645b9730236eb2ac49d05ce9b92c2c3f53e", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         return rules(contract, fixtures);
     }
@@ -201,8 +201,12 @@ public final class Stack {
         require(title.find() &&
             contract.stripTrailing().endsWith("**End of Gee operating contract · v " + title.group(1) + "**"),
             "Inconsistent operating contract version");
+        // Keep the title and rules. The attribution above Scope is for readers only.
+        int scope = contract.indexOf("\n**Scope.** ");
+        int examples = contract.indexOf("\n## 8. Examples");
+        require(scope >= title.end() && examples > scope, "Missing operating contract sections");
         rules.put("release", title.group(1));
-        rules.put("contract", contract.substring(0, contract.indexOf("## 8. Examples")).stripTrailing());
+        rules.put("contract", title.group() + contract.substring(scope, examples).stripTrailing());
         rules.put("public_channel", Prompts.text("channel"));
         rules.put("fixtures", fixtures);
         return rules;

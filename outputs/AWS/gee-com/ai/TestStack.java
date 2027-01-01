@@ -121,6 +121,14 @@ public final class TestStack {
         for (String version : List.of("x", "1.2"))
             reject("Inconsistent operating", () -> Stack.rules("# Gee Operating Contract v" + version
                 + "\n\n## 8. Examples\n\n**End of Gee operating contract · v 1.3**", samples));
+        String title = "# Gee Operating Contract v1.3\n\n";
+        String scope = "**Scope.** Apply every rule.";
+        String examples = "\n\n## 8. Examples\n\n";
+        String end = "**End of Gee operating contract · v 1.3**";
+        reject("Missing operating", () -> Stack.rules(title + examples + end, samples));
+        reject("Missing operating", () -> Stack.rules(title + scope + end, samples));
+        var rules = Stack.rules(title + "> Reader note.\n\n" + scope + examples + end, samples);
+        Stack.require((title + scope).equals(rules.get("contract")), "Reader note leaked into chat rules");
         reject("Answer catalogue too large", () -> Stack.manifest("demo", new byte[500_001]));
         reject("Unsafe inline", () -> Stack.manifest("<", new byte[1]));
         for (String template : List.of("{}", "@REVISION@".repeat(3)))
@@ -237,7 +245,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "2ac88e7c26bcd9824456b867d55b193dfe21938d1e6a1f06d9e7fb487954416f", "answer edition");
+            "2a8fb3e1acbe6f7dcb24e1e6d40b292c8fda4087fc52f82325c20aa4b84fd8af", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),
