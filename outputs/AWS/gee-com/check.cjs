@@ -728,7 +728,7 @@ async function checkNewTabIcons(page){
        const h=(await p.locator('main .origin-cover').boundingBox()).height
        assert(Math.abs(h-Math.max(120,Math.min(180,.11*width)))<1)
        const cover=p.locator('main .origin-heading')
-       assert.match(await cover.innerText(),/Our Story/)
+       assert.equal((await cover.textContent()).trim(),'Why "G"?')
        assert(await cover.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=34))
        assert.equal(await cover.locator('h1').count(),1)
        assert.equal(await p.locator('main h3.origin-hour time').innerText(),'2:00 a.m.')
