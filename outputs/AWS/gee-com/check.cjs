@@ -280,7 +280,7 @@ async function checkNewTabIcons(page){
      assert.equal(await toggle.getAttribute('aria-expanded'),'true')
    }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G','How Gee Works','Our Stats'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G?','How Gee Works','Our Stats'])
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
    assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,9)
    assert(await inline.evaluateAll((links,w)=>{
@@ -705,7 +705,7 @@ async function checkNewTabIcons(page){
        assert.equal(await p.locator('main .origin-package').textContent(),'com.amazon.dee.app')
        assert(await p.locator('main .origin-bridge img').evaluate(async img=>{
          await img.decode()
-         return img.alt.includes('Enterprise')&&img.naturalWidth>0&&img.clientWidth<=168
+         return img.alt.includes('Enterprise')&&img.naturalWidth===336&&Math.abs(img.clientWidth-Math.min(336,img.parentElement.clientWidth))<1
        }))
        await p.locator('main .origin-extra summary').click()
        assert.match(await p.locator('main .origin-extra').innerText(),/BeerService/)
@@ -715,7 +715,14 @@ async function checkNewTabIcons(page){
        await p.keyboard.press('Escape')
        await p.waitForURL('https://projectgee.com/rights/why-gee')
        const h=(await p.locator('main .origin-cover').boundingBox()).height
-       assert(Math.abs(h-Math.max(60,Math.min(90,.055*width)))<1)
+       assert(Math.abs(h-Math.max(120,Math.min(180,.11*width)))<1)
+       const cover=p.locator('main .origin-heading')
+       assert.match(await cover.innerText(),/Our Story/)
+       assert(await cover.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=34))
+       assert.equal(await cover.locator('h1').count(),1)
+       assert.equal(await p.locator('main h3.origin-hour time').innerText(),'2:00 a.m.')
+       assert(await p.locator('main .origin-text :is(blockquote,.origin-hour,.origin-paper,.origin-ending,.origin-links a)').evaluateAll(els=>
+         els.length===7&&els.every(el=>getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)')))
      }
      if(path.endsWith('complaints'))assert.equal(await p.locator('main .complaint-links a').count(),3)
      await fit()

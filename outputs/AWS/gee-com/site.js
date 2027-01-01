@@ -425,6 +425,9 @@ if(entry==='support')showSupport(page)
 if(entry==='how-it-works'||entry==='privacy'){
 page.classList.add('how-guide')
 page.prepend(title)
+}else if(entry==='story'){
+page.prepend(back)
+page.querySelector('.origin-heading').append(title)
 }else page.prepend(back,title)
 $('main').replaceChildren(page)
 document.title=title.textContent+' | Project Gee'
