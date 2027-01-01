@@ -7,7 +7,10 @@ release=$2
 stamp=$3
 cd GeeRpcFormat
 mkdir "$work/rpc-classes" "$work/rpc-tests"
-[[ $(<rpc/VERSION) =~ ^1\.[0-9]+\.[0-9]+$ ]]
+[[ $(<rpc/VERSION) =~ ^1\.[0-9]+\.[0-9]+$ ]] || {
+  echo 'Expected RPC version 1.x.y' >&2
+  exit 1
+}
 for schema in rpc/v1/*.schema.json; do
   jq -es --arg id "https://projectgee.com/$schema" 'length == 1 and .[0]["$id"] == $id' "$schema" >/dev/null
 done

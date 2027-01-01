@@ -1,8 +1,12 @@
 package com.projectgee.backend;
 
-import com.projectgee.testing.AgentContract;
+import com.projectgee.orchestration.AgentOrchestrator.Draft;
+import com.projectgee.orchestration.AgentOrchestrator.Event;
+import com.projectgee.orchestration.AgentOrchestrator.Result;
+import com.projectgee.orchestration.AgentOrchestrator.Verdict;
 import com.projectgee.rpc.v1.RpcFormat;
 import com.projectgee.telemetry.ServiceMetric;
+import com.projectgee.testing.AgentContract;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -20,10 +24,35 @@ public final class PipelineTest {
         publicContract();
         versionedContract();
         metricLogs();
+        closedLog();
+        incompleteEvidence();
+        handlerRecovery();
         telemetryFailure();
         schedulerFailure();
         queuedMetrics();
         System.out.println("Passed 17 DEV requests, versioned RPC, aggregate totals and exporter failures");
+    }
+
+    private static void incompleteEvidence() {
+        var draft = new Draft(List.of("Maps here."), "A map?", List.of("guide"));
+        for (var proof : List.of(new Verdict(true, 0, 0, List.of()),
+                new Verdict(true, 1, 2, List.of("guide:1")))) {
+            var result = new Result(Event.READY, draft, proof);
+            require(DevProtocol.response(result, true).equals(Map.of("version", 1, "outcome", "unavailable")));
+            require(DevProtocol.response(result, false).equals(Map.of("outcome", "unavailable")));
+        }
+    }
+
+    private static void handlerRecovery() {
+        var unreadable = new HashMap<String, Object>(Map.of("version", 1, "scenario", "map")) {
+            @Override public Object get(Object key) { throw new IllegalStateException("Synthetic read failure"); }
+        };
+        try (var handler = new DevHandler()) {
+            require(handler.handleRequest(unreadable).equals(Map.of("version", 1, "outcome", "unavailable")));
+            require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
+            var counts = handler.totals();
+            require(counts.started() == 2 && counts.unavailable() == 1 && counts.ready() == 1);
+        }
     }
 
     private static void versionedContract() {
@@ -93,6 +122,19 @@ public final class PipelineTest {
         require(lines.get(3).contains("\"UNRESOLVED\":0,") && lines.get(3).contains("\"UNAVAILABLE_DURATION_US\":"));
         require(!lines.get(5).contains("\"UNAVAILABLE_DURATION_US\":"));
         require(lines.get(7).contains("\"READY_DURATION_US\":"));
+    }
+
+    private static void closedLog() {
+        var bytes = new ByteArrayOutputStream();
+        var closed = new PrintStream(bytes, false, StandardCharsets.UTF_8);
+        closed.close();
+        var totals = new ServiceTotals(Runnable::run, ServiceTotals.logSink(closed));
+        try (var handler = new DevHandler(totals)) {
+            require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
+            require(totals.serviceMetrics().get(ServiceMetric.EXPORT_FAILED) == 2L);
+            require(totals.serviceMetrics().get(ServiceMetric.DROPPED_OBSERVATIONS) == 2L);
+            require(bytes.size() == 0);
+        }
     }
 
     private static void telemetryFailure() {

@@ -8,11 +8,18 @@ import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Event;
 import com.projectgee.orchestration.AgentOrchestrator.Passage;
 import com.projectgee.orchestration.AgentOrchestrator.Selection;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.lang.reflect.InvocationTargetException;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Run from the standalone package with no handler, telemetry or DEV fixture on the classpath. */
@@ -21,6 +28,7 @@ public final class BusinessLogicTest {
 
     public static void main(String[] args) throws Exception {
         promptTransport();
+        invalidPromptResources();
         publicContract();
         System.out.println("GeeAgentBusinessLogicImpl checks passed");
     }
@@ -43,6 +51,7 @@ public final class BusinessLogicTest {
                 require(input.question().contains("a map"));
                 return new Draft(List.of(passage.text()), "Could I have a map?", List.of("guide"));
             }, reviewer);
+            require(supported.toString().equals("Sources[redacted]"));
             labels.clear();
             var events = new ArrayList<Event>();
             var ready = logic.run(choice, supported, () -> false, events::add);
@@ -59,10 +68,12 @@ public final class BusinessLogicTest {
             require(events.equals(List.of(Event.STARTED, Event.UNAVAILABLE)));
             require(reviews.get() == 2);
 
-            for (var rows : List.of(List.of(new Claim(1, "U", "guide:1")),
-                    java.util.Collections.nCopies(13, new Claim(1, "S", "guide:1")))) {
+            var oversized = java.util.Collections.nCopies(13, new Claim(1, "S", "guide:1"));
+            for (var audit : new Audit[] {null, new Audit(null, true, true, "X"),
+                    new Audit(List.of(new Claim(1, "U", "guide:1")), true, true, "X"),
+                    new Audit(oversized, true, true, "X")}) {
                 var malformed = new Sources(catalogue, supported.labels(), supported.drafter(),
-                        (request, remaining) -> new Audit(rows, true, true, "X"));
+                        (request, remaining) -> audit);
                 var withheld = logic.run(choice, malformed, () -> false, events::add);
                 require(withheld.outcome() == Event.UNAVAILABLE && withheld.draft() == null && withheld.verdict() == null);
             }
@@ -80,12 +91,41 @@ public final class BusinessLogicTest {
         }
     }
 
+    private static void invalidPromptResources() throws Exception {
+        // Load the packaged implementation in isolation without changing the verified resources.
+        var location = GeeAgentBusinessLogicImpl.class.getProtectionDomain().getCodeSource().getLocation();
+        var closed = InputStream.nullInputStream();
+        closed.close();
+        record Failure(InputStream stream, Class<? extends RuntimeException> type, String message) {}
+        try (var workers = AgentOrchestrator.newWorkers(1)) {
+            for (var failure : List.of(
+                    new Failure(null, IllegalStateException.class, "Missing prompt resource"),
+                    new Failure(InputStream.nullInputStream(), IllegalStateException.class, "Invalid prompt size"),
+                    new Failure(new ByteArrayInputStream(new byte[16_385]), IllegalStateException.class, "Invalid prompt size"),
+                    new Failure(closed, UncheckedIOException.class, "Cannot read prompt resource"))) {
+                try (var loader = new URLClassLoader(new URL[] {location}, ClassLoader.getPlatformClassLoader()) {
+                    @Override public InputStream getResourceAsStream(String name) {
+                        return name.equals("prompts/single.md") ? failure.stream() : super.getResourceAsStream(name);
+                    }
+                }) {
+                    loader.loadClass(GeeAgentBusinessLogicImpl.class.getName())
+                            .getConstructor(ExecutorService.class, Duration.class).newInstance(workers, Duration.ofSeconds(3));
+                    throw new AssertionError("Invalid prompt accepted");
+                } catch (InvocationTargetException expected) {
+                    require(failure.type().isInstance(expected.getCause()));
+                    require(failure.message().equals(expected.getCause().getMessage()));
+                }
+            }
+        }
+    }
+
     private static void promptTransport() throws Exception {
         var prompts = new PromptLibrary();
         var limit = Duration.ofMillis(750);
         require(!prompts.generation(true).equals(prompts.generation(false)));
         require(!prompts.verification(true).equals(prompts.verification(false)));
         AnswerModel.Drafter drafter = (input, budget) -> {
+            require(input.toString().equals("Generation[redacted]"));
             require(input.instruction().equals(prompts.generation(true)));
             require(input.question().equals("How can someone ask for a map, a quiet seat in B.C.?"));
             require(input.style().equals(prompts.style("plain")));
@@ -94,6 +134,7 @@ public final class BusinessLogicTest {
                     List.of("form"));
         };
         AnswerModel.Reviewer reviewer = (input, budget) -> {
+            require(input.toString().equals("Review[redacted]"));
             require(input.instruction().equals(prompts.verification(true)));
             require(input.originals().size() == 1 && input.originals().get(0).id().equals("form:1"));
             require(budget.equals(limit));
@@ -112,6 +153,12 @@ public final class BusinessLogicTest {
             throw new AssertionError("Unlisted topic reached generation");
         } catch (IllegalArgumentException expected) {
             require("Unknown topic".equals(expected.getMessage()));
+        }
+        try {
+            generator.generate(new Selection(7, List.of(0), "unknown", "test-v1"), sources, limit);
+            throw new AssertionError("Unlisted style reached generation");
+        } catch (IllegalArgumentException expected) {
+            require("Unknown answer style".equals(expected.getMessage()));
         }
     }
 
