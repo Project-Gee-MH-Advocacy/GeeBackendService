@@ -118,8 +118,9 @@ public final class TestStack {
         reject("Missing or duplicate", () -> Stack.resolve("a.md#key", "a.md#", parts));
         reject("Incomplete contract", () -> Stack.rules("", List.of()));
         var samples = java.util.Collections.nCopies(132, "sample");
-        for (String version : List.of("v x", "v 1.2"))
-            reject("Inconsistent operating", () -> Stack.rules("Header\n\n" + version + "\nEnd", samples));
+        for (String version : List.of("x", "1.2"))
+            reject("Inconsistent operating", () -> Stack.rules("# Gee Operating Contract v" + version
+                + "\n\n## 8. Examples\n\n**End of Gee operating contract · v 1.3**", samples));
         reject("Answer catalogue too large", () -> Stack.manifest("demo", new byte[500_001]));
         reject("Unsafe inline", () -> Stack.manifest("<", new byte[1]));
         for (String template : List.of("{}", "@REVISION@".repeat(3)))
@@ -236,7 +237,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "9f5c75f63681ff7904cd8816d530b251674f8ab2181814424a19f6acffca3bf0", "answer edition");
+            "c8855dbc88e5acc5fd6c80f7343c328de234d04b6829e6ceaa51cee4db7dedd5", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),

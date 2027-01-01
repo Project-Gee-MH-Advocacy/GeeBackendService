@@ -19,7 +19,7 @@ public final class CiPublicContractSyncShTest {
                       *) exit 81 ;;
                     esac
                     """);
-            f.fake("node", "echo \"$2 $3\" >> ../checked");
+            f.fake("node", "echo \"$2 $3\" >> ../checked; echo 'v 1.27'");
             f.contains(f.run(0), "Verified v 1.27 at docs docs-head. Identical Git blob same-blob.");
             f.same("--check source-head\n", f.read("checked"));
             f.contains(f.read("calls"), "-C docs ls-tree docs-head -- GEE-OPERATING-CONTRACT.md");

@@ -189,7 +189,7 @@ public final class Stack {
 
     private static Map<String, Object> rules() throws IOException {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "ae7e24e06fe13e071f6f63b3139aa6a601428db544148d56865dc9bd8309081b", "operating contract");
+        verify(contract.getBytes(UTF_8), "933d12addd1a703fd7c93751e4e7fc20cf3035ebfd4147b8b80392d7c001cf6b", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         return rules(contract, fixtures);
     }
@@ -197,11 +197,11 @@ public final class Stack {
     static Map<String, Object> rules(String contract, List<?> fixtures) {
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();
-        String label = contract.split("\n", 4)[2];
-        require(label.matches("v [0-9]+[.][0-9]+") &&
-            contract.stripTrailing().endsWith("**End of Gee operating contract · " + label + "**"),
+        var title = java.util.regex.Pattern.compile("^# Gee Operating Contract v([0-9]+[.][0-9]+)\n").matcher(contract);
+        require(title.find() &&
+            contract.stripTrailing().endsWith("**End of Gee operating contract · v " + title.group(1) + "**"),
             "Inconsistent operating contract version");
-        rules.put("release", label.substring(2));
+        rules.put("release", title.group(1));
         rules.put("contract", contract.substring(0, contract.indexOf("## 8. Examples")).stripTrailing());
         rules.put("public_channel", Prompts.text("channel"));
         rules.put("fixtures", fixtures);

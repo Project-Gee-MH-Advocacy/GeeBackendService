@@ -21,13 +21,17 @@ function read(rev,path) {
 function parse(text) {
   const lines = text.split('\n')
   const end = lines.at(-1)==='' ? lines.length-2 : lines.length-1
-  assert.equal(lines[0],'# Gee operating contract')
-  assert.match(lines[2],/^v (0|[1-9]\d*)\.(0|[1-9]\d*)$/)
-  const version = lines[2].slice(2)
-  assert(end>4 && lines.slice(3,end).join('').trim(),'Missing contract body')
+  // Older receipts and queued edits carry the version on a separate line.
+  const legacy = lines[0]==='# Gee operating contract'
+  const index = legacy ? 2 : 0
+  const prefix = legacy ? 'v ' : '# Gee Operating Contract v'
+  assert(lines[index]?.startsWith(prefix),'Missing contract title or version')
+  const version = lines[index].slice(prefix.length)
+  assert.match(version,/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
+  assert(lines.slice(index+1,end).join('').trim(),'Missing contract body')
   assert.equal(lines[end],'**End of Gee operating contract · v '+version+'**')
   function format(label) {
-    lines[2]='v '+label
+    lines[index]=prefix+label
     lines[end]='**End of Gee operating contract · v '+label+'**'
     return lines.join('\n')
   }
@@ -116,7 +120,7 @@ function number() {
   } finally { rmSync(dir,{recursive:true,force:true}) }
 }
 switch(process.argv[2]) {
-  case '--check': verified(process.argv[3]); break
+  case '--check': console.log('v '+verified(process.argv[3]).version); break
   case '--preview': {
     const previous=verified(git('log','-1','--first-parent','--format=%H','HEAD','--',receipt))
     const edit=next(previous,parse(readFileSync(file,'utf8')))
