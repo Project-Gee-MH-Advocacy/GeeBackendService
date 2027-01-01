@@ -411,7 +411,12 @@ public final class DevTests extends Dev {
                     if(entry.getValue().equals("Fictional-Record.pdf")) check(result.metadata().get("pages").toString().contains("silver lantern"));
                     if(kind.equals("image")) check(Media.clean(result.files().get("display.png")).getWidth()>0);
                 }
-                for(var kind:TYPES) check(!Pipeline.selfTest(store,kind).isEmpty());
+                for(var kind:TYPES) {
+                    check(!Pipeline.selfTest(store,kind).isEmpty());
+                    // No store available. A deployment check must never write or start transcription.
+                    check(Pipeline.handle(null,kind,null,Map.of("deploymentCheck",true))
+                        .equals(Map.of("kind",kind,"fixtures",kind.equals("image")?1:2)));
+                }
             }
             case "processing.pagination" -> {
                 r.put("draft",false);

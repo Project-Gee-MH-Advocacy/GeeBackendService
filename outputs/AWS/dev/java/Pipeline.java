@@ -82,6 +82,9 @@ public final class Pipeline extends Dev {
         return results;
     }
     static List<Map<String,Object>> selfTest(DevStore store,String kind) {
+        return exercise(store,kind,true);
+    }
+    private static List<Map<String,Object>> exercise(DevStore store,String kind,boolean publish) {
         var results=new ArrayList<Map<String,Object>>();
         for(String sha:Media.FIXTURES.keySet()) {
             byte[] data=Media.sample(sha);
@@ -92,11 +95,11 @@ public final class Pipeline extends Dev {
             var result=Media.process(kind,data,record);
             var files=result.files();
             files.put("metadata.json",bytes(result.metadata())); files.put("record.json",bytes(record)); files.put("fixture.bin",data);
-            files.forEach((name,body)->store.put(prefix+name,body));
+            if(publish) files.forEach((name,body)->store.put(prefix+name,body));
             var report=map("id",id,"files",files.keySet().stream().sorted().toList());
             if(Set.of("audio","video").contains(kind)) {
                 byte[] audio=Speech.extract(data);
-                if(audio!=null) report.put("job",Speech.start(store,prefix+token(12)+"/",audio));
+                if(publish && audio!=null) report.put("job",Speech.start(store,prefix+token(12)+"/",audio));
             }
             results.add(report);
         }
@@ -107,6 +110,8 @@ public final class Pipeline extends Dev {
         require(TYPES.contains(kind));
         if(Set.of("audio","video").contains(kind) && "aws.transcribe".equals(event.get("source")))
             return Speech.complete(store,kind,obj(event,"detail"));
+        if(event.equals(Map.of("deploymentCheck",true)))
+            return map("kind",kind,"fixtures",exercise(store,kind,false).size());
         if(event.equals(Map.of("selfTest",true))) return selfTest(store,kind);
         require(event.get("Records") instanceof List<?>);
         var failures=new ArrayList<Map<String,Object>>();
