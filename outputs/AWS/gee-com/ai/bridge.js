@@ -430,11 +430,19 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  }
  // Put the separate, checked guide above retry controls on short screens.
  function prepared(guide,open){
+  const turn=guide.parentNode,reading=open&&inView(turn)
   guide.querySelector('summary').hidden=open
   guide.querySelector('.answer-label').textContent='Prepared guide'
   if(open)guide.parentNode.prepend(guide)
   else guide.parentNode.append(guide)
   guide.open=open
+  if(reading)reveal(turn)
+ }
+ // Keep a reader's place when a pending message turns into a prepared or checked reply.
+ function inView(node){
+  const stream=page.querySelector('.chat-stream').getBoundingClientRect()
+  const box=node.getBoundingClientRect(),field=page.querySelector('textarea')
+  return box.top<stream.bottom&&box.bottom>stream.top&&document.activeElement!==field&&!field.value
  }
  function offer(){
   const record=current
@@ -671,10 +679,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
-    const stream=page.querySelector('.chat-stream').getBoundingClientRect(),field=page.querySelector('textarea')
-    const requestBox=area.getBoundingClientRect()
-    const reading=requestBox.top<stream.bottom&&requestBox.bottom>stream.top&&
-     !guide?.open&&document.activeElement!==field&&!field.value
+    const reading=!guide?.open&&inView(area)
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3

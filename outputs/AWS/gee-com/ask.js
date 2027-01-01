@@ -1,5 +1,6 @@
 // Only send times go in patient bubbles. Rights questions use approved topic codes.
 function startQuestions(page,countAnswer,activity){
+ page.classList.add('gee')
  const q=s=>page.querySelector(s), field=q('textarea'), send=q('.send-question')
  const stream=q('.chat-stream'), log=q('.chat-log'), prompts=q('.chat-prompts')
  const act='https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section'
@@ -143,7 +144,27 @@ function startQuestions(page,countAnswer,activity){
   q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
   field.focus({preventScroll:true})
  }
- const cue=q('.turn-cue')
+ const cue=q('.turn-cue'),latest=q('.latest')
+ // Offer a way back when reading older replies. Never move the reader on scroll.
+ function updateLatest(){
+  latest.hidden=log.childElementCount<2||stream.scrollHeight-stream.clientHeight-stream.scrollTop<2||
+   log.lastElementChild.getBoundingClientRect().top<=stream.getBoundingClientRect().top+32
+ }
+ stream.addEventListener('scroll',updateLatest,{passive:true})
+ if(typeof ResizeObserver!=='undefined'){
+  // Changing the button can resize the stream. Update outside the layout callback.
+  const resize=new ResizeObserver(()=>requestAnimationFrame(updateLatest))
+  resize.observe(stream)
+  resize.observe(log)
+  page.addEventListener('gee-close',()=>resize.disconnect(),{once:true})
+ }
+ latest.onclick=()=>{
+  const reply=log.lastElementChild.querySelector('.gee-bubble')
+  reply.tabIndex=-1
+  reply.focus({preventScroll:true})
+  reveal(reply.querySelector('.gee-turn'),true)
+  updateLatest()
+ }
  const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'})
  function stamp(time,now=new Date()){
   time.dateTime=now.toISOString()
@@ -175,7 +196,7 @@ function startQuestions(page,countAnswer,activity){
   const message=state==='waiting'?'Gee is working on your answer…':
    state==='consent'?'Choose whether to send.':
    state==='review'?'Your turn. Check the topics before sending.':
-   'Your turn. Type below or pick a question.'
+   log.childElementCount?'Your turn':'Ask Gee'
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
  }
@@ -189,20 +210,26 @@ function startQuestions(page,countAnswer,activity){
   reply.append(turn)
   exchange.append(patient,reply)
   log.append(exchange)
+  prompts.classList.remove('starters')
+  q('.follow-label').textContent='You can ask'
   setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn,fitReply=false){
   placeSpeaker(turn)
-  // Keep the send time in view when there's room for the start of the answer.
+  // Keep the send time in view when the opening paragraph still fits.
   const exchange=turn.closest('.chat-exchange')
-  const start=fitReply?exchange.offsetHeight+20>stream.clientHeight?turn.parentElement:exchange:
-   stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
+  const answer=turn.querySelector('.answer-text,.ai-explanation')
+  const end=answer&&!answer.hidden?answer.getBoundingClientRect().bottom:0
+  const fits=fitReply||!end?exchange.offsetHeight<=stream.clientHeight-20:
+   end-exchange.getBoundingClientRect().top<=stream.clientHeight-20
+  const start=fits?exchange:turn.parentElement
   const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
  function answerHead(label,confidence,sources){
   const head=node('div','','answer-head')
+  confidence.querySelector('.fact-checker-label').textContent='Source support'
   head.append(label,confidence)
   const show=node('button',sources.querySelector('a')?'View sources':'View checks','answer-link')
   show.type='button'
@@ -245,6 +272,9 @@ function startQuestions(page,countAnswer,activity){
   warned=false;log.replaceChildren();field.value=''
   q('.draft-status').textContent='';previous=''
   page.classList.remove('has-replies')
+  prompts.classList.add('starters')
+  q('.follow-label').textContent='Tap to ask'
+  latest.hidden=true
   setTurn()
   updateButton();suggest(['reason','panel','advisor'])
   stream.scrollTop=0
@@ -470,7 +500,7 @@ function startQuestions(page,countAnswer,activity){
   edit++
   updateButton()
   const left=field.maxLength-field.value.length
-  q('.draft-status').textContent=left>40?'':left?left+' characters remaining':'400 character limit reached.'
+  q('.draft-status').textContent=left>40?'':left?left+' left':'400 character limit'
  }
  field.onkeydown=e=>{
   // Preserve newlines and let the input method finish composing text.

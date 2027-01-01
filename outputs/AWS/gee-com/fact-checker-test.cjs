@@ -58,7 +58,7 @@ class El {
 async function main(){
  const page=new El('article'),body=new El('body'),field=new El('textarea')
  body.append(page)
- for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','turn-cue','draft-status','erase','about-chat'])page.append(new El('div',cls))
+ for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','follow-label','turn-cue','draft-status','latest','erase','about-chat'])page.append(new El('div',cls))
  page.querySelector('.about-chat').append(new El('span','chat-status'))
  const customize=new El('input','customize-gee')
  customize.checked=true
@@ -161,7 +161,7 @@ async function main(){
    assert.equal(turn.querySelectorAll(cls).length,1,cls)
   const head=turn.querySelector('.answer-head')
   assert(head.contains(turn.querySelector('.fact-checker-confidence')))
-  assert.equal(head.querySelector('.fact-checker-label').textContent,'Fact Checker confidence')
+  assert.equal(head.querySelector('.fact-checker-label').textContent,'Source support')
   assert.equal(head.querySelectorAll('.fact-checker-step').length,3)
   assert(!turn.querySelector('.answer-sources').contains(head))
  }

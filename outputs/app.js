@@ -16,22 +16,11 @@
  }
  function sync(label){
   const icon=label.querySelector(':scope > svg.gee-external')
-  const decorative=!opensTab(label)
-  if((decorative&&!label.matches('[data-panel=gee] .chat-prompts button'))||
-     label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
+  if(!opensTab(label)||label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
    icon?.remove()
    return
   }
-  // Suggestions stay in the chat. Only new tabs get a spoken label.
-  if(icon&&icon.hasAttribute('aria-hidden')===decorative)return
-  const svg=template.content.firstElementChild.cloneNode(true)
-  if(decorative){
-   svg.removeAttribute('role')
-   svg.removeAttribute('aria-label')
-   svg.setAttribute('aria-hidden','true')
-  }
-  if(icon)icon.replaceWith(svg)
-  else label.append(svg)
+  if(!icon)label.append(template.content.firstElementChild.cloneNode(true))
  }
  function scan(root){
   if(root.matches(labels))sync(root)
