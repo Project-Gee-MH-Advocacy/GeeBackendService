@@ -6,7 +6,14 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-[Java answer service](#java-answer-service) · [Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
+**Table of contents**
+
+| Task | Read in order |
+| --- | --- |
+| Get started | [Java answer service](#java-answer-service) · [Local development](#local-development) · [Contributor preview](#start-a-contributor-preview) |
+| Follow a question | [Trace a review hearing request](#trace-a-review-hearing-request) · [Both websites and test records](#run-both-websites-and-test-records) · [Select the answer service](#select-the-answer-service) |
+| Test a change | [Optional AWS sandbox](#optional-personal-aws-sandbox) · [Run checks](#run-checks) · [Java agent checks](#java-agent-checks) |
+| Verify a release | [Production health checks](#five-minute-production-health-checks) · [Release verification](#release-verification) · [Website promotion](#website-promotion) |
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
