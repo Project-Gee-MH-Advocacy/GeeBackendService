@@ -38,7 +38,7 @@ for artifact in first logic rpc; do
     fi
     continue
   fi
-  [[ $(grep -c '^prompts/.*\.txt$' "$test_root/$artifact.entries") == 11 ]]
+  [[ $(grep -c '^prompts/.*\.md$' "$test_root/$artifact.entries") == 11 ]]
   grep -Fxq "com/projectgee/businesslogic/$logic.class" "$test_root/$artifact.entries"
 done
 if grep -Eq '^com/projectgee/(backend|telemetry)/' "$test_root/logic.entries"; then
@@ -75,9 +75,9 @@ cp -R .java-version build.sh "$rpc" scripts "$test_root/second copy/"
   cmp build/agent.jar "$test_root/first.jar"
   cmp "build/$rpc.jar" "$test_root/rpc.jar"
   cmp "build/$logic.jar" "$test_root/logic.jar"
-  printf '0000000000000000000000000000000000000000000000000000000000000000  audit.txt\n' >> prompts.sha256
+  printf '0000000000000000000000000000000000000000000000000000000000000000  audit.md\n' >> prompts.sha256
   if bash build.sh > "$test_root/refusal.log" 2>&1; then exit 1; fi
-  grep -q 'audit.txt: FAILED' "$test_root/refusal.log"
+  grep -q 'audit.md: FAILED' "$test_root/refusal.log"
   cmp "build/$rpc.jar" "$test_root/rpc.jar"
   cmp build/agent.jar "$test_root/first.jar"
   cmp "build/$logic.jar" "$test_root/logic.jar"

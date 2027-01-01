@@ -68,12 +68,19 @@ public final class DevTests extends Dev {
             try(var zip=new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(archive))) {
                 var members=new HashSet<String>();
                 for(var next=zip.getNextEntry();next!=null;next=zip.getNextEntry()) {
-                    check(next.getName().endsWith(".class") && members.add(next.getName()));
+                    check(members.add(next.getName()));
+                    if(next.getName().endsWith(".md")) {
+                        check(Arrays.equals(zip.readAllBytes(),resource(next.getName())));
+                        continue;
+                    }
+                    check(next.getName().endsWith(".class"));
                     var in=new java.io.DataInputStream(zip);
                     check(in.readInt()==0xcafebabe && in.readUnsignedShort()==0 && in.readUnsignedShort()==65);
                 }
                 eq(members,Set.of("Aws.class","Aws$Failure.class","Aws$Response.class","Dev.class","Json.class",
-                    "Sonnet.class","Invitations.class","SonnetWatch.class","FictionalChat.class","FictionalChat$Topic.class"));
+                    "Sonnet.class","Invitations.class","SonnetWatch.class","FictionalChat.class","FictionalChat$Topic.class",
+                    "DevPrompt.class","prompts/selection.md","prompts/probe.md","prompts/library.md",
+                    "prompts/library-map.md","prompts/library-quiet.md","prompts/library-book.md"));
             }
         } catch(java.io.IOException error) { throw new AssertionError(error); }
     }
@@ -203,10 +210,19 @@ public final class DevTests extends Dev {
             case "test_sonnet_watch.chat" -> {
                 eq(c.chat("map",1000),"pending"); eq(c.calls,0); eq(c.watch(),"verified"); eq(c.chat("map",1001),"cooldown");
                 long now=1000;
+                var examples=new TreeMap<String,String>();
                 for(var entry:FictionalChat.TOPICS.entrySet()) {
                     c.reply="What a lovely "+entry.getValue().word()+"!";
                     eq(c.chat(entry.getKey(),now+=61),"answered");
+                    eq(c.last.get("system"),List.of(map("text",FictionalChat.SYSTEM)));
+                    var message=rows(c.last.get("messages")).getFirst();
+                    examples.put(entry.getKey(),str(rows(message.get("content")).getFirst(),"text"));
                 }
+                // Pin the exact rendered requests without copying their wording into the tests.
+                eq(digest(bytes(List.of(Sonnet.SYSTEM,Sonnet.PROMPT,FictionalChat.SYSTEM,examples))),
+                    "8c0a8db32b2bc00712d6b024a73a325f9d206c317f78499316dfd4797e651b17");
+                denied(()->DevPrompt.read(DevPrompt.MAP.path,1));
+                denied(()->DevPrompt.read(DevPrompt.SELECTION.path,2));
                 eq(c.calls,4); c.quota=0; eq(c.chat("map",1400),"pending"); eq(c.calls,4);
             }
             case "test_sonnet_watch.no_caller_text" -> {

@@ -153,8 +153,10 @@ public final class TestAi {
             eq(list(config.get("tools")).size(), 1);
             eq(at(config, "tools", 0, "toolSpec", "name"), name);
             String instruction = string(request, "system", 0, "text");
-            eq(instruction.contains("Write for a Grade 5 reader."), DRAFT.equals(name));
+            String plain = Prompts.text("plain-language");
+            eq(instruction.contains(plain), DRAFT.equals(name));
             if (DRAFT.equals(name)) {
+                check(instruction.endsWith("\n" + plain + "\n"), "plain language draft suffix");
                 check(instruction.contains("Never drop a condition"), "preserve legal limits");
                 check(instruction.contains("can, may and must"), "preserve legal force");
             }
@@ -757,6 +759,7 @@ public final class TestAi {
     private void syntheticGateway() {
         aws.resetCalls();
         check(string(rules, "contract").startsWith("# Gee operating contract\n\nv 1.26"), "contract edition");
+        check(string(rules, "contract").contains("\n## 7. Topics\n"), "contract topics");
         eq(list(rules.get("fixtures")).size(), 132);
         for (Object invalid : new Object[]{-1, 132, true, "1", obj(), null, 1.5}) {
             eq(answer.handle(obj("synthetic_v126", invalid)), obj("state", "invalid"));

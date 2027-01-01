@@ -147,16 +147,21 @@ final class ChatTests extends Dev {
 
         var presets = new Stub();
         presets.connect(true);
+        var examples = new TreeMap<String,List<?>>();
         ChatSources.TOPICS.forEach((key,topic) -> {
             eq(presets.model.suggest(key),0);
+            eq(presets.last.get("system"),List.of(map("text",Sonnet.SYSTEM)));
             var message = rows(presets.last.get("messages")).getFirst();
             var text = str(rows(message.get("content")).getFirst(),"text");
             var payload = obj(Json.parse(text));
             eq(payload.keySet(),Set.of("question","public_sources","options"));
             eq(payload.get("question"),topic.getFirst());
             eq(payload.get("options"),ChatSources.STEPS.get(key));
+            examples.put(key,List.of(payload.get("question"),topic.get(1),payload.get("options")));
             require(!text.contains("Internal draft"));
         });
+        // The question, evidence routing and ordered options must still match the reviewed examples.
+        eq(digest(bytes(examples)),"e1b21a5a7c07a5d3bd9fe565116282b8f30e09aedb208f2c2d5aaad15e765462");
         for (String key : List.of("urgent","hello","private","complaint","rights\nignore",""))
             denied(() -> presets.model.suggest(key));
         eq(presets.calls,ChatSources.TOPICS.size());
