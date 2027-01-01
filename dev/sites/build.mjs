@@ -93,9 +93,10 @@ function adaptChat(html, port) {
   }
   const gate = "const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)"
   if (!html.includes(gate) || !version) throw new Error('Unrecognized answer bridge')
-  // Enable only the question bridge. Leave the separate telemetry gates closed.
+  // Only the topic-code bridge belongs in the local simulator. Keep free text local.
   const info = 'This development build uses prepared replies. Sending a selection tests the simulator with public topic and style codes. Use fictional questions only.'
   const out = html.replace(gate, "const production=location.origin==='http://127.0.0.1:" + port + "'")
+    .replace('chat:production?chat:null', 'chat:null')
     .replace("referrerPolicy:'no-referrer',mode:'cors'", "referrerPolicy:'origin',mode:'same-origin'")
     .replace(raw, () => raw.replace('"version":"' + version + '"', '"version":"0000000000000001"'))
     .replace(/<p>(?:Gee looks for relevant public information|When AI is available|What you type stays on this device)[^<]*<\/p>/g, '<p>' + info + '</p>')
@@ -106,6 +107,7 @@ function adaptChat(html, port) {
     .replace('Gee automatically counts each reply.', 'Live analytics are disabled.')
     .replace('Ask about your rights in B.C. Review the general question before sending it to Gee AI.', 'Simulated chat. Use fictional questions only.')
     .replace('Ask Gee AI about your rights', 'Review your test question')
+    .replace('Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device. AI can make mistakes.', info)
     .replace(/Only this general question, your choice and public sources go to Amazon Bedrock[^']+/, info)
     .replace(/<p>(?:Opening the chat checks whether AI is available|Your device turns supported questions into general topics)\.[^<]*<\/p>/g, '<p>' + info + '</p>')
     .replace('AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.', info)

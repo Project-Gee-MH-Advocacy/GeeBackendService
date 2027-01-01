@@ -188,7 +188,7 @@ function conversation(page,normal,node,sendChat){
  const fallback='I couldn’t answer that one. Could you ask it a different way without personal details?'
  function permission(turn,body,signal,review){
   const scope=review?'this message':'this and future general chat messages'
-  body.textContent='Send '+scope+' and up to 3 recent chat pairs to Amazon Bedrock in Canada or the United States? Leave out private details.'
+  body.textContent='Send '+scope+' to Amazon Bedrock in Canada or the United States? This may include up to 3 earlier messages from you and Gee’s replies. Leave out private details.'
   const allow=node('button',review?'Send this message':'Allow for this chat','gee-chat-allow')
   const decline=node('button','No thanks','gee-chat-decline')
   allow.type=decline.type='button'

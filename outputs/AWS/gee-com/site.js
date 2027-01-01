@@ -137,7 +137,10 @@ function fitKeyboard(){
 window.visualViewport?.addEventListener('resize',fitKeyboard)
 window.visualViewport?.addEventListener('scroll',fitKeyboard)
 function wipeDraft(){
- if(prev==='gee')leaveFullscreen()
+ if(prev==='gee'){
+  $('#close').removeAttribute('aria-describedby')
+  leaveFullscreen()
+ }
  panel.querySelector('[data-panel=gee]')?.dispatchEvent(new Event('gee-close'))
  const field=panel.querySelector("textarea");if(field)field.value=""}
 function clear(){wipeDraft();clearTimeout(expiry);panel.replaceChildren();prev=null}
@@ -239,6 +242,8 @@ function practise(page){
    }
   }
   if(page.dataset.panel==='gee'){
+   page.querySelector('.close-note').id='chat-close-note'
+   $('#close').setAttribute('aria-describedby','chat-close-note')
    const tools=page.querySelector('.chat-tools'),erase=page.querySelector('.erase')
    installBugReport(tools,erase)
    const more=document.createElement('details'),toggle=document.createElement('summary')
