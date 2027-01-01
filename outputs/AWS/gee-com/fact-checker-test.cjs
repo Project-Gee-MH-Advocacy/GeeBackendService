@@ -164,13 +164,42 @@ async function main(){
  // with no language model. A greeting must never become an answer request.
  {
   const beforeChat=requests.length
-  for(const greeting of ['hi','hi -','Hi –','Hi 👋🏽','hey there 😊','hello','  Hi!  ','HELLO\nGee','helo','hello 👋','👋🏽','hellooo','“Hello!”']){
+  const wholeGreetings=[
+   'hi','hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','hi -','Hi –',
+   'Hi 👋🏽','hey there 😊','hello','  Hi!  ','HELLO\nGee','helo','hello 👋','👋🏽','hellooo','“Hello!”',
+   'Hi again','👋🏾 👋','hello there, Gee!'
+  ]
+  for(const greeting of wholeGreetings){
+   q('.erase').onclick()
    const turn=ask(greeting)
-   assert.equal(matched,undefined)
-   assert.match(turn.querySelector('.answer-text').textContent,/I’m Gee|I’m here/)
-   assert(!turn.querySelector('.fact-checker-confidence'))
-   assert(!turn.querySelector('.ai-request'))
+   assert.match(turn.querySelector('.answer-text').textContent,/^(Hey|Hi)\b.*I’m Gee/,greeting)
+   assert.equal(matched,undefined,greeting)
+   for(const css of ['.fact-checker-confidence','.answer-sources','.chat-checks','.ai-request']){
+    assert(!turn.querySelector(css),greeting+' must omit '+css)
+   }
   }
+  assert.match(ask('hi;').querySelector('.answer-text').textContent,/^Hi again/)
+  assert.equal(requests.length,beforeChat)
+  // Vary the separator without losing anything after it. A second intent
+  // must still reach the rights, privacy or safety path in startQuestions.
+  const {quick}=ctx.conversation(page,s=>s)
+  const endings=['',';',':','()','!!!!','…','–','—','--','👋🏽','😊','👋','“”']
+  const suffixes=['my address','my name','my phn','test@example.invalid','0123456789',
+   'i feel unsafe','what are my rights','i cant breathe','i need urgent help']
+  for(const phrase of ['hi','hey','hello','hi there','hi gee','hi again','hey gee agent','hiya','good morning','good evening','hello there gee']){
+   for(const ending of endings){
+    const message=(phrase+ending).normalize('NFKC')
+    assert.equal(quick(message)?.[1],'hello',message)
+    for(const suffix of suffixes){
+     const mixed=message+' '+suffix
+     assert(!quick(mixed),mixed)
+    }
+   }
+  }
+  for(const [question,result] of [['14-3','11'],['-12 - -3','-9'],['hi, 2-1','1']]){
+   assert.equal(quick(question)?.[0],result,question)
+  }
+  console.log('PASS greeting punctuation, complete-message boundaries and subtraction')
   q('.erase').onclick()
   const say=(text,expected)=>{
    const turn=ask(text)
@@ -234,7 +263,7 @@ async function main(){
    ['what time is it in Toronto?',/Toronto/],['what’s 11 times 4?',/^44$/],['32 F to C',/^0 °C$/],
    ['What is the capital of Peru?',/^Lima$/],['And Japan?',/^Tokyo$/],['bye',/Take care/]
   ])say(question,expected)
-  for(const input of ['Hi, my name is TestExample','Hello 👋 what are my rights? PHN 0000000000','Hi, how are you? test@example.invalid']){
+  for(const input of ['Hi, my name is TestExample','Hello 👋 what are my rights? PHN 0000000000','Hi, how are you? test@example.invalid','hi; my name is TestExample','hi: test@example.invalid']){
    const turn=ask(input)
    assert.match(turn.textContent,/personal details private/)
    assert(!turn.querySelector('.ai-request'))
@@ -257,10 +286,11 @@ async function main(){
   assert.equal(ask('Hi Gee, yes I am').getAttribute('role'),'alert')
   q('.erase').onclick()
   assert.equal(ask('Hi, I can’t breathe').getAttribute('role'),'alert')
+  assert.equal(ask('hi; I can’t breathe').getAttribute('role'),'alert')
   q('.erase').onclick()
   // Start each pair from a clean chat. A prior alert in the loop must not
   // mask a lost safety confirmation or turn a neutral greeting into an alert.
-  const greetings=['','Hi, ','Hi Gee, ','Hey there, ','Good morning, ','Hello, ','Howdy, ','👋 ','Hiya Gee, ','Gee, ']
+  const greetings=['','Hi; ','Hi again: ','Hi-Gee! ','Hi, ','Hi Gee, ','Hey there, ','Good morning, ','Hello, ','Howdy, ','👋 ','Hiya Gee, ','Gee, ']
   const urgentReplies=['What next?','How do I get help?','Can I get some help?','Can you help me?',
    'Help me please','What should I say?','What should I do?','Could you help me?','How can you help me?',
    'Can you help me, Gee?','Please help','Help','I can’t breathe','I am in danger']
@@ -365,6 +395,16 @@ async function main(){
    assert.equal(chats.at(-1).request.message,message)
    assert(!turn.querySelector('.ai-request'),message)
   }
+  // A local greeting after opt-in does not leave the device or carry prior chat into the next topic.
+  const beforeHello=chats.length
+  const localHello=say('hi; 👋',/I’m Gee/)
+  await tick()
+  assert(!localHello.querySelector('.gee-chat-allow'))
+  assert.equal(chats.length,beforeHello)
+  ask('Tell me about whales')
+  await tick()
+  assert.equal(chats.length,beforeHello+1)
+  assert.deepEqual(chats.at(-1).request.history,[])
   customize.checked=true
   assert.equal(rating(ask('What are my rights?')),'High')
   customize.checked=false
@@ -440,7 +480,7 @@ async function main(){
  const rights='What are my rights?'
  const typo='what are me basic rigjte ?'
  const beforeRights=requests.length
- for(const text of [typo,rights,'Hi, what are my rights?','Hello 👋 what are my rights?','👋 What are my rights?','👋🏽 What are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
+ for(const text of [typo,rights,'Hi, what are my rights?','hi; what are my rights?','Hello 👋 what are my rights?','👋 What are my rights?','👋🏽 What are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
   assert.equal(matched,text)
   assert(!turn.closest('.chat-exchange').textContent.includes(rights))
@@ -462,9 +502,31 @@ async function main(){
  assert(!urgent.querySelector('.ai-request'))
  assert.equal(requests.length,beforeRights)
  q('.erase').onclick()
+ // Removing Browse must leave every guide question directly askable. Use
+ // the rendered guide titles so this covers punctuation and spelling too.
+ const chapters=Array.from({length:6},()=>new El('section'))
+ guide.guide(chapters,false)
+ const cards=chapters.flatMap(chapter=>chapter.querySelectorAll('.gee-practical'))
+ assert.equal(new Set(cards.map(card=>card.dataset.question)).size,18)
+ for(const card of cards){
+  const title=card.parentNode.firstElementChild.textContent
+  const turn=ask(title)
+  assert.equal(turn.querySelector('.gee-practical')?.dataset.question,card.dataset.question,title)
+  assert.equal(rating(turn),'High',title)
+  assert(!q('.practical-picker'))
+  assert(q('.chat-prompts').childElementCount>0)
+  q('.erase').onclick()
+ }
  const practical=ask('How do I complain about my nurse?')
  assert.equal(rating(practical),'High')
  assert(!practical.textContent.includes('How do I complain about my nurse?'))
+ assert(!q('.practical-picker'))
+ const related=q('.chat-prompts').firstElementChild.textContent
+ const next=ask('What next?')
+ assert.equal(rating(next),'High')
+ assert(next.querySelector('.gee-practical'))
+ assert(!q('.practical-picker'))
+ assert.equal(ask(related).querySelector('.answer-text').textContent,next.querySelector('.answer-text').textContent)
  const goal=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'ai/guide.json'))).goals
  function guidedReply(topic){
   const [,,facts,ask]=goal.find(([label])=>label.includes(topic))

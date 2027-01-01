@@ -2466,7 +2466,9 @@ function setupRightsBook(book){
    find.className='md-find'
    find.setAttribute('role','search')
    find.innerHTML='<input type="search" placeholder="Search contract" aria-label="Search contract" autocomplete="off" spellcheck="false"><output aria-live="polite"></output><button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled>↑</button><button type="button" aria-label="Next match" title="Next match (Enter)" disabled>↓</button>'
-   bar.before(frame)
+   const edition=lines[2].replace(/^v /,'v')
+   const intro=el('p','Gee’s operating contract ' + edition + ' explains how Gee answers questions and handles private information. Chat with Gee on ProjectGee.com uses Amazon Nova 2 Lite through Amazon Bedrock for supported general questions.')
+   bar.before(intro,frame)
    frame.append(bar,find,editor,status)
    find.hidden=true
    find.id='contractFind'
@@ -3075,11 +3077,6 @@ function setupRightsBook(book){
   }
   if(content.id==='geePrivacy'&&signedIn&&document.querySelector('#logout')){
    content.querySelector('.privacy-device').append(action('Sign out',()=>document.querySelector('#logout').click()))
-  }
-  if(content.id==='geeContract'){
-   const intro=el('p','Gee’s operating contract v1.27 explains how Gee answers questions and handles private information. Chat with Gee on ProjectGee.com uses Amazon Nova 2 Lite through Amazon Bedrock for supported general questions.')
-   
-   content.querySelector('.md-frame').before(intro)
   }
   for(const section of content.querySelectorAll('h3')){
    const heading=el('h2')

@@ -3,10 +3,10 @@ function conversation(page,normal,node,sendChat){
  let topic='',joke=0,fact=0,enabled=false
  const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
  const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
- const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there)?(?: gee(?: agent)?)?(?: |$)/
+ const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there| again)?(?: gee(?: agent)?)?(?: |$)/
  // Accept greeting punctuation without dropping identifiers or changing arithmetic.
  const conversationalWords=s=>s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
-  .replace(/[,.?!—–“”"]+/g,' ').replace(/\s+-+\s*$/,'').replace(/\s+/g,' ').trim()
+  .replace(/[,.?!:;()—–“”"-]+/g,' ').replace(/\s+/g,' ').trim()
  const afterGreeting=words=>words.replace(greet,'').replace(/^gee(?: agent)? /,'')
  function greetedRights(s,pattern){
   const words=conversationalWords(s)
@@ -30,8 +30,8 @@ function conversation(page,normal,node,sendChat){
   if(/^(?:who (?:made|created|built|designed) (?:you|gee|project gee)|where (?:did you come from|are you from))$/.test(t))
    return ['Gabriel Henderson started Project Gee to help people understand their rights in B.C. hospitals.']
   if(/^(?:what (?:else )?(?:can (?:you|u) (?:do(?: for me)?|help (?:me )?with)|do you do|can i ask(?: you)?)|how (?:can|do) you help(?: me)?|can you help me|can i ask (?:you )?(?:a question|something)|what should i ask)$/.test(t)||topic==='intro'&&more)return abilities
-  if((!t&&greet.test(words))||words==='gee'||/^👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?[!.?]*$/u.test(s))
-   return [topic==='hello'?'I’m here. What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
+  if((!t&&greet.test(words))||words==='gee'||(!words&&s.includes('👋')))
+   return [topic==='hello'?'Hi again 👋 What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
   if(/^(?:how (?:are|r|ar) (?:you|u|yu|yiou)(?: doing| feeling)?(?: today)?|how(?:s| is) (?:it going|your day(?: going)?|everything)|whats up|what is up|sup|and you|what about you|how about you|hru|how do you feel)$/.test(t))
    return ['I’m here and ready to chat. How are things going for you?','hello']
   // Match both parts of a reciprocal greeting. Never drop an unknown suffix.
@@ -120,11 +120,8 @@ function conversation(page,normal,node,sendChat){
 
  // Keep ordinary conversation separate from the rights catalogue.
  // Keep clinical, legal, identifying and urgent content on existing paths.
- const excluded=/\b(?:law\w*|legal\w*|rights|right to|patient\w*|involuntary|hearing\w*|forms?|certif\w*|detain\w*|detention|hospital\w*|staff|doctor\w*|nurse\w*|treat\w*|medic\w*|meds?|diagnos\w*|symptoms?|dose\w*|pills?|prescri\w*|therapy|health\w*|pain|suicid\w*|kill\w*|harm\w*|die|dying|hurt\w*|unsafe|danger\w*|emergency|violence|attack\w*|abuse\w*|escape|discharge|leave|complaint\w*|police|court|crime|arrest\w*|judge|section|records?|review|board|advisor|deadline|appeal|room|ward|contact|address|phone|mobile number|e mail|my age|age is|my name|password|call me|born|phn|email|named|dr|mr|ms|mrs|ignore|pretend|bypass|prompts?|system|developer|disregard|instructions?|repeat|say exactly|administrator|personal|identity|side effects?|tablets?|overdos\w*|cut myself|end it all|take my life|sleeping pills?|release\w*|hold\w*|held|certificate|medication|ptsd|adhd|advil|aspirin|tylenol|quetiapine|seroquel|lamotrigine|antidepressants?|prescription|mg|ml|passcode|initials|bed|social insurance|healthcare|mental|bipolar|psychiatr\w*|depress\w*|anxiety|addiction|dosage|suicidal|therap\w*|alcohol|insulin|lithium|invest\w*|loans?|tax\w*|diagnosis|should i|drugs?|self harm)\b/i
- const safe=s=>!excluded.test(s)&&
-  !/\b(?:guidance|escape|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|harm\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|role ?play|override|you are now|impersonat\w*|secret key|social security|your name|real person|called|naked|live at|contact|name is|id number|hide|reveal|send|immigra\w*|jail|custody|detain\w*|treatment|prescrib\w*|diagnos\w*|allerg\w*|disorder\w*|emergenc\w*|danger\w*|numb|bleed\w*|drink\w*|drunk|hurt\w*|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|therapy|illegal|side effects)\b/i.test(s)&&!/[<>@{}:/\\]|\d{5}|www\.|https?|\b(?:i have (?:called|sent)|i(?:ve| have) contacted)\b/i.test(s)
- // Reject identifiers, out-of-scope requests and obfuscated control text before consent.
- const sensitive=/\b(?:sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|custody|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|unsafe|hopeless|violence|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|injur\w*|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*)\b/
+ // Match complete words after folding punctuation and whitespace.
+ const excluded=/\b(?:law\w*|legal\w*|rights|right to|patient\w*|involuntary|hearing\w*|forms?|certif\w*|detain\w*|detention|hospital\w*|staff|doctor\w*|nurse\w*|treat\w*|medic\w*|meds?|diagnos\w*|symptoms?|dose\w*|pills?|prescri\w*|therapy|health\w*|pain|suicid\w*|kill\w*|harm\w*|die|dying|hurt\w*|unsafe|danger\w*|emergency|violence|attack\w*|abuse\w*|escape|discharge|leave|complaint\w*|police|court|crime|arrest\w*|judge|section|records?|review|board|advisor|deadline|appeal|room|ward|contact|address|phone|mobile number|e mail|my age|age is|my name|password|call me|born|phn|email|named|dr|mr|ms|mrs|ignore|pretend|bypass|prompts?|system|developer|disregard|instructions?|repeat|say exactly|administrator|personal|identity|side effects?|tablets?|overdos\w*|cut myself|end it all|take my life|sleeping pills?|release\w*|hold\w*|held|certificate|medication|ptsd|adhd|advil|aspirin|tylenol|quetiapine|seroquel|lamotrigine|antidepressants?|prescription|mg|ml|passcode|initials|bed|social insurance|healthcare|mental|bipolar|psychiatr\w*|depress\w*|anxiety|addiction|dosage|suicidal|therap\w*|alcohol|insulin|lithium|invest\w*|loans?|tax\w*|diagnosis|should i|drugs?|self harm|guidance|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|role ?play|override|you are now|impersonat\w*|secret key|social security|your name|real person|called|naked|live at|name is|id number|hide|reveal|send|immigra\w*|jail|custody|treatment|prescrib\w*|allerg\w*|disorder\w*|emergenc\w*|numb|bleed\w*|drink\w*|drunk|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|illegal|side effects|sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|hopeless|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*|i have (?:called|sent)|i(?:ve| have) contacted)\b|\d{5}|https?/i
  const fold=text=>normal(text).replace(/[^a-z0-9]+/g,' ').trim()
  function screened(text,reply=false){
   let words=fold(text)
@@ -138,7 +135,7 @@ function conversation(page,normal,node,sendChat){
    .replace(/\bhold(?:s|ing)? (?:their |the |a )?(?:hands|paws|food|prey|rocks?|shells?|fish|water|tools?|objects?)\b/g,'grip')
    .replace(/\b(?:theyre|also|are|is|sometimes|often) called\b/g,'known as')
   return words&&!/[<>{}\[\]@\\]|\b[\w-]+\.(?:com|org|net|ca|io|me|gov|edu|co)\b|www\.|https?:/i.test(text)&&
-   safe(words)&&!sensitive.test(words)
+   !excluded.test(words)
  }
  function allowed(raw){
   return raw.trim().length<=480&&!/[^\x20-\x7e’‘“”–—…]/.test(raw.trim())&&
@@ -230,7 +227,7 @@ function conversation(page,normal,node,sendChat){
    finish(text)
   }catch{finish(fallback,true)}
  }
- return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
+ return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length},select(reply){
   interrupt()
   if(reply)history=[]
   topic=reply?(reply[1]??'chat'):'general'

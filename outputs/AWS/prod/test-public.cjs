@@ -72,6 +72,7 @@ const root=process.argv[2]
    const counted=!s.trim()?null:down?demo.waitForEvent('requestfailed',r=>r.url()===metric):demo.waitForResponse(metric)
    await demo.press('.gp-compose textarea','Control+Enter')
    await counted
+   assert.equal(await demo.locator('.gee-preview .practical-picker,.gee-preview select[aria-label="Browse questions by topic"]').count(),0)
    assert.equal(await demo.locator('.gp-log > div > :is(p,h3),.gp-log h3').count(),0)
    assert.equal(await demo.locator('.gp-log .gp-vote').count(),0)
    assert.doesNotMatch(await demo.locator('.gp-log').textContent(),/Rate (this )?answer/i)
@@ -92,6 +93,7 @@ const root=process.argv[2]
   assert.deepEqual(bodies,['b2'])
   const lastTurn=demo.locator('.gp-log>div').last()
   const greetings=[
+   'hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','Hi again','👋🏾 👋','“Hello!”',
    'hi','  HELLO, Gee Agent!  ','Hey there','Hi 👋🏽','👋','hi -','hi how are you?',
    'who are you?','Hello,are you there?','Hi Gee, are you online?','Hiya','Good morning',
    'Hii','How’s it going?','What’s your name?','How r u doing today?','Can I ask you something?'
@@ -649,6 +651,12 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    assert.equal(await guide.locator('nav.info-menu a[target="_blank"]').count(),4)
    if(slug==='why-gee')assert.match(await guide.locator('.gee-origin').innerText(),/Jeff Bezos/)
    if(slug==='operating-contract'){
+    const expected=fs.readFileSync(path.resolve(__dirname,'../../Gee-Operating-Contract.md'),'utf8')
+    const expectedLines=expected.trimEnd().split('\n')
+    const edition=expectedLines[2].replace(/^v /,'v')
+    assert.match(edition,/^v\d+\.\d+$/)
+    assert.equal(expectedLines.at(-1),'**End of Gee operating contract · v '+edition.slice(1)+'**')
+    assert((await guide.locator('#geeContract').innerText()).includes('Gee’s operating contract '+edition+' explains'))
     const editor=guide.locator('#contractSource')
     await guide.setViewportSize({width:2048,height:1152})
     assert.equal(await editor.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 255, 255)')
@@ -656,7 +664,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     await guide.setViewportSize({width:800,height:850})
     assert(await editor.isVisible())
     assert(await editor.evaluate(el=>!el.isContentEditable && el.getAttribute('aria-readonly')==='true'))
-    assert.equal(await editor.locator('.md-number').count(),833)
+    assert.equal(await editor.locator('.md-number').count(),expectedLines.length)
     assert.equal(await editor.locator('.md-heading').first().textContent(),'# Gee operating contract')
     for(const type of ['strong','link','literal','marker'])assert(await editor.locator('.md-'+type).count()>0)
     assert.equal(await editor.locator('a,h1,h2,script').count(),0)
@@ -672,7 +680,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     }
     assert.equal(await editor.locator('.md-table-head').count(),7)
     assert(md.split('\n').filter(l=>l.length>140&&!l.startsWith('|')).length<3)
-    assert.equal(require('node:crypto').createHash('sha256').update(md).digest('hex'),'399e103228f6e103c46ad60fc3b0ece5723ac602c16b26436a7f12233a689aa0')
+    assert.equal(md,expected)
     const find=guide.getByRole('button',{name:'Find',exact:true})
     await find.click()
     const field=guide.getByRole('searchbox',{name:'Search contract'})
@@ -714,7 +722,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     await checkDownload()
     assert(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&getComputedStyle(el).whiteSpace==='pre-wrap'))
     assert.equal(await editor.textContent(),md)
-    assert.equal(await editor.locator('.md-number').count(),833)
+    assert.equal(await editor.locator('.md-number').count(),expectedLines.length)
     await wrap.press('Space')
     assert.equal(await wrap.getAttribute('aria-pressed'),'false')
     assert(await editor.evaluate(el=>el.scrollWidth>el.clientWidth&&el.scrollLeft>0))

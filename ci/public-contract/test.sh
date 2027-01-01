@@ -5,64 +5,120 @@ here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
+unset GITHUB_EVENT_NAME GITHUB_EVENT_PATH
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.invalid
 export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 src=outputs/Gee-Operating-Contract.md
 dst=contract/Gee-Operating-Contract.md
-change() {
+receipt=ci/public-contract/edition.json
+fixture() {
+  printf '# Gee operating contract\n\nv %s\n\n%s\n\n**End of Gee operating contract · v %s**\n' "$1" "$2" "$1"
+}
+commit() {
   git -C upstream add -A
   git -C upstream commit -qm 'Synthetic edit'
 }
-fixture() {
-  printf '# Gee operating contract\n\nv 1.26\n\n%s\n\n**End of Gee operating contract · v 1.26**\n' "$1"
+change() {
+  commit
+  git -C upstream push -q origin main
+}
+number() {
+  (cd numbering && node "$here/number.cjs" --publish) || return 1
+  git -C upstream pull -q --ff-only origin main
+}
+publish() {
+  number
+  bash "$here/sync.sh"
+  git -C published show "main:$dst" | cmp - "upstream/$src"
+  [[ $(sed -n '3p' "upstream/$src") == "v $1" ]]
+  [[ $(tail -n 1 "upstream/$src") == "**End of Gee operating contract · v $1**" ]]
 }
 git init -q -b main upstream
 git init -q -b main editor
-mkdir upstream/outputs editor/contract
-fixture 'Same version, new lines. $HOME and `date` stay literal.' > "upstream/$src"
+mkdir -p upstream/outputs upstream/ci/public-contract editor/contract
+fixture 1.27 'Old lines' > "upstream/$src"
+cp "upstream/$src" "editor/$dst"
+node -e 'const text=require("node:fs").readFileSync(process.argv[1]);console.log(JSON.stringify({version:"1.27",sha256:require("node:crypto").createHash("sha256").update(text).digest("hex")},null,2))' "upstream/$src" > "upstream/$receipt"
 echo unrelated > upstream/outputs/another.md
-change
-fixture 'Old lines' > "editor/$dst"
+commit
+git clone -q --bare upstream canonical
+git -C upstream remote add origin "$tmp/canonical"
+git clone -q --no-local canonical numbering
+git clone -q --no-local --depth 1 canonical source
 echo first > editor/README.md
 git -C editor add -A
 git -C editor commit -qm 'Initial docs'
 git clone -q --bare editor published
 git -C editor remote add origin "$tmp/published"
-git clone -q --no-local --depth 1 upstream source
 git clone -q --no-local --depth 1 published docs
+publish 1.27
 
-bash "$here/sync.sh"
-git -C published show "main:$dst" | cmp - "upstream/$src"
+fixture 1.27 'New lines. $HOME stays literal.' > "upstream/$src"
+change
+if bash "$here/sync.sh" >before.log 2>&1; then echo 'Unnumbered change leaked'; exit 1; fi
+publish 1.28
+[[ $(git -C canonical diff --name-only main^ main) == "$(printf '%s\n%s' "$receipt" "$src")" ]]
 [[ $(git -C published diff --name-only main^ main) == "$dst" ]]
 initial=$(git -C published rev-parse main)
+numbered=$(git -C canonical rev-parse main)
+publish 1.28
+[[ $(git -C canonical rev-parse main) == "$numbered" ]]
 echo unrelated-change > upstream/outputs/another.md
 change
-bash "$here/sync.sh"
+publish 1.28
 [[ $(git -C published rev-parse main) == "$initial" ]]
 
-# Force a competing docs push between the read and the first attempt to publish.
+# A competing docs push must survive between the read and the first publish.
 git -C editor pull -q --ff-only origin main
 echo second > editor/README.md
 git -C editor commit -qam 'Concurrent README'
 cat > docs/.git/hooks/pre-push <<'HOOK'
 #!/usr/bin/env bash
 set -eu
-rm -f "$0"
+mv "$0" "$0.done"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
 git -C ../editor push -q origin main
 HOOK
 chmod +x docs/.git/hooks/pre-push
-fixture 'Later edit, same label' > "upstream/$src"
+fixture 1.29 'Manually numbered' > "upstream/$src"
 change
-bash "$here/sync.sh" > "$tmp/retry.log" 2>&1 || { cat "$tmp/retry.log"; exit 1; }
-git -C published show "main:$dst" | cmp - "upstream/$src"
+number
+bash "$here/sync.sh" > retry.log 2>&1 || { cat retry.log; exit 1; }
 [[ $(git -C published show main:README.md) == second ]]
 [[ $(git -C published diff --name-only main^ main) == "$dst" ]]
+publish 1.29
+
+# Several edits in one push get one number. Replaying that event is idempotent.
+before=$(git -C upstream rev-parse HEAD)
+fixture 1.29 'First commit' > "upstream/$src"
+commit
+fixture 1.29 'Second commit' > "upstream/$src"
+change
+printf '{"before":"%s","after":"%s"}\n' "$before" "$(git -C upstream rev-parse HEAD)" > push.json
+export GITHUB_EVENT_NAME=push GITHUB_EVENT_PATH="$tmp/push.json"
+publish 1.30
+publish 1.30
+unset GITHUB_EVENT_NAME GITHUB_EVENT_PATH
+
+# Recover two queued edits with stale labels and a failure after numbering.
+fixture 1.27 'Changed again' > "upstream/$src"
+change
+fixture 1.27 'One more' > "upstream/$src"
+change
+number
+publish 1.32
+fixture 1.99 'New edition' > "upstream/$src"
+change
+publish 1.99
+fixture 1.99 'Another edit' > "upstream/$src"
+change
+publish 1.100
+
 saved=$(git -C published rev-parse main)
 reject() {
   change
-  if bash "$here/sync.sh" > "$tmp/error.log" 2>&1; then echo 'Unsafe input accepted'; exit 1; fi
+  if number > error.log 2>&1; then echo 'Unsafe input accepted'; exit 1; fi
   [[ $(git -C published rev-parse main) == "$saved" ]]
 }
 echo 'Truncated text' > "upstream/$src"
@@ -71,4 +127,8 @@ rm "upstream/$src"
 reject
 ln -s another.md "upstream/$src"
 reject
-echo 'Passed same-version edits, exact copy, no-op, concurrent push, truncation, deletion and symlink checks.'
+rm "upstream/$src"
+fixture 1.100 'Valid repair' > "upstream/$src"
+change
+publish 1.101
+echo 'Passed numbering, retries, multiple commits, queued pushes, exact copy, concurrent docs, invalid input and recovery.'

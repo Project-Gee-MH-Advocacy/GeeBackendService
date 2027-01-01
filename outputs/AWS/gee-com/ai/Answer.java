@@ -1531,7 +1531,7 @@ final class Answer {
         String route = (String) fixture.get(1);
         String system = rules.get("contract") + "\n\n" + INSTRUCTION + instruction(route);
         var out = requestWorker(PROFILE, system, packet(question, route), tool(), MAX_OUTPUT);
-        return map("model", PROFILE, "version", version, "release", "1.27", "index", i,
+        return map("model", PROFILE, "version", version, "release", rules.get("release"), "index", i,
                 "stopReason", Objects.requireNonNull(out.get("stopReason")),
                 "output", Objects.requireNonNull(out.get("output")),
                 "usage", Objects.requireNonNull(out.get("usage")),

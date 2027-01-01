@@ -945,12 +945,6 @@ const geePractical=(()=>{
  }
  function chat(prompts,choose){
   let prior=''
-  const picker=el('select','','practical-picker')
-  picker.setAttribute('aria-label','Browse questions by topic')
-  picker.add(new Option('Browse 18 questions…',''))
-  for(const [i,g] of groups.entries())picker.add(new Option(g[0],String(i)))
-  prompts.after(picker)
-  picker.hidden=true
   function choices(keys){
    prompts.replaceChildren()
    for(const key of keys.slice(0,3)){
@@ -959,13 +953,7 @@ const geePractical=(()=>{
     prompts.append(button)
    }
   }
-  picker.onchange=()=>{
-   if(picker.value==='')return
-   choices(groups[Number(picker.value)].slice(1))
-   picker.value=''
-   prompts.firstChild.focus()
-  }
-  function clear(hide=true){prior='';picker.value='';picker.hidden=hide}
+  function clear(){prior=''}
   function get(raw){
    if(prior&&/^(what next|whats next|and then|what now)$/.test(norm(raw)))return prior
    return match(raw)
@@ -983,7 +971,7 @@ const geePractical=(()=>{
      return links[i].href===url&&links[i].textContent===label&&url.startsWith('https://')&&
       entries[i].textContent===label+where+type+' · Asset '+asset+' · SEQ 0 · Part '+part+(id.startsWith('96288')?'Act excerpt · ':'Summary · ')+text
     })
-   clear(false)
+   clear()
    if(!ok||!verify(key,box,audit)){turn.append(el('p','I couldn’t verify the prepared answer. Please check the rights guide.'));return false}
    turn.append(box)
    const group=groups.find(g=>g.includes(key))

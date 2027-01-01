@@ -860,7 +860,9 @@ public final class TestAi {
 
     private void syntheticGateway() {
         aws.resetCalls();
-        check(string(rules, "contract").startsWith("# Gee operating contract\n\nv 1.27"), "contract edition");
+        String edition = string(rules, "release");
+        check(edition.matches("[0-9]+[.][0-9]+"), "contract version");
+        check(string(rules, "contract").startsWith("# Gee operating contract\n\nv " + edition + "\n"), "contract edition");
         check(string(rules, "contract").contains("\n## 7. Topics\n"), "contract topics");
         eq(list(rules.get("fixtures")).size(), 132);
         for (Object invalid : new Object[]{-1, 132, true, "1", obj(), null, 1.5}) {
@@ -875,7 +877,7 @@ public final class TestAi {
         var out = answer.handle(event);
         eq(aws.routes, List.of(FIND));
         eq(out.get("model"), NOVA);
-        eq(out.get("release"), "1.27");
+        eq(out.get("release"), edition);
         eq(out.get("requestId"), "raw-id");
         eq(Answer.extract(out), "Two lines.\nDo not normalize. ");
         eq(aws.calls.size(), 1);

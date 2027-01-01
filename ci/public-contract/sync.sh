@@ -2,6 +2,7 @@
 # Run from a workspace with clean "source" and "docs" checkouts. Only docs can be written.
 set -euo pipefail
 export GIT_TERMINAL_PROMPT=0
+here=$(cd "$(dirname "$0")" && pwd)
 src=outputs/Gee-Operating-Contract.md
 dst=contract/Gee-Operating-Contract.md
 tmp=$(mktemp -d)
@@ -25,12 +26,8 @@ for attempt in 1 2 3; do
   original=$(regular_blob source "$source_rev" "$src")
   git -C source cat-file blob "$original" > "$tmp/contract"
   version=$(sed -n '3p' "$tmp/contract")
-  if [[ $(head -n 1 "$tmp/contract") != '# Gee operating contract' ||
-        ! $version =~ ^v\ [0-9]+([.][0-9]+)+$ ||
-        $(tail -n 1 "$tmp/contract") != "**End of Gee operating contract · $version**" ]]; then
-    echo 'Check the contract title, version and closing line. No publication.' >&2
-    exit 1
-  fi
+  # Never copy an unnumbered change that landed between these jobs.
+  (cd source && node "$here/number.cjs" --check "$source_rev")
 
   parent=$(read_main docs)
   current=$(regular_blob docs "$parent" "$dst")

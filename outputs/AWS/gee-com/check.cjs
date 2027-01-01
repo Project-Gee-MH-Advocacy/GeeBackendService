@@ -1,5 +1,6 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
 async function checkSuggestionIcons(panel){
+ assert.equal(await panel.locator('.practical-picker,select[aria-label="Browse questions by topic"]').count(),0)
  const valid=await panel.locator('.chat-prompts button').evaluateAll(buttons=>buttons.every(button=>{
    const icons=button.querySelectorAll(':scope > svg.gee-external')
    return icons.length===1&&icons[0].matches('[aria-hidden="true"]:not([aria-label])')&&
@@ -405,6 +406,7 @@ async function checkNewTabIcons(page){
          }
          await counted
          await last.locator('.answer-text').waitFor()
+         assert.equal(await chatPanel.locator('.practical-picker').count(),0)
          assert.equal(await last.locator('.gp-vote,.answer-feedback').count(),0)
          assert.doesNotMatch(await last.textContent(),/Rate (this )?answer/i)
        }
@@ -423,6 +425,13 @@ async function checkNewTabIcons(page){
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
+       assert(await send.evaluate(button=>{
+         const icon=button.querySelector(':scope > svg[aria-hidden="true"][focusable="false"]')
+         const box=button.getBoundingClientRect(),mark=icon?.getBoundingClientRect()
+         return box.width>=48&&box.height>=48&&mark?.width>=22&&mark.height>=22&&
+           Math.abs(mark.x+mark.width/2-box.x-box.width/2)<=2&&Math.abs(mark.y+mark.height/2-box.y-box.height/2)<=2&&
+           getComputedStyle(icon).fill===getComputedStyle(button).color
+       }),'Send keeps a centered decorative icon and a full touch target')
        assert.equal(await chatPanel.locator('#heading').textContent(),'Chat with Gee AI')
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
        assert(await p.locator('body>dialog[open]').evaluate(dialog=>{
