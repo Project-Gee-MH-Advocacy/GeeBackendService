@@ -4,10 +4,12 @@ The browser sends a catalogue selection to `POST /gee-answer` for rights questio
 The [Java gateway](Answer.java) chooses the operation and supplies the evidence.
 A status request invokes neither model handler.
 
-| Private Lambda | Entry point | Accepted operation |
-| --- | --- | --- |
-| `gee-find-answer` | [FindAnswerHandler](workers/FindAnswerHandler.java) | Draft a general, guided or follow-up answer with `answer_rights`. The IAM-only synthetic probe uses `submit_body`. |
-| `gee-fact-check` | [FactCheckHandler](workers/FactCheckHandler.java) | Review a supplied draft against its evidence with `check_answer`. |
+- **Private Lambda** — `gee-find-answer`
+  - **Entry point** — [FindAnswerHandler](workers/FindAnswerHandler.java)
+  - **Accepted operation** — Draft a general, guided or follow-up answer with `answer_rights`. The IAM-only synthetic probe uses `submit_body`.
+- **Private Lambda** — `gee-fact-check`
+  - **Entry point** — [FactCheckHandler](workers/FactCheckHandler.java)
+  - **Accepted operation** — Review a supplied draft against its evidence with `check_answer`.
 
 ## Everyday conversation
 
