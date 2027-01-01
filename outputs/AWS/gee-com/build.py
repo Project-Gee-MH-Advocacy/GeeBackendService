@@ -171,12 +171,20 @@ def build(*,offline=False):
    ask='\n'.join(line.lstrip() for line in ask.splitlines() if not line.lstrip().startswith('//') or line.startswith('// Questions are never'))+'\n'
    # Verify the pinned source first. Drop only indentation in the inline copy.
    practical=public['practical_script']()
+   # Match the Java build by removing only JSON formatting from the pinned guide.
+   for name in ('items','sources','checks'):
+    marker='const '+name+'='
+    start=practical.index(marker)+len(marker)
+    obj,end=json.JSONDecoder().raw_decode(practical,start)
+    compacted=json.dumps(obj,ensure_ascii=False,separators=(',',':'))
+    assert json.loads(compacted)==obj and '<' not in compacted
+    practical=practical[:start]+compacted+practical[end:]
    assert chr(96) not in practical and chr(92)+chr(10) not in practical
    practical='\n'.join(line.lstrip() for line in practical.splitlines())
    # Verify the original edition above before inlining its compact JSON.
    compact=json.dumps(json.loads(evidence),ensure_ascii=False,separators=(',',':'))
    assert '<' not in compact and json.loads(compact)==json.loads(evidence)
-   checker=policy.decode().replace('__APPROVED_PUBLIC_EVIDENCE__',compact+'\n')
+   checker="\n".join(line.lstrip() for line in policy.decode().splitlines() if not line.lstrip().startswith("//")).replace('__APPROVED_PUBLIC_EVIDENCE__',compact+'\n')
    assert '</script' not in checker.lower()
    text=checker+'\n;'+public['ORACLE_JS']+'\n;'+bridge+'\n;'+practical+'\n;'+ask.replace('__REVIEWED_SURFACES__',compact_review)+'\n;'+text
    text+=public['new_tab_icons'](app)

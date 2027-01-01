@@ -156,16 +156,62 @@ function startQuestions(page,countAnswer,activity){
  prompts.addEventListener('click',e=>{
   if(e.target.closest('button')&&field.value&&field.value===field.dataset.suggested)show()
  })
- function appendReply(turn,label){
+ const cue=q('.turn-cue')
+ const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'})
+ function stamp(time){
+  const now=new Date()
+  time.dateTime=now.toISOString()
+  time.textContent=clock.format(now)
+ }
+ function byline(name){
+  const line=node('div','','speaker')
+  const time=node('time')
+  stamp(time)
+  line.append(node('strong',name),time)
+  return line
+ }
+ // Keep a single byline when the checked answer replaces the waiting message
+ // or the reader switches between Gee's answer and the prepared guide.
+ const speakers=new WeakMap()
+ function placeSpeaker(turn){
+  const line=speakers.get(turn)
+  const label=turn.querySelector(':scope > .answer-head .answer-label,:scope > .ai-answer > .answer-head .answer-label')
+  if(label&&(label.contains(line)||label.textContent==='Gee’s answer')){
+   if(!label.contains(line))label.replaceChildren(line)
+  }else if(line.parentNode!==turn.parentNode)turn.before(line)
+ }
+ function setTurn(turn,state='ready'){
+  if(turn&&turn.closest('.chat-exchange')!==log.lastElementChild)return
+  if(turn){
+   placeSpeaker(turn)
+   if(state==='ready')stamp(speakers.get(turn).querySelector('time'))
+  }
+  const message=state==='waiting'?'Gee is working on your answer…':
+   state==='review'?'Your turn. Check your question, then send it.':
+   'Your turn. Type below or pick a question.'
+  if(cue.textContent!==message)cue.textContent=message
+  page.classList.toggle('gee-busy',state==='waiting')
+ }
+ function appendReply(turn,label,summary=''){
   const exchange=node('div','','chat-exchange')
-  if(label)exchange.append(node('div',label,'chat-question'))
-  exchange.append(turn)
+  const patient=node('div','','patient-bubble')
+  patient.append(byline('Patient'))
+  if(label)patient.append(node('div',label,'chat-question'))
+  else if(summary)patient.append(node('div','In short, “'+summary+'”','patient-summary'))
+  else patient.append(node('div','Your message is hidden for privacy.','hidden-message'))
+  const reply=node('div','','gee-bubble')
+  speakers.set(turn,byline('Gee Agent'))
+  reply.append(turn)
+  exchange.append(patient,reply)
   log.append(exchange)
+  setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn){
+  placeSpeaker(turn)
   // Leave the question in view when space allows. On short screens lead with the reply.
-  const start=stream.clientHeight<320?turn:turn.parentElement
+  const exchange=turn.closest('.chat-exchange')
+  const start=stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
   const top=start.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
@@ -208,12 +254,13 @@ function startQuestions(page,countAnswer,activity){
    prompts.append(b)
   }
  }
- const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead)
+ const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead,setTurn)
  function reset(){
   ai.stop();practical.clear()
   warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
   q('.draft-status').textContent='';previous=''
   page.classList.remove('has-replies')
+  setTurn()
   updateButton();suggest(['reason','panel','advisor'])
   stream.scrollTop=0
  }
@@ -269,7 +316,7 @@ function startQuestions(page,countAnswer,activity){
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
-    appendReply(item,selected?item.querySelector('h3')?.textContent:'')
+    appendReply(item,selected?item.querySelector('h3')?.textContent:'',ok?item.querySelector('h3')?.textContent:'')
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -356,7 +403,8 @@ function startQuestions(page,countAnswer,activity){
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
   if(key==='urgent')turn.setAttribute('role','alert')
-  appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'')
+  appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'',
+   !blocked&&caption.parentNode&&!query?.follow?title:'')
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
    confidence.replaceWith(geeOracle.meter('unavailable'))

@@ -1,5 +1,5 @@
 // Only a code generated from the public catalog can cross this boundary.
-function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
+function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, setTurn=()=>{}){
  const catalog=GEE_PUBLIC_AI
  // Only JSON data, never downloaded code. Retain version matching on renewal.
  async function unpack(data){
@@ -400,6 +400,9 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
   const prompt=node('p','','ai-question')
   const describe=()=>{prompt.textContent=catalog.intents[query.intent]+' '+query.ids.map(id=>catalog.terms[id][0]).join(', ')+' in B.C.?'}
   describe()
+  // Only show the approved topic, never the original free text.
+  const hidden=turn.closest('.chat-exchange')?.querySelector('.hidden-message')
+  if(hidden)hidden.textContent='Your topic: '+query.ids.map(id=>catalog.terms[id][0]).join(', ')
   const edit=node('details','','ai-edit'),choices=node('div')
   edit.append(node('summary','Change what Gee understood'),choices)
   function terms(){
@@ -485,12 +488,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    if(!Object.hasOwn(catalog.styles,select.value)||!record.recheck()){
     guide?.remove()
     status.textContent='I couldn’t check the sources. Please ask again.'
+    setTurn(turn)
     area.replaceChildren(status,geeOracle.meter('unavailable'))
     return
    }
    if(guide&&!customize&&guide.querySelector('summary').hidden)prepared(guide,false)
    const started=performance.now(),controller=new AbortController()
    pending=controller
+   setTurn(turn,'waiting')
    const timer=setTimeout(()=>controller.abort(),23500)
    const topicKey=JSON.stringify([query.intent,query.ids])
    const past=record.history?.topicKey===topicKey?record.history:null
@@ -672,9 +677,9 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
      }
      if(sent)void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
-   }finally{clearTimeout(timer);if(pending===controller)pending=null}
+   }finally{clearTimeout(timer);if(pending===controller){pending=null;setTurn(turn)}}
   }
-  if(customize)submit.onclick=request
+  if(customize){submit.onclick=request;setTurn(turn,'review')}
   else void request()
  }
  void check()
@@ -685,6 +690,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
   current={history,turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
   if(active)offer()
   else{
+   setTurn(turn,'waiting')
    const note=node('p','Checking whether Gee is available…','ai-status ai-waiting')
    const saved=Array.from(turn.children)
    const reference=node('details','','local-reference')
@@ -692,12 +698,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    turn.append(note,reference)
    if(standalone)reference.hidden=true
    current.checking=()=>{
+    setTurn(turn,'waiting')
     note.textContent='Checking the connection…'
     if(reference.querySelector('summary').hidden)prepared(reference,false)
    }
    note.setAttribute('role','status')
    current.cancel=()=>{note.textContent='This question is closed.'}
    current.offline=()=>{
+    setTurn(turn)
     note.textContent='I couldn’t connect. Try this question again.'
     if(!standalone&&!reference.open&&recheck())prepared(reference,true)
     note.after(retry)
