@@ -406,7 +406,7 @@ async function main(){
    ['Thanks, now add a twist.', 'A cheerful gull took the wheel.'],
    ['What is that called?', 'It is called a plot twist.'],
    ['How do you play chess?', 'Chess is played on a board. Learn the rules by playing with a board. Checkmate means the king is in check with no escape.'],
-   ['What are the rules of chess?', 'Players move pieces across a checkered board. Chess uses an 8x8 board.'],
+   ['What are the rules of chess?', 'Players move pieces across a checkered board. Chess uses an 8x8 board. Each piece has its own movement rules.'],
    ['How do clouds form?', 'Clouds form when water vapour cools.'],
    ['Why is that?', 'Cool air holds less water vapour.'],
    ['What are the laws of motion?', 'The laws of motion describe how objects move.'],

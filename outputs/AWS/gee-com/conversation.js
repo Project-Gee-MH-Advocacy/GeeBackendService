@@ -142,7 +142,7 @@ function conversation(page,normal,node,sendChat){
   if(reply&&/\b(?:chess|checkers|checkmate|chessboard|pawns?)\b/.test(words))words=words
    .replace(/\b(?:on|across|around|with|off) (?:a|the) board\b/g,'playingfield')
    .replace(/\b(?:king (?:has|with)|in check with) no escape\b/g,'checkmate')
-   .replace(/\b(?:learn|follow|explain) the rules\b/g,'play')
+   .replace(/\b(?:(?:learn|follow|explain) the|movement|game) rules\b/g,'play')
   // "Form" can be a verb in a science answer. Keep numbered forms blocked.
   if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
   // Match the meaning in reviewed everyday output. Keep input screening strict.
