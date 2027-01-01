@@ -15,9 +15,13 @@ final class ModelWorker {
     ModelWorker() throws IOException {
         this(System.getenv("GEE_REVISION"), new AwsClient());
         try (var in = ModelWorker.class.getResourceAsStream("/worker.sha256")) {
-            if (in == null || !new String(in.readAllBytes(), StandardCharsets.US_ASCII).trim()
-                    .equals(System.getenv("GEE_WORKERS_SHA256"))) throw new IllegalStateException("Stale worker code");
+            verifyCode(in, System.getenv("GEE_WORKERS_SHA256"));
         }
+    }
+
+    static void verifyCode(java.io.InputStream in, String expected) throws IOException {
+        if (in == null || !new String(in.readAllBytes(), StandardCharsets.US_ASCII).trim()
+                .equals(expected)) throw new IllegalStateException("Stale worker code");
     }
 
     ModelWorker(String version, BiFunction<String, Map<String,Object>, Map<String,Object>> model) {

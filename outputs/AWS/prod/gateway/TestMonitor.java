@@ -62,9 +62,24 @@ final class TestMonitor {
             && output.contains("\"Timestamp\":100") && !output.contains("unexpectedRecovery"));
         check(GatewayMonitor.event(Map.of("GatewayFailure", 1), PROD, 100).size() == 4);
         reject(rows.subList(0, 27));
+        reject("wrong shape");
+        var missing = new ArrayList<Object>(rows);
+        missing.set(1, false);
+        reject(missing);
+        var slow = rows();
+        slow.get(1).put("ms", 2000);
+        check(GatewayMonitor.summarize(slow).get("Friction").equals(3));
+        for (String name : List.of("Answers", "Unexpected")) {
+            try {
+                GatewayMonitor.event(Map.of(name, 1), PROD, 100);
+                throw new AssertionError("Accepted invalid metric set");
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().equals("Invalid synthetic report"));
+            }
+        }
         for (var change : List.of(Map.of("checks", 3), Map.of("checks", 4.0), Map.of("ms", -1),
                 Map.of("ms", 60001), Map.of("unexpectedRecovery", 1), Map.of("result", "other"),
-                Map.of("result", "ungraded"), Map.of("extra", "discard"))) {
+                Map.of("result", "ungraded"), Map.of("result", 1), Map.of("extra", "discard"))) {
             var invalid = rows();
             invalid.get(0).putAll(change);
             reject(invalid);
@@ -85,6 +100,14 @@ final class TestMonitor {
 
     @SuppressWarnings("unchecked")
     private static void template() throws Exception {
+        for (String invalid : List.of("{}", "[\"@BUILD_SPEC@\",\"@BUILD_SPEC@\"]")) {
+            try {
+                MonitorStack.template(invalid);
+                throw new AssertionError("Accepted invalid monitor template");
+            } catch (IllegalArgumentException expected) {
+                check(expected.getMessage().contains("single monitor specification"));
+            }
+        }
         String raw = MonitorStack.template();
         check(raw.getBytes(UTF_8).length < 51_200 && raw.equals(MonitorStack.template()));
         var template = (Map<String, Object>) Json.parse(raw);
@@ -111,9 +134,44 @@ final class TestMonitor {
                 + " public-preview/" + key + " >/dev/null"));
     }
 
+    private static void probe(String[] args, int code, long timeout) {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.PrintStream(bytes, false, UTF_8)) {
+            check(GatewayMonitor.run(args, timeout, out) == code);
+        }
+        var report = (Map<?, ?>) Json.parse(bytes.toString(UTF_8));
+        check(report.get("GatewayFailure").equals(code == 2 ? 1 : 0));
+        if (code != 2) check(report.get("WrongAnswer").equals(code));
+        check(!bytes.toString(UTF_8).contains("private marker"));
+    }
+
+    private static void process() throws IOException {
+        probe(new String[0], 2, 10);
+        Path script = Files.createTempFile("synthetic-monitor-", ".cjs");
+        String[] args = {script.toString(), "."};
+        try {
+            var fixture = rows();
+            for (int code = 0; code <= 1; code++) {
+                Files.writeString(script, "console.log(JSON.stringify(" + Json.stringify(fixture) + "))");
+                probe(args, code, 10);
+                fixture.get(0).put("result", "wrong");
+            }
+            for (String bad : List.of("process.exit(1)", "console.log('private marker')",
+                    "console.log('x'.repeat(16385))")) {
+                Files.writeString(script, bad);
+                probe(args, 2, 10);
+            }
+            Files.writeString(script, "setTimeout(() => {}, 30000)");
+            probe(args, 2, 0);
+        } finally {
+            Files.deleteIfExists(script);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         counters();
         template();
+        process();
         System.out.println("PASS public monitor counters, isolation, deployment inputs and inactive schedule");
     }
 }

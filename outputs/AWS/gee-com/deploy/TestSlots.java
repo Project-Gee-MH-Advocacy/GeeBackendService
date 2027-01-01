@@ -181,6 +181,116 @@ public final class TestSlots {
         reject(() -> RouterMigration.plan("prepare", broad, broad, A, PIN));
     }
 
+    private static void routerInputs(Slots both) {
+        var base = inline(both);
+        for (Map<String,Object> coords : List.of(Map.<String,Object>of(),
+                Map.<String,Object>of("CodeKey", 1, "CodeVersion", "v"),
+                Map.<String,Object>of("CodeKey", PIN.get("CodeKey"), "CodeVersion", "bad version"))) {
+            reject(() -> RouterMigration.plan("prepare", base, base, A, coords));
+        }
+        for (var change : List.<java.util.function.Consumer<Slots>>of(
+                s -> Slots.map(s.template, "Parameters").remove("CodeBucket"),
+                s -> Slots.map(s.resources, "Router").put("Type", "other"),
+                s -> s.props("Router").remove("LoggingConfig"),
+                s -> s.props("Router").put("Handler", "old"),
+                s -> s.props("Router").put("Code", Map.of("ZipFile", 1)),
+                s -> s.props("Router").put("Code", Map.of("ZipFile", " ")),
+                s -> s.props("Router").put("Role", Slots.arn("Other")),
+                s -> Slots.map(s.resources, "RouterRole").put("Type", "other"),
+                s -> Slots.map(s.resources, "Target").put("Type", "other"),
+                s -> s.pointTo("Answer", "Invoke"),
+                s -> Slots.map(s.resources, "Target").remove("DependsOn"),
+                s -> s.props("Target").put("ApiId", Slots.ref("Other")),
+                s -> s.vars("Router").put("UNKNOWN", "unexpected"),
+                s -> {
+                    s.vars("GreenFindAnswer").put("GEE_REVISION", A);
+                    s.vars("GreenFactCheck").put("GEE_REVISION", A);
+                })) {
+            var invalid = inline(both);
+            change.accept(invalid);
+            reject(() -> RouterMigration.plan("prepare", invalid, invalid, A, PIN));
+        }
+    }
+
+    private static void slotInputs(Slots both) {
+        reject(() -> Slots.map("text"));
+        reject(() -> Plan.observed(page(A).split("\n")[0]));
+        check(!Slots.immutable(" v1"));
+        for (Object rev : List.of(1, "bad")) {
+            var broken = build(A);
+            broken.vars("FindAnswer").put("GEE_REVISION", rev);
+            reject(() -> broken.active(A));
+        }
+        reject(() -> build(A).active(B));
+        var invoke = build(A);
+        invoke.props("Invoke").put("FunctionName", Slots.ref("GreenAnswer"));
+        reject(() -> invoke.active(A));
+        var unknown = build(A);
+        unknown.pointTo("Other", "Invoke");
+        reject(() -> unknown.active(A));
+        var pending = copy(both);
+        pending.resources.put("TemporaryInvoke", Map.of());
+        reject(() -> pending.active(A));
+        var duplicate = copy(both);
+        duplicate.vars("Router").put("GREEN", A);
+        reject(() -> duplicate.active(A));
+        var stale = copy(both);
+        stale.vars("Router").put("BLUE", C);
+        reject(() -> stale.active(C));
+        var legacy = inline(both);
+        legacy.props("Router").put("Handler", "other");
+        reject(() -> legacy.drain(A));
+        var noCode = inline(both);
+        noCode.props("Router").put("Code", Map.of());
+        reject(() -> noCode.drain(A));
+        reject(() -> both.requireInitialRoute(BLUE));
+        reject(() -> inline(both).verifyStage(A, BLUE, B));
+        reject(() -> both.verifyStage(A, BLUE, C));
+        reject(() -> both.verifyStage(A, GREEN, A));
+        reject(() -> both.verifyRoutes(A, GREEN, B));
+        reject(() -> both.verifyRoutes(A, BLUE, A));
+        reject(() -> Plan.verifyLive(both, A, GREEN));
+        reject(() -> RouterMigration.apply(copy(both), "unknown", PIN));
+        var reversed = copy(both);
+        for (var color : Slots.Color.values()) {
+            var revision = both.revision(color.other());
+            reversed.vars("Router").put(color.name(), revision);
+            for (String part : List.of("FindAnswer", "FactCheck"))
+                reversed.vars(color.id(part)).put("GEE_REVISION", revision);
+        }
+        reject(() -> RouterMigration.verifyRoutes(both, reversed));
+        var missing = build(A);
+        Slots.map(missing.template, "Parameters").remove("WorkerKey");
+        reject(() -> missing.stage(A, build(B), ART));
+        var candidate = build(B);
+        Slots.map(candidate.template, "Outputs", "Revision").put("Value", C);
+        reject(() -> build(A).stage(A, candidate, ART));
+        for (String field : List.of("Handler", "Code")) {
+            var invalid = build(B);
+            invalid.props("Answer").remove(field);
+            reject(() -> build(A).stage(A, invalid, ART));
+        }
+        var direct = inline(both).drain(B);
+        direct.resources.remove("Router");
+        reject(() -> direct.stage(B, build(C), NEXT));
+        var staged = build(A).stage(A, build(B), ART);
+        reject(() -> staged.enable(A, A));
+        for (String field : List.of("Handler", "S3Bucket", "S3Key")) {
+            var bad = copy(staged);
+            var router = bad.props("Router");
+            if (field.equals("Handler")) router.remove(field);
+            else Slots.map(router, "Code").remove(field);
+            reject(() -> bad.enable(A, B));
+        }
+        for (String field : List.of("Revision", "S3Bucket", "S3Key", "S3ObjectVersion", "extra")) {
+            var bad = copy(staged);
+            var receipt = Slots.map(bad.resources, "GreenAnswer", "Metadata", "RouterCandidate");
+            if (field.equals("Revision")) receipt.put(field, A);
+            else Slots.map(receipt, "Code").put(field, "");
+            reject(() -> bad.enable(A, B));
+        }
+    }
+
     private static void negative() {
         reject(() -> Plan.observed(page(A) + page(B)));
         reject(() -> Plan.observed("missing"));
@@ -262,6 +372,17 @@ public final class TestSlots {
         Files.writeString(Path.of(candidate), Json.stringify(build(B).template));
         Files.writeString(Path.of(artifacts), Json.stringify(ART));
         String stage = root.resolve("stage").toString(), enable = root.resolve("enable").toString();
+        String unchanged = root.resolve("unchanged").toString();
+        Plan.main(new String[]{"drain", live, html, unchanged});
+        check(Json.parse(Files.readString(Path.of(unchanged, "template.json"))).equals(build(A).template));
+        for (String[] bad : List.of(new String[0], new String[]{"other", live, html, stage},
+                new String[]{"enable", live, html, stage},
+                new String[]{"enable", live, html, stage, "--other", B})) {
+            try {
+                Plan.main(bad);
+                throw new AssertionError("Invalid planner arguments accepted");
+            } catch (IllegalArgumentException expected) { check(Files.notExists(Path.of(stage))); }
+        }
         Plan.main(new String[]{"stage", live, html, stage, "--build", candidate, "--artifacts", artifacts});
         String params = Files.readString(Path.of(stage, "parameters.json"));
         check(!params.contains("ParameterValue") && params.contains("UsePreviousValue"));
@@ -299,6 +420,8 @@ public final class TestSlots {
                 routerOnly(both, live, (mask & 1) != 0, (mask & 2) != 0);
         }
         routerGuards(both);
+        routerInputs(both);
+        slotInputs(both);
         routerCli(both, Path.of(args[1], "router-checks"));
         negative();
         cli(Path.of(args[1], "slot-checks"));

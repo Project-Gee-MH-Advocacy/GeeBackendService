@@ -74,6 +74,10 @@ java -ea -cp "$jar:$classes" TestAi "$data" "$tmp/replay"
 # Replay the actual gateway requests in a separate JVM. Each package owns its JSON and AWS classes.
 GEE_REVISION=$(<"$data/version.txt") GEE_EXPECTED_WORKER_SHA256=$(<"$data/worker.sha256") \
   bash workers/build.sh --replay "$tmp/replay" "$tmp/gee-workers.jar"
+if [[ $mode == test ]]; then
+  "${compiler[@]}" -cp "$classes:$runtime" -d "$classes" ../SiteBuild.java ../../prod/PublicSite.java ../../../../test/java/TestSites.java
+  (cd .. && java -ea -cp "$classes:$runtime" TestSites "$tmp")
+fi
 if [[ $mode == answer ]]; then
   mkdir -- "$dest"
   cp "$jar" "$tmp/gee-workers.jar" "$dest/"

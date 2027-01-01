@@ -44,7 +44,7 @@ final class RouterMigration {
                 "Expected a versioned router artifact");
     }
 
-    private static void apply(Slots next, String phase, Map<String,Object> coordinates) {
+    static void apply(Slots next, String phase, Map<String,Object> coordinates) {
         switch (phase) {
             case "prepare" -> {
                 var temp = Slots.copy(next.props("Router"));
@@ -66,6 +66,11 @@ final class RouterMigration {
         }
     }
 
+    static void verifyRoutes(Slots baseline, Slots next) {
+        for (var color : Slots.Color.values())
+            Slots.require(next.serving(baseline.revision(color)) == color, "Lost a route");
+    }
+
     static Slots plan(String phase, Slots baseline, Slots current, String observed, Map<String,Object> coordinates) {
         validate(baseline, observed, coordinates);
         // Derive the expected prior state from the original snapshot, never from a drifting stack.
@@ -74,8 +79,7 @@ final class RouterMigration {
             if (step.equals(phase)) {
                 Slots.require(expected.template.equals(current.template), "Unexpected phase, artifact or stack drift");
                 apply(expected, step, coordinates);
-                for (var color : Slots.Color.values())
-                    Slots.require(expected.serving(baseline.revision(color)) == color, "Lost a route");
+                verifyRoutes(baseline, expected);
                 return expected;
             }
             apply(expected, step, coordinates);

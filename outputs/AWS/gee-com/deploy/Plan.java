@@ -30,39 +30,40 @@ public final class Plan {
         throw new IllegalArgumentException("Missing option " + key);
     }
 
+    enum Operation { DRAIN, STAGE, ENABLE, ROUTER }
+
+    static void verifyLive(Slots result, String observed, Slots.Color live) {
+        Slots.require(result.serving(observed) == live, "Plan would disconnect the live page");
+    }
+
     public static void main(String[] args) throws IOException {
-        Slots.require(args.length >= 4 && args.length == switch (args[0]) {
-            case "drain" -> 4;
-            case "stage" -> 8;
-            case "enable" -> 6;
-            case "router" -> 12;
-            default -> 0;
-        }, "Expected drain|stage|enable|router DEPLOYED_JSON PAGE_HTML NEW_DIRECTORY and phase options");
+        var arity = Map.of("drain", 4, "stage", 8, "enable", 6, "router", 12);
+        Slots.require(args.length >= 4 && args.length == arity.getOrDefault(args[0], 0),
+                "Expected drain|stage|enable|router DEPLOYED_JSON PAGE_HTML NEW_DIRECTORY and phase options");
+        var operation = Operation.valueOf(args[0].toUpperCase(java.util.Locale.ROOT));
         var deployed = new Slots(read(args[1]));
         String page = Files.readString(Path.of(args[2]));
         String observed = observed(page);
-        boolean router = args[0].equals("router");
+        boolean router = operation == Operation.ROUTER;
         var live = router ? deployed.serving(observed) : deployed.active(observed);
         var dest = live.other();
         Map<String,Object> overrides = Map.of();
-        Slots result;
-        switch (args[0]) {
-            case "drain" -> result = deployed.drain(observed);
-            case "stage" -> {
+        Slots result = switch (operation) {
+            case DRAIN -> deployed.drain(observed);
+            case STAGE -> {
                 var artifacts = read(option(args, "--artifacts"));
-                result = deployed.stage(observed, new Slots(read(option(args, "--build"))), artifacts);
                 if (dest == Slots.Color.BLUE) overrides = artifacts;
+                yield deployed.stage(observed, new Slots(read(option(args, "--build"))), artifacts);
             }
-            case "enable" -> result = deployed.enable(observed, option(args, "--verified"));
-            case "router" -> {
+            case ENABLE -> deployed.enable(observed, option(args, "--verified"));
+            case ROUTER -> {
                 Slots.require(page.equals(Files.readString(Path.of(option(args, "--baseline-page")))),
                         "Served page changed during migration");
-                result = RouterMigration.plan(option(args, "--phase"), new Slots(read(option(args, "--baseline"))),
+                yield RouterMigration.plan(option(args, "--phase"), new Slots(read(option(args, "--baseline"))),
                         deployed, observed, read(option(args, "--artifacts")));
             }
-            default -> throw new IllegalArgumentException("Unknown phase");
-        }
-        Slots.require(result.serving(observed) == live, "Plan would disconnect the live page");
+        };
+        verifyLive(result, observed, live);
         var parameters = new ArrayList<Map<String,Object>>();
         for (String key : Slots.map(deployed.template, "Parameters").keySet()) {
             parameters.add(overrides.containsKey(key)

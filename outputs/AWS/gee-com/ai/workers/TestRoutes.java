@@ -49,6 +49,145 @@ public final class TestRoutes {
                 || calls.get() != 1) throw new AssertionError("Worker isolation failed");
     }
 
+    private static void jsonBoundaries() {
+        String controls = "\"\\/\b\f\n\r\t\u0001🌱";
+        if (!controls.equals(Json.parse(Json.stringify(controls)))) throw new AssertionError();
+        if (!"A/".equals(Json.parse("\"\\u0041\\/\""))) throw new AssertionError();
+        String values = " [null, true, false, [], {}, 1.25, 1e0, 1E2, -2147483649, 2147483648] ";
+        var expected = java.util.Arrays.asList(null, true, false, List.of(), Map.of(), 1.25, 1.0, 100.0,
+                -2147483649L, 2147483648L);
+        if (!expected.equals(Json.parse(values)) || !expected.equals(Json.parse(Json.stringify(expected))))
+            throw new AssertionError("JSON scalar types changed");
+        for (String invalid : List.of("", "true false", "{x}", "{\"a\" 1}", "{\"a\":null,\"a\":1}",
+                "{\"x\":0", "[1", "[?", "\"\n\"", "\"", "\"\\", "\"\\x\"", "\"\\u12\"",
+                "\"\\u00X0\"", "\"\\u００００\"", "\"\\ud800\"", "\"\\ud800a\"", "1e999",
+                "9223372036854775808", "1".repeat(129), "[".repeat(65) + "0" + "]".repeat(65)))
+            reject(() -> Json.parse(invalid));
+        for (Object invalid : List.of(Double.NaN, Map.of(1, "bad"), new Object(), "\udc00"))
+            reject(() -> Json.stringify(invalid));
+        Object nested = 0;
+        for (int i = 0; i < 65; i++) nested = List.of(nested);
+        Object deep = nested;
+        reject(() -> Json.stringify(deep));
+    }
+
+    private static void workerVersion() throws Exception {
+        for (String version : new String[]{null, "invalid"}) {
+            try {
+                new ModelWorker(version, (id, body) -> Map.of());
+                throw new AssertionError("Accepted invalid revision");
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().equals("Invalid revision")) throw expected;
+            }
+        }
+        var stale = new java.io.ByteArrayInputStream("old".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        for (var stream : new java.io.InputStream[]{null, stale}) {
+            try {
+                ModelWorker.verifyCode(stream, "new");
+                throw new AssertionError("Accepted stale code");
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().equals("Stale worker code")) throw expected;
+            }
+        }
+    }
+
+    private static Map<String,Object> changed(Map<String,Object> before, String key, Object value) {
+        var copy = new java.util.LinkedHashMap<>(before);
+        copy.put(key, value);
+        return copy;
+    }
+
+    private static void requestBoundaries(FindAnswerHandler find) {
+        var valid = event("submit_body", Map.of("message", "hello"), "body");
+        var request = ModelWorker.object(valid.get("request"));
+        var config = ModelWorker.object(request.get("toolConfig"));
+        var spec = ModelWorker.object(ModelWorker.object(((List<?>)config.get("tools")).getFirst()).get("toolSpec"));
+        var schema = ModelWorker.object(ModelWorker.object(spec.get("inputSchema")).get("json"));
+        java.util.function.Consumer<Map<String,Object>> invalid = body ->
+                reject(() -> find.handleRequest(changed(valid, "request", body)));
+        for (Object profile : List.of(1, "unknown")) reject(() -> find.handleRequest(changed(valid, "profile", profile)));
+        reject(() -> find.handleRequest(changed(valid, "request", 1)));
+        invalid.accept(changed(request, "extra", true));
+        for (Object bad : List.of("text", List.of(), List.of(Map.of()), List.of(Map.of("text", 2)),
+                List.of(Map.of("text", " ")))) invalid.accept(changed(request, "system", bad));
+        for (Object bad : List.of(Map.of(), Map.of("role", "assistant", "content", List.of())))
+            invalid.accept(changed(request, "messages", List.of(bad)));
+        invalid.accept(changed(request, "toolConfig", changed(config, "extra", 0)));
+        invalid.accept(changed(request, "toolConfig", changed(config, "toolChoice", Map.of())));
+        java.util.function.Consumer<Map<String,Object>> badSpec = value ->
+                invalid.accept(changed(request, "toolConfig", changed(config, "tools", List.of(Map.of("toolSpec", value)))));
+        badSpec.accept(changed(spec, "name", 1));
+        for (var bad : List.of(changed(schema, "type", "string"), changed(schema, "additionalProperties", true),
+                changed(schema, "required", false), changed(schema, "required", List.of()),
+                changed(schema, "required", List.of("unknown")))) {
+            badSpec.accept(changed(spec, "inputSchema", Map.of("json", bad)));
+        }
+        for (var inference : List.of(Map.of(), Map.of("maxTokens", 192), Map.of("maxTokens", 192, "temperature", 1.0)))
+            invalid.accept(changed(request, "inferenceConfig", inference));
+        var sonnet = changed(valid, "profile", ModelWorker.SONNET);
+        reject(() -> find.handleRequest(sonnet));
+        verify(FIND, changed(sonnet, "request", changed(request, "inferenceConfig", Map.of("maxTokens", 192))));
+    }
+
+    private static void drafting(FindAnswerHandler find) {
+        var chat = Map.<String,Object>of("message", "hello", "history", List.of());
+        for (Object bad : List.of(1, " ", " text", "a\tb"))
+            reject(() -> find.handleRequest(event("chat_reply", changed(chat, "message", bad), "safe", "reply")));
+        for (Object bad : List.of("history", List.of(1,2,3,4), List.of(Map.of("user","","assistant","a")),
+                List.of(Map.of("user","u","assistant","a".repeat(721)))))
+            reject(() -> find.handleRequest(event("chat_reply", changed(chat, "history", bad), "safe", "reply")));
+        verify(FIND, event("chat_reply", changed(chat, "message", "a\nb"), "safe", "reply"));
+        reject(() -> find.handleRequest(event("submit_body", chat, "wrong")));
+        reject(() -> find.handleRequest(event("submit_body", Map.of(), "body")));
+        var topic = Map.<String,Object>of("topic","Library","task","Hours","already_discussed",List.of());
+        var styled = changed(topic, "style", "plain");
+        verify(FIND, event("answer_rights", styled, "message", "alternative"));
+        for (Object bad : List.of(1, "", "x".repeat(129)))
+            reject(() -> find.handleRequest(event("answer_rights", changed(topic, "style", bad), "message", "alternative")));
+        reject(() -> find.handleRequest(event("answer_rights", styled, "message")));
+        verify(FIND, event("answer_rights", changed(topic, "evidence", List.of()), "alternative", "response"));
+        for (var keys : List.of(new String[]{"alternative"}, new String[]{"other","response"},
+                new String[]{"alternative","other"})) reject(() -> find.handleRequest(event("answer_rights", topic, keys)));
+        var ask = Map.<String,Object>of("question","When?", "style","plain", "sources",Map.of("claim1", "x"));
+        var focus = changed(ask, "focus", "hours");
+        verify(FIND, event("answer_rights", focus, "answer","source"));
+        reject(() -> find.handleRequest(event("answer_rights", focus, "answer")));
+        verify(FIND, event("answer_rights", ask, "answer","cite","ask"));
+        for (var keys : List.of(new String[]{"ask"}, new String[]{"claim1","other"}, new String[]{"claim2","ask"}))
+            reject(() -> find.handleRequest(event("answer_rights", ask, keys)));
+        for (Object sources : List.of(Map.of(), Map.of("x", "a"), numbered("claim", 7)))
+            reject(() -> find.handleRequest(event("answer_rights", changed(ask, "sources", sources), "ask", "x")));
+    }
+
+    private static Map<String,Object> numbered(String prefix, int size) {
+        var items = new java.util.LinkedHashMap<String,Object>();
+        for (int i = 1; i <= size; i++) items.put(prefix + i, "fixture");
+        return items;
+    }
+
+    private static void reviews(FactCheckHandler check) {
+        var question = Map.<String,Object>of("question","When?", "answer","Weekdays.", "suggestion","What time?",
+                "segments", Map.of("1","Weekdays."), "sources",Map.of("s","Guide"));
+        reject(() -> check.handleRequest(event("check_answer", question, "relevant")));
+        reject(() -> check.handleRequest(event("check_answer", question, "safe", "relevant")));
+        for (String key : List.of("segments", "sources"))
+            reject(() -> check.handleRequest(event("check_answer", changed(question, key, Map.of()), "safe","relevant","ask","rows")));
+        var claims = Map.<String,Object>of("question","Hours", "claims",Map.of("claim1", "x"), "follow_up","Tomorrow?");
+        reject(() -> check.handleRequest(event("check_answer", claims, "safe","relevant")));
+        for (Object bad : List.of(Map.of(), numbered("claim", 13), Map.of("claim2","x"),
+                Map.of("claim1", Map.of("reference","guide","passage"," ","claim","open"))))
+            reject(() -> check.handleRequest(event("check_answer", changed(claims,"claims",bad), "safe","relevant","claim1")));
+        reject(() -> check.handleRequest(event("check_answer", changed(claims,"claims",Map.of("claim0","x")),
+                "safe","relevant","claim0")));
+        var topic = Map.<String,Object>of("topic","Library", "current_goal","Hours",
+                "sentences",Map.of("s1","Weekdays."), "evidence",Map.of("1","Guide"));
+        for (String key : List.of("sentences", "evidence"))
+            reject(() -> check.handleRequest(event("check_answer", changed(topic,key,Map.of()), "safe","relevant","s1")));
+        reject(() -> check.handleRequest(event("check_answer", topic, "safe","relevant")));
+        reject(() -> check.handleRequest(event("check_answer", topic, "safe","relevant","s2")));
+        reject(() -> check.handleRequest(event("check_answer", changed(topic,"sentences",Map.of("s5","x")), "safe","relevant","s5")));
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length == 1 && "--replay".equals(args[0])) {
             int drafts = 0, reviews = 0;
@@ -91,6 +230,11 @@ public final class TestRoutes {
         var unavailable = new ModelWorker(VERSION, (id, body) -> { throw new AssertionError("Unexpected model call"); });
         var check = new FactCheckHandler(unavailable);
         var find = new FindAnswerHandler(unavailable);
+        jsonBoundaries();
+        workerVersion();
+        requestBoundaries(find);
+        drafting(find);
+        reviews(check);
         reject(() -> find.handleRequest(event("chat_reply", ask, "safe", "reply")));
         reject(() -> find.handleRequest(event("chat_reply", chat, "reply")));
         reject(() -> find.handleRequest(event("answer_rights", chat, "safe", "reply")));
