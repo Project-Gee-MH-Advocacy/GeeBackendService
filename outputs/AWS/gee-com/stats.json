@@ -678,5 +678,5 @@
       }
     ]
   },
-  "refreshTotals": false
+  "refreshTotals": true
 }

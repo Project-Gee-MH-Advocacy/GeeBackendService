@@ -1,0 +1,88 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Read-only Project Gee public summary on the existing HTTP API.
+Parameters:
+  ApiId: {Type: String, AllowedPattern: '[a-z0-9]+'}
+  Daily: {Type: String, AllowedPattern: '[-a-zA-Z0-9_.]{3,255}'}
+  KeyArn: {Type: String, AllowedPattern: 'arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/[a-zA-Z0-9-]+'}
+  RuntimeBucket: {Type: String, MinLength: 3}
+  RuntimeKey: {Type: String, AllowedPattern: '[-a-zA-Z0-9_./]+[.]jar'}
+  RuntimeVersion: {Type: String, AllowedPattern: '(?!null$).+'}
+Resources:
+  Reader:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AggregateCounters
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: dynamodb:BatchGetItem
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${Daily}'
+                Condition:
+                  'Null': {'dynamodb:Attributes': 'false'}
+                  StringEqualsIfExists: {'dynamodb:Select': SPECIFIC_ATTRIBUTES}
+                  ForAllValues:StringEquals:
+                    dynamodb:Attributes:
+                      [day, expires, gee_entry, gee_help, gee_guide, gee_story, gee_about, gee_sources,
+                       gee_privacy, gee_how, gee_restores, gee_traffic_src0, gee_traffic_src1, gee_traffic_src2,
+                       gee_traffic_src3, gee_traffic_src4, gee_traffic_src5, gee_traffic_tool0, gee_traffic_tool1,
+                       gee_traffic_tool2, gee_traffic_tool3, gee_traffic_tool4, gee_traffic_tool5, gee_traffic_activation,
+                       gee_traffic_entrances, gee_traffic_marked_entrances, gee_speed_reports, gee_speed_compact,
+                       gee_speed_compactknown, gee_speed_compactslow, gee_speed_wide, gee_speed_wideknown,
+                       gee_speed_wideslow, gee_speed_reload, gee_speed_history, gee_speed_first, gee_speed_firstslow,
+                       gee_speed_dom, gee_speed_domslow, gee_speed_load, gee_speed_loadslow, gee_speed_paint,
+                       gee_speed_paintslow, gee_speed_script, gee_speed_resource, gee_speed_promise]
+              # GetMetricData has no metric-level resource ARN. The handler fixes the namespace and dimensions.
+              - Effect: Allow
+                Action: cloudwatch:GetMetricData
+                Resource: '*'
+                Condition:
+                  StringEquals: {'aws:RequestedRegion': !Ref 'AWS::Region'}
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Ref KeyArn
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub 'dynamodb.${AWS::Region}.${AWS::URLSuffix}'
+                    kms:EncryptionContext:aws:dynamodb:tableName: !Ref Daily
+  Handler:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt Reader.Arn
+      Runtime: java21
+      Handler: PublicSummary::handleRequest
+      MemorySize: 512
+      Timeout: 12
+      Environment:
+        Variables: {COUNTS: !Ref Daily, API_ID: !Ref ApiId}
+      Code: {S3Bucket: !Ref RuntimeBucket, S3Key: !Ref RuntimeKey, S3ObjectVersion: !Ref RuntimeVersion}
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Handler
+      Principal: apigateway.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${ApiId}/$default/GET/statistics/summary'
+  Target:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref ApiId
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Handler.Arn
+      PayloadFormatVersion: '2.0'
+  Summary:
+    Type: AWS::ApiGatewayV2::Route
+    DependsOn: Invoke
+    Properties:
+      ApiId: !Ref ApiId
+      RouteKey: 'GET /statistics/summary'
+      AuthorizationType: NONE
+      Target: !Join ['/', [integrations, !Ref Target]]

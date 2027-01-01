@@ -139,6 +139,7 @@ html.enlarged .gs progress,html.enlarged .gs-topics li span+span{grid-area:2/1/3
 html.enlarged .gs .gs-number{font-size:min(18vw,3rem)}
 html.enlarged .gs .gs-dots{justify-self:start}
 html.enlarged .gs-hero{background:#fcf6e7}
+@media(max-width:550px){html.enlarged .gs h2{font-size:min(1.9rem,11vw)}}
 @media(forced-colors:active){.gs button[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-4px}.gs i{background:CanvasText;forced-color-adjust:none}.gs .gap,.gs .gs-miss{border:1px solid CanvasText;background:Canvas}}
 .gs summary small{margin-left:auto;font-weight:450;text-align:right}
 .gs summary:after{flex:none}
