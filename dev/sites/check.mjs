@@ -127,7 +127,7 @@ const body = new Element('body')
 const page = new Element('article')
 body.append(page)
 for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
-  'turn-cue', 'latest', 'follow-label',
+  'turn-cue', 'latest', 'jump-prompts', 'follow-label',
   'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
   page.append(new Element('div', name))
 }

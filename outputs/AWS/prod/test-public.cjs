@@ -26,6 +26,10 @@ const root=process.argv[2]
   await demo.addInitScript(()=>localStorage.setItem('projectGee.nickname.v1','G'))
   await demo.goto(origin+'/landing#gee-preview')
   assert(await demo.locator('.gp-forget').isVisible())
+  const sendButton=demo.getByRole('button',{name:'Send',exact:true})
+  assert(await sendButton.isDisabled())
+  assert.equal(await sendButton.innerText(),'Send')
+  assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
   const previousSize=demo.viewportSize()
   for(const [width,height] of [[1440,874],[1280,720],[961,768],[390,844],[320,568]]){
    await demo.setViewportSize({width,height})
@@ -37,6 +41,12 @@ const root=process.argv[2]
     assert(box.y>=0 && box.y+box.height<=height+1 && box.x>=0 && box.x+box.width<=width+1)
     await button.click({trial:true})
    }
+   const sendBox=await sendButton.boundingBox()
+   assert(sendBox.width>=76 && sendBox.height>=76 && sendBox.x+sendBox.width<=width)
+   const plane=await sendButton.locator('svg').boundingBox()
+   const label=await sendButton.locator('span').boundingBox()
+   assert(plane.width>=32 && plane.height>=32 && plane.y+plane.height<label.y)
+   assert(label.y+label.height<=sendBox.y+sendBox.height)
    const layout=await demo.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
     const area=document.querySelector('.gp-scroll')
@@ -49,17 +59,30 @@ const root=process.argv[2]
   }
   await demo.setViewportSize(previousSize)
   await demo.locator('.gp-options button').first().click()
+  assert(await sendButton.isEnabled())
   assert.equal(await demo.inputValue('.gp-compose textarea'),await demo.locator('.gp-options button').first().textContent())
-
+  await demo.click('.gp-clear')
+  assert(await sendButton.isDisabled())
+  await demo.fill('.gp-compose textarea','   ')
+  assert(await sendButton.isDisabled())
 
   await demo.click('.gp-forget')
   const field=demo.locator('.gp-compose textarea')
+  await demo.setViewportSize({width:320,height:568})
+  await demo.evaluate(()=>window.scrollTo(0,0))
+  assert(await sendButton.evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight))
   assert.doesNotMatch(await demo.innerText('.gp-intro'),/prepared answers/i)
   assert.doesNotMatch(await demo.innerText('.gee-preview'),/preview/i)
   assert.doesNotMatch(await demo.locator('.gee-preview').getAttribute('aria-label'),/preview/i)
-  for(const [width,rows] of [[1280,5],[320,2]]){
+  for(const width of [1280,320]){
    await demo.setViewportSize({width,height:780})
-   await field.fill(Array(rows).fill('test').join('\n'))
+   await field.fill('')
+   const empty=await field.boundingBox()
+   assert.equal(await field.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
+   await field.fill('one\ntwo')
+   assert(Math.abs((await field.boundingBox()).height-empty.height)<1)
+   await field.fill('one\ntwo\nthree\nfour\nfive')
+   assert((await field.boundingBox()).height>empty.height+60)
    assert(await field.evaluate(el=>el.scrollHeight===el.clientHeight))
    await field.press('Enter')
    assert((await field.inputValue()).endsWith('\n'))
@@ -72,6 +95,7 @@ const root=process.argv[2]
    const counted=!s.trim()?null:down?demo.waitForEvent('requestfailed',r=>r.url()===metric):demo.waitForResponse(metric)
    await demo.press('.gp-compose textarea','Control+Enter')
    await counted
+   assert(await sendButton.isDisabled())
    assert.equal(await demo.locator('.gee-preview .practical-picker,.gee-preview select[aria-label="Browse questions by topic"]').count(),0)
    assert.equal(await demo.locator('.gp-log > div > :is(p,h3),.gp-log h3').count(),0)
    assert.equal(await demo.locator('.gp-log .gp-vote').count(),0)
@@ -112,6 +136,7 @@ const root=process.argv[2]
   assert.deepEqual(bodies.slice(1),socialTurns.map(()=>'a30007'))
   for(const prompt of ['Hi, what are my rights?','Hey, hello! What are my rights?']){
    await ask(prompt)
+   assert.equal(await lastTurn.locator(':scope > div').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(225, 246, 232)')
    assert.match(await lastTurn.innerText(),/in writing and aloud/)
    assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
    assert.match(bodies.at(-1),/^a400171+$/)

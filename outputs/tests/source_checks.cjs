@@ -9,7 +9,7 @@ const limits=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../AWS/gee-com/r
 const cases=Object.entries(limits).filter(([k])=>!['private','unknown'].includes(k)).map(([k,[title,line,noFacts]])=>[title,noFacts?0:1])
 cases.push(['Can I ask for a review hearing?',1],['What next?',1],['I would like a second opinion about my treatment',1],
  ['How do I get an independent rights advisor?',1],['Can I get an advocate for my hearing?',1],
- ['What is the capital of Peru?',0],['My name is FictionalMarker42. What are my rights?',0],['I can’t breathe',0])
+ ['What is the capital of Peru?',0,'Lima'],['My name is FictionalMarker42. What are my rights?',0],['I can’t breathe',0])
 const shared=[['Please explain my rights',1],['Could I request a review panel hearing?',1],
  ['How can I talk to an independent rights adviser?',1],['Can you explain form seven?',1],
  ['rights advisor',1],['What can I say?',0],['I feel alone',0],['FictionalMarker42',0]]
@@ -63,7 +63,7 @@ async function exercise(browser,original,list,corrupt){
  if(!first)await p.locator('.actions .secondary').first().click()
  const field=p.locator(first?'.gp-compose textarea':'dialog textarea').first()
  const reply=p.locator(first?'.gp-log>div:last-child>div:last-child':'.chat-exchange:last-child .gee-turn')
- for(const [question,expected] of list){
+ for(const [question,expected,quickReply] of list){
   const before=reports.length
   const counted=p.waitForResponse(origin+'/answer-metrics')
   await field.fill(question)
@@ -75,8 +75,20 @@ async function exercise(browser,original,list,corrupt){
    assert(await guide.evaluate(d=>d.open))
   }
   await counted
+  assert.equal(reports.length,before+1,'One counter per reply')
+  assert.equal(reports.at(-1),expected,question+' · '+(corrupt?.[0]||'clean')+' · '+reports.at(-1))
   assert.equal(await reply.locator('.gp-vote,.answer-feedback').count(),0)
   assert.doesNotMatch(await reply.textContent(),/Rate (this )?answer/i)
+  const bubble=first?reply:reply.locator('..')
+  const fill=el=>getComputedStyle(el).backgroundColor
+  assert.equal(await bubble.evaluate(fill),'rgb(225, 246, 232)')
+  assert.equal(await field.evaluate(fill),'rgb(255, 255, 255)')
+  // A local conversation reply has no source score or disclosure.
+  if(quickReply){
+   assert.equal(await reply.textContent(),quickReply)
+   assert.equal(await reply.locator('.fact-checker-confidence,.answer-sources,a').count(),0)
+   continue
+  }
   const sources=reply.locator(first?'.gp-sources':'.answer-sources')
   // The patient page keeps the meter in the answer header. The founder preview nests it in the disclosure.
   const confidence=reply.locator(first?'.gp-sources .fact-checker-confidence':'.answer-head .fact-checker-confidence')
@@ -88,8 +100,6 @@ async function exercise(browser,original,list,corrupt){
   assert(await sources.evaluate(d=>d.open))
   assert(await confidence.isVisible())
   if(!first&&expected===1)assert(await sources.locator('.direct-source').first().isVisible())
-  assert.equal(reports.length,before+1,'One counter per reply')
-  assert.equal(reports.at(-1),expected,question+' · '+(corrupt?.[0]||'clean')+' · '+reports.at(-1))
   const text=await reply.textContent()
   if(expected===1)assert.match(text,/B\.C\. reference edition/)
   if(expected>1){

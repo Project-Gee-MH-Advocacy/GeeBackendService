@@ -84,6 +84,11 @@ async function checkPhoneChat(browser,html){
  }
  await panel.locator('.chat-status').filter({hasText:'AI can make mistakes'}).waitFor()
  assert(await panel.locator('#send-keys').isHidden())
+ await p.setViewportSize({width:320,height:568})
+ await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+ assert(await panel.locator('.chat-prompts').evaluate(visible),'All three starter questions fit a short phone')
+ await p.setViewportSize(viewport)
+ await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
  for(const question of await panel.locator('.chat-prompts button').all()){
    assert(await question.evaluate(visible),'Starter above the input')
    assert(await question.evaluate(el=>{
@@ -103,6 +108,13 @@ async function checkPhoneChat(browser,html){
  assert(await latest.isHidden())
  assert(await answer.evaluate(visible))
  assert(await panel.locator('.gee-bubble').last().evaluate(el=>el===document.activeElement))
+ const jump=panel.locator('.jump-prompts')
+ await jump.tap()
+ const first=panel.locator('.chat-prompts button').first()
+ assert(await first.evaluate(visible))
+ assert(await first.evaluate(el=>el===document.activeElement))
+ assert.equal(await panel.locator('.chat-exchange').count(),2)
+ assert.equal(await field.inputValue(),'')
  await ask('Why does the moon shine?')
  assert.match(await panel.locator('.gee-turn').last().innerText(),/up to 3 earlier messages from you and Gee’s replies/)
  for(const choice of ['.gee-chat-allow','.gee-chat-decline']){
@@ -438,6 +450,8 @@ async function checkPhoneChat(browser,html){
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
        await checkSuggestionIcons(chatPanel)
+       // The launch click can land under a centered suggestion. Compare idle fills.
+       await p.mouse.move(0,0)
        const fills=items=>items.map(el=>getComputedStyle(el).backgroundImage)
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
        if(width>=680){
@@ -470,12 +484,14 @@ async function checkPhoneChat(browser,html){
          const hint=el.getBoundingClientRect(),box=el.previousElementSibling.getBoundingClientRect()
          return hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
        }))
-       const fiveRows=async()=>assert(await input.evaluate(el=>{
+       const visibleRows=async rows=>assert(await input.evaluate((el,n)=>{
          const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
-         return el.rows===5&&Math.abs(el.clientHeight-padding-5*parseFloat(css.lineHeight))<2&&
+         return Math.abs(el.clientHeight-padding-n*parseFloat(css.lineHeight))<2&&
            parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
-       }),'Five visible lines with space above the input at '+width)
-       await fiveRows()
+       },rows),rows+' visible lines with space above the input at '+width)
+       await visibleRows(2)
+       await input.fill('one\ntwo\nthree')
+       await visibleRows(3)
        const sendBox=await send.boundingBox()
        for(const length of [359,360,400]){
          await input.fill('a'.repeat(length))
@@ -483,10 +499,15 @@ async function checkPhoneChat(browser,html){
          assert.deepEqual(await send.boundingBox(),sendBox,'Send must stay put at '+length)
        }
        await input.fill('one\ntwo\nthree\nfour\nfive')
-       await fiveRows()
+       await visibleRows(5)
        assert(await keys.isHidden())
        assert(await input.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+       await input.press('End')
+       await input.press('Enter')
+       await visibleRows(5)
+       assert(await input.evaluate(el=>el.scrollHeight>el.clientHeight))
        await input.fill('')
+       await visibleRows(2)
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
        const showReply=async submit=>{
@@ -516,17 +537,26 @@ async function checkPhoneChat(browser,html){
          assert(!await options.evaluate(d=>d.open))
          assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
          assert(await hello.isVisible())
-         await fiveRows()
+         await visibleRows(2)
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
+       assert.equal(await send.innerText(),'Send')
        assert(await send.evaluate(button=>{
          const icon=button.querySelector(':scope > svg[aria-hidden="true"][focusable="false"]')
          const box=button.getBoundingClientRect(),mark=icon?.getBoundingClientRect()
-         return box.width>=48&&box.height>=48&&mark?.width>=22&&mark.height>=22&&
-           Math.abs(mark.x+mark.width/2-box.x-box.width/2)<=2&&Math.abs(mark.y+mark.height/2-box.y-box.height/2)<=2&&
+         const label=button.querySelector('span').getBoundingClientRect()
+         const field=button.closest('.ask-area').querySelector('textarea').getBoundingClientRect()
+         return box.width>=76&&box.height>=76&&mark?.width>=32&&mark.height>=32&&
+           field.right<box.left&&box.right<=innerWidth&&Math.abs(box.bottom-field.bottom)<1&&
+           mark.bottom<label.top&&label.bottom<=box.bottom&&label.height>0&&
+           [mark,label].every(r=>Math.abs(r.x+r.width/2-box.x-box.width/2)<=2)&&
+           button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight&&
            getComputedStyle(icon).fill===getComputedStyle(button).color
-       }),'Send keeps a centered decorative icon and a full touch target')
+       }),'Send has a centered plane above its label beside the draft at '+width)
+       await input.fill('   ')
+       assert(await send.isDisabled())
+       await input.fill('')
        assert.equal(await chatPanel.locator('#heading').textContent(),'Chat with Gee AI')
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16))
        assert(await p.locator('body>dialog[open]').evaluate(dialog=>{
@@ -566,14 +596,15 @@ async function checkPhoneChat(browser,html){
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-start-'+width+'.png'})
        const question=p.locator('dialog .chat-prompts button').first()
        assert.equal(await question.innerText(),'Why can’t I leave?')
-       const composerFill=el=>getComputedStyle(el).backgroundImage
+       const composerFill=el=>getComputedStyle(el).backgroundColor
        const emptyFill=await input.evaluate(composerFill)
-       const idleSend=await send.evaluate(composerFill)
-       assert(emptyFill.startsWith('linear-gradient(150deg'))
+       const sendFill=el=>getComputedStyle(el).backgroundImage
+       const idleSend=await send.evaluate(sendFill)
+       assert.equal(emptyFill,'rgb(255, 255, 255)')
        await input.fill('Keep this fictional draft')
        assert.equal(await input.evaluate(composerFill),emptyFill)
-       assert((await send.evaluate(composerFill)).startsWith('linear-gradient(150deg'))
-       assert.notEqual(await send.evaluate(composerFill),idleSend)
+       assert((await send.evaluate(sendFill)).startsWith('linear-gradient(150deg'))
+       assert.notEqual(await send.evaluate(sendFill),idleSend)
        await question.click()
        assert.equal(await input.inputValue(),'Keep this fictional draft')
        assert(await hello.isVisible())
@@ -593,9 +624,11 @@ async function checkPhoneChat(browser,html){
        assert(await patient.locator('.privacy-note').isVisible())
        assert(await keys.isVisible())
        assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy')
-       assert((await patient.evaluate(composerFill)).startsWith('linear-gradient(150deg'))
+       const replyFill=await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)
+       assert.equal(replyFill,'rgb(225, 246, 232)')
+       assert.equal(new Set([replyFill,emptyFill,await patient.evaluate(composerFill)]).size,3)
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
-       assert((await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)).startsWith('linear-gradient(150deg'))
+       await visibleRows(2)
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
