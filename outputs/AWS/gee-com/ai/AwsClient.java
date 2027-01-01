@@ -25,7 +25,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * The eight AWS operations available to the anonymous question handler.
+ * Bounded AWS transport shared by the gateway and the slot router.
  * Fixed endpoints only, no credential discovery, proxy, redirects, request logs or application retries.
  * Uses Lambda's temporary role and the AWS Signature Version 4 header protocol.
  */
@@ -95,10 +95,12 @@ final class AwsClient implements Answer.Aws {
         return ((String)value).replace(":", "%3A");
     }
 
-    record Operation(String host, String signingName, String region, String path, String target, String body) {
+    record Operation(String host, String signingName, String region, String path, String target, String body, int timeout) {
+        Operation(String host, String signingName, String region, String path, String target, String body) {
+            this(host, signingName, region, path, target, body, "lambda".equals(signingName) ? 11 : 3);
+        }
         String method() { return body.isEmpty() ? "GET" : "POST"; }
         boolean worker() { return signingName.equals("lambda"); }
-        int timeout() { return worker() ? 11 : 3; }
         String contentType() {
             if (target.isEmpty()) return "application/json";
             return signingName.equals("dynamodb") ? "application/x-amz-json-1.0" : "application/x-amz-json-1.1";
@@ -228,8 +230,27 @@ final class AwsClient implements Answer.Aws {
         }
     }
 
+    // Separate entry point from the gateway's strictly typed worker API. The router's execution
+    // role can invoke only the two stack-owned answers. The HTTP integration times out at 27s.
+    static Operation slotOperation(String function, Map<String,Object> event) {
+        if (!function.matches("[A-Za-z0-9_-]{1,64}")) throw unavailable();
+        return new Operation("lambda." + HOME + ".amazonaws.com", "lambda", HOME,
+                "/2015-03-31/functions/" + function + "/invocations", "", Json.stringify(event), 26);
+    }
+
+    @SuppressWarnings("unchecked")
+    static Map<String,Object> invokeSlot(String function, Map<String,Object> event) {
+        var client = new AwsClient(System.nanoTime() + TimeUnit.SECONDS.toNanos(26));
+        var result = client.send(slotOperation(function, event));
+        if (!(result.get("Payload") instanceof Map<?,?> reply)) throw unavailable();
+        return (Map<String,Object>) reply;
+    }
+
     @Override public Map<String,Object> call(String service, String region, String name, Map<String,Object> input) {
-        var op = operation(service, region, name, input);
+        return send(operation(service, region, name, input));
+    }
+
+    private Map<String,Object> send(Operation op) {
         remaining(op);
         var request = signed(op, Instant.now(), environment("AWS_ACCESS_KEY_ID"),
             environment("AWS_SECRET_ACCESS_KEY"), environment("AWS_SESSION_TOKEN"));

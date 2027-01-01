@@ -30,8 +30,9 @@ The forwarder never replays a request on another revision.
 The gateway calls each handler directly. Fact Check can review a supplied draft
 without calling Find Answer. The [stack](answer-template.json) gives each handler its own
 execution role and restricts model access to the approved profiles. Neither
-worker can invoke the other or access the counter table. Only the gateway
-has an HTTP integration.
+worker can invoke the other or access the counter table. A single-slot stack connects
+HTTP directly to its gateway. The two-slot stack uses [Router.java](Router.java) to pick one
+gateway by revision. The router and gateway share a JAR and run under separate roles.
 
 The gateway checks the route and revision before reading a result. It withholds
 unverified answers on timeout, incomplete review, unsupported claims or a

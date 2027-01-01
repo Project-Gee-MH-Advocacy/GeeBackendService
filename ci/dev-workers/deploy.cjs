@@ -27,13 +27,13 @@ function plan(t, configs, digest, version) {
     assert.equal(c.LastUpdateStatus,'Successful')
     assert.equal(c.Runtime,p.Runtime)
     assert.equal(c.Handler,p.Handler)
-    assert.ok(['python3.12:pipeline.handler','java21:Pipeline::handleRequest'].includes(p.Runtime+':'+p.Handler))
+    assert.equal(p.Runtime,'java21')
+    assert.equal(p.Handler,'Pipeline::handleRequest')
     assert.deepEqual(p.Role,{'Fn::GetAtt':[k+'Role','Arn']})
     assert.equal(c.Environment.Variables.KIND,k.toLowerCase())
     assert.equal(c.Environment.Variables.SOURCE_ARN,'arn:aws:sqs:ca-central-1:436001847949:'+queues[k].split('/').pop())
     assert.deepEqual(p.Code.S3Bucket,{Ref:'Bucket'})
     assert.equal(p.Code.S3Key,'build/'+Buffer.from(c.CodeSha256,'base64').toString('hex')+'.zip')
-    Object.assign(p,{Runtime:'java21',Handler:'Pipeline::handleRequest'})
     Object.assign(p.Code,{S3Key:'build/'+digest+'.zip',S3ObjectVersion:version})
   }
   return next

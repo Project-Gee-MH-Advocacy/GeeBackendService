@@ -278,7 +278,7 @@ public final class Stack {
     static String revision(String bundle, byte[] workers) throws IOException {
         MessageDigest hash = digest();
         hash.update(bundle.getBytes(UTF_8));
-        for (String file : List.of("Answer.java", "AwsClient.java", "LambdaHandler.java", "Json.java",
+        for (String file : List.of("Answer.java", "AwsClient.java", "LambdaHandler.java", "Router.java", "Json.java",
                 "Stack.java", "Prompts.java", "public.json", "sources.json")) {
             hash.update((byte) 0);
             hash.update(Files.readAllBytes(Path.of(file)));

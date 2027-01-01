@@ -61,7 +61,10 @@ sequenceDiagram
     end
 ```
 
-Only the gateway accepts browser calls. It selects both [private routes](outputs/AWS/gee-com/ai/README.md)
+In a two-slot deployment the [Java router](outputs/AWS/gee-com/ai/Router.java) checks the origin and
+forwards each request once to the gateway that matches the browser’s catalogue revision. It drops
+client addresses and unrelated headers. Everyday chat also requires consent and a chat-enabled revision.
+The gateway selects both [private routes](outputs/AWS/gee-com/ai/README.md)
 and checks the revision on each reply. A status request skips both workers. If the draft fails, the
 gateway stops before review. The two workers have separate permissions and share one versioned JAR.
 
@@ -72,6 +75,7 @@ and simulated AWS responses. The builders work offline and never upload the resu
 
 ```bash
 bash outputs/AWS/gee-com/build.sh test
+node --test ci/dev-workers/test.cjs
 bash outputs/AWS/gee-com/build.sh answer ../gee-answer
 bash outputs/AWS/gee-com/build.sh sites ../gee-sites
 node outputs/AWS/gee-com/fact-checker-test.cjs ../gee-sites/gee-com.html
@@ -80,11 +84,15 @@ bash ci/check-release.sh
 
 | Output | Check before release |
 | --- | --- |
-| `gee-answer.jar` and `gee-answer.json` | Verify `SHA256SUMS` and the `LambdaHandler::handleRequest` entry point. The stack uses the existing `Gateway` and `KeyArn`, plus a private versioned S3 object identified by `CodeBucket`, `CodeKey` and `CodeVersion`. |
+| `gee-answer.jar` and `gee-answer.json` | Verify `SHA256SUMS`. The same versioned JAR contains `LambdaHandler::handleRequest` for answers and `Router::handleRequest` for routing. Use the [Java 21 deployment planner](outputs/AWS/gee-com/deploy/README.md) for two-slot changes. The stack uses the existing `Gateway` and `KeyArn`, plus `CodeBucket`, `CodeKey` and `CodeVersion`. |
 | `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
 | `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
 
 Keep the two answer JARs separate from the ten-file release archive. The archive includes `runtime.jar` for the page, counter, dashboard and identity handlers. Website promotion cannot install a runtime. Before a separately approved infrastructure change, stage the exact JAR in a versioned, private S3 bucket in the stack region. Supply `RuntimeBucket`, `RuntimeKey` and `RuntimeVersion` to the patient, regional and identity templates. The page switch has its own artifact and parameters `SwitchBucket`, `SwitchKey` and `SwitchVersion`. Keep the previous templates and object versions together for rollback.
+
+`build.sh test` exercises the packaged router and the offline planner, including inline router migration,
+both slot directions, rollback, chat consent, request filtering and failure without replay.
+The DEV worker preflight rejects any runtime or handler other than `java21` and `Pipeline::handleRequest`.
 
 The [Java 21 service checks](outputs/tests/services.sh) use synthetic records and local AWS doubles. Run these commands from a clean checkout. The package commands require new output paths.
 
