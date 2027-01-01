@@ -69,10 +69,12 @@ change
 publish 1.28
 [[ $(git -C published rev-parse main) == "$initial" ]]
 
-# A competing docs push must survive between the read and the first publish.
+# A concurrent move must survive the first push, and the retry must use the new path.
 git -C editor pull -q --ff-only origin main
+git -C editor mv "$dst" GEE-OPERATING-CONTRACT.md
+dst=GEE-OPERATING-CONTRACT.md
 echo second > editor/README.md
-git -C editor commit -qam 'Concurrent README'
+git -C editor commit -qam 'Move the guide and update its README'
 cat > docs/.git/hooks/pre-push <<'HOOK'
 #!/usr/bin/env bash
 set -eu
@@ -86,6 +88,7 @@ change
 number
 bash "$here/sync.sh" > retry.log 2>&1 || { cat retry.log; exit 1; }
 [[ $(git -C published show main:README.md) == second ]]
+[[ -z $(git -C published ls-tree main -- contract) ]]
 [[ $(git -C published diff --name-only main^ main) == "$dst" ]]
 publish 1.29
 
@@ -131,4 +134,22 @@ rm "upstream/$src"
 fixture 1.100 'Valid repair' > "upstream/$src"
 change
 publish 1.101
-echo 'Passed numbering, retries, multiple commits, queued pushes, exact copy, concurrent docs, invalid input and recovery.'
+
+# A missing, duplicate or linked destination must stop publication.
+reject_destination() {
+  git -C editor add -A
+  git -C editor commit -qm 'Invalid contract destination'
+  git -C editor push -q origin main
+  if bash "$here/sync.sh" > destination.log 2>&1; then echo 'Unsafe destination accepted'; exit 1; fi
+  grep -Fq "$1" destination.log
+  [[ $(git -C published rev-parse main) == "$(git -C editor rev-parse HEAD)" ]]
+}
+git -C editor pull -q --ff-only origin main
+mkdir -p editor/contract
+cp "editor/$dst" editor/contract/Gee-Operating-Contract.md
+reject_destination 'Expected exactly one public contract'
+rm editor/contract/Gee-Operating-Contract.md "editor/$dst"
+reject_destination 'Expected exactly one public contract'
+ln -s README.md "editor/$dst"
+reject_destination 'Expected a regular file'
+echo 'Passed numbering, retries, multiple commits, queued pushes, exact copy, concurrent moves, invalid inputs and recovery.'
