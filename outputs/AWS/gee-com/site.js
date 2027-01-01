@@ -184,7 +184,7 @@ document.addEventListener('click',e=>{
  if(e.isTrusted&&a.dataset.open==='gee'&&prev==='gee')expandChat()
  if(a.dataset.opinion){
   const field=panel.querySelector('textarea')
-  field.value='Can I get a second opinion?';field.dataset.suggested=field.value
+  field.value='Can I get a second opinion?'
   field.dispatchEvent(new Event('input'));field.focus()
  }
 })
@@ -348,8 +348,8 @@ function practise(page){
    response.scrollIntoView({block:'nearest'})
    const verdict=assessPractice(btn,i,alt,response)
    if(verdict>1)response.replaceChildren(document.createTextNode('I couldn’t check that suggestion. Try another question.'),ratings)
-   response.querySelector('.oracle-confidence')?.remove()
-   ratings.before(geeOracle.meter(verdict===0?'none':'unavailable'))
+   response.querySelector('.fact-checker-confidence')?.remove()
+   ratings.before(geeFactChecker.meter(verdict===0?'none':'unavailable'))
    if(production)void ratePractice(ratings,passed,performance.now()-start>=2000,verdict)
   }
   phrase.onclick=()=>{

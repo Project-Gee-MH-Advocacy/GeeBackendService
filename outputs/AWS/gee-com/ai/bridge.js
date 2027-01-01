@@ -92,7 +92,8 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    let ready=false
    try{
     if(!rules){
-     const loaded=await unpack(catalog)
+     loading=unpack(catalog)
+     const loaded=await loading
      if(closed||signal.aborted)throw Error()
      Object.assign(catalog,loaded)
      indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
@@ -119,7 +120,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   retry.hidden=false
  }
  let prior=null
- let indices,rules
+ let indices,rules,loading
  function prepare(raw,key){
   if(!production||!rules||['urgent','safety','quiet'].includes(key))return null
   const s=raw.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/\b(form|section)\s*(?=\d)/g,'$1 ').replace(/(\d)\.(?=\d)/g,'$1decimal').replace(/[^a-z0-9]+/g,' ').replace(/(\d)decimal(?=\d)/g,'$1.').trim()
@@ -274,7 +275,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  // This gateway rated only literal excerpts high. Keep its stricter rule
  // isolated to that revision, after the normal proof and source checks.
  function expectedConfidence(version,segments,proof){
-  if(version!=='833a78a399523243')return geeOracle.generated(segments,proof)
+  if(version!=='833a78a399523243')return geeFactChecker.generated(segments,proof)
   const clean=s=>s.trim().replace(/\s+/g,' ')
   return segments.every((s,i)=>proof.some(([n,,q])=>n===i+1&&clean(s)===clean(q)))?'high':'moderate'
  }
@@ -396,13 +397,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   let area=node(customize?'details':'div','','ai-request')
   record.area=area
   area.open=true
-  if(customize)area.append(node('summary','Customize your question'))
-  const prompt=node('p','','ai-question')
-  const describe=()=>{prompt.textContent=catalog.intents[query.intent]+' '+query.ids.map(id=>catalog.terms[id][0]).join(', ')+' in B.C.?'}
+  if(customize)area.append(node('summary','Review topics for AI'))
+  // Review public catalogue selections only on request. Never write a message on the reader's behalf.
+  const topics=node('p','','ai-topics')
+  const describe=()=>{
+   if(customize)topics.textContent=query.ids.map(id=>catalog.terms[id][0]).join(', ')
+  }
   describe()
-  // Only show the approved topic, never the original free text.
-  const hidden=turn.closest('.chat-exchange')?.querySelector('.hidden-message')
-  if(hidden)hidden.textContent='Your topic: '+query.ids.map(id=>catalog.terms[id][0]).join(', ')
   const edit=node('details','','ai-edit'),choices=node('div')
   edit.append(node('summary','Change what Gee understood'),choices)
   function terms(){
@@ -416,7 +417,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     menu.onchange=()=>{query.ids=[Number(menu.value)];query.intent=0;describe()}
     label.append(menu);choices.replaceChildren(label);return
    }
-   const label=node('label','Question')
+   const label=node('label','Question type')
    const kind=node('select')
    catalog.intents.forEach((s,i)=>{const o=node('option',s+'…');o.value=i;kind.append(o)})
    kind.value=query.intent
@@ -451,14 +452,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   }
   select.value=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):style
   label.append(select)
-  const explain=node('p','Only this general question, your choice and public sources go to Amazon Bedrock in Canada or the United States. Your original words stay here. AI can make mistakes.','ai-note')
+  const explain=node('p','Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device. AI can make mistakes.','ai-note')
   const optin=node('label','','ai-optional'),box=node('input')
   box.type='checkbox';box.autocomplete='off'
   optin.append(box,node('span','Also count the type of question and answer style. Optional.'))
   const submit=node('button','Send this question to AI','ask-ai')
   submit.type='button'
   const status=node('p','','ai-status');status.setAttribute('role','status')
-  if(customize)area.append(prompt,edit,label,explain,optin,submit,status)
+  if(customize)area.append(topics,edit,label,explain,optin,submit,status)
   else area.append(status)
   const waiting=turn.querySelector('.ai-waiting')
   if(standalone){
@@ -489,7 +490,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     guide?.remove()
     status.textContent='I couldn’t check the sources. Please ask again.'
     setTurn(turn)
-    area.replaceChildren(status,geeOracle.meter('unavailable'))
+    area.replaceChildren(status,geeFactChecker.meter('unavailable'))
     return
    }
    if(guide&&!customize&&guide.querySelector('summary').hidden)prepared(guide,false)
@@ -504,7 +505,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
    let findings=[],state='offline',sent=false
 
-   edit.remove();submit.disabled=select.disabled=box.disabled=true
+   topics.remove();edit.remove();submit.disabled=select.disabled=box.disabled=true
    try{
     // A previously ready tab can outlive its gateway. Recheck only public
     // data until the service accepts the catalogue. No automatic replay.
@@ -606,7 +607,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       proof.append(node('p',(k==='P5'?'Section 5 extract':'Section 75(3) summary')+' · '+date+' · Asset 31727E94 · SEQ 0 · Part '+ref[1],'record-reference'))
     }
     const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
-    if(turns&&reply.grades.includes('X'))proof.append(node('p','Oracle also checked the suggested wording. Suggestions are not statements of law.'))
+    if(turns&&reply.grades.includes('X'))proof.append(node('p','The Fact Checker also reviewed the suggested wording. Suggestions are not statements of law.'))
     const shown=new Set()
     for(const [n,k,q] of reply.proof){
      const verbatim=/^(?:[ARPHQ]\d|reason$|form$)/.test(k)
@@ -624,7 +625,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     sources.append(proof)
-    result.prepend(answerHead(heading,geeOracle.meter(reply.confidence??'missing','generated'),sources))
+    result.prepend(answerHead(heading,geeFactChecker.meter(reply.confidence??'missing','generated'),sources))
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
@@ -662,7 +663,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       area=record.area=message
      }
      area.replaceChildren(status,link);area.open=true
-     if(standalone)area.append(geeOracle.meter('unavailable'))
+     if(standalone)area.append(geeFactChecker.meter('unavailable'))
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&attempts<2){
       const again=node('button','Try this question again','ask-ai gee-again')
@@ -683,7 +684,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   else void request()
  }
  void check()
- return {prepare,stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
+ return {prepare,get loading(){return !rules&&loading},stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
   const history=prior
   stop();prior=null
   if(!production||!query)return

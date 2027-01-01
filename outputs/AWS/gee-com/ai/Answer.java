@@ -714,6 +714,15 @@ final class Answer {
         return ask;
     }
 
+    // Restore a dropped geographic limit BEFORE the reviewer sees the draft.
+    static String scopeAdvice(String key, String excerpt, String line) {
+        if (!key.equals("contact") || !excerpt.startsWith("In current service areas,")
+                || line.isBlank() || has("service area|where .*service|if .*service|in your area|where available", line)) {
+            return line;
+        }
+        return Prompts.text("welcome#area-prefix") + " " + Character.toLowerCase(line.charAt(0)) + line.substring(1);
+    }
+
     private static List<Fact> facts(List<?> plan, Map<String, Object> draft) {
         var unique = new LinkedHashSet<Fact>();
         for (int n = 0; n < plan.size(); n++) {
@@ -721,6 +730,7 @@ final class Answer {
             String key = (String) row.getFirst();
             String excerpt = (String) row.get(1);
             String line = ((String) draft.get("claim" + (n + 1))).strip();
+            line = scopeAdvice(key, excerpt, line);
             // A field ending in "B.C." would swallow a browser sentence boundary.
             if (line.endsWith("B.C.")) line = line.substring(0, line.length() - 4) + "British Columbia.";
             if (!line.endsWith(".") || !numbers(excerpt).containsAll(numbers(line))
@@ -773,6 +783,29 @@ final class Answer {
         }
     }
 
+    // Give the writer short reading notes instead of legal prose for the welcome topics.
+    // Match the exact reviewed excerpt so a source edit cannot silently reuse old notes.
+    // facts() and verifyGuided() still use the untouched plan and original passages.
+    private static String welcomeNote(String key, String excerpt) {
+        return switch (key + "|" + excerpt) {
+            case "viewCertificate|A patient may ask to see the certificate showing the written reasons for involuntary detention." ->
+                Prompts.text("welcome#certificate");
+            case "R11|(7) An application for a hearing under section 25 of the Act must be in Form 7." ->
+                Prompts.text("welcome#hearing-form");
+            case "R6|(2) A hearing may be requested only after a second medical certificate respecting the patient is received by the director under section 22 (2) of the Act." ->
+                Prompts.text("welcome#second-certificate");
+            case "R6|(3) A request for a hearing must be delivered to the director. (4) On receiving a request for a hearing, the director must deliver it to the review panel office" ->
+                Prompts.text("welcome#send-request");
+            case "contact|In current service areas, the hospital treatment team can complete and submit a Request for Rights Advice with you." ->
+                Prompts.text("welcome#service-area");
+            case "contact|If they do not help with the form, contact the service intake coordinator for help at 604-681-4070." ->
+                Prompts.text("welcome#coordinator");
+            case "contact|That number does not take individual bookings." ->
+                Prompts.text("welcome#bookings");
+            default -> null;
+        };
+    }
+
     private Map<String, Object> grounded(String profile, String question, String style, List<?> plan, Object points) {
         List<?> steps = null;
         for (var entry : obj(config.get("reader_topics")).entrySet()) {
@@ -796,6 +829,9 @@ final class Answer {
         }
         String first = (String) list(plan.getFirst()).getFirst();
         boolean notes = !Set.of("R11", "language", "P5").contains(first);
+        boolean hearing = first.equals("R11") && plan.size() == 4
+                && "file".equals(list(plan.getLast()).getFirst())
+                && welcomeNote(first, (String) list(plan.getFirst()).get(1)) != null;
         var props = map();
         var sources = map();
         for (int n = 0; n < plan.size(); n++) {
@@ -819,19 +855,33 @@ final class Answer {
                 source.remove("reference");
                 source.put("focus", list(points).get(n));
             }
+            String note = welcomeNote(key, excerpt);
+            if (note != null) {
+                source.remove("reference");
+                source.put("passage", note);
+                description = Prompts.text("welcome#instruction");
+            }
+            if (hearing && n == 2) {
+                description = Prompts.text("welcome#hearing-handoff");
+            }
             props.put(field, map("type", "string", "description", description));
             sources.put(field, source);
         }
         props.put("ask", map("type", "string", "description",
+                hearing ? Prompts.text("welcome#hearing-ask") :
                 Prompts.text("fields#ask")));
         String system = rules.get("contract") + "\n" + rules.get("public_channel") + "\n"
                 + (procedure != null ? PROCEDURE_TONE : steps != null ? TONE : "") + GENERATION;
         var prompt = map("question", question, "style", path(config, "styles", style), "sources", sources);
+        if (hearing) system += " " + Prompts.text("welcome#hearing-instructions");
         var draft = complete(profile, system, prompt, "answer_rights", props);
         for (Object value : draft.values()) {
             if (!(value instanceof String text) || text.isBlank()) return null;
         }
         String ask = followUp((String) draft.get("ask"), plan);
+        if (first.equals("viewCertificate")) {
+            ask = ask.replace(Prompts.text("welcome#certificate-match"), Prompts.text("welcome#certificate-question"));
+        }
         var facts = facts(plan, draft);
         if (facts.isEmpty() || facts.size() > 12) return null;
         String answer = String.join(" ", facts.stream().map(Fact::claim).toList());
@@ -916,7 +966,7 @@ final class Answer {
     private static final String FOLLOW_AUDIT = Prompts.text("verify-follow-up");
     private static final String WRONG_ALTERNATIVE = "care,? or supervision|supervision,? or control";
 
-    // Check all sentences supported by the same passage as a unit, even when Oracle accepted each one.
+    // Check all sentences supported by the same passage as a unit, even when the Fact Checker accepted each one.
     private static boolean missingCondition(String key, String passage, String text) {
         return switch (key) {
             case "A40" -> text.contains("criminal code") && !containsAll(text, "order", "lieutenant governor");

@@ -78,7 +78,7 @@ async function exercise(browser,original,list,corrupt){
   assert.doesNotMatch(await reply.textContent(),/Rate (this )?answer/i)
   const sources=reply.locator(first?'.gp-sources':'.answer-sources')
   // The patient page keeps the meter in the answer header. The founder preview nests it in the disclosure.
-  const confidence=reply.locator(first?'.gp-sources .oracle-confidence':'.answer-head .oracle-confidence')
+  const confidence=reply.locator(first?'.gp-sources .fact-checker-confidence':'.answer-head .fact-checker-confidence')
   assert.equal(await confidence.count(),1)
   assert(!await sources.evaluate(d=>d.open))
   assert.equal(await confidence.isVisible(),!first)

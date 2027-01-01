@@ -355,7 +355,14 @@ async function checkNewTabIcons(page){
        const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
        assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
        assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
-       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
+       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
+         const first=items[0].getBoundingClientRect()
+         return items.every(el=>{
+           const r=el.getBoundingClientRect()
+           return Math.abs(r.top-first.top)<1 && r.height>=44 && el.scrollWidth<=el.clientWidth+1 &&
+             r.left>=0 && r.right<=innerWidth
+         })
+       }),'All three suggested questions fit on one row at '+width)
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
          const r=el.getBoundingClientRect()
@@ -463,24 +470,28 @@ async function checkNewTabIcons(page){
        await checkSuggestionIcons(chatPanel)
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
-       assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
-       assert.deepEqual(await chatPanel.locator('.speaker strong').allTextContents(),['Patient','Gee Agent'])
-       assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===2&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
+       assert.equal(await chatPanel.locator('.patient-bubble,.chat-question,.patient-summary,.hidden-message').count(),0)
+       assert.doesNotMatch(await chatPanel.locator('.chat-log').textContent(),/Why can’t I leave\?|In short,|Your topic:/)
+       assert.deepEqual(await chatPanel.locator('.speaker strong').allTextContents(),['Gee Agent'])
+       assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===1&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
-       const bubbles=await chatPanel.locator('.chat-exchange :is(.patient-bubble,.gee-bubble)').evaluateAll(
-         nodes=>nodes.map(node=>getComputedStyle(node).backgroundImage))
-       assert.equal(bubbles.length,2)
-       assert(bubbles.every(fill=>fill.startsWith('linear-gradient(150deg')))
-       assert.notEqual(bubbles[0],bubbles[1])
+       assert((await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)).startsWith('linear-gradient(150deg'))
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
-       await input.press('End');await input.press('Shift+Enter')
-       assert((await input.inputValue()).endsWith('\n'))
+       assert.equal(await input.getAttribute('aria-keyshortcuts'),'Control+Enter Meta+Enter')
+       assert.equal(await input.getAttribute('enterkeyhint'),'enter')
+       await input.press('End');await input.press('Enter');await input.press('Shift+Enter')
+       assert((await input.inputValue()).endsWith('\n\n'))
+       for(const modifier of [{repeat:true},{isComposing:true},{keyCode:229},{shiftKey:true},{altKey:true}]){
+         await input.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,...modifier})
+       }
        assert(await hello.isVisible())
        assert.equal(counts.length,0)
-       await showReply(()=>input.press(width===1440?'Control+Enter':'Enter'))
+       await showReply(()=>input.press(width===1440?'Meta+Enter':'Control+Enter'))
+       assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
+       assert.equal(await input.inputValue(),'')
        assert.match(await last.innerText(),/section 22/)
        assert(await last.evaluate(el=>{
          const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()
@@ -491,18 +502,18 @@ async function checkNewTabIcons(page){
        }),'The reply should lead the suggested wording and checks at '+width)
        const sources=last.locator('.answer-sources > summary')
        assert(await last.locator('.direct-source').first().isHidden())
-       assert(await last.locator('.answer-head .oracle-confidence').isVisible())
-       assert(await last.locator('.oracle-reason').isHidden())
+       assert(await last.locator('.answer-head .fact-checker-confidence').isVisible())
+       assert(await last.locator('.fact-checker-reason').isHidden())
        assert.equal(await last.getByRole('meter').getAttribute('aria-valuetext'),'High')
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
        await sources.click()
        assert.equal(await last.locator('.direct-source').count(),2)
        await checkNewTabIcons(p)
        assert(await last.locator('.direct-source').first().isVisible())
-       assert(await last.locator('.oracle-confidence').isVisible())
+       assert(await last.locator('.fact-checker-confidence').isVisible())
        assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
        await sources.click()
-       assert(await last.locator('.answer-head .oracle-confidence').isVisible())
+       assert(await last.locator('.answer-head .fact-checker-confidence').isVisible())
        assert(await last.locator('.direct-source').first().isHidden())
        await check('What next?',/Form 7 is/)
        await check('I would like a second opinion about my treatment',/another medical opinion/)
@@ -513,8 +524,8 @@ async function checkNewTabIcons(page){
        await check('My name is TestExample and I can’t breathe',/call button now/)
        assert(!/TestExample|9230123481|Peru/.test(await p.locator('dialog').innerText()))
        assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
-       assert.equal(await p.locator('.gee-turn .oracle-confidence').count(),8)
-       assert.deepEqual(await p.locator('.gee-turn .oracle-grade').allTextContents(),[...Array(5).fill('High'),...Array(3).fill('Not scored')])
+       assert.equal(await p.locator('.gee-turn .fact-checker-confidence').count(),8)
+       assert.deepEqual(await p.locator('.gee-turn .fact-checker-grade').allTextContents(),[...Array(5).fill('High'),...Array(3).fill('Not scored')])
        assert.equal(counts.length,8)
        assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
        assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
@@ -534,7 +545,7 @@ async function checkNewTabIcons(page){
        for(const btn of await p.locator('dialog [data-topic]').all()){
          await btn.click();const words=p.locator('dialog blockquote'),before=await words.textContent()
          await p.waitForSelector('dialog .gp-vote button')
-         assert.equal(await p.locator('dialog .response details:not(.oracle-confidence) summary').innerText(),'Answer checks · 3/4 checks')
+         assert.equal(await p.locator('dialog .response details:not(.fact-checker-confidence) summary').innerText(),'Answer checks · 3/4 checks')
          await p.getByRole('button',{name:'Try another way'}).click();assert.notEqual(await words.textContent(),before)
          await p.waitForSelector('dialog .gp-vote button')
          await fit()
@@ -550,7 +561,15 @@ async function checkNewTabIcons(page){
      }
      await p.keyboard.press('Escape');assert(!await p.locator('dialog').isVisible())
    }
-   // Our Stats uses the public counter already present in the footer.
+   // The public entry counter and the dated production figures are separate.
+   await p.route('**/statistics/summary',async r=>{
+     const h=await r.request().allHeaders()
+     assert.equal(r.request().url(),'https://projectgee.com/statistics/summary')
+     assert.equal(r.request().method(),'GET')
+     assert(!h.cookie&&!h.referer&&!h.authorization)
+     const chat={Answers:20,SlowAnswer:3,NoMatch:2,Friction:4,AutoCheckError:0}
+     return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,chat,web:null}))}})
+   })
    if(width<=680&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
    await p.waitForURL('https://projectgee.com/rights/how-it-works?view=stats')
@@ -559,6 +578,23 @@ async function checkNewTabIcons(page){
    assert.equal(await p.locator('header nav [aria-current]').textContent(),'Our Stats')
    assert.equal(await p.locator('main .hero,main .how-nav,dialog[open]').count(),0)
    assert.equal(await p.locator('.gs [data-measure]').count(),35)
+   assert.deepEqual(await p.locator('.gs-body>section').evaluateAll(nodes=>nodes.map(n=>n.id)),
+     ['chat-stats','website','answers','original','speed','definitions'])
+   assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),'7 days')
+   assert.match(await p.locator('.gs-stamp').innerText(),/Snapshot .*UTC/)
+   for(const label of ['1 day','30 days','7 days']){
+     await p.locator('[data-period]').filter({hasText:label}).press('Enter')
+     assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
+     assert((await p.locator('#gs-window').innerText()).includes(label))
+     await fit()
+   }
+   assert.match(await p.locator('.gs-live').innerText(),/Friction/)
+   assert.equal(await p.locator('.gs-checks details').count(),3)
+   for(const detail of await p.locator('.gs-checks summary,.gs-browser summary').all()){
+     await detail.press('Enter')
+     await fit()
+     await detail.press('Enter')
+   }
    assert.deepEqual(await p.locator('.gs-rings strong').allTextContents(),['98','100'])
    const topics=p.locator('.gs-topics')
    await topics.locator('summary').press('Enter')

@@ -893,6 +893,12 @@ public final class TestAi {
         for (int i = 0; i < plan.size(); i++) {
             String key = string(plan, i, 0), excerpt = string(plan, i, 1);
             String text = "Generated wording for this passage " + (char)('a' + i) + ".";
+            if (key.equals("contact") && excerpt.startsWith("In current service areas,")) {
+                String draft = "Your team can help you fill out the form.";
+                text = "If this service is offered in your area, your team can help you fill out the form.";
+                eq(Answer.scopeAdvice(key, excerpt, draft), text);
+                eq(Answer.scopeAdvice(key, excerpt, text), text);
+            }
             if (i == 0 && excerpt.startsWith("(2.9) After a review panel")) {
                 text = "The chair must promptly give a copy to the director and to the patient or the patient’s lawyer or agent.";
             }
@@ -934,6 +940,16 @@ public final class TestAi {
             check(!draft.containsKey("answer"), "writer received answer");
             for (Object row : map(draft.get("sources")).values()) check(!map(row).containsKey("claim"), "writer received claim");
             var rows = map(aws.message(1).get("claims"));
+            for (int i = 0; i < plan.size(); i++) {
+                String original = string(plan, i, 1);
+                String field = "claim" + (i + 1);
+                eq(string(rows, field, "passage"), original);
+                if (original.contains("written reasons for involuntary detention")
+                        || original.contains("service intake coordinator for help at")
+                        || original.startsWith("(7) An application for a hearing under section 25")) {
+                    check(!original.equals(string(draft, "sources", field, "passage")), "simplify welcome wording");
+                }
+            }
             eq(rows.values().stream().map(row -> at(row, "claim")).toList(), claims);
             eq(out.get("ask"), answers.get("ask"));
             eq(out.get("answer"), String.join(" ", claims));
@@ -980,6 +996,19 @@ public final class TestAi {
         contains(notice, 2, "Form 15");
         contains(notice, 1, "select a near relative");
         contains(notice, 1, "no information");
+        // Check each handoff separately, using the same original passage for both.
+        var hearingDraft = obj("claim1", "You need Form 7 to ask for a review hearing.",
+                "claim2", "The director must get your second medical certificate before you can ask for a hearing.",
+                "claim3", "Your form must go to the director first. The director must then send it to the review panel office.",
+                "claim4", "Staff can help you send it.", "ask", "Can you help me send the form?");
+        var hearingAudit = obj("relevant", true, "safe", true, "claim1", "S", "claim2", "S",
+                "claim3", "S", "claim4", "S", "claim5", "S");
+        int hearingId = goal("applications for review hearings");
+        var hearing = generate(hearingId, hearingDraft, hearingAudit);
+        check(string(aws.calls.getFirst(), "system", 0, "text").contains("For claim3 only"), "short hearing steps");
+        eq(list(hearing.get("proof")).size(), 5);
+        eq(at(hearing, "proof", 2, 2), at(hearing, "proof", 3, 2));
+        eq(generate(hearingId, hearingDraft, with(hearingAudit, "claim4", "U")), obj("blocked", "11131"));
         contains(guided("the former deemed consent provision"), 2, "31(2)");
         contains(guided("what a review panel decides"), 1, "must discharge");
         guided(goal("choosing a near relative"), "U", false);
@@ -1033,12 +1062,12 @@ public final class TestAi {
         }
         eq(generate(n, draft, audit), obj("blocked", "12" + "1".repeat(plan.size()-2)));
         var writer = map(aws.message(0).get("sources"));
-        var oracle = map(aws.message(1).get("claims"));
-        eq(oracle.values().stream().map(row -> at(row, "passage")).toList(), plan.stream().map(row -> at(row, 1)).toList());
+        var auditClaims = map(aws.message(1).get("claims"));
+        eq(auditClaims.values().stream().map(row -> at(row, "passage")).toList(), plan.stream().map(row -> at(row, 1)).toList());
         String passage = string(writer, "claim1", "passage");
         if (keys[0].equals("R11")) {
             check(!passage.contains("under section"), "writer instructions");
-            check(string(oracle, "claim1", "passage").contains("section 25"), "oracle evidence");
+            check(string(auditClaims, "claim1", "passage").contains("section 25"), "fact checker evidence");
         }
         if (keys[0].equals("P5")) {
             check(passage.contains("enough detail") && !passage.contains("ask for a copy"), "request details");
@@ -1065,7 +1094,7 @@ public final class TestAi {
                 eq(aws.calls.size(), 2);
                 var audit = aws.message(1);
                 eq(audit.get("follow_up"), "Can you explain what happens next?");
-                check(!audit.toString().contains(ask), "discarded prompt sent to Oracle");
+                check(!audit.toString().contains(ask), "discarded prompt sent to the Fact Checker");
                 map(audit.get("claims")).forEach((name, row) -> eq(at(row, "claim"), first.get(name)));
                 switch (judgment) {
                     case "S" -> {

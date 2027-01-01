@@ -72,6 +72,7 @@ const root=process.argv[2]
    const counted=!s.trim()?null:down?demo.waitForEvent('requestfailed',r=>r.url()===metric):demo.waitForResponse(metric)
    await demo.press('.gp-compose textarea','Control+Enter')
    await counted
+   assert.equal(await demo.locator('.gp-log > div > :is(p,h3),.gp-log h3').count(),0)
    assert.equal(await demo.locator('.gp-log .gp-vote').count(),0)
    assert.doesNotMatch(await demo.locator('.gp-log').textContent(),/Rate (this )?answer/i)
   }
@@ -92,10 +93,10 @@ const root=process.argv[2]
   await ask('   ')
   await ask('rights advisor')
   const details=demo.locator('.gp-sources').first()
-  assert(await details.locator('.oracle-confidence').isHidden())
+  assert(await details.locator('.fact-checker-confidence').isHidden())
   assert(await details.locator('.gp-confidence').isHidden())
   await details.locator(':scope > summary').press('Enter')
-  assert(await details.locator('.oracle-confidence').isVisible())
+  assert(await details.locator('.fact-checker-confidence').isVisible())
   assert(await details.locator('.gp-confidence').isVisible())
   await details.locator(':scope > summary').press('Enter')
   await ask('FictionalMarker42')
@@ -108,7 +109,7 @@ const root=process.argv[2]
   down=true
   await ask('FictionalMarker42')
   assert.equal(await demo.locator('.gp-log .gp-confidence').count(),2)
-  assert.deepEqual(await demo.locator('.gp-log .oracle-grade').allTextContents(),['High','Not scored'])
+  assert.deepEqual(await demo.locator('.gp-log .fact-checker-grade').allTextContents(),['High','Not scored'])
   assert(await demo.locator('.gp-sources').last().locator(':scope > summary').isVisible())
   down=false
   await demo.click('.gp-clear')
@@ -271,7 +272,10 @@ const root=process.argv[2]
   }
   await page.click('.gp-clear')
   await page.fill('.gp-compose textarea','rights advisor')
+  await page.locator('.gp-options button').first().click()
+  assert.equal(await page.inputValue('.gp-compose textarea'),'rights advisor')
   await page.click('.gp-send')
+  assert.doesNotMatch(await page.textContent('.gp-log'),/How do I ask for a rights advisor\?/)
   assert.match(await page.innerText('.gp-log'),/aloud or in writing/)
   const score=page.locator('.gp-log .gp-confidence summary')
   const checks=page.locator('.gp-log .gp-sources > summary')

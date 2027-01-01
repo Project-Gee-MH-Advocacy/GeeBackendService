@@ -15,7 +15,7 @@ final class Prompts {
     static final List<String> FILES = List.of(
         "answer", "audit", "channel", "follow-up", "grounded", "plain-language", "probe", "question",
         "verify-follow-up", "verify-grounded", "answer-parts", "edits-parts", "fields-parts",
-        "follow-parts", "goals-parts", "probe-parts", "variants-parts");
+        "follow-parts", "goals-parts", "probe-parts", "variants-parts", "welcome-parts");
     private static final Map<String, String> TEXT = load();
 
     private static Map<String, String> load() {

@@ -24,7 +24,7 @@ flowchart TD
     P["Pinned prompts"] -.-> E
     P -.-> F
     E --> F["Audit cited passages"]
-    F --> G{"Oracle accepts and time remains?"}
+    F --> G{"Fact Checker accepts and time remains?"}
     G -->|Yes| H["Answer and evidence coverage"]
     C -->|No| J["Outcome only"]
     D -->|Missing or stale| J
@@ -37,7 +37,7 @@ flowchart TD
 ```
 
 The service counts a start before it validates the event. A reviewer can reject a draft. An approval still has to pass
-Oracle against the original catalogue. All failures withhold the draft. Metrics export runs separately from the reply.
+the Fact Checker against the original catalogue. All failures withhold the draft. Metrics export runs separately from the reply.
 
 ## 1. Build and test
 
@@ -61,7 +61,7 @@ a duplicate, an unreviewed name, an extra field, a branch or an incomplete final
 
 Use `bash agent/build.sh --rpc-only` for the standalone `agent/build/GeeRpcFormat.jar`. This check runs offline.
 Run `bash agent/build.sh --logic-only` to build `agent/build/GeeAgentBusinessLogicImpl.jar`
-with the RPC format, orchestrator, Oracle and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
+with the RPC format, orchestrator, Fact Checker and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
 run without backend classes. Use `bash agent/build.sh` to also build `agent/build/agent.jar` with the handler,
 telemetry and the tested business package. Only the combined JAR is a Lambda artifact.
 Delete the three JARs to clean up. Temporary sources and classes are removed on exit.
@@ -83,7 +83,7 @@ return only the supported version and `unavailable`. The original caller still s
 
 The fixture selects intent 7, topic 0 and style `next` in edition `library-v1`. The only passage is `guide:1`.
 The draft quotes it and cites `guide`. The audit identifies the first claim and flags the question as neutral.
-Oracle checks the original text and edition before the handler returns this object.
+The Fact Checker verifies the original text and edition before the handler returns this object.
 
 ```json
 {
@@ -96,13 +96,13 @@ Oracle checks the original text and edition before the handler returns this obje
 ```
 
 **The control case** changes just the scenario to `unsupported`. The reviewer deliberately approves a claim about
-postal delivery. The source says nothing about delivery. Oracle rejects the claim and the whole response becomes
+postal delivery. The source says nothing about delivery. The Fact Checker rejects the claim and the whole response becomes
 `{"outcome":"unavailable"}`. Even the original passage stays private.
 
 | Input                                     | Result                     | Reason                                                   |
 | ----------------------------------------- | -------------------------- | -------------------------------------------------------- |
 | `map`                                     | `ready`                    | Every factual claim has current evidence.                |
-| `unsupported`, `unsafe`                   | `unavailable`              | Oracle rejects the claim or the audit vetoes the answer. |
+| `unsupported`, `unsafe`                   | `unavailable`              | The Fact Checker rejects the claim or the audit vetoes the answer. |
 | `missing`, `stale`                        | `unavailable`              | The catalogue has no current passage.                    |
 | `cancel`                                  | `cancelled`                | The caller cancels before work begins.                   |
 | `timeout`, `interrupted`                  | `timed_out`, `interrupted` | The fixture simulates a failed lookup.                   |
@@ -124,7 +124,7 @@ It must reach 100% to release a draft. It says nothing about the probability tha
 | Instructions      | [PromptLibrary](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
 | Model contracts   | [AnswerModel](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
 | Generation        | [DraftGenerator](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/DraftGenerator.java) | A single topic requires exactly one citation.                  |
-| Verification      | [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with Oracle. |
+| Verification      | [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with the Fact Checker. |
 | Aggregate export  | [ServiceTotals](src/main/java/com/projectgee/backend/ServiceTotals.java)   | Bounded queue and no request content.                          |
 
 The backend implements the typed model interfaces. Prompt and evidence adapters stay internal to the business package. A replacement reviewer needs only the review interface.
@@ -136,7 +136,7 @@ before updating the corresponding pin. Keep private wiring tests here.
 generation and verification. Two workers accept two more queued tasks. Only a transient local read can retry
 once after 5–15 ms of jitter, if time remains. Never retry generation or review. On a worker exception the
 caller rechecks interruption, cancellation and expiry before classifying an ordinary adapter failure.
-[GeeFactCheckerOracle](https://github.com/Project-Gee-MH-Advocacy/GeeFactCheckerOracle) independently checks the evidence. The AWS function timeout is a separate outer limit.
+[GeeAgentFactChecker](https://github.com/Project-Gee-MH-Advocacy/GeeAgentFactChecker) independently checks the evidence. The AWS function timeout is a separate outer limit.
 
 ## 4. Update prompts safely
 

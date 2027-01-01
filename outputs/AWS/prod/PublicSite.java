@@ -84,13 +84,13 @@ public final class PublicSite {
         return text.substring(0, from) + text.substring(locate(text, end, from) + end.length());
     }
 
-    static final String ORACLE_JS = checked(read(AWS.resolve("oracle.js")), "</script");
-    static final String ORACLE_CSS = checked(read(AWS.resolve("oracle.css")), "</style");
+    static final String FACT_CHECKER_JS = checked(read(AWS.resolve("fact-checker.js")), "</script");
+    static final String FACT_CHECKER_CSS = checked(read(AWS.resolve("fact-checker.css")), "</style");
     static final String PRACTICAL_CSS = checked(read(AWS.resolve("practical.css")), "</style");
     static final String ADMIN_CSS = PRACTICAL_CSS + checked(read(PROD.resolve("admin.css")), "</style");
 
     static String practicalScript() {
-        return checked(pinned("practical.js", "ceedae12d5b614d864a3d634b5866b57ff89a4518a3d09e42b7ef27773c13c58"), "</script");
+        return checked(pinned("practical.js", "95544b84bb336ffd8f51b4f7a5b402992ddfe02b22090028ee0cd31a8689d00b"), "</script");
     }
 
     // Deliberate navigation only. No probe, return URL, or credentials on either public host.
@@ -251,7 +251,7 @@ public final class PublicSite {
         for (String group : List.of("claims", "admission", "opinion", "directory")) {
             checker = removeSection(checker, "// Patient " + group + " only", "// End patient " + group);
         }
-        String js = checker + "\n;" + ORACLE_JS + "\n;" + practicalScript() + ";"
+        String js = checker + "\n;" + FACT_CHECKER_JS + "\n;" + practicalScript() + ";"
             + "document.addEventListener('DOMContentLoaded',()=>{\n const chapters=document.querySelectorAll('.book-pages > details.chapter')\n"
             + " if(chapters.length===6&&location.pathname==='/rights')geePractical.guide(chapters,true)\n})\n;"
             + read(PROD.resolve("gee-preview.js"));
@@ -284,7 +284,7 @@ public final class PublicSite {
         int end = locate(app, "\n}\n", from);
         String js = preview + app.substring(from, end).stripTrailing() + "\n}\n"
             + "document.addEventListener(\"DOMContentLoaded\",()=>setupRightsBook(document.querySelector(\".book\")))";
-        return "<template id=\"rightsGuide\"><style nonce=\"BOOK_NONCE\">" + css + PRACTICAL_CSS + ORACLE_CSS
+        return "<template id=\"rightsGuide\"><style nonce=\"BOOK_NONCE\">" + css + PRACTICAL_CSS + FACT_CHECKER_CSS
             + "</style>" + book + "<script nonce=\"BOOK_NONCE\">" + checked(js, "</script") + "</script></template>";
     }
 
@@ -353,7 +353,7 @@ public final class PublicSite {
         html = adminFooter(replaceOne(html, story, publicStory()));
         String styles = read(ROOT.resolve("style.css"));
         String css = styles.substring(0, locate(styles, GUIDE_STYLES, 0)) + read(PROD.resolve("guest.css"))
-            + read(PROD.resolve("entry.css")) + ADMIN_CSS + ORACLE_CSS;
+            + read(PROD.resolve("entry.css")) + ADMIN_CSS + FACT_CHECKER_CSS;
         checkEntryStyles(css);
 
         // Keep scripts within the articles extracted by the route handler.

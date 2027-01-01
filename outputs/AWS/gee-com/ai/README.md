@@ -23,6 +23,7 @@ mismatched reply. It never retries a review through the drafting function.
 
 Edit the [Markdown instructions](prompts/runtime/) for drafting, review, follow-ups, tool fields and synthetic probes.
 The [plain-language instructions](prompts/runtime/plain-language.md) apply only to rights answer drafts.
+The [welcome notes](prompts/runtime/welcome-parts.md) simplify selected passages for the draft. The reviewer checks the original passages.
 Each full instruction has its own file. Short fragments use named Markdown sections in the matching
 `*-parts.md` file. The loader removes the heading and final newline. Java selects the variant and fills the slots.
 Topic-specific hints, styles, practice questions and probe messages live in the [catalogue](prompts/catalogue/).

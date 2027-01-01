@@ -1,8 +1,8 @@
 package com.projectgee.businesslogic;
 
 import com.projectgee.businesslogic.GeeAgentBusinessLogicImpl.Sources;
-import com.projectgee.oracle.FactCheckerOracle.Audit;
-import com.projectgee.oracle.FactCheckerOracle.Claim;
+import com.projectgee.factchecker.FactChecker.Audit;
+import com.projectgee.factchecker.FactChecker.Claim;
 import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Event;

@@ -1,6 +1,6 @@
 package com.projectgee.businesslogic;
 
-import com.projectgee.oracle.FactCheckerOracle.Audit;
+import com.projectgee.factchecker.FactChecker.Audit;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Passage;
 import com.projectgee.rpc.v1.RpcFormat;

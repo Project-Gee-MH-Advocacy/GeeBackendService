@@ -4,8 +4,8 @@ import com.projectgee.backend.DevProtocol.Scenario;
 import com.projectgee.businesslogic.AnswerModel.Generation;
 import com.projectgee.businesslogic.AnswerModel.Review;
 import com.projectgee.businesslogic.GeeAgentBusinessLogicImpl.Sources;
-import com.projectgee.oracle.FactCheckerOracle.Audit;
-import com.projectgee.oracle.FactCheckerOracle.Claim;
+import com.projectgee.factchecker.FactChecker.Audit;
+import com.projectgee.factchecker.FactChecker.Claim;
 import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Passage;
@@ -48,7 +48,7 @@ final class LibraryFixture implements AgentOrchestrator.Catalogue {
     }
 
     private Audit review(Review request, Duration remaining) {
-        // Deliberately approve an unsupported claim to exercise the independent oracle.
+        // Deliberately approve an unsupported claim to exercise the independent fact checker.
         return new Audit(List.of(new Claim(1, "S", "guide:1")), true, scenario != Scenario.UNSAFE, "X");
     }
 }

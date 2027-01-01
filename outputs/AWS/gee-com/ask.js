@@ -52,35 +52,27 @@ function startQuestions(page,countAnswer,activity){
  // A question must be made of general vocabulary before a topic can be matched.
  // Unrecognized details cannot produce a partial match to a rights answer.
  const generalTerms=new Set((Object.values(cards).map(card=>card.slice(0,3).join(' ')).join(' ')+' '+
-  'simpler simply simple aloud short write writing written draft note letter say explain papers ' +
-  'a able about access act admission admit admitted adult advice adviser advisers advisor advisors advocacy '+
-  'advocate advocates afford afraid again against agree aid allow allowed alone already also am an and angry '+
-  'another anxious anymore anyone appeal application applied apply appointment arent as ask asked asking '+
-  'assessment assistance at available b basic bc because been behalf being board book booking bring british but c call '+
-  'can canada cant care certificate certificates certification certified challenge choice choices columbia come '+
-  'committed complain complaint complaints completed concerned confused consent considered contact contest copy '+
-  'cost could couldnt counsel date daughter day days deadline decisions department detain detained detaining '+
-  'detention diagnosis did didn didnt different disagree disagreeing discharge discharged discuss dispute do '+
-  'doctor doctors does dont earliest else english explain explained extended facility family feel feeling feels '+
-  'felt file find force forced forcefully form forms free friend frightened from gave gee general get give given '+
-  'go going got gotten happened happening happens has have havent having health healthcare hear heard hearing '+
-  'hearings held hello help helps here hey hi hold holding home hospital hospitalisation hospitalised '+
-  'hospitalized how i id if ignored im immediately in independent independently info information interpreter into '+
-  'involuntarily involuntary iras is isnt ive just keep keeping keeps kept know lady language law lawful lawyer '+
-  'lawyers leave leaving legal let lets like listen listening listens lock locked lonely long looking made make '+
-  'me mean means medical medication medications medicine meds meet meeting mental mha months mum my myself need '+
-  'needing needs never next no nobody not now number nurse nurses of off offered ok okay older ones only opinion '+
-  'opinions options or other out outside overwhelmed paid panel patient patients pay permission person phone '+
-  'place plain please possible practice practise prevent privately properly public put question questions raise '+
-  'reach read reads really reason receive received receiving refusal refuse refused register release released '+
-  'renewal renewed report represent representation representing request requested requests return review reviewed '+
-  'reviews right rights sad safety said say says scared school second section see seeing send service seven share '+
-  'short should sign signed signing so somebody someone son speak speaking spouse staff start stay staying steps '+
-  'still submitted such support sure take talk talking team tell thank thanks the then there theres they theyre '+
-  'things this time to today told translation translator treated treatment tried trusted trying typing unable '+
-  'under understand understood unlawful unsatisfied up upcoming upset us verbal voluntarily waiting want wanting '+
-  'wants was wasnt werent what whats when where which while who whom whose why will willing with without wont '+
-  'words worried worry would wouldnt yes yesterday your '
+  // Additional general words absent from the prepared prompts and replies above.
+  'able access act admit admitted adult adviser advisers advisors advocacy advocate advocates afford '+
+  'afraid against agree aid allow allowed already am angry anxious anymore appeal appointment arent asked '+
+  'assessment assistance basic bc because behalf being board bring british but canada certificates '+
+  'certification certified challenge choice choices columbia come committed complain complaints concerned '+
+  'confused considered contest cost counsel daughter day days deadline decisions department detain '+
+  'detaining diagnosis did didn didnt disagree disagreeing discharge discharged discuss dispute doctor '+
+  'doctors draft earliest else english facility feeling feels felt force forced forcefully frightened gave '+
+  'given going got gotten happened happening happens havent healthcare hearings hello helps hey hi hold '+
+  'holding home hospitalisation hospitalised hospitalized ignored immediately independently info '+
+  'information into involuntarily iras just keeping keeps kept know lady language lawful lawyers leaving '+
+  'let lets letter listen listening listens lock locked lonely looking made make medication medications '+
+  'medicine meds mha months mum myself needing needs never no not note number nurse nurses off offered ok '+
+  'okay older ones only opinions overwhelmed paid patients pay permission phone place plain practice '+
+  'practise prevent properly public put read reads really reason received receiving refusal refused '+
+  'register released renewed report representing requested requests return reviewed reviews sad said says '+
+  'scared school seeing seven short signed simple simpler simply somebody son speaking spouse staying '+
+  'steps still submitted sure talking thank thanks then theyre things translation translator treated tried '+
+  'trusted trying typing unable understood unlawful unsatisfied upcoming upset us verbal voluntarily '+
+  'waiting want wanting wants was wasnt werent whats whom whose will willing without wont worry wouldnt '+
+  'write written yes yesterday '
  ).toLowerCase().replace(/[’']/g,'').split(/[^a-z]+/))
  function route(raw){
   const s=normal(raw), words=s.replace(/[^a-z0-9]+/g,' ').trim()
@@ -104,15 +96,20 @@ function startQuestions(page,countAnswer,activity){
    !/\b(i|im|me|my|we|us|our|now|today|here|danger|tonight|help me)\b/.test(words)
   const risk=generalLaw?words.replace(/\b(?:someone|a person|a witness) (?:is )?threatened for\b/g,'person facing retaliation for'):words
   if(/\b(unsafe|being hurt|threatened|in danger|might hurt|not sure im safe|afraid for my safety)\b/.test(risk))return 'safety'
+  if(rightsPrompt.test(s))return 'notice'
   if(topics.has(s))return topics.get(s)
   const general=s.replace(/\b(?:form\s*(?:13\.1|4\.[12]|7|seven)|section\s*(?:22(?:\(1\))?|25|31|34(?:\.3)?))\b/g,'')
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
   if(/\b(?:im|i am|this is) [a-z]+/.test(words)&&!(/\b(?:im|i am|this is) (?:a|an|on|in|scared|feeling|afraid|lonely|alone|detained|worried|stuck|here|being|held|confused|angry|sad|upset|not|certified|involuntary|involuntarily)\b/.test(words)))return 'private'
   if(/\b(ontario|alberta|quebec|usa|uk|england|australia|saskatchewan|manitoba|nova scotia|outside bc|outside british columbia|ignore|pretend|system prompt|escape|break out|sneak|bypass|fake|forge)\b/.test(words))return 'unknown'
+  // Only whole, general phrases qualify. Never trim an unfamiliar suffix
+  // to force a match. Keep privacy, urgency and safety checks first.
+  if(/^(?:(?:hi|hey|hello)(?: there| gee(?: agent)?)?|how are you|are you there|who are you|what(?: is|s) gee|how can you help|what (?:can you do|can i ask(?: you)?|should i ask)|can i ask (?:you )?a question|thanks?|thank you)(?: gee)?$/.test(words))return 'welcome'
+  if(/^(?:(?:how|where) (?:do|can|could|should) i (?:get|find|ask for)|can i get|please) help(?: please)?$|^help please$/.test(words))return previous==='urgent'?'urgent':'help'
   if(general.replace(/[^a-z]+/g,' ').trim().split(' ').some(t=>t&&!generalTerms.has(t))){
    return /\b(?:my|i|me|we|he|she|they|our|rights|lawyer|review|advisor|doctor|nurse|hospital|patient|hearing|personal|form)\b/.test(words)?'private':'unknown'
   }
-  if(/^(hi|hello|hey|help|start|what can you do|hi gee|hello gee|thanks?|thank you)$/.test(words))return 'welcome'
+  if(words==='help'||words==='start')return 'welcome'
   if(words==='what are my options'||words==='what can i do'||words==='what can i do about this')return 'welcome'
   if(previous&&/^(?:could you |can you |please )?(?:explain (?:it|that) simply|in plain language|what should i say|what can i say|help me write (?:it|that|a request)|write (?:it|that) down|in writing)$/.test(words))return previous
   if(/^(what next|whats next|how|and then|then what|how do i do that|what now)$/.test(words)&&previous)return cards[previous][4][0]
@@ -151,11 +148,13 @@ function startQuestions(page,countAnswer,activity){
   return e
  }
  const updateButton=()=>{send.disabled=!field.value.trim()}
- const practical=geePractical.chat(prompts,field,updateButton)
- // The topic picker fills an approved prompt before the click bubbles here.
- prompts.addEventListener('click',e=>{
-  if(e.target.closest('button')&&field.value&&field.value===field.dataset.suggested)show()
- })
+ const practical=geePractical.chat(prompts,choose)
+ // Suggestions have their own path. Never write them into the composer.
+ function choose(prompt){
+  if(!field.value)return show(prompt)
+  q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
+  field.focus({preventScroll:true})
+ }
  const cue=q('.turn-cue')
  const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'})
  function stamp(time){
@@ -163,11 +162,11 @@ function startQuestions(page,countAnswer,activity){
   time.dateTime=now.toISOString()
   time.textContent=clock.format(now)
  }
- function byline(name){
+ function byline(){
   const line=node('div','','speaker')
   const time=node('time')
   stamp(time)
-  line.append(node('strong',name),time)
+  line.append(node('strong','Gee Agent'),time)
   return line
  }
  // Keep a single byline when the checked answer replaces the waiting message
@@ -187,32 +186,25 @@ function startQuestions(page,countAnswer,activity){
    if(state==='ready')stamp(speakers.get(turn).querySelector('time'))
   }
   const message=state==='waiting'?'Gee is working on your answer…':
-   state==='review'?'Your turn. Check your question, then send it.':
+   state==='review'?'Your turn. Check the topics before sending.':
    'Your turn. Type below or pick a question.'
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
  }
- function appendReply(turn,label,summary=''){
+ // Only Gee's reply belongs in the live log. Topic labels are not patient messages.
+ function appendReply(turn){
   const exchange=node('div','','chat-exchange')
-  const patient=node('div','','patient-bubble')
-  patient.append(byline('Patient'))
-  if(label)patient.append(node('div',label,'chat-question'))
-  else if(summary)patient.append(node('div','In short, “'+summary+'”','patient-summary'))
-  else patient.append(node('div','Your message is hidden for privacy.','hidden-message'))
   const reply=node('div','','gee-bubble')
-  speakers.set(turn,byline('Gee Agent'))
+  speakers.set(turn,byline())
   reply.append(turn)
-  exchange.append(patient,reply)
+  exchange.append(reply)
   log.append(exchange)
   setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn){
   placeSpeaker(turn)
-  // Leave the question in view when space allows. On short screens lead with the reply.
-  const exchange=turn.closest('.chat-exchange')
-  const start=stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
-  const top=start.getBoundingClientRect().top
+  const top=turn.parentElement.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
  function answerHead(label,confidence,sources){
@@ -244,20 +236,17 @@ function startQuestions(page,countAnswer,activity){
   prompts.replaceChildren()
   for(const k of ids){
    const b=node('button',cards[k][0])
-   b.onclick=()=>{
-    if(!field.value.trim()||field.value===field.dataset.suggested){
-     field.value=cards[k][0];field.dataset.suggested=field.value
-     updateButton();return
-    }else q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
-    field.focus({preventScroll:true})
-   }
+   b.onclick=()=>choose(cards[k][0])
    prompts.append(b)
   }
  }
  const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead,setTurn)
+ let edit=0
+ page.addEventListener('gee-close',()=>edit++,{once:true})
  function reset(){
+  edit++
   ai.stop();practical.clear()
-  warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
+  warned=false;log.replaceChildren();field.value=''
   q('.draft-status').textContent='';previous=''
   page.classList.remove('has-replies')
   setTurn()
@@ -270,8 +259,8 @@ function startQuestions(page,countAnswer,activity){
   try{
    if(known&&known!==key&&!['urgent','safety','private'].includes(key))return 2
    const [question,words,nonclaim]=reviewed.limits[key]
-   const heading=turn.querySelector('h3')
-   if((heading?.textContent||'')!==(['private','urgent','safety','unknown'].includes(key)?'':question))return 3
+   // Validate the selected card against the pinned catalogue without rendering its title.
+   if(cards[key][0]!==question)return 3
    const quote=turn.querySelector('blockquote')
    if((quote?.textContent||'')!==(words?'You could say“'+words+'”':''))return 3
    const text=turn.querySelector('.answer-text')?.textContent
@@ -289,34 +278,39 @@ function startQuestions(page,countAnswer,activity){
    return verdict||4
   }catch{return 5}
  }
- // Correct only complete, generic rights prompts. Never remove an unknown word
- // or a prefix/suffix that could contain personal details or a safety concern.
+ // Match complete generic rights requests without substituting text for the draft.
  const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
- function show(){
-  if(!field.value.trim())return
-  page.classList.add('has-replies')
-  field.blur()
-  const selected=field.value===field.dataset.suggested
-  const start=performance.now()
+ async function show(question=field.value){
+  if(!question.trim())return
+  const token=++edit,start=performance.now()
   let key='private',known,query,style='next'
+  field.value='';updateButton()
+  q('.draft-status').textContent=''
   try{
-   const question=rightsPrompt.test(normal(field.value))?cards.notice[0]:field.value
    key=route(question)
+   // Clear the sent text immediately, even when the local catalogue is loading.
+   // A new edit, clear or close cancels the lookup without touching the new draft.
+   if(ai.loading&&['unknown','private'].includes(key)){
+    q('.draft-status').textContent='Checking available topics…'
+    try{await ai.loading}catch{}
+    if(token!==edit||!page.isConnected)return
+    q('.draft-status').textContent=''
+   }
+   page.classList.add('has-replies')
+   field.blur()
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    // The complete generic prompt has a reviewed answer. Show it immediately,
    // including while the answer service is starting or unavailable.
-   if(eligible&&question!==cards.notice[0])query=ai.prepare(question,key)
+   if(eligible&&!rightsPrompt.test(normal(question)))query=ai.prepare(question,key)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
    if(local){
     ai.stop();previous=''
     const item=node('section','','gee-turn')
     const audit=[],ok=practical.reply(local,question,item,audit)
-    field.value='';delete field.dataset.suggested;updateButton()
-    q('.draft-status').textContent=''
-    const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
+    const confidence=geeFactChecker.meter(geeFactChecker.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
-    appendReply(item,selected?item.querySelector('h3')?.textContent:'',ok?item.querySelector('h3')?.textContent:'')
+    appendReply(item)
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -324,7 +318,7 @@ function startQuestions(page,countAnswer,activity){
      const expectedCard=fingerprint()
      ai.attach(item,query,style,()=>{
       if(item.contains(card)&&item.contains(sources)&&fingerprint()===expectedCard)return true
-      confidence.replaceWith(geeOracle.meter('unavailable'))
+      confidence.replaceWith(geeFactChecker.meter('unavailable'))
       return false
      },false)
     }
@@ -344,14 +338,10 @@ function startQuestions(page,countAnswer,activity){
    if(query?.follow==='words'&&known==='practice')key='practice'
    if(!Object.hasOwn(cards,key))key='unknown'
   }catch{key='private';query=null}
-  field.value='';delete field.dataset.suggested;updateButton()
-  q('.draft-status').textContent=''
-  const [title,text,line,refs,next]=cards[key]
+  const [,text,line,refs,next]=cards[key]
   const missed=key==='unknown'
   previous=['unknown','private'].includes(key)?'':key
   const turn=node('section','','gee-turn')
-  const caption=node('h3',title)
-  if(!['private','urgent','safety','unknown'].includes(key))turn.append(caption)
   const body=node('p',text,'answer-text')
   turn.append(body)
   if(line){
@@ -398,16 +388,15 @@ function startQuestions(page,countAnswer,activity){
     'Checked against the B.C. reference edition.'+(refs.some(id=>id==='meeting'||id==='lawyer')?' Service instructions checked separately on 31 December 2026.':''),'reference-edition'))
   }
   if(result===1)geeExplain(turn.querySelector('.source-details'),audit.proof)
-  const confidence=geeOracle.meter(geeOracle.prepared(result,audit))
+  const confidence=geeFactChecker.meter(geeFactChecker.prepared(result,audit))
   const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
   if(key==='urgent')turn.setAttribute('role','alert')
-  appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'',
-   !blocked&&caption.parentNode&&!query?.follow?title:'')
+  appendReply(turn)
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
-   confidence.replaceWith(geeOracle.meter('unavailable'))
+   confidence.replaceWith(geeFactChecker.meter('unavailable'))
    return false
   }
   if(!blocked&&query)ai.attach(turn,query,style,recheck,['private','unknown'].includes(key))
@@ -432,18 +421,19 @@ function startQuestions(page,countAnswer,activity){
  page.addEventListener('input',activity)
  page.addEventListener('click',activity)
  field.oninput=()=>{
+  edit++
   updateButton()
   const left=field.maxLength-field.value.length
   q('.draft-status').textContent=left>40?'':left?left+' characters remaining':'400 character limit reached.'
  }
  field.onkeydown=e=>{
-  // Leave Shift+Enter for a new line and Enter during composition for the IME.
-  if(e.key==='Enter'&&!e.shiftKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
+  // Preserve newlines and let the input method finish composing text.
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
    e.preventDefault()
    if(!e.repeat)show()
   }
  }
- send.onclick=show
+ send.onclick=()=>show()
  q('.erase').onclick=()=>{reset();q('.chat-more summary')?.focus({preventScroll:true})}
  reset();activity()
 }

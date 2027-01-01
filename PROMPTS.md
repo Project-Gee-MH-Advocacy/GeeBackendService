@@ -26,6 +26,7 @@ The [gateway guide](outputs/AWS/gee-com/ai/README.md#editing-prompts) explains h
 - [variants-parts.md](outputs/AWS/gee-com/ai/prompts/runtime/variants-parts.md)
 - [verify-follow-up.md](outputs/AWS/gee-com/ai/prompts/runtime/verify-follow-up.md)
 - [verify-grounded.md](outputs/AWS/gee-com/ai/prompts/runtime/verify-grounded.md)
+- [welcome-parts.md](outputs/AWS/gee-com/ai/prompts/runtime/welcome-parts.md)
 
 ### Topics, evidence and examples
 

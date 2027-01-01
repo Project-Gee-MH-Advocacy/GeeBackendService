@@ -159,7 +159,7 @@ jobs:
           set -euo pipefail
           bash outputs/tests/gee_contract/contract.sh unit
           bash outputs/AWS/gee-com/build.sh test
-          node outputs/AWS/gee-com/oracle-test.cjs "$RUNNER_TEMP/deployed/gee-com.html"
+          node outputs/AWS/gee-com/fact-checker-test.cjs "$RUNNER_TEMP/deployed/gee-com.html"
           bash outputs/tests/services.sh public_resources "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
 
   gamma:

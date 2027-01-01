@@ -8,21 +8,21 @@ permissions:
 jobs:
   contributor:
     if: ${{ false }}
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@7cb6620ab933be94545059c107e6af91d40cd349
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/tests.yml@ded99b721e5ae5454efcc6d34b0dbd4743d4619a
     with:
-      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
+      tests_sha: ded99b721e5ae5454efcc6d34b0dbd4743d4619a
 
   modules:
     if: ${{ false }}
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@7cb6620ab933be94545059c107e6af91d40cd349
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/modules.yml@ded99b721e5ae5454efcc6d34b0dbd4743d4619a
     with:
-      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
+      tests_sha: ded99b721e5ae5454efcc6d34b0dbd4743d4619a
 
   release:
     if: ${{ false }}
-    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@7cb6620ab933be94545059c107e6af91d40cd349
+    uses: Project-Gee-MH-Advocacy/GeeTestingPlatform/.github/workflows/release.yml@ded99b721e5ae5454efcc6d34b0dbd4743d4619a
     with:
-      tests_sha: 7cb6620ab933be94545059c107e6af91d40cd349
+      tests_sha: ded99b721e5ae5454efcc6d34b0dbd4743d4619a
 
   local:
     if: ${{ false }}
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: Project-Gee-MH-Advocacy/GeeTestingPlatform
-          ref: 7cb6620ab933be94545059c107e6af91d40cd349
+          ref: ded99b721e5ae5454efcc6d34b0dbd4743d4619a
           path: GeeTestingPlatform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38

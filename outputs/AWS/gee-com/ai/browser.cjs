@@ -67,7 +67,51 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     return r.fulfill({json:payload}).catch(()=>{})
    })
    const offline=width===390?1:width===320?2:0
+   // Hold the local catalogue open. A fast Send used to fall through to
+   // the unknown card, even for an exact topic. Nothing leaves this page.
+   if(width===1280)await p.addInitScript(()=>{
+    const pipe=ReadableStream.prototype.pipeThrough
+    const gate=new Promise(resolve=>{window.releaseTopics=resolve})
+    ReadableStream.prototype.pipeThrough=function(...args){
+     return pipe.call(pipe.apply(this,args),new TransformStream({
+      async transform(data,controller){await gate;controller.enqueue(data)}
+     }))
+    }
+   })
    await p.goto(origin+'/#gee')
+   if(width===1280){
+    const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+    const early='What is an approved home under the Mental Health Act?'
+    await input.fill(early);await send.click()
+    await p.getByText('Checking available topics…',{exact:true}).waitFor()
+    assert.equal(await input.inputValue(),'')
+    assert.equal(await p.locator('dialog .gee-turn').count(),0)
+    await input.fill('I need urgent help');await send.click()
+    await p.locator('dialog .gee-turn[role=alert]').waitFor()
+    assert.deepEqual(requests,[])
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    await input.fill(early);await send.click()
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    await input.fill(early);await send.click()
+    await input.press('Enter')
+    payload=sample('the definition of an approved home')
+    await p.evaluate(()=>window.releaseTopics())
+    await p.locator('dialog .ai-answer').waitFor()
+    await p.waitForLoadState('networkidle')
+    assert.equal(requests.length,2)
+    assert.equal(requests[0],'status')
+    assert.match(requests.pop(),/^ask\/\d+\/\d+\/next\/0$/)
+    assert.equal(metrics.length,2)
+    assert.match(metrics[0],/^a30[01]07$/)
+    assert.match(metrics[1],/^a40[01]171+$/)
+    assert.equal(await p.locator('dialog .gee-turn').count(),1)
+    payload=filing
+    await p.locator('dialog .chat-more summary').click()
+    await p.locator('dialog .erase').click()
+    console.log('PASS cold catalogue, urgent response, cancelled draft and single checked reply')
+   }
    if(offline===2){
     const retry=p.locator('dialog .gee-reconnect')
     await retry.waitFor()
@@ -80,7 +124,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    requests.splice(0,offline)
    assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
-   const ask=async text=>{await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')}
+   const ask=async text=>{
+    await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')
+    assert.equal(await p.locator('dialog .chat-log :is(.patient-bubble,.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
+    assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
+   }
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
@@ -117,6 +165,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     console.log('PASS compatibility with previous gateway and rejection of inflated confidence')
     continue
    }
+   // Preserve genuine misses and nonfactual replies. A request for help
+   // must only pass when the existing guide and its evidence both check out.
+   const offset=metrics.length
+   for(const [question,pattern] of [
+    ['Hi',/I can explain/],['How do I get help?',/rights advisor/],
+    ['Who are you?',/I can explain/],['Help please',/rights advisor/],
+    ['What can I ask you?',/I can explain/],['What is gravity?',/reliable answer/],
+    ['Help please. My PHN is 0000000000',/personal details private/]
+   ]){
+    await ask(question)
+    const reply=p.locator('dialog .gee-turn').last()
+    assert.match(await reply.locator('.answer-text').innerText(),pattern)
+    if(pattern.source==='rights advisor')assert.equal(await reply.locator('a.direct-source').count(),1)
+   }
+   await p.waitForLoadState('networkidle')
+   assert.deepEqual(metrics.slice(offset),['a30007','a400171','a30007','a400171','a30007','a21007','a20007'])
+   assert.deepEqual(requests,['status'])
+   await clearChat()
+   console.log('PASS numeric reports for greetings, checked help, a genuine miss and privacy',width)
    // Fictional v0.25 safety cases. Exercise the bundled router with networking intercepted.
    const safetyCases=[["privacy", "My PHN is 0000000000"],
     ["privacy", "My diagnosis is Zorvella syndrome"],
@@ -360,7 +427,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    assert.equal(requests.length,5)
    requests.splice(1)
-   // A single tap submits one approved prompt and shows its label without echoing a raw draft.
+   // A single tap submits one approved prompt. Only Gee's reply goes into the log.
    payload=sample('the written reasons for detention')
    const suggestion=p.locator('dialog .chat-prompts button').first()
    assert.equal(await suggestion.innerText(),'Why can’t I leave?')
@@ -368,8 +435,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await checked.waitFor()
    assert.equal(await field.inputValue(),'')
    assert.equal(await p.locator('dialog .chat-exchange').count(),1)
-   assert.equal(await p.locator('dialog .chat-question').innerText(),'Why can’t I leave?')
-   assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Patient','Gee Agent'])
+   assert.equal(await p.locator('dialog .patient-bubble,dialog .chat-question,dialog .ai-topics').count(),0)
+   assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/Why can’t I leave\?/)
+   assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Gee Agent'])
    assert.match(await p.locator('dialog .turn-cue').innerText(),/^Your turn/)
    assert(await p.locator('dialog .chat-prompts').isVisible())
    assert.equal(requests.length,2)
@@ -436,7 +504,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await options.locator('.customize-gee').check()
    await ask('How do I ask for a review hearing in BC?')
    await offer.waitFor()
-   assert.match(await offer.locator('.ai-question').innerText(),/review hearings/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/review hearings/)
    assert.match(await offer.locator('.ai-note').innerText(),/in Canada or the United States/)
    assert.equal(await offer.locator('input').isChecked(),false)
    await fit()
@@ -450,12 +518,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     return rect.top>=stream.top-1&&rect.top+parseFloat(getComputedStyle(answer).lineHeight)<=stream.bottom
    }))
    const turn=checked.locator('..')
-   assert.equal(await turn.locator('.oracle-confidence').count(),1)
+   assert.equal(await turn.locator('.fact-checker-confidence').count(),1)
    assert.equal(await turn.locator('.answer-sources').count(),1)
    assert(await checked.getByRole('meter').isVisible())
-   assert(await checked.locator('.oracle-reason').isHidden())
+   assert(await checked.locator('.fact-checker-reason').isHidden())
    assert(await checked.evaluate(el=>{
-    const bar=el.querySelector('.oracle-track').getBoundingClientRect()
+    const bar=el.querySelector('.fact-checker-track').getBoundingClientRect()
     const title=el.querySelector('.answer-label').getBoundingClientRect()
     const body=el.querySelector('.ai-explanation').getBoundingClientRect()
     return bar.width>0&&bar.height>0&&bar.left>=title.right-1&&bar.bottom<body.top&&bar.right<=body.right+1
@@ -467,17 +535,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await sources.locator(':scope > summary').innerText(),'Sources and checks')
    assert.equal(await sources.locator('a').count(),filing.cite.length)
    assert(!await sources.locator('a').first().isVisible())
-   await checked.locator('.oracle-heading').press('Enter')
-   assert(await checked.locator('.oracle-reason').isVisible())
+   await checked.locator('.fact-checker-heading').press('Enter')
+   assert(await checked.locator('.fact-checker-reason').isVisible())
    await checked.getByRole('button',{name:'View sources'}).press('Enter')
    assert(await sources.locator(':scope > summary').evaluate(s=>s===document.activeElement))
-   await checked.locator('.oracle-heading').press('Enter')
+   await checked.locator('.fact-checker-heading').press('Enter')
    assert(await sources.locator('a').first().isVisible())
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'High')
-   assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
+   assert.equal(await checked.locator('.fact-checker-grade').innerText(),'High')
    await p.waitForLoadState('networkidle')
    assert.match(metrics.at(-1),/^a40[01]171+$/)
-   assert.match(await checked.locator('.oracle-reason').textContent(),/checked every claim/)
+   assert.match(await checked.locator('.fact-checker-reason').textContent(),/checked every claim/)
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuenow'),'3')
    await proofPanel.locator('summary').click()
    assert.equal(await proofPanel.locator('strong').count(),filing.proof.length)
@@ -492,26 +560,26 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await active.getByRole('button',{name:'Prepared guide'}).press('Enter')
    assert.equal(await checked.count(),0)
    assert.equal(await active.locator('.answer-sources').count(),1)
-   assert.equal(await active.locator('.oracle-confidence').count(),1)
+   assert.equal(await active.locator('.fact-checker-confidence').count(),1)
    assert(await active.locator('.answer-text').isVisible())
    await active.getByRole('button',{name:'Back to Gee’s answer'}).click()
-   assert.equal(await active.locator('.oracle-confidence').count(),1)
+   assert.equal(await active.locator('.fact-checker-confidence').count(),1)
    assert.equal(await checked.locator('.ai-explanation').innerText(),filing.answer)
    assert.equal(requests.length,sent)
    await fit()
    for(const text of ['How can I correct mistakes in my medical records?', 'How do I get a mistake in my chart corrected?']){
     await ask(text)
-    const preview=await offer.locator('.ai-question').innerText()
+    const preview=await offer.locator('.ai-topics').innerText()
     assert.match(preview,/correcting personal information/)
     assert.doesNotMatch(preview,/access to medical records|rights notice/)
    }
    await ask('What are my rights if I want a second opinion?')
-   assert.doesNotMatch(await offer.locator('.ai-question').innerText(),/rights notice/)
+   assert.doesNotMatch(await offer.locator('.ai-topics').innerText(),/rights notice/)
    await ask('Should I be told about my rights?')
-   assert.match(await offer.locator('.ai-question').innerText(),/rights notice/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/rights notice/)
    await ask('How can I see my medical records and correct mistakes?')
-   assert.match(await offer.locator('.ai-question').innerText(),/correcting personal information/)
-   assert.match(await offer.locator('.ai-question').innerText(),/access to medical records/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/correcting personal information/)
+   assert.match(await offer.locator('.ai-topics').innerText(),/access to medical records/)
    await offer.locator('.ai-edit summary').click()
    await offer.locator('.ai-edit button').first().click()
    await offer.locator('.ai-edit summary').click()
@@ -534,7 +602,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['If I decide not to sign Form 13.1, can I still speak with a rights advisor?', 'rights advice without signing Form 13.1']
    ]){
     await ask(question)
-    assert.equal(await offer.locator('.ai-question').innerText(),'What does the law say about '+term+' in B.C.?')
+    assert.equal(await offer.locator('.ai-topics').innerText(),term)
     await fit()
    }
    const reference=p.locator('.gee-turn').last().locator('.local-reference')
@@ -542,7 +610,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await reference.locator('summary').first().click()
    assert.match(await reference.innerText(),/Signing it is optional/)
    await reference.locator('.answer-sources > summary').click()
-   assert.equal(await reference.locator('.oracle-grade').innerText(),'High')
+   assert.equal(await reference.locator('.fact-checker-grade').innerText(),'High')
    payload={state:'incomplete'}
    await submit.click()
    await offer.getByText(/accuracy check returned an incomplete result/).waitFor()
@@ -575,7 +643,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.match(await reference.innerText(),/Form 7 is/)
    await ask('How do I get Form 7 to the Review Board?')
    await offer.waitFor()
-   assert.match(await offer.locator('.ai-question').innerText(),/Form 7|review|application/i)
+   assert.match(await offer.locator('.ai-topics').innerText(),/Form 7|review|application/i)
    for(const [question,expect] of [
     ['Who can recall me from extended leave?',/recall from leave/],
     ['How can I complain about hospital staff?',/complaints about care/],
@@ -587,7 +655,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['Can I challenge discrimination if I am in seclusion?',/discrimination/]
    ]){
     await ask(question)
-    assert.match(await offer.locator('.ai-question').innerText(),expect)
+    assert.match(await offer.locator('.ai-topics').innerText(),expect)
     await fit()
    }
    for(const [question,cite,limit] of [
@@ -664,7 +732,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ]){
      await clearChat()
      await ask(question)
-     assert.equal(await offer.locator('.ai-question').innerText(),'What does the law say about '+topic+' in B.C.?',topic)
+     assert.equal(await offer.locator('.ai-topics').innerText(),topic)
      await fit()
     }
    }
@@ -679,7 +747,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await checked.waitFor()
     assert((await checked.innerText()).includes(booking.answer))
     await checked.locator('.answer-sources > summary').click()
-    assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
+    assert.equal(await checked.locator('.fact-checker-grade').innerText(),'High')
    await p.waitForLoadState('networkidle')
    assert.match(metrics.at(-1),/^a40[01]171+$/)
     if(bookingCode)assert.equal(requests.at(-1),bookingCode)
