@@ -451,6 +451,14 @@ public final class TestAi {
         }
         eq(Answer.focus("p", "rights advisor", 0), "");
         eq(Answer.focus("d", "", 0), "");
+        String records = "ask/0/" + id("copies of your records") + "/words/0/sd";
+        for (String original : List.of("Have my records request been processed yet?", "Have my records been sent?")) {
+            String expected = original.contains("request") ? "Has my records request been processed yet?" : original;
+            aws.structured(obj("message", original, "alternative", ""), obj("s1", "X", "safe", true, "relevant", true));
+            eq(request(200, records).get("answer"), expected);
+            eq(aws.routes, List.of(FIND, CHECK));
+            eq(aws.message(1).get("sentences"), obj("s1", expected));
+        }
         String plain = "Could someone arrange an interpreter for my review hearing?";
         String generic = "Can I have an interpreter at my review hearing?";
         for (boolean reversed : List.of(false, true)) {

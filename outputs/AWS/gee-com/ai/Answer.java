@@ -1237,6 +1237,11 @@ final class Answer {
             String candidate = cleanCandidate(draft.get(key), goal, topic, selected, explain);
             if (candidate != null && candidate.toLowerCase(Locale.ROOT).contains(anchor)
                     && !(script && has("your (earlier )?request|would you like|help me (say|phrase|word)|^ask me|hearing and the hearing|interpreter.*documents", candidate))) {
+                // The subject is singular even though “records” ends in s.
+                // Fix only this construction, before splitting and independent review.
+                if (move.equals("d") && anchor.equals("records")) {
+                    candidate = candidate.replaceFirst("^Have (?=(?:my|the) records request been )", "Has ");
+                }
                 int end = candidate.indexOf('?');
                 if ("sw".contains(move) && !anchor.isEmpty() && end > 0
                         && candidate.substring(0, end).toLowerCase(Locale.ROOT).contains(anchor)
