@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - outputs/AWS/Dev.json
+      - ci/check-dev-identity.cjs
       - ci/dev-web/**
       - .github/workflows/dev-web.yml
   workflow_dispatch:
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.repository_id == '1519397221' && github.event.repository.private
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1520090859' && github.repository_owner_id == '375974457' && github.event.repository.private && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -30,6 +31,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: bash ci/check-release.sh
+      - run: node ci/check-dev-identity.cjs
       - id: build
         run: node ci/dev-web/build.cjs "$RUNNER_TEMP/index.js"
   deploy:

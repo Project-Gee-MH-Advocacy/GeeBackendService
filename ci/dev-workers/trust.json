@@ -10,8 +10,8 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:ref:refs/heads/main",
-          "token.actions.githubusercontent.com:repository_id": "1519397221",
+          "token.actions.githubusercontent.com:sub": "repo:Project-Gee-MH-Advocacy@375974457/GeeBackendService@1520090859:ref:refs/heads/main",
+          "token.actions.githubusercontent.com:repository_id": "1520090859",
           "token.actions.githubusercontent.com:repository_owner_id": "375974457",
           "token.actions.githubusercontent.com:ref": "refs/heads/main",
           "token.actions.githubusercontent.com:workflow": "DEV worker build and deploy"

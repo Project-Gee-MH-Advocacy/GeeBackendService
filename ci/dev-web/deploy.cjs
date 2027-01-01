@@ -95,8 +95,10 @@ module.exports={candidate,deploy,digest,serialize}
 if(require.main===module) {
   try {
   const e=process.env
+  assert.equal(e.GITHUB_REPOSITORY,'Project-Gee-MH-Advocacy/GeeBackendService')
+  assert.equal(e.GITHUB_REPOSITORY_ID,'1520090859')
+  assert.equal(e.GITHUB_REPOSITORY_OWNER_ID,'375974457')
   assert.equal(e.GITHUB_REF,'refs/heads/main')
-  assert.equal(e.GITHUB_REPOSITORY,'Project-Gee-MH-Advocacy/GeePrivateBackend')
   const state=cf('describe-stacks').Stacks[0]
   assert(!state.RoleARN && ['CREATE_COMPLETE','UPDATE_COMPLETE','UPDATE_ROLLBACK_COMPLETE'].includes(state.StackStatus))
   const original=template()

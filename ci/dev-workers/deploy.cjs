@@ -93,7 +93,9 @@ function main() {
   const e=process.env, dir=e.RUNNER_TEMP, path=dir+'/workers.zip'
   const digest=hash(fs.readFileSync(path))
   assert.equal(digest,e.EXPECTED_DIGEST)
-  assert.equal(e.GITHUB_REPOSITORY_ID,'1519397221')
+  assert.equal(e.GITHUB_REPOSITORY,'Project-Gee-MH-Advocacy/GeeBackendService')
+  assert.equal(e.GITHUB_REPOSITORY_ID,'1520090859')
+  assert.equal(e.GITHUB_REPOSITORY_OWNER_ID,'375974457')
   assert.equal(e.GITHUB_REF,'refs/heads/main')
   function fresh() {
     const head=execFileSync('gh',['api','repos/'+e.GITHUB_REPOSITORY+'/git/ref/heads/main','--jq','.object.sha'],{encoding:'utf8'}).trim()
