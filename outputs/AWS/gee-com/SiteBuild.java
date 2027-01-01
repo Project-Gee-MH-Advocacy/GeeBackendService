@@ -179,11 +179,19 @@ public final class SiteBuild {
         String site = read("site.js");
         String ask = read("ask.js");
         String practical = PublicSite.practicalScript();
+        // Compact only the three JSON literals in the pinned guide shared by both pages.
+        for (String key : List.of("items", "sources", "checks")) {
+            int start = unique(practical, "const " + key + "=") + key.length() + 7;
+            String literal = practical.substring(start, practical.indexOf("\n}", start) + 2);
+            String packed = Json.stringify(Json.parse(literal));
+            check(Json.parse(packed).equals(Json.parse(literal)), "Changed guide data");
+            practical = replace(practical, literal, packed);
+        }
         String catalogue = Files.readString(bridgePath);
         check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
         exclude(catalogue, "<");
         String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
-        exclude(browser + ask + practical + bridge + site, String.valueOf((char) 96));
+        exclude(browser + ask + practical + bridge + site + PublicSite.ORACLE_JS, String.valueOf((char) 96));
         exclude(practical + site, "\\\n");
         String compactEvidence = Json.stringify(Json.parse(evidence));
         exclude(compactEvidence, "<");
@@ -195,8 +203,8 @@ public final class SiteBuild {
         String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
-        String result = String.join("\n;", checker, PublicSite.ORACLE_JS, compact(bridge, "// Only a code"),
-            practical.lines().map(String::stripLeading).collect(joining("\n")),
+        String result = String.join("\n;", checker, compact(PublicSite.ORACLE_JS, null), compact(bridge, "// Only a code"),
+            compact(practical, null),
             replace(compact(ask, "// Raw questions are never") + "\n", "__REVIEWED_SURFACES__", questions), script);
         exclude(result.toLowerCase(Locale.ROOT), "</script");
         return result;
@@ -323,7 +331,8 @@ public final class SiteBuild {
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");
         page = page.replace("PAINTING", image("inlet.webp", "image/webp"))
-            .replace("SHIELD", image("Project-G.svg", "image/svg+xml"));
+            .replace("SHIELD", "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(
+                read("Project-G.svg").replaceAll(">\\s+<", "><").getBytes(UTF_8)));
         check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page");
         checkFrame(page);
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
@@ -340,7 +349,7 @@ public final class SiteBuild {
         checkFrame(page);
         String output = page + ESSAY + story;
         check(count(page, PAGE) == 4 && page.getBytes(UTF_8).length < 960_000
-            && output.getBytes(UTF_8).length < 4_000_000, "Invalid public package");
+            && output.getBytes(UTF_8).length < 4_000_000, "Invalid public package " + page.getBytes(UTF_8).length + " " + output.getBytes(UTF_8).length);
         return output;
     }
 
