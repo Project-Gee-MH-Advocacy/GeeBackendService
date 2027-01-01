@@ -1,11 +1,27 @@
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.net.URI;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import javax.net.ssl.SSLSession;
 
 /** Exercise the actual JAR, including request marshalling. No external services. */
 public final class TestRuntime {
@@ -118,8 +134,164 @@ public final class TestRuntime {
         reject(() -> AwsClient.operation("lambda", HOME, "invoke", invocation(version, "gee-find-answer", "unknown")));
     }
 
+    // Give each cold start one damaged resource without editing the JAR or sharing static caches.
+    private static URLClassLoader altered(String file, byte[] bytes) {
+        URL location = LambdaHandler.class.getProtectionDomain().getCodeSource().getLocation();
+        return new URLClassLoader(new URL[]{location}, ClassLoader.getPlatformClassLoader()) {
+            @Override public InputStream getResourceAsStream(String name) {
+                if (!file.equals(name)) return super.getResourceAsStream(name);
+                return bytes == null ? null : new ByteArrayInputStream(bytes);
+            }
+        };
+    }
+
+    private static void resources() throws Exception {
+        for (String table : new String[]{null, " "}) {
+            try {
+                new LambdaHandler(table, AwsClient::new);
+                throw new AssertionError("Missing table accepted");
+            } catch (IllegalStateException expected) {
+                check(expected.getMessage().equals("Incomplete answer configuration"));
+            }
+        }
+        try {
+            check(new LambdaHandler().handleRequest(null).get("statusCode").equals(403));
+        } catch (IllegalStateException expected) {
+            String table = System.getenv("TABLE");
+            check(expected.getMessage().equals("Incomplete answer configuration") && (table == null || table.isBlank()));
+        }
+        for (String file : List.of("version.txt", "bundle.json")) {
+            try (var loader = altered(file, "[]".getBytes(UTF_8))) {
+                var constructor = loader.loadClass("LambdaHandler").getDeclaredConstructor(String.class, Supplier.class);
+                constructor.setAccessible(true);
+                constructor.newInstance("demo", (Supplier<?>) () -> { throw new AssertionError("Unexpected client"); });
+                throw new AssertionError("Invalid package accepted");
+            } catch (InvocationTargetException failure) {
+                check(failure.getCause() instanceof IllegalStateException && failure.getCause().getMessage().equals(
+                        file.equals("version.txt") ? "Incomplete answer configuration" : "Invalid answer bundle"));
+            }
+        }
+        for (byte[] bytes : new byte[][]{null, new byte[65537], "a".getBytes(UTF_8), "\n".getBytes(UTF_8),
+                "a\r\n".getBytes(UTF_8), {(byte) 0xff}}) {
+            try (var loader = altered("prompts/answer.md", bytes)) {
+                Class.forName("Prompts", true, loader);
+                throw new AssertionError("Invalid prompt accepted");
+            } catch (ExceptionInInitializerError failure) {
+                check(failure.getCause() instanceof IllegalStateException
+                        || failure.getCause() instanceof java.io.UncheckedIOException);
+                check(failure.getCause().getMessage().endsWith("/prompts/answer.md"));
+            }
+        }
+        try (var loader = altered("prompts/answer.md", "- \n".getBytes(UTF_8))) {
+            var list = loader.loadClass("Prompts").getDeclaredMethod("list", String.class, int.class);
+            list.setAccessible(true);
+            list.invoke(null, "answer", 1);
+            throw new AssertionError("Empty list item");
+        } catch (InvocationTargetException failure) {
+            check(failure.getCause() instanceof IllegalStateException);
+        }
+        reject(() -> Prompts.list("variants#styles", 7));
+        reject(() -> Prompts.list("question", 1));
+    }
+
+    private static void jsonBoundaries() {
+        check(Json.parse("-2147483649").equals(-2147483649L));
+        check(Json.parse("2E-2").equals(0.02));
+        check(Json.parse("2e2").equals(200.0));
+        check(Json.stringify("\u0001").equals("\"\\u0001\""));
+        for (String value : List.of("{\"a\" 1}", "{\"a\":1", "[1", "9".repeat(129), "9".repeat(30),
+                "\"open", "\"\\", "\"\\x\"", "\"\\u123", "\"\\u00aG\"", "\"\\u00０0\"", "\"\\ud800x\""))
+            reject(() -> Json.parse(value));
+        reject(() -> Json.stringify(Map.of(1, "not a string key")));
+        String deepest = "[".repeat(64) + "0" + "]".repeat(64);
+        Object nested = Json.parse(deepest);
+        check(Json.stringify(nested).equals(deepest));
+        reject(() -> Json.stringify(List.of(nested)));
+    }
+
+    private static void badOperations(String version) {
+        var valid = invocation(version, Answer.FIND, "answer_rights");
+        var payload = Stack.map(valid.get("Payload"));
+        for (var change : Map.of("version", List.of(1, "wrong"), "profile", List.of(false, "other"),
+                "request", List.of(false, Map.of())).entrySet()) {
+            for (Object value : change.getValue()) {
+                var event = new java.util.HashMap<>(payload);
+                event.put(change.getKey(), value);
+                var request = new java.util.HashMap<>(valid);
+                request.put("Payload", event);
+                reject(() -> AwsClient.operation("lambda", HOME, "invoke", request));
+            }
+        }
+        for (Object bad : List.of(false, Map.of())) {
+            var request = new java.util.HashMap<>(valid);
+            request.put("Payload", bad);
+            reject(() -> AwsClient.operation("lambda", HOME, "invoke", request));
+        }
+        reject(() -> AwsClient.operation("lambda", HOME, "invoke", Map.of()));
+        reject(() -> AwsClient.operation("bedrock", HOME, "get_inference_profile", Map.of("inferenceProfileIdentifier", "other")));
+        reject(() -> AwsClient.operation("bedrock", HOME, "get_model_invocation_logging_configuration", Map.of("extra", 1)));
+        reject(() -> AwsClient.decode(200, new byte[1024 * 1024 + 1], null));
+        reject(() -> AwsClient.slotOperation("not/a/slot", Map.of()));
+    }
+
+    private record Reply(HttpRequest request, HttpHeaders headers, byte[] body) implements HttpResponse<byte[]> {
+        public int statusCode() { return 200; }
+        public URI uri() { return request.uri(); }
+        public HttpClient.Version version() { return HttpClient.Version.HTTP_1_1; }
+        public Optional<HttpResponse<byte[]>> previousResponse() { return Optional.empty(); }
+        public Optional<SSLSession> sslSession() { return Optional.empty(); }
+    }
+
+    private static void exchanges() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(23);
+        for (String missing : new String[]{null, " "}) {
+            var unconfigured = new AwsClient(deadline, key -> missing, (request, handler) -> {
+                throw new AssertionError("Unsigned request");
+            });
+            reject(() -> unconfigured.call("dynamodb", HOME, "get_item", Map.of()));
+        }
+        var client = new AwsClient(deadline, key -> "fictional", (request, handler) -> {
+            var subscriber = handler.apply(null);
+            subscriber.onSubscribe(new java.util.concurrent.Flow.Subscription() {
+                public void request(long count) {}
+                public void cancel() { throw new AssertionError("Unexpected cancellation"); }
+            });
+            subscriber.onNext(List.of(ByteBuffer.wrap("{\"ok\":true}".getBytes(UTF_8))));
+            subscriber.onComplete();
+            if (request.method().equals("GET")) check(request.headers().firstValue("content-type").isEmpty());
+            else if (request.uri().getHost().startsWith("servicequotas."))
+                check(request.headers().firstValue("content-type").orElseThrow().equals("application/x-amz-json-1.1"));
+            String header = request.uri().getPath().contains("/broken/") ? "x-amz-function-error" : "x-amzn-requestid";
+            var headers = HttpHeaders.of(Map.of(header, List.of("receipt")), (k, v) -> true);
+            return subscriber.getBody().thenApply(bytes -> (HttpResponse<byte[]>) new Reply(request, headers, bytes))
+                    .toCompletableFuture();
+        });
+        var result = Map.of("ok", true, "ResponseMetadata", Map.of("RequestId", "receipt"));
+        check(client.call("bedrock", HOME, "get_model_invocation_logging_configuration", Map.of()).equals(result));
+        check(client.call("service-quotas", HOME, "get_service_quota", Map.of()).equals(result));
+        check(client.slotReply("working", Map.of()).equals(Map.of("ok", true)));
+        reject(() -> client.slotReply("broken", Map.of()));
+        var failure = new AwsClient.LimitedBody();
+        failure.onError(new java.io.IOException("interrupted stream"));
+        check(failure.getBody().toCompletableFuture().isCompletedExceptionally());
+        var failed = new AwsClient(deadline, key -> "fictional", (request, handler) ->
+                CompletableFuture.failedFuture(new java.io.IOException("unavailable")));
+        reject(() -> failed.slotReply("offline", Map.of()));
+        var pending = new CompletableFuture<HttpResponse<byte[]>>();
+        var interrupted = new AwsClient(deadline, key -> "fictional", (request, handler) -> {
+            Thread.currentThread().interrupt();
+            return pending;
+        });
+        reject(() -> interrupted.slotReply("slow", Map.of()));
+        check(Thread.interrupted() && pending.isCancelled());
+    }
+
     public static void main(String[] args) throws Exception {
         String version = Files.readString(Path.of(args[0], "version.txt"));
+        resources();
+        jsonBoundaries();
+        badOperations(version);
+        exchanges();
         check(Answer.slotSuffix(null).isEmpty() && Answer.slotSuffix("blue").isEmpty());
         check(Answer.slotSuffix("green").equals("-green"));
         try {

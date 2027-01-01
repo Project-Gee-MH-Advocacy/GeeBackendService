@@ -18,9 +18,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Flow;
+import java.util.function.Function;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -44,8 +46,21 @@ final class AwsClient implements Answer.Aws {
         .proxy(HttpClient.Builder.NO_PROXY)
         .connectTimeout(Duration.ofSeconds(2)).build();
 
+    @FunctionalInterface
+    interface Transport {
+        CompletableFuture<HttpResponse<byte[]>> send(HttpRequest request, HttpResponse.BodyHandler<byte[]> handler);
+    }
+
+    private final Function<String,String> lookup;
+    private final Transport transport;
+
     AwsClient() { this(System.nanoTime() + TimeUnit.SECONDS.toNanos(23)); }
-    AwsClient(long deadline) { this.deadline = deadline; }
+    AwsClient(long deadline) { this(deadline, System::getenv, HTTP::sendAsync); }
+    AwsClient(long deadline, Function<String,String> lookup, Transport transport) {
+        this.deadline = deadline;
+        this.lookup = lookup;
+        this.transport = transport;
+    }
 
     private long remaining(Operation op) {
         long nanos = Math.min(deadline - System.nanoTime(), TimeUnit.SECONDS.toNanos(op.timeout()));
@@ -81,8 +96,8 @@ final class AwsClient implements Answer.Aws {
         return new IllegalStateException("AWS request unavailable");
     }
 
-    private static String environment(String name) {
-        String value = System.getenv(name);
+    private String environment(String name) {
+        String value = lookup.apply(name);
         if (value == null || value.isBlank()) throw unavailable();
         return value;
     }
@@ -238,10 +253,14 @@ final class AwsClient implements Answer.Aws {
                 "/2015-03-31/functions/" + function + "/invocations", "", Json.stringify(event), 26);
     }
 
-    @SuppressWarnings("unchecked")
     static Map<String,Object> invokeSlot(String function, Map<String,Object> event) {
         var client = new AwsClient(System.nanoTime() + TimeUnit.SECONDS.toNanos(26));
-        var result = client.send(slotOperation(function, event));
+        return client.slotReply(function, event);
+    }
+
+    @SuppressWarnings("unchecked")
+    Map<String,Object> slotReply(String function, Map<String,Object> event) {
+        var result = send(slotOperation(function, event));
         if (!(result.get("Payload") instanceof Map<?,?> reply)) throw unavailable();
         return (Map<String,Object>) reply;
     }
@@ -255,7 +274,7 @@ final class AwsClient implements Answer.Aws {
         var request = signed(op, Instant.now(), environment("AWS_ACCESS_KEY_ID"),
             environment("AWS_SECRET_ACCESS_KEY"), environment("AWS_SESSION_TOKEN"));
         remaining(op);
-        var pending = HTTP.sendAsync(request, response -> new LimitedBody());
+        var pending = transport.send(request, response -> new LimitedBody());
         try {
             var response = pending.get(remaining(op), TimeUnit.NANOSECONDS);
             if (op.worker()) return decodeWorker(response.statusCode(), response.body(),
