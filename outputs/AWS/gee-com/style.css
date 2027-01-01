@@ -146,6 +146,7 @@ header #sizes{top:100%}
  header .nav .type{position:absolute;top:1px;right:6px;margin:0}
  header .nav #zoom{color:white;min-height:44px;min-width:44px;padding:0 6px;gap:4px}
 }
+/* Origin styles */
 .reader[data-panel=story]{max-width:52.75rem;padding-top:1rem}
 .reader[data-panel=story] .back{margin-bottom:1rem}
 .origin-cover{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(120px,11vw,180px);overflow:hidden;border-radius:6px;background:#071c31;color:white}
@@ -178,6 +179,7 @@ header #sizes{top:100%}
 .origin-links span{display:block;font-weight:400;color:var(--ink);margin-top:.4em}
 .origin-contact a{display:block;overflow-wrap:anywhere;padding:.35em 0}
 @media(max-width:540px){html.enlarged .origin-heading h1:before{display:none}html.enlarged .origin-heading{font-size:min(2.35rem,15vw)}html.enlarged .origin-text h3{font-size:min(1.5em,12vw)}}
+/* End origin styles */
 @media(min-width:761px) and (max-width:1080px){.art:after{background:linear-gradient(90deg,var(--paper) 6%,#fffaf0f5 26%,#fffaf0d1 40%,#fffaf053 54%,transparent 67%)}}
 .legal a{display:inline-block}
 @media(max-width:580px){.legal p:last-child{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:0}.legal p:last-child a{padding:.45em;font-size:.92rem}.legal p:last-child span{display:none}}
@@ -225,6 +227,7 @@ header .nav .type{z-index:2}
 /* Keep the direct links usable even when the compressed catalogue cannot load. */
 .knowledge .kb-fallback{display:grid;gap:.6em;margin:1em 0;padding:1em;border:1px solid var(--border);border-radius:var(--kb-radius,6px);background:#edf6f3}
 .knowledge .kb-fallback a{min-height:44px;border:1px solid var(--border);background:white;border-radius:var(--kb-radius,6px);padding:.7em .9em}
+/* Source search */
 .find{padding:clamp(14px,2.4vw,26px);margin:1.55rem auto 0;background:#eaf4ef;border-radius:6px;color:var(--ink)}
 .find label{font-size:1.05rem;font-weight:650}
 .search-box{position:relative;margin:.62em 0 1em}
@@ -247,6 +250,7 @@ header .nav .type{z-index:2}
 .record details{padding:0;border:0}
 .record summary{font-weight:500;color:#365760;text-decoration:underline;text-underline-offset:.18em}
 .record small{font-size:.95em}
+/* End source search */
 html.enlarged .guide-grid{display:block}
 html.enlarged .companion{margin-top:1.4em}
 html.enlarged .companion .inlet{max-height:260px}
@@ -941,15 +945,22 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 }
 [data-panel=gee] .chat-prompts button > svg.gee-external{margin-inline-start:auto;color:#22796c;font-size:1.1em}
 [data-panel=gee] .chat-prompts button:active{background:#dff1eb}
-/* Gee's replies, their limits and optional supporting material. */
+/* Patient send times, Gee's replies and optional supporting material. */
 .speaker{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .8em;font-size:.88em;line-height:1.5;margin-bottom:.3em}
 .speaker time{font-variant-numeric:tabular-nums;font-size:.94em;font-weight:450}
+.patient-bubble .speaker{color:#dcf6f8;justify-content:flex-end;margin:0}
 .gee-bubble .speaker{color:#154b59}
 .gee-turn .answer-label .speaker{margin:0;letter-spacing:normal}
 .gee-bubble .answer-head .fact-checker-confidence{background:transparent}
 .turn-cue{grid-column:1/-1;width:100%;color:#124e60;line-height:1.35;font-weight:600;font-size:.95em}
 .gee-busy .turn-cue{color:#405f6b}
-[data-panel=gee].has-replies.gee-busy :is(.follow-label,.chat-prompts){display:none}
+[data-panel=gee].has-replies.gee-busy :is(.follow-label,.chat-prompts),
+[data-panel=gee].has-replies .follow-label:has(+ .chat-prompts:empty),
+[data-panel=gee].has-replies .chat-prompts:empty{display:none}
+[data-panel=gee] .patient-bubble{
+ width:fit-content;max-width:100%;margin:0 0 12px auto;padding:.5em 1em;overflow-wrap:anywhere;
+ border-radius:18px 18px 5px 18px;background:linear-gradient(150deg,#266472,#194e5b 48%,#0b263a)
+}
 .chat-exchange .gee-bubble{
  container-type:inline-size;
  background:linear-gradient(150deg,#f3f9f9,#dcebed);border-radius:5px 18px 18px;margin:0 auto 18px 0;max-width:40rem;overflow-wrap:anywhere;
