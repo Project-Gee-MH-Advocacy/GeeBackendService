@@ -22,9 +22,17 @@ final class AgentService implements AutoCloseable {
     Result run(Selection choice, Sources sources, AttemptMetrics.Attempt attempt, BooleanSupplier cancelled) {
         RpcFormat.require("selection", Map.of("intent", choice.intent(), "topics", choice.topics(),
                 "style", choice.style(), "edition", choice.edition()));
-        return logic.run(choice, sources, cancelled, signal -> {
-            // Count once at ingress, including requests that fail before this call.
-            if (signal != Event.STARTED) attempt.finish(AttemptMetrics.Outcome.valueOf(signal.name()));
+        return logic.run(choice, sources, cancelled, new AgentOrchestrator.Metrics() {
+            @Override public void measure(AgentOrchestrator.Stage stage, AgentOrchestrator.StageResult result,
+                                          long elapsedNanos) {
+                attempt.recordStage(AttemptMetrics.Stage.valueOf(stage.name()),
+                        AttemptMetrics.StageResult.valueOf(result.name()), elapsedNanos);
+            }
+
+            @Override public void emit(Event signal) {
+                // Count once at ingress, including requests that fail before this call.
+                if (signal != Event.STARTED) attempt.finish(AttemptMetrics.Outcome.valueOf(signal.name()));
+            }
         });
     }
 

@@ -166,8 +166,8 @@ An unmatched start can indicate work in progress or a missing observation. Never
 
 The exporter writes two JSON records to standard output per nonempty batch.
 The first preserves the six service counts in the v1 RPC totals format.
-The second has `metricSet` set to `GeeAgentDevServiceV1` and up to 30 fixed numeric
-[service metrics](https://github.com/Project-Gee-MH-Advocacy/GeeAgentTelemetry/blob/27d42787db91aafb27fde00e8ea19f5d5a37c7ba/README.md#51-read-service-metrics).
+The second has `metricSet` set to `GeeAgentDevServiceV1` and up to 54 fixed numeric
+[service metrics](https://github.com/Project-Gee-MH-Advocacy/GeeAgentTelemetry/blob/8cd3c3532ba5cc8d19fb8a931445e8e19a489a81/README.md#51-read-service-metrics).
 These are synthetic DEV measurements. Keep them separate from live traffic and public statistics.
 The worker creates no CloudWatch custom metrics and makes no network calls.
 
@@ -177,6 +177,19 @@ and `DURATION_GT_10000_MS` for endings over five seconds. Skip the ratio when no
 were observed. Use the maximum of `PEAK_UNRESOLVED` for peak open starts per worker.
 Check `SCHEDULE_REJECTED` for queue pressure and `DROPPED_OBSERVATIONS` for uncertain sends.
 Send results appear in the next nonempty batch, so the last result may stay local.
+
+The [24 pipeline fields](https://github.com/Project-Gee-MH-Advocacy/GeeAgentTelemetry/blob/8cd3c3532ba5cc8d19fb8a931445e8e19a489a81/README.md#52-find-a-slow-or-failing-step)
+arrive with the first observed ending. Compare `WORKER_QUEUE_US` with `WORKER_STARTS` to find
+mean wait time. Divide lookup, draft and check duration totals by their respective sample
+counts. A refused worker has no lookup. A stale catalogue stops before a model call.
+An unsupported claim counts as a rejected check, while an exception counts as an error.
+Only a second catalogue read counts as a retry.
+
+The local draft and review adapters count each simulated call and report zero cost.
+A provider adapter must supply its known charge in millionths of a US dollar or report
+an unknown amount. Missing cost must stay unknown. Never accept charges from request fields.
+To roll back, restore the previous adapter and both library pins together. Rebuild and
+verify the same v1 totals, with no new fields on the response.
 
 A single worker can have one more flush queued.
 The private tests hold that queue, refuse scheduling and fail delivery. None of those conditions retries an answer.
