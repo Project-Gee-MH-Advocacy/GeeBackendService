@@ -2,8 +2,9 @@
 
 [ProjectGee.com](https://projectgee.com/) · [How Gee works](https://projectgee.com/rights/how-it-works) · [Technical documentation](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation#readme) · [Service contract](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/architecture/service-contract.md)
 
-**Private application** · This repository contains the [website and answer service](outputs/), a
+**Public repository** · This repository contains the [website and answer service](outputs/), a
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
+Access to the deployed workers, AWS resources and private dependencies requires separate permissions.
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
 **Use GeeBackendService for all new backend changes, pull requests and releases.** [Move an existing checkout](#move-an-existing-checkout) or [start a fresh preview](#start-a-contributor-preview). The public predecessor, `GeePrivateBackend`, is retired. See the [migration records](#migration-records).
@@ -19,7 +20,8 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions runs only [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
+> [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers) require `github.event.repository.private == true`.
+> While this repository is public, GitHub skips both builds and their deployments on pushes and manual runs.
 > GitHub Actions is paused for preview and production promotion.
 > Record the revision, commands and local results with every change.
 
@@ -107,7 +109,7 @@ Use fictional examples only.
 
 ### Move an existing checkout
 
-Check which repository your remote points to. Confirm that your GitHub account can read the private backend before changing anything.
+Check which repository your remote points to and confirm that you can read the new backend before changing anything.
 
 ```bash
 git status --short --branch
@@ -116,7 +118,7 @@ git remote get-url --push --all origin
 git ls-remote --exit-code https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git refs/heads/main
 ```
 
-Continue only if the lookup returns a commit and both remote URLs point to `Project-Gee-MH-Advocacy/GeePrivateBackend`. If `origin` is a fork or has a separate push URL, use a [fresh private checkout](#start-a-contributor-preview) to avoid pushing private changes to a public repository.
+Continue only if the lookup returns a commit and both remote URLs point to `Project-Gee-MH-Advocacy/GeePrivateBackend`. If `origin` is a fork or has a separate push URL, use a [fresh checkout](#start-a-contributor-preview) to avoid pushing to the wrong repository.
 
 ```bash
 git remote set-url origin https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git
@@ -129,7 +131,7 @@ For SSH, use `git@github.com:Project-Gee-MH-Advocacy/GeeBackendService.git` in b
 
 ## Start a contributor preview
 
-Clone once with an account that has access to this repository. The bundled [web fixtures](dev/snapshot/web/)
+Clone the public repository. The bundled [web fixtures](dev/snapshot/web/)
 match [GeeTestingPlatform at 033fbad5](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/033fbad5d9b549ff981143fe8c95f69d706fddfc/web).
 An adjacent GeeTestingPlatform checkout takes precedence when available. To test only the pinned snapshot,
 run `node dev/snapshot/web/run.cjs` from this repository’s root. The README inside the snapshot uses
@@ -340,7 +342,7 @@ resource check stops the operation. Investigate it in your personal account befo
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
 Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
-need their own public sibling checkouts. Run those from GeeTestingPlatform. To exercise the release launcher
+need separate checkouts, including the private `GeeLargeLanguageModelPrompts` and `GeePrivacySafeguards` repositories. Run those from GeeTestingPlatform. To exercise the release launcher
 offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
 
 The bundled snapshot is sufficient for `check` and all three runtime modes.
@@ -348,7 +350,7 @@ The bundled snapshot is sufficient for `check` and all three runtime modes.
 The paused [GitHub Actions workflow](.github/workflows/local-development.yml)
 checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/ded99b721e5ae5454efcc6d34b0dbd4743d4619a)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
-The release job runs the pinned private checkout checks against the same backend revision.
+The release job runs the pinned checkout checks against the same backend revision.
 All four jobs have read-only repository access and use no deployment secrets.
 The preview requires no private application sources. Use the [SAM template](dev/template.json) only for the
 development simulator. The deployment script validates and packages that template separately from application releases.
@@ -361,6 +363,9 @@ uses topic codes and its own answer contract. Keep those entry points separate.
 [GeeAgentBusinessLogicImpl](agent/GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts an answer
 and checks evidence. The [handler](agent/README.md) owns the Lambda request, worker pool, fictional adapters
 and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-build-and-test) from this repository’s root.
+
+The business logic and complete agent builds need read access to the private prompt catalogue pinned in
+[sources.lock](agent/sources.lock). The RPC-only build and contributor preview work without that access.
 
 | What to check | Command | Expected result |
 | --- | --- | --- |
@@ -428,7 +433,9 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 GitHub recorded the deletion of `GeePrivateBackend` on 31 December 2026 (Vancouver time). Preserve older clones, including their `.git` directories and remote-tracking branches. They may contain additional history.
 
-**Markdown prompts.** The [private recovery branch](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/tree/recovery/markdown-prompts-ff5b4f4) preserves the unmerged `refactor/markdown-prompts` work. [Review the 79 changed files](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) against the recovered base. Both Git trees match the originals, including file modes. The recovery commits have new IDs. Keep the snapshot separate from `main` and `production`.
+**Markdown prompts.** The [prompt index](PROMPTS.md) lists the current files merged from `refactor/markdown-prompts`.
+The [recovery branch](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/tree/recovery/markdown-prompts-ff5b4f4) preserves an earlier snapshot for historical comparison.
+[Review the 79 changed files](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) against the recovered base. Both Git trees match the originals, including file modes. The recovery commits have new IDs. Keep the snapshot separate from `main` and `production`.
 
 | Revision | Original commit | Recovered commit |
 | --- | --- | --- |
@@ -465,9 +472,11 @@ Keep Actions enabled here for the two DEV workflows. The other four workflows st
 Never toggle repository permissions when publishing. Use main pushes without skip-CI directives for DEV
 changes. The migration pause ended on 1 January 2027 UTC. The former public repository has been deleted.
 
-Run `node ci/check-dev-identity.cjs` offline without AWS credentials. The shared [identity check](ci/check-dev-identity.cjs) runs before both builds. It checks the private
-repository, immutable IDs, main branch, deployment guards and AWS trust files. Keep full SHA pinning
-and the five required action revisions on the allowlist. If a push runs neither workflow, check the
+Run `node ci/check-dev-identity.cjs` offline without AWS credentials. The shared [identity check](ci/check-dev-identity.cjs)
+checks the workflow files for the private-repository guard, immutable IDs, main branch, deployment guards
+and AWS trust policies. It does not query live repository visibility. Keep full SHA pinning
+and the five required action revisions on the allowlist. Both DEV builds skip while this repository is public.
+If a push otherwise qualifies but runs neither workflow, check the
 [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh),
 the changed paths and commit message. Only after resolving the cause, use **Run workflow** on main to reconcile.
 
@@ -494,7 +503,7 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ### GitHub Actions for DEV web
 
-The [DEV web workflow](.github/workflows/dev-web.yml) runs automatically on main pushes changing
+The [DEV web workflow](.github/workflows/dev-web.yml) requires a private repository. Its push trigger watches `main` for changes to
 `outputs/AWS/Dev.json`, `ci/dev-web/`, the shared identity check or this workflow.
 [Push run 53075828400](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53075828400)
 passed nine web tests and verified the unchanged live digest, signed HTTP 200 and anonymous HTTP 403.
@@ -505,7 +514,7 @@ personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are 
    and builds `index.js`. Reproduce with Node 24 and JDK 21 using `bash ci/check-release.sh` and
    `node ci/dev-web/build.cjs "$(mktemp -d)/index.js"`. No AWS credentials are needed.
 2. Only a successful build permits the deploy job to use GitHub OIDC. The [trust policy](ci/dev-web/trust.json)
-   limits the role to this private repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
+   limits the role by repository and owner IDs, branch and workflow name. The [permissions](ci/dev-web/permissions.json)
    scope writes to the existing private stack and its web function through CloudFormation.
 3. The deployer checks the identical source digest at the same commit, the branch head, IAM URL protection
    and live code against the deployed template. Only `Resources.Web.Properties.Code.ZipFile` changes.
@@ -529,15 +538,15 @@ and matching substitution pattern. Rollback uses the verified live source. New t
 escape non-ASCII characters in JSON and verify the stack source again after updating.
 
 Keep the trigger paths in mind. Public website edits and documentation-only pushes do not deploy this app.
-A commit that skips GitHub CI also skips the push trigger. Use the main-branch manual run to reconcile a skipped build.
+A commit that skips GitHub CI also skips the push trigger. Manual runs enforce the same repository visibility check.
 
 ### GitHub Actions for DEV workers
 
-The [DEV worker workflow](.github/workflows/dev-workers.yml) runs automatically on main pushes changing
+The [DEV worker workflow](.github/workflows/dev-workers.yml) requires a private repository. Its push trigger watches `main` for changes to
 worker inputs, tests, packaging, deployment code, the shared identity check or this workflow.
 [Push run 53075828422](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53075828422)
 passed six deployment and eight processing tests. All seven live fixture checks passed without a stack write.
-Both push runs used private revision `c59a1749` on 1 January 2027 UTC.
+Both push runs used revision `c59a1749` on 1 January 2027 UTC.
 
 1. With JDK 21 and Node, run `bash outputs/tests/services.sh processing` and
    `node --test ci/dev-workers/test.cjs`. Follow the [bundle guide](outputs/AWS/dev/README.md).
@@ -663,7 +672,7 @@ Recheck the counts after the merge. Keep promotion and AWS verification separate
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml) is paused. Its release checks require a successful push run on the current private `main` branch.
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml) is paused. Its verification job requires a private repository and still checks for the retired `GeePrivateBackend` identity.
 It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
@@ -717,7 +726,7 @@ The `kb` scope verifies that the two catalogues agree before publishing both com
 
 ### Stack lifecycle and recovery
 
-The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Only the private main branch can access the four allowed release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
+The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Its trust policy still names the retired repository’s `main` branch for access to the four release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
 
 The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
 

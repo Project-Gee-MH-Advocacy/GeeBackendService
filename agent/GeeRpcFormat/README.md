@@ -38,7 +38,7 @@ bash agent/build.sh --rpc-only
 This builds and tests `agent/build/GeeRpcFormat.jar` offline. It needs no other Gee package.
 Expect `GeeRpcFormat passed 519 checks across 20 schemas` and a SHA-256 digest.
 Remove the generated JAR after inspection. On a failure, reproduce with a fictional input and report the
-schema name and package revision in the private backend repository. Keep the original payload out of reports.
+schema name and package revision privately to the maintainers. Keep the original payload out of reports.
 The JAR contains the validator, the version and the JSON Schema 2020-12 files.
 The identifiers under `https://projectgee.com/rpc/v1/` identify bundled schemas. Resolve references
 from the same directory. No schemas are fetched over the network.

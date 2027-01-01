@@ -4,14 +4,14 @@ The four queue consumers use `Pipeline::handleRequest` on Java 21. Each consumer
 
 ## Automatic deployment
 
-The [GitHub Actions workflow](../../../.github/workflows/dev-workers.yml) is paused. Its deployment process
+The [GitHub Actions workflow](../../../.github/workflows/dev-workers.yml) requires a private repository, so GitHub skips it while the source is public. Its deployment process
 packages all four workers in one versioned ZIP. See the [runbook](../../../README.md#github-actions-for-dev-workers) for triggers,
 IAM scope, checks and rollback. The deployment check uses only bundled fixtures. The operator commands
 below are separate and never run during deployment.
 
 ## Run locally
 
-From the private repository root, put JDK 21 on `PATH`. The following commands use in-memory AWS doubles. They never contact a model or send mail.
+From the repository root, put JDK 21 on `PATH`. The following commands use in-memory AWS doubles. They never contact a model or send mail.
 
 ```bash
 bash outputs/tests/services.sh dev_mail

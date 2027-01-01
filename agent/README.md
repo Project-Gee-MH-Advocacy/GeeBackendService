@@ -191,5 +191,5 @@ The artifact archive and deployed **JAR** have different digests. Use the JAR di
 A live check requires the approved DEV identity, `java21` runtime and matching digest.
 The build and workflow have no deployment step.
 
-Report reproducible failures in the private backend repository with only the revision, failing check and synthetic
+Report reproducible failures privately to the maintainers with only the revision, failing check and synthetic
 scenario. Recheck this guide when the event format, pins, retention, time budget or release process changes.

@@ -29,7 +29,7 @@ or from the local clones under `GEE_SOURCES`. Tests use fictional passages and a
 ```mermaid
 flowchart TD
     accTitle: Verify a selected answer
-    accDescr: The private backend passes a selection. Current evidence, review and the Fact Checker must all agree before text can return.
+    accDescr: The DEV handler passes a selection. Current evidence, review and the Fact Checker must all agree before text can return.
     A["Backend selection"] --> B{"Current evidence?"}
     B -->|Yes| P["Select pinned prompts"]
     P --> R{"Generation request passes v1?"}
@@ -65,5 +65,5 @@ backend against the tested JAR and exercises the Lambda contract. It also checks
 builds with the backend sources absent and that all three artifacts survive a bad prompt checksum.
 
 To recover, restore the reviewed package, [source pins](../sources.lock) and [prompt hashes](../prompts.sha256)
-together. Rebuild the JARs and compare digests before use. Report failures in the private backend repository
+together. Rebuild the JARs and compare digests before use. Report failures privately to the maintainers
 with the revision, check name and fictional scenario. Keep GitHub Actions paused.
