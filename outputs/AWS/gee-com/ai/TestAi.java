@@ -890,6 +890,12 @@ public final class TestAi {
         for (int i = 0; i < plan.size(); i++) {
             String key = string(plan, i, 0), excerpt = string(plan, i, 1);
             String text = "Generated wording for this passage " + (char)('a' + i) + ".";
+            if (key.equals("contact") && excerpt.startsWith("In current service areas,")) {
+                String draft = "Your team can help you fill out the form.";
+                text = "If this service is offered in your area, your team can help you fill out the form.";
+                eq(Answer.scopeAdvice(key, excerpt, draft), text);
+                eq(Answer.scopeAdvice(key, excerpt, text), text);
+            }
             if (i == 0 && excerpt.startsWith("(2.9) After a review panel")) {
                 text = "The chair must promptly give a copy to the director and to the patient or the patient’s lawyer or agent.";
             }

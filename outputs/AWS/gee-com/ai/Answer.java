@@ -719,6 +719,15 @@ final class Answer {
         return ask;
     }
 
+    // Restore a dropped geographic limit BEFORE the reviewer sees the draft.
+    static String scopeAdvice(String key, String excerpt, String line) {
+        if (!key.equals("contact") || !excerpt.startsWith("In current service areas,")
+                || line.isBlank() || has("service area|where .*service|if .*service|in your area|where available", line)) {
+            return line;
+        }
+        return "If this service is offered in your area, " + Character.toLowerCase(line.charAt(0)) + line.substring(1);
+    }
+
     private static List<Fact> facts(List<?> plan, Map<String, Object> draft) {
         var unique = new LinkedHashSet<Fact>();
         for (int n = 0; n < plan.size(); n++) {
@@ -726,6 +735,7 @@ final class Answer {
             String key = (String) row.getFirst();
             String excerpt = (String) row.get(1);
             String line = ((String) draft.get("claim" + (n + 1))).strip();
+            line = scopeAdvice(key, excerpt, line);
             // A field ending in "B.C." would swallow a browser sentence boundary.
             if (line.endsWith("B.C.")) line = line.substring(0, line.length() - 4) + "British Columbia.";
             if (!line.endsWith(".") || !numbers(excerpt).containsAll(numbers(line))
@@ -784,15 +794,15 @@ final class Answer {
     private static String welcomeNote(String key, String excerpt) {
         return switch (key + "|" + excerpt) {
             case "viewCertificate|A patient may ask to see the certificate showing the written reasons for involuntary detention." ->
-                "you can ask to see the certificate; it says in writing why you have to stay";
+                "you can ask to see the certificate that says why you have to stay";
             case "R11|(7) An application for a hearing under section 25 of the Act must be in Form 7." ->
                 "to ask for a review hearing: must use Form 7";
             case "R6|(2) A hearing may be requested only after a second medical certificate respecting the patient is received by the director under section 22 (2) of the Act." ->
                 "you can ask for the hearing only after the director gets your second medical certificate";
             case "R6|(3) A request for a hearing must be delivered to the director. (4) On receiving a request for a hearing, the director must deliver it to the review panel office" ->
-                "the request must go to the director first; the director must then send it to the review panel office";
+                "the request must go to the director, who must send it to the review panel office";
             case "contact|In current service areas, the hospital treatment team can complete and submit a Request for Rights Advice with you." ->
-                "where this service is offered: your hospital care team can fill out and send the Request for Rights Advice form with you";
+                "if the service is available in your area, your hospital team can help you fill out and send the form";
             case "contact|If they do not help with the form, contact the service intake coordinator for help at 604-681-4070." ->
                 "if the team does not help with the form: call 604-681-4070 for help";
             case "contact|That number does not take individual bookings." ->
@@ -866,6 +876,9 @@ final class Answer {
             if (!(value instanceof String text) || text.isBlank()) return null;
         }
         String ask = followUp((String) draft.get("ask"), plan);
+        if (first.equals("viewCertificate")) {
+            ask = ask.replace("the written reasons for my detention", "the form that says why I have to stay");
+        }
         var facts = facts(plan, draft);
         if (facts.isEmpty() || facts.size() > 12) return null;
         String answer = String.join(" ", facts.stream().map(Fact::claim).toList());
