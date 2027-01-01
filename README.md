@@ -6,14 +6,13 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-**Moving an existing checkout** · Run `git remote set-url origin https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git` and `git fetch origin`.
-Compare your branch with `origin/main` before merging. The import preserved the branch history, and edits made during the move were copied in separate commits.
+**Use GeeBackendService for all new backend changes, pull requests and releases.** [Move an existing checkout](#move-an-existing-checkout) or [start a fresh preview](#start-a-contributor-preview). The public predecessor, `GeePrivateBackend`, is deprecated and retains [historical reviews](#migration-records).
 
 **Table of contents**
 
 | Task | Read in order |
 | --- | --- |
-| Get started | [Java answer service](#java-answer-service) · [Local development](#local-development) · [Contributor preview](#start-a-contributor-preview) |
+| Get started | [Java answer service](#java-answer-service) · [Local development](#local-development) · [Move a checkout](#move-an-existing-checkout) · [Contributor preview](#start-a-contributor-preview) |
 | Follow a question | [Trace a review hearing request](#trace-a-review-hearing-request) · [Both websites and test records](#run-both-websites-and-test-records) · [Select the answer service](#select-the-answer-service) |
 | Test a change | [Optional AWS sandbox](#optional-personal-aws-sandbox) · [Run checks](#run-checks) · [Java agent checks](#java-agent-checks) |
 | Verify a release | [Production health checks](#five-minute-production-health-checks) · [Release verification](#release-verification) · [Website promotion](#website-promotion) |
@@ -21,7 +20,7 @@ Compare your branch with `origin/main` before merging. The import preserved the 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
 > GitHub Actions runs only [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
-> Preview and production promotion stay paused.
+> GitHub Actions is paused for preview and production promotion.
 > Record the revision, commands and local results with every change.
 
 ## Java answer service
@@ -105,6 +104,28 @@ The checks use temporary directories and leave the two requested build directori
 Run the web client against a predictable test service. Use the same commands on a Mac or Linux.
 The default run needs Node.js 24 and Bash. It starts on loopback, costs nothing and requires no AWS login.
 Use fictional examples only.
+
+### Move an existing checkout
+
+Check which repository your remote points to. Confirm that your GitHub account can read the private backend before changing anything.
+
+```bash
+git status --short --branch
+git remote get-url origin
+git remote get-url --push --all origin
+git ls-remote --exit-code https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git refs/heads/main
+```
+
+Continue only if the lookup returns a commit and both remote URLs point to `Project-Gee-MH-Advocacy/GeePrivateBackend`. If `origin` is a fork or has a separate push URL, use a [fresh private checkout](#start-a-contributor-preview) to avoid pushing private changes to a public repository.
+
+```bash
+git remote set-url origin https://github.com/Project-Gee-MH-Advocacy/GeeBackendService.git
+git remote get-url --push --all origin
+git fetch origin
+git log --oneline --left-right HEAD...origin/main
+```
+
+For SSH, use `git@github.com:Project-Gee-MH-Advocacy/GeeBackendService.git` in both commands that take a URL. Verify that the only push destination is **GeeBackendService** before sharing changes. The commands leave your working files alone. In the log, `<` marks local commits and `>` marks commits from the new main branch. Compare the files before merging because some changes were copied as separate commits.
 
 ## Start a contributor preview
 
@@ -400,6 +421,16 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
    ALARM until metrics arrive. To roll back, redeploy the last verified monitoring revision.
 
 ## Release verification
+
+### Migration records
+
+Keep the public predecessor available until maintainers can verify all three items.
+
+- **Source history.** The [79-file prompt refactor](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/commit/ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a) was still unmerged at migration. Preserve it before retiring the old repository.
+- **Reviews and releases.** The [14 pull requests](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/pulls?q=is%3Apr) and the workflow runs linked below belong to the old repository. The files from [the chat recovery fix](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/pull/14) arrived here under a different commit.
+- **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
+
+### Verify the application
 
 The website's [Java 21 gateway](#java-answer-service) sends drafting to `gee-find-answer` and verification to `gee-fact-check`.
 The two private Java 21 functions require a [versioned worker package](outputs/AWS/gee-com/ai/README.md#package-for-a-release).
