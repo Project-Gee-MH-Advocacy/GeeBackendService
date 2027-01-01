@@ -11,13 +11,18 @@ function conversation(page,normal){
   const words=conversationalWords(s)
   return greet.test(words)&&pattern.test(words.replace(greet,''))
  }
+ // Only complete requests during a riddle qualify, including “Can I have another hint?”.
+ function hint(s){
+  return topic==='riddle'&&/^(?:(?:(?:can|could|would) you )?(?:give|tell|show) me |(?:can|may|could) i (?:get|have) )?(?:a |another |one more )?(?:hint|clue)(?: please)?$/.test(s)
+ }
  function quick(s){
   const words=conversationalWords(s)
   const phrase=words.replace(greet,'').replace(/^gee(?: agent)? /,'')
   const t=phrase.replace(/ (?:gee(?: agent)?|please)$/,'')
   if(/^(?:who is|whos|what is|whats) gee$/.test(phrase))return intro
   if(phrase==='are you gee')return intro
-  const more=/^(another( one)?|more|one more|go on|again|tell me (more|another one)|keep going)$/.test(t)
+  const request=t.replace(/^(?:(?:can|could|would) you |please )/,'')
+  const more=/^(another( one)?|more|one more|go on|again|(?:tell|give) me (more|another one)|keep going)$/.test(request)
   if(/^(?:who (?:are|ar|r|aer|re) (?:you|u|yiou|yuo|yo|yu|youu)|who ru|whoru|whos gee|who is gee|what is gee|whats gee|what are you|who are you really|whats? (?:is )?(?:your|ur) name|tell me about yourself|introduce yourself|what should i call you|are you gee|what is project gee)$/.test(t))return intro
   if(/^(?:are you (?:an? )?(?:ai|bot|robot|real|real person|human)|is (?:this|anyone) (?:a )?(?:human|real person))$/.test(t))
    return ['I’m Gee, an AI. No one is reading along, and I can’t contact anyone for you.']
@@ -28,8 +33,15 @@ function conversation(page,normal){
    return [topic==='hello'?'I’m here. What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
   if(/^(?:how (?:are|r|ar) (?:you|u|yu|yiou)(?: doing| feeling)?(?: today)?|how(?:s| is) (?:it going|your day(?: going)?|everything)|whats up|what is up|sup|and you|what about you|how about you|hru|how do you feel)$/.test(t))
    return ['I’m here and ready to chat. How are things going for you?','hello']
-  if(/^(?:(?:im|i am|its|i feel) )?(?:doing )?(?:good|great|fine|pretty good|well|not bad|okay|ok)(?: today| thanks)?(?: and (?:you|u))?$/.test(t)&&topic!=='offer'&&(!/^(ok|okay)$/.test(t)||topic==='hello'))
+  // Match both parts of a reciprocal greeting. Never drop an unknown suffix.
+  const mood=t.replace(/ (?:(?:and )?(?:you|u)|(?:how|what) about (?:you|u)|how (?:are|r) (?:you|u)(?: doing)?(?: today)?|hows your day)$/,'')
+  const feeling=mood.replace(/ (?:thanks|thank you|thx)(?: for asking)?$/,'')
+  if(/^(?:(?:im|i am|its|it was|i feel|my day was|my day is|i had a) )?(?:doing |going )?(?:good|great|fine|pretty good|well|really well|not bad|okay|ok)(?: today| so far| day)?$/.test(feeling)&&(!/^(ok|okay)$/.test(feeling)||topic==='hello')){
+   if(mood!==t)return ['Glad to hear it. I’m here and ready to chat. Want to try a riddle?','offer']
    return ['Glad to hear it. What’s been the best part of your day?','good']
+  }
+  if(topic==='good'&&/^(?:i )?(?:went for a walk|took a walk|went for a run|read a book|saw a friend|went for coffee|had coffee|spent time with friends)(?: today)?$/.test(t))
+   return ['That sounds like a nice break. Want to try a riddle?','offer']
   if(topic==='good'&&/^(nothing|nothing much|not much|i dont know|idk)$/.test(t))
    return ['Fair enough. Want to try a riddle?','offer']
   if(/^(?:what are you doing|what are you up to|are you (?:there|online)|is anyone there|can you hear me|can you see this|testing|test)$/.test(t))
@@ -40,7 +52,7 @@ function conversation(page,normal){
    return ['What would you like to talk about?','hello']
   if(topic==='offer'&&/^(no|no thanks|nope|not really)$/.test(t))
    return ['Sure. What would you like to talk about instead?','chat']
-  if(/^(?:(?:im|i am|its|i feel) )?(?:bad|tired|exhausted|not (?:good|great|so good)|rough(?: day)?|having a (?:bad|rough) day|it was hard|i had a bad day|not ok(?:ay)?|not well|not so great|pretty bad|terrible|awful)(?: today)?$/.test(t))
+  if(/^(?:(?:im|i am|its|i feel) )?(?:bad|tired|exhausted|not (?:doing (?:well|great)|good|great|so good)|rough(?: day)?|having a (?:bad|rough) day|it was hard|i had a bad day|not ok(?:ay)?|not well|not so great|pretty bad|terrible|awful)(?: today)?$/.test(feeling))
    return ['I’m sorry it’s been hard. Would a distraction help? I can give you a riddle.','offer']
   if(/^(?:can (?:we|i) (?:just )?(?:talk|chat)(?: to you)?|talk to me|lets (?:chat|talk)|(?:i want to |just )(?:chat|talk)|im bored|distract me|i need a distraction)$/.test(t))
    return ['I’m here. We can talk about your day or try something light. How about a riddle?','offer']
@@ -51,11 +63,12 @@ function conversation(page,normal){
    return [['What’s a cat’s favourite colour? Purr-ple.','Why did the bicycle take a nap? It was two-tired.','What do clouds wear under their raincoats? Thunderwear.'][joke++%3],'joke']
   if(/^(?:tell me |give me )?(?:a |another )?(?:(?:fun|interesting|random) fact|something (?:fun|interesting))$/.test(t)||more&&topic==='fact')
    return [['Octopuses have three hearts. Two move blood through the gills and one sends it around the body.','A day on Venus lasts longer than its year if you measure a day by one full spin.','Butterflies can taste with their feet.'][fact++%3],'fact']
-  if(/^(?:tell me |give me |lets do )?(?:a )?riddle$/.test(t)||topic==='offer'&&/^(yes|sure|yeah|okay|ok|lets do it|please|yes please|yep)$/.test(t))
+  const choice=request.replace(/^(?:yes|sure|yeah|okay|ok|yep|absolutely)(?: please)? /,'')
+  if(/^(?:tell me |give me |(?:lets |can we )?(?:try|do|play) )?(?:a |the )?riddle$/.test(choice)||topic==='offer'&&/^(?:yes|sure|yeah|okay|ok|lets (?:do|try) (?:it|one)|sounds (?:good|fun)|please|yep|go ahead)$/.test(choice))
    return ['I have keys but no locks. I have space but no room. You can enter but you can’t walk in. What am I?','riddle']
   if(topic==='riddle'){
-   if(/^(?:a |the |is it a )?(?:computer )?keyboard$/.test(t))return ['You got it! The space bar and Enter key were the clues.']
-   if(/^(hint|a clue|give me a hint)$/.test(t))return ['You might be using one to type right now.','riddle']
+   if(/^(?:i think |maybe )?(?:its |it is |is it |the answer is )?(?:a |the )?(?:computer )?keyboard$/.test(t))return ['You got it! The space bar and Enter key were the clues.']
+   if(hint(t))return [/another|one more/.test(t)?'Look for the Space and Enter keys.':'You might be using one to type right now.','riddle']
    if(/^(?:i (?:give up|dont know)|tell me|what is it|what(?:s| is) the answer|answer|idk|a piano|piano)$/.test(t))return ['A keyboard! It has keys, a space bar and an Enter key.']
   }
   if(/^(?:what(?:s| is) the )?capital (?:of|city of) [a-z ]+$/.test(t)||topic==='capital'&&/^(?:and |what about |how about )?[a-z ]+$/.test(t)){
@@ -187,7 +200,7 @@ function conversation(page,normal){
    if(!signal.aborted){finish(fallback,true);stop()}
   }finally{clearTimeout(timer)}
  }
- return {clear,quick,greetedRights,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
+ return {clear,quick,hint,greetedRights,answer,suggestions,interrupt(){if(pending)stop()},select(reply){
   if(pending||reply)stop()
   topic=reply?(reply[1]??'chat'):'general'
  },general(raw,key){
