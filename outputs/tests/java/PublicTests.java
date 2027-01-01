@@ -453,6 +453,7 @@ final class PublicTests extends Web {
         }
     }
     public static void main(String[] args) throws Exception {
+        if(Set.of("site","web","public_telemetry").contains(args[0])) PublicSummaryTests.run();
         switch(args[0]) {
             case "public_resources","site" -> pages(args);
             case "public_routes" -> {pages(args); metrics();}
