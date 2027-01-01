@@ -195,11 +195,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await clearChat()
    console.log('PASS numeric reports for greetings, checked help, a genuine miss and privacy',width)
    const beforeChat=metrics.length
-   for(const [text,pattern] of [
+   const chatTurns=[
+    ['hi',/I’m Gee/],['Pretty good, thanks! How about you?',/Glad.*ready to chat/],
+    ['I’m doing well. How are you?',/Glad.*ready to chat/],['Can we just talk?',/riddle/],
+    ['Sure, let’s try a riddle.',/keys/],['Can I have a hint?',/type/],
+    ['Is it a keyboard?',/got it/],
     ['hi -',/I’m Gee|I’m here/],['Hi, how are you?',/I’m Gee|I’m here/],
     ['Hello Gee 👋🏽',/I’m Gee|I’m here/],['👋',/I’m Gee|I’m here/],
     ['Thanks!',/^You’re welcome/],['Bye',/^Take care/]
-   ]){
+   ]
+   for(const [text,pattern] of chatTurns){
     await ask(text)
     const bubble=p.locator('dialog .chat-exchange').last()
     assert.match(await bubble.locator('.answer-text').innerText(),pattern)
@@ -208,14 +213,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await fit()
    }
    await p.waitForLoadState('networkidle')
-   assert.deepEqual(metrics.slice(beforeChat),Array(6).fill('a00007'))
+   assert.deepEqual(metrics.slice(beforeChat),Array(chatTurns.length).fill('a00007'))
    // A salutation must not turn a prepared rights answer into a model call.
    await ask('Hi, what are my rights?')
    await p.waitForLoadState('networkidle')
    const rightsReply=p.locator('dialog .gee-turn').last()
    assert.match(await rightsReply.locator('.direct-source').first().getAttribute('href'),/#section34$/)
    assert.equal(await rightsReply.locator('.ai-request,.local-reference').count(),0)
-   assert.equal(metrics.length,beforeChat+7)
+   assert.equal(metrics.length,beforeChat+chatTurns.length+1)
    assert.deepEqual(requests,['status'])
    await clearChat()
    console.log('PASS local greetings, thanks and goodbyes without a score, echo or AI request',width)

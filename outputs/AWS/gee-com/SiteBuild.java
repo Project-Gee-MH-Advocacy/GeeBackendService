@@ -181,6 +181,31 @@ public final class SiteBuild {
             || (preserve != null && line.startsWith(preserve))).map(String::stripLeading).collect(joining("\n"));
     }
 
+    // Intern repeated string literals only. The published cards and the independent
+    // checks must still be distinct objects, including their nested source arrays.
+    private static String compactGuide(String script) {
+        String items = "const items=";
+        int start = unique(script, items) + items.length();
+        String literal = script.substring(start, script.indexOf('\n', start));
+        var phrases = new java.util.ArrayList<String>();
+        String original = script;
+        for (Object card : object(Json.parse(literal)).values()) {
+            for (Object value : array(card)) {
+                if (!(value instanceof String text) || text.length() < 40) continue;
+                String quoted = Json.stringify(text);
+                if (script.indexOf(quoted) == script.lastIndexOf(quoted)) continue;
+                script = script.replace(quoted, "guideText[" + phrases.size() + "]");
+                phrases.add(text);
+            }
+        }
+        String expanded = script;
+        for (int index = 0; index < phrases.size(); index++) {
+            expanded = expanded.replace("guideText[" + index + "]", Json.stringify(phrases.get(index)));
+        }
+        check(expanded.equals(original), "Changed guide wording");
+        return replace(script, items, "const guideText=Object.freeze(" + Json.stringify(phrases) + ")\n" + items);
+    }
+
     private static String scripts(String browser, Path bridgePath) throws IOException {
         String evidence = pinned("../evidence.json", "47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c");
         String policy = pinned("../check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
@@ -217,7 +242,7 @@ public final class SiteBuild {
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
         String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null), compact(bridge, "// Only a code"),
-            compact(practical, null),
+            compactGuide(compact(practical, null)),
             replace(compact(ask, "// Raw questions are never") + "\n", "__REVIEWED_SURFACES__", questions), script);
         exclude(result.toLowerCase(Locale.ROOT), "</script");
         return result;

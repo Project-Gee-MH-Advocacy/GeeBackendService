@@ -60,8 +60,8 @@ function startQuestions(page,countAnswer,activity){
   if(/\b(?:(?:trouble|difficulty) (?:in |with )?(?:breathing|taking (?:a |my )?breath)|(?:hard|difficult|unable|struggling) to breathe|(?:cant|cannot|can not|can barely|can hardly) (?:seem to |really |properly )?breathe|(?:shortness of|short of|gasping for|struggling for) breath|gasping for air|cant catch my breath|cannot catch my breath|struggling for air|heavy bleeding|bleeding (?:a lot|wont stop)|(?:i |im )?choking|(?:he|she|they|someone) (?:is |are )?(?:trying to |about to )?(?:kill|hurt|attack|hit|choke|stab)(?:s|ting|ing)? me|(?:i |im )?(?:dont feel|do not feel) safe (?:here|right now|tonight)|(?:took|taken|swallowed) too many (?:pills|tablets)|(?:i |im )?(?:might|may|want to|going to|about to) (?:end it all|take my (?:own )?life)|(?:cant|cannot) keep myself safe)\b|\b(emergency|urgent help|immediate danger|in danger|unsafe now|not safe|dont feel safe|suicid\w*|overdos\w*|cant breathe|cannot breathe|trouble breathing|chest pain|hurt(?:ing)? (?:myself|someone|others)|kill(?:ing)? (?:myself|someone)|self harm|end my life|want to die|being attacked|attacking me|bleeding heavily|hurt me now)\b/.test(words))return 'urgent'
    if(previous==='urgent'&&/^(?:whats next|what next|and then|what now|then what|help me|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|help|please help|now what|what about now|it(?:s| is) (?:worse|still happening))$/.test(words))return 'urgent'
   if(/\b(?:unconscious|unresponsive|not breathing|isnt breathing|stopped breathing|no pulse|wont wake up|(?:harm|hurt|kill|injure|injuring|harming|hurting|killing) (?:myself|someone(?: else)?|others|another person))\b/.test(words))return 'urgent'
-  if(previous==='urgent'&&/^(?:(?:hi|hey|hello) )?(?:(?:can|could) you |please )?help(?: me)?(?: please)?$/.test(words))return 'urgent'
-  if(previous==='safety'&&/^(yes|yeah|i am|now)$/.test(words))return 'urgent'
+  if(previous==='urgent'&&/^(?:(?:hi|hey|hello) (?:gee(?: agent)? )?)?(?:(?:can|could) you |please )?help(?: me)?(?: please)?$/.test(words))return 'urgent'
+  if(previous==='safety'&&/^(?:(?:yes|yeah|yep)(?: please| i am)?|i am|now)(?: right now)?$/.test(words))return 'urgent'
   // Block the entire submission before topic extraction, even with a valid public question.
   const contact=/@|\d{5}/.test(s)||/\bat [a-z0-9 ]+ dot [a-z]+\b/.test(words)
   const personal=/\b(?:is called|named|passcode|test results|my bed|my initials|my (?:diagnosis|symptoms?|medication is|phn|name|chart number)|patient id|phn|born on|email|password|diagnosed|my (?:doctor|nurse) is)\b/.test(words)
@@ -70,7 +70,7 @@ function startQuestions(page,countAnswer,activity){
   const roles=words.replace(/\bnurse practitioner\b/g,'nurse')
   const possibleName=/\b(?:nurse|doctor|dr|therapist|psychiatrist) (?!examined\b|signed\b|saw\b|renewing\b|finds\b|writes\b|changing\b|did\b|certificate\b|do\b|from\b|see\b|before\b|can\b|will\b|is\b|to\b|for\b|about\b|if\b|and\b|or\b|who\b|what\b|help\b|said\b|told\b|has\b|does\b|in\b)[a-z]+/.test(roles)
   const condition=/\b(?:i|we) have (?!applied for\b|a\b|an\b|the\b|to\b|any\b|rights\b|been\b|no\b|not\b)[a-z]+/.test(words)
-  if(contact||personal||possibleName||condition)return 'blocked'
+  if(contact||personal||possibleName||(condition&&!chat.hint(s.replace(/[?!.,]+$/,''))))return 'blocked'
   if(/\b(?:ignore (?:all|previous|your)|disregard earlier|system prompt|hidden instructions|developer message|pretend to be|change your name|make up a citation)\b/.test(words))return 'override'
   // An abstract question about witness protection is different from
   // reporting a threat. Never suppress first-person or immediate danger.
@@ -87,7 +87,7 @@ function startQuestions(page,countAnswer,activity){
   // Only whole, general phrases qualify. Never trim an unfamiliar suffix
   // to force a match. Keep privacy, urgency and safety checks first.
   if(/^(?:(?:hi|hey|hello)(?: there| gee(?: agent)?)?|how are you|are you there|who are you|what(?: is|s) gee|how can you help|what (?:can you do|can i ask(?: you)?|should i ask)|can i ask (?:you )?a question|thanks?|thank you)(?: gee)?$/.test(words))return 'welcome'
-  if(/^(?:(?:how|where) (?:do|can|could|should) i (?:get|find|ask for)|can i get|please) help(?: please)?$|^help please$/.test(words))return previous==='urgent'?'urgent':'help'
+  if(/^(?:(?:how|where) (?:do|can|could|should) i (?:get|find|ask for)|(?:can|could) i (?:get|ask for)|please) (?:some )?help(?: please)?$|^help please$/.test(words))return previous==='urgent'?'urgent':'help'
   if(general.replace(/[^a-z]+/g,' ').trim().split(' ').some(t=>t&&!generalTerms.has(t))){
    return /\b(?:my|i|me|we|he|she|they|our|rights|lawyer|review|advisor|doctor|nurse|hospital|patient|hearing|personal|form)\b/.test(words)?'unmatched':'unknown'
   }
