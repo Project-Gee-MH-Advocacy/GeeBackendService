@@ -75,7 +75,7 @@ if(!box.show)return
 document.querySelector('main').after(box)
 document.querySelector('header').append(sizes)
 if($('.knowledge h1'))document.title=$('.knowledge h1').textContent+' | Project Gee'
-const baseTitle=document.title
+let baseTitle=document.title
 let startY=0
 function finish(){
  if(box.open)box.close()
@@ -446,6 +446,7 @@ const links=[...bar.children]
 const views=all('main [data-view]')
 const title=$('main h1')
 function renderGuide(event){
+if(event&&location.hash==='#practice')return
 const view=views.find(v=>v.dataset.view===location.hash.slice(1))||views[0]
 const current=view?links.find(a=>a.hash.slice(1)===view.dataset.view):links.find(a=>a.pathname===location.pathname)
 for(const link of links){
@@ -469,4 +470,11 @@ window.scrollTo(0,0)
 renderGuide()
 if(views.length)addEventListener('hashchange',renderGuide)
 }
+function openPractice(){
+ if(location.hash!=='#practice'||box.open)return
+ baseTitle=document.title
+ display('practice',true)
+}
+openPractice()
+addEventListener('hashchange',openPractice)
 })()

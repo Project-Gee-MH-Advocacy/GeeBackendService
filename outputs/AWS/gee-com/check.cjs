@@ -186,6 +186,18 @@ async function checkNewTabIcons(page){
     assert(await link.isVisible())
     assert.equal(await section.isVisible(),false)
    }
+   for(const path of ['/','/get-help','/my-story','/rights','/rights/data-sources']){
+     await p.goto('https://projectgee.com'+path+'#practice')
+     const practice=p.locator('dialog[open] [data-panel=practice]')
+     await practice.waitFor()
+     assert.equal(await practice.locator('[data-topic]').count(),4)
+     await p.reload()
+     await practice.waitFor()
+     await p.click('dialog #close')
+     assert.equal(new URL(p.url()).hash,'')
+     assert.equal(new URL(p.url()).pathname,path)
+     assert.equal(await p.locator('dialog[open]').count(),0)
+   }
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
    assert.equal(await p.locator('#visitorCount').isVisible(),width>760)
