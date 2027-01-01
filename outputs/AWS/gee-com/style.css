@@ -216,6 +216,9 @@ header .nav .type{z-index:2}
 .guide .note{margin:2em 0 0;padding:1.1rem 1.35rem;line-height:1.6;font-size:.95rem}
 .knowledge{max-width:880px}
 .knowledge h1{margin-top:0}
+/* Keep the direct links usable even when the compressed catalogue cannot load. */
+.knowledge .kb-fallback{display:grid;gap:.6em;margin:1em 0;padding:1em;border:1px solid var(--border);border-radius:var(--kb-radius,6px);background:#edf6f3}
+.knowledge .kb-fallback a{min-height:44px;border:1px solid var(--border);background:white;border-radius:var(--kb-radius,6px);padding:.7em .9em}
 .find{padding:clamp(14px,2.4vw,26px);margin:1.55rem auto 0;background:#eaf4ef;border-radius:6px;color:var(--ink)}
 .find label{font-size:1.05rem;font-weight:650}
 .search-box{position:relative;margin:.62em 0 1em}

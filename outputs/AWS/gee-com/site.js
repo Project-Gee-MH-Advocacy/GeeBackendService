@@ -74,6 +74,7 @@ if(['/', '/landing', '/my-story'].includes(location.pathname))document.body.clas
 if(!box.show)return
 document.querySelector('main').after(box)
 document.querySelector('header').append(sizes)
+if($('.knowledge h1'))document.title=$('.knowledge h1').textContent+' | Project Gee'
 const baseTitle=document.title
 let startY=0
 function finish(){
@@ -433,7 +434,14 @@ else if(location.hash==='#rights'&&!$('.guide'))location.replace(rightsURL)
 else if(location.hash==='#sources'&&!$('.knowledge'))location.replace($('a[href$="/rights/data-sources"],a[href="Project-Gee-Sources.html"]').href)
 if(entry==='how-it-works'||parentPage||servicePath==='/rights/data-sources'){
 const bar=$('.how-nav')
-$('main').prepend(bar)
+const pages=$('.knowledge .kb-pages')
+if(pages){
+ pages.append(bar)
+ pages.hidden=false
+ pages.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){pages.open=false;pages.querySelector('summary').focus()}
+ })
+}else $('main').prepend(bar)
 const links=[...bar.children]
 const views=all('main [data-view]')
 const title=$('main h1')
