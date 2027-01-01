@@ -1,7 +1,13 @@
 // Run against the assembled patient site. In-memory DOM and transport only.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
 const file=fs.readFileSync(process.argv[2],'utf8')
-const script=file.split('<script nonce="GEE_NONCE">')[1].split('(()=>{\nconst $=s=>document.querySelector(s)')[0]
+const pageScript=file.split('<script nonce="GEE_NONCE">')[1].split('</script>')[0]
+// Parse the whole script, then run the same evidence module with or without the V22 loader.
+new vm.Script(pageScript)
+const start=pageScript.indexOf('const geeEvidence=(()=>{')
+const end=pageScript.indexOf('(()=>{\nconst $=s=>document.querySelector(s)')
+assert(start>=0&&end>start,'Missing evidence module or page boundary')
+const script=pageScript.slice(start,end)
 class El {
  constructor(tag,cls='',text=''){
   Object.assign(this,{tag,checked:false,className:cls,dataset:{},children:[],text,value:'',scrollTop:0,classList:{add(){},remove(){},toggle(){}}})

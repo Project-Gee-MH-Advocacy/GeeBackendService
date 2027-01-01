@@ -82,6 +82,8 @@ node outputs/AWS/gee-com/fact-checker-test.cjs ../gee-sites/gee-com.html
 bash ci/check-release.sh
 ```
 
+For a release that includes the [V22 local rights guide](outputs/AWS/gee-com/rights21/README.md), run the Java 21 assembler on the base page before calculating the final digest. Keep the classic page for deep links and fallback. The ordinary site build leaves the base unchanged.
+
 | Output | Check before release |
 | --- | --- |
 | `gee-answer.jar` and `gee-answer.json` | Verify `SHA256SUMS`. The same versioned JAR contains `LambdaHandler::handleRequest` for answers and `Router::handleRequest` for routing. Use the [Java 21 deployment planner](outputs/AWS/gee-com/deploy/README.md) for two-slot changes. The stack uses the existing `Gateway` and `KeyArn`, plus `CodeBucket`, `CodeKey` and `CodeVersion`. |
