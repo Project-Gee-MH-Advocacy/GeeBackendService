@@ -2,6 +2,9 @@
 
 // The scheduled event never supplies a URL, headers, a query or a question.
 const { inflateSync } = require('node:zlib');
+const { createHash } = require('node:crypto');
+const PAGE_LIMIT = 1024 * 1024;
+const GUIDE_LIMIT = 256 * 1024;
 const ORIGIN = 'https://projectgee.com';
 const COUNTERS = {
   visitors: ORIGIN,
@@ -14,7 +17,7 @@ async function request(path, version, origin = ORIGIN) {
   const status = Boolean(version);
   const counter = path === '/visitor-count';
   const type = counter ? 'text/plain' : status ? 'application/json' : 'text/html';
-  const limit = counter ? 64 : status ? 1024 : 1024 * 1024;
+  const limit = counter ? 64 : status ? 1024 : PAGE_LIMIT + (path === '/rights' ? GUIDE_LIMIT : 0);
   const signal = AbortSignal.timeout(8000);
   const response = await fetch(origin + path, {
     method: status ? 'POST' : 'GET',
@@ -92,6 +95,33 @@ async function visitorCount(origin, minimum) {
 async function rights() {
   const html = await request('/rights');
   if (!html.includes('class="reader guide"')) throw new Failure('guide');
+  // V21 carries a compressed guide in addition to the classic reader. Keep the
+  // original page budget and grant extra bytes only to this verified payload.
+  const marker = '<template id="geeRights21">';
+  const start = html.indexOf(marker);
+  if (start < 0) {
+    if (Buffer.byteLength(html) > PAGE_LIMIT) throw new Failure('oversize');
+    if (html.includes("getElementById('geeRights21')")) throw new Failure('guide');
+    return;
+  }
+  const offset = start + marker.length;
+  const end = html.indexOf('</template>', offset);
+  if (end <= offset || html.lastIndexOf(marker) !== start) throw new Failure('guide');
+  const packed = html.slice(offset, end);
+  if (packed.length > GUIDE_LIMIT || Buffer.byteLength(html) - packed.length > PAGE_LIMIT) {
+    throw new Failure('oversize');
+  }
+  try {
+    const compressed = Buffer.from(packed, 'base64');
+    if (compressed.toString('base64') !== packed) throw new Failure('guide');
+    const bytes = inflateSync(compressed, { maxOutputLength: 512 * 1024 });
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const page = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    if (!html.includes("getElementById('geeRights21')") || !html.includes("hash!=='" + digest + "'") ||
+        !page.includes('<main') || !page.includes('<script')) throw new Failure('guide');
+  } catch {
+    throw new Failure('guide');
+  }
 }
 
 async function answer(version) {
