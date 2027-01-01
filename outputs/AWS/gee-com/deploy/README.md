@@ -55,13 +55,21 @@ sh deploy/plan.sh router live.json live.html "plan-$phase" \
     --phase "$phase" --baseline base.json --baseline-page base.html --artifacts router.json
 ```
 
-| Phase | Expected change | Verify before proceeding |
-| --- | --- | --- |
-| `prepare` | Add `TemporaryRouter` and `TemporaryInvoke` | Confirm the Java 21 handler, role, hash and exact invocation scope. Invoke the disconnected function with synthetic events for both revisions. |
-| `transfer` | Point `Target` at the temporary router | Confirm both domains and both revisions, then wait at least the gateway timeout for in-flight calls. |
-| `convert` | Update only the disconnected `Router` | Check its Java 21 handler and hash against the temporary function and repeat the private tests. |
-| `return` | Point `Target` back at `Router` | Repeat the public checks and wait for in-flight calls to finish. |
-| `finish` | Remove only the two temporary resources | Confirm both revisions remain available and the page, roles and answer packages are unchanged. |
+- **Phase** — `prepare`
+  - **Expected change** — Add `TemporaryRouter` and `TemporaryInvoke`
+  - **Verify before proceeding** — Confirm the Java 21 handler, role, hash and exact invocation scope. Invoke the disconnected function with synthetic events for both revisions.
+- **Phase** — `transfer`
+  - **Expected change** — Point `Target` at the temporary router
+  - **Verify before proceeding** — Confirm both domains and both revisions, then wait at least the gateway timeout for in-flight calls.
+- **Phase** — `convert`
+  - **Expected change** — Update only the disconnected `Router`
+  - **Verify before proceeding** — Check its Java 21 handler and hash against the temporary function and repeat the private tests.
+- **Phase** — `return`
+  - **Expected change** — Point `Target` back at `Router`
+  - **Verify before proceeding** — Repeat the public checks and wait for in-flight calls to finish.
+- **Phase** — `finish`
+  - **Expected change** — Remove only the two temporary resources
+  - **Verify before proceeding** — Confirm both revisions remain available and the page, roles and answer packages are unchanged.
 
 Use synthetic status, a sourced question and fictional consented chat where enabled. A disabled chat gate must still reject chat. Confirm no request reaches both slots. Keep each verified template for rollback. To reverse the switch, retrace the completed steps one at a time, checking the target before changing a disconnected function. Never restore the inline runtime on a function receiving traffic.
 

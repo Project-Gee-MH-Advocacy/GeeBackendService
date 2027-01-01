@@ -11,12 +11,14 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 
 **Table of contents**
 
-| Task | Read in order |
-| --- | --- |
-| Get started | [Java answer service](#java-answer-service) · [Local development](#local-development) · [Move a checkout](#move-an-existing-checkout) · [Contributor preview](#start-a-contributor-preview) |
-| Follow a question | [Trace a review hearing request](#trace-a-review-hearing-request) · [Both websites and test records](#run-both-websites-and-test-records) · [Select the answer service](#select-the-answer-service) |
-| Test a change | [Optional AWS sandbox](#optional-personal-aws-sandbox) · [Run checks](#run-checks) · [Java agent checks](#java-agent-checks) |
-| Verify a release | [Production health checks](#five-minute-production-health-checks) · [Release verification](#release-verification) · [Website promotion](#website-promotion) |
+- **Task** — Get started
+  - **Read in order** — [Java answer service](#java-answer-service) · [Local development](#local-development) · [Move a checkout](#move-an-existing-checkout) · [Contributor preview](#start-a-contributor-preview)
+- **Task** — Follow a question
+  - **Read in order** — [Trace a review hearing request](#trace-a-review-hearing-request) · [Both websites and test records](#run-both-websites-and-test-records) · [Select the answer service](#select-the-answer-service)
+- **Task** — Test a change
+  - **Read in order** — [Optional AWS sandbox](#optional-personal-aws-sandbox) · [Run checks](#run-checks) · [Java agent checks](#java-agent-checks)
+- **Task** — Verify a release
+  - **Read in order** — [Production health checks](#five-minute-production-health-checks) · [Release verification](#release-verification) · [Website promotion](#website-promotion)
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
@@ -84,11 +86,12 @@ bash ci/check-release.sh
 
 For a release that includes the [V22 local rights guide](outputs/AWS/gee-com/rights21/README.md), run the Java 21 assembler on the base page before calculating the final digest. Keep the classic page for deep links and fallback. The ordinary site build leaves the base unchanged.
 
-| Output | Check before release |
-| --- | --- |
-| `gee-answer.jar` and `gee-answer.json` | Verify `SHA256SUMS`. The same versioned JAR contains `LambdaHandler::handleRequest` for answers and `Router::handleRequest` for routing. Use the [Java 21 deployment planner](outputs/AWS/gee-com/deploy/README.md) for two-slot changes. The stack uses the existing `Gateway` and `KeyArn`, plus `CodeBucket`, `CodeKey` and `CodeVersion`. |
-| `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
-| `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
+- **Output** — `gee-answer.jar` and `gee-answer.json`
+  - **Check before release** — Verify `SHA256SUMS`. The same versioned JAR contains `LambdaHandler::handleRequest` for answers and `Router::handleRequest` for routing. Use the [Java 21 deployment planner](outputs/AWS/gee-com/deploy/README.md) for two-slot changes. The stack uses the existing `Gateway` and `KeyArn`, plus `CodeBucket`, `CodeKey` and `CodeVersion`.
+- **Output** — `gee-workers.jar`
+  - **Check before release** — Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together.
+- **Output** — `gee-com.html` and `public.zip`
+  - **Check before release** — Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback.
 
 If the inline router still serves two revisions, use the [router-only migration](outputs/AWS/gee-com/deploy/README.md#keep-both-revisions-during-router-migration) to plan a Java 21 upgrade while preserving both answer versions, chat settings and the served page. The planner runs offline. Applying its plans requires separate routing review.
 
@@ -225,13 +228,21 @@ describes retrieval, generation and fact checking. The simulator uses fixed data
 <details>
 <summary>Test rejection, fallback and late replies</summary>
 
-| Input or event | Expected result | Regression test |
-| --- | --- | --- |
-| Duplicate topic in `ask/7/18.18/next/0` | HTTP 400 before invocation | [Gateway](dev/tests/gateway.test.mjs) |
-| Valid selection with another topic list | HTTP 200 with `withheld`. The local answer stays available. | [Smoke check](dev/smoke.mjs) |
-| Lambda returns a different fixture | HTTP 503 with `offline` | [Transport](dev/tests/transport.test.mjs) |
-| Mocked reply repeats a citation | The browser rejects the reply and keeps the prepared answer. | [Consent](dev/snapshot/web/consent.cjs) |
-| Clear the chat before a delayed reply | The reply cannot restore the cleared exchange. | [Consent](dev/snapshot/web/consent.cjs) |
+- **Input or event** — Duplicate topic in `ask/7/18.18/next/0`
+  - **Expected result** — HTTP 400 before invocation
+  - **Regression test** — [Gateway](dev/tests/gateway.test.mjs)
+- **Input or event** — Valid selection with another topic list
+  - **Expected result** — HTTP 200 with `withheld`. The local answer stays available.
+  - **Regression test** — [Smoke check](dev/smoke.mjs)
+- **Input or event** — Lambda returns a different fixture
+  - **Expected result** — HTTP 503 with `offline`
+  - **Regression test** — [Transport](dev/tests/transport.test.mjs)
+- **Input or event** — Mocked reply repeats a citation
+  - **Expected result** — The browser rejects the reply and keeps the prepared answer.
+  - **Regression test** — [Consent](dev/snapshot/web/consent.cjs)
+- **Input or event** — Clear the chat before a delayed reply
+  - **Expected result** — The reply cannot restore the cleared exchange.
+  - **Regression test** — [Consent](dev/snapshot/web/consent.cjs)
 
 Run `./gee check` for offline coverage. Use `./gee local --smoke` to exercise HTTP on loopback.
 
@@ -250,11 +261,12 @@ export GEE_SOURCE="$PWD/outputs"
 ./gee local
 ```
 
-| Local address | What to try |
-| --- | --- |
-| [Patient site](http://127.0.0.1:4173/) | Direct navigation, search, story and Chat with Gee |
-| [Founder site](http://127.0.0.1:4174/landing) | Entry choices, fictional guest waiver, guide and sign-out |
-| [Records](http://127.0.0.1:4175/admin) | Use the temporary admin login printed in the terminal. Try a file from the checkout’s tests/fictional directory. |
+- **Local address** — [Patient site](http://127.0.0.1:4173/)
+  - **What to try** — Direct navigation, search, story and Chat with Gee
+- **Local address** — [Founder site](http://127.0.0.1:4174/landing)
+  - **What to try** — Entry choices, fictional guest waiver, guide and sign-out
+- **Local address** — [Records](http://127.0.0.1:4175/admin)
+  - **What to try** — Use the temporary admin login printed in the terminal. Try a file from the checkout’s tests/fictional directory.
 
 The records process uses a new in-memory SQLite database, a separate cookie and a temporary copy of allowed files.
 It excludes private databases, cloud connectors, report readers, receipt files and queued work. Every restart clears
@@ -269,11 +281,15 @@ identity providers, email delivery, visitor totals, speech services and real upl
 
 ## Select the answer service
 
-| Command | Runtime | Requirements |
-| --- | --- | --- |
-| `./gee local` | In-process handler | Node 24 and Bash |
-| `./gee sam` | Same handler in a local Lambda container | AWS SAM CLI and a running local Docker engine |
-| `./gee aws` | Same handler in your own AWS account | AWS CLI v2, personal profile and a deployed sandbox |
+- **Command** — `./gee local`
+  - **Runtime** — In-process handler
+  - **Requirements** — Node 24 and Bash
+- **Command** — `./gee sam`
+  - **Runtime** — Same handler in a local Lambda container
+  - **Requirements** — AWS SAM CLI and a running local Docker engine
+- **Command** — `./gee aws`
+  - **Runtime** — Same handler in your own AWS account
+  - **Requirements** — AWS CLI v2, personal profile and a deployed sandbox
 
 The site and records listeners stay on 127.0.0.1 in every mode. The gateway rejects unknown request shapes and
 converts selections into three fixed scenarios, `ready`, `review` or `withhold`. Only the scenario goes to Lambda.
@@ -340,16 +356,22 @@ resource check stops the operation. Investigate it in your personal account befo
 
 ## Run checks
 
-| Command | Scope |
-| --- | --- |
-| `./gee check` | Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected |
-| `./gee local --smoke` | Starts actual HTTP listeners, verifies responses and exits |
-| `./gee sam --smoke` | Exercises local HTTP and Lambda through Docker |
-| `bash outputs/AWS/gee-com/ai/workers/build.sh --gateway` | Tests both [private answer handlers](outputs/AWS/gee-com/ai/README.md) and replays the gateway requests offline with JDK 21 and Bash |
-| `GEE_SOURCE="$PWD/outputs" ./gee services` | Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies |
-| `bash ci/check-release.sh ../GeeTestingPlatform` | Offline checks plus an exact revision check of the adjacent Git checkout |
-| `./gee browser` | Chromium preview at 320 and 1280 pixels, with intercepted requests |
-| `./gee test` | Offline checks followed by the 13 sibling contributor suites |
+- **Command** — `./gee check`
+  - **Scope** — Offline gateway, simulator, mocked personal AWS CLI, contributor web tests when present, and both site builders and disposable records when selected
+- **Command** — `./gee local --smoke`
+  - **Scope** — Starts actual HTTP listeners, verifies responses and exits
+- **Command** — `./gee sam --smoke`
+  - **Scope** — Exercises local HTTP and Lambda through Docker
+- **Command** — `bash outputs/AWS/gee-com/ai/workers/build.sh --gateway`
+  - **Scope** — Tests both [private answer handlers](outputs/AWS/gee-com/ai/README.md) and replays the gateway requests offline with JDK 21 and Bash
+- **Command** — `GEE_SOURCE="$PWD/outputs" ./gee services`
+  - **Scope** — Existing checkout’s account, worker, telemetry, answer and access checks with simulated AWS dependencies
+- **Command** — `bash ci/check-release.sh ../GeeTestingPlatform`
+  - **Scope** — Offline checks plus an exact revision check of the adjacent Git checkout
+- **Command** — `./gee browser`
+  - **Scope** — Chromium preview at 320 and 1280 pixels, with intercepted requests
+- **Command** — `./gee test`
+  - **Scope** — Offline checks followed by the 13 sibling contributor suites
 
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
 Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
@@ -379,12 +401,18 @@ and aggregate counts. Use [JDK 21 and the required tools](agent/README.md#1-buil
 The business logic and complete agent builds use the prompt catalogue pinned in
 [sources.lock](agent/sources.lock). The RPC-only build and contributor preview work without that access.
 
-| What to check | Command | Expected result |
-| --- | --- | --- |
-| Dependency list | `bash agent/scripts/test-lock.sh` | Six invalid source lists rejected, no JDK required |
-| RPC format only | `bash agent/build.sh --rpc-only` | 538 checks across 20 schemas and a digest for `GeeRpcFormat.jar` |
-| Business logic only | `bash agent/build.sh --logic-only` | Isolated tests and a digest for the business logic JAR |
-| Complete DEV agent | `bash agent/scripts/test-build.sh` | Three JARs, asset fixtures, 17 legacy requests, 24 v1 cases and failed-upgrade recovery |
+- **What to check** — Dependency list
+  - **Command** — `bash agent/scripts/test-lock.sh`
+  - **Expected result** — Six invalid source lists rejected, no JDK required
+- **What to check** — RPC format only
+  - **Command** — `bash agent/build.sh --rpc-only`
+  - **Expected result** — 538 checks across 20 schemas and a digest for `GeeRpcFormat.jar`
+- **What to check** — Business logic only
+  - **Command** — `bash agent/build.sh --logic-only`
+  - **Expected result** — Isolated tests and a digest for the business logic JAR
+- **What to check** — Complete DEV agent
+  - **Command** — `bash agent/scripts/test-build.sh`
+  - **Expected result** — Three JARs, asset fixtures, 17 legacy requests, 24 v1 cases and failed-upgrade recovery
 
 The [Java workflow](.github/workflows/agent.yml) remains disabled. These tests use fictional records.
 
@@ -394,12 +422,14 @@ The [health stack](monitoring/stack.cjs) runs separately from releases and GitHu
 Once deployed, EventBridge Scheduler invokes a small Lambda at minutes 01, 06, 11 and so on, UTC.
 The [canary](monitoring/canary.cjs) checks the public site and the shared visitor counter.
 
-| Check | Passing result |
-| --- | --- |
-| Home | The homepage contains the chat controls and a valid public catalogue revision. |
-| Rights | `/rights` contains the classic reader. If the V21 guide is present, its compressed content must decode and match the digest in the page loader. |
-| Answer service | `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`. |
-| Visitor count | The homepage contains a formatted total. A subsequent `GET /visitor-count` on both `projectgee.com` and `www.projectgee.com` returns HTTP 200, plain text, `no-store` and an equal or higher total. |
+- **Check** — Home
+  - **Passing result** — The homepage contains the chat controls and a valid public catalogue revision.
+- **Check** — Rights
+  - **Passing result** — `/rights` contains the classic reader. If the V21 guide is present, its compressed content must decode and match the digest in the page loader.
+- **Check** — Answer service
+  - **Passing result** — `POST /gee-answer` with the homepage revision and the literal body `status` returns HTTP 200 and exactly `{"state":"ready"}`.
+- **Check** — Visitor count
+  - **Passing result** — The homepage contains a formatted total. A subsequent `GET /visitor-count` on both `projectgee.com` and `www.projectgee.com` returns HTTP 200, plain text, `no-store` and an equal or higher total.
 
 Entry page loads increment the shared total as they happen. Visible Project Gee tabs refresh the
 display every five seconds. Our Stats shows the time of the last successful check on that device.
@@ -449,10 +479,12 @@ GitHub recorded the deletion of `GeePrivateBackend` on 31 December 2026 (Vancouv
 The [recovery branch](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/tree/recovery/markdown-prompts-ff5b4f4) preserves an earlier snapshot for historical comparison.
 [Review the 79 changed files](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) against the recovered base. Both Git trees match the originals, including file modes. The recovery commits have new IDs. Keep the snapshot separate from `main` and `production`.
 
-| Revision | Original commit | Recovered commit |
-| --- | --- | --- |
-| Base | `68398e4ff8805d89ad07c3fff76c2e633c9a91be` | [`43708f0`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/43708f09f525be3dc1b6730c899f5bc48be9adce) |
-| Prompts | `ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a` | [`3df34dd`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99) |
+- **Revision** — Base
+  - **Original commit** — `68398e4ff8805d89ad07c3fff76c2e633c9a91be`
+  - **Recovered commit** — [`43708f0`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/43708f09f525be3dc1b6730c899f5bc48be9adce)
+- **Revision** — Prompts
+  - **Original commit** — `ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a`
+  - **Recovered commit** — [`3df34dd`](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/commit/3df34dd6d93b6c14315160b3240cd86446444a99)
 
 Verify the snapshot from a clone of **GeeBackendService** without switching branches.
 
@@ -660,12 +692,18 @@ private. Do not use the worker ZIP as a web application package.
 
 The deployed resources tell two separate stories. All times below are UTC on 30 December 2026.
 
-| Time | Target | Deployment evidence |
-| --- | --- | --- |
-| 22:12:11–22:13:19 | `project-g-dev` | CloudTrail recorded a browser-initiated CloudFormation `CreateStack`. The deployed template supplies inline `Code.ZipFile` for the Node.js 24 `Web` Lambda. The function URL requires AWS IAM. The stack remained at `CREATE_COMPLETE`. |
-| 23:27:15–23:27:47 | `project-g-synthetic-dev` | An encrypted ZIP appeared in the stack bucket. An AWS CLI `UpdateStack` at 23:27:18 updated the Python 3.12 Text, Image, Audio and Video functions from that S3 key. |
-| 23:28:27–23:28:55 | Synthetic processing roles | A second `UpdateStack` changed four IAM roles. It did not replace the worker code. |
-| 23:43:49 | Synthetic delivery | CodePipeline was created after both deployments. Its artifact cannot be the source of either observed deployment. |
+- **Time** — 22:12:11–22:13:19
+  - **Target** — `project-g-dev`
+  - **Deployment evidence** — CloudTrail recorded a browser-initiated CloudFormation `CreateStack`. The deployed template supplies inline `Code.ZipFile` for the Node.js 24 `Web` Lambda. The function URL requires AWS IAM. The stack remained at `CREATE_COMPLETE`.
+- **Time** — 23:27:15–23:27:47
+  - **Target** — `project-g-synthetic-dev`
+  - **Deployment evidence** — An encrypted ZIP appeared in the stack bucket. An AWS CLI `UpdateStack` at 23:27:18 updated the Python 3.12 Text, Image, Audio and Video functions from that S3 key.
+- **Time** — 23:28:27–23:28:55
+  - **Target** — Synthetic processing roles
+  - **Deployment evidence** — A second `UpdateStack` changed four IAM roles. It did not replace the worker code.
+- **Time** — 23:43:49
+  - **Target** — Synthetic delivery
+  - **Deployment evidence** — CodePipeline was created after both deployments. Its artifact cannot be the source of either observed deployment.
 
 **Read-only verification for a later candidate**
 
@@ -721,11 +759,15 @@ Alpha runs the gateway unit tests and replays the Java answer fixtures on the se
 It tests the returned patient page with Fact Checker and resource checks. Gamma runs the Java monitor and browser
 harness against its own readback. The public preview has a separate schedule and retrieves only three assets.
 
-| Order | Destination in ca-central-1 | Gate |
-| --- | --- | --- |
-| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Fact Checker, route and browser integration checks. |
-| 2 | `project-gee-web-gamma` | Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds. |
-| 3 | `prod` | Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks. |
+- **Order** — 1
+  - **Destination in ca-central-1** — `project-gee-web-alpha`
+  - **Gate** — Write four immutable objects, read them back, then run unit, Fact Checker, route and browser integration checks.
+- **Order** — 2
+  - **Destination in ca-central-1** — `project-gee-web-gamma`
+  - **Gate** — Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds.
+- **Order** — 3
+  - **Destination in ca-central-1** — `prod`
+  - **Gate** — Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks.
 
 Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the returned pages with simulated handlers. Gamma counts four initial readbacks and 20 further reads. Its load test measures S3 reads with three workers and at most four starts per second. It sends no traffic to either public site or a live model.
 
@@ -744,7 +786,8 @@ The AWS stages require both roles described below. An AWS failure stops promotio
 
 ### Release a reviewed revision
 
-> [!IMPORTANT]
+> **Important**
+>
 > **Online promotion to Alpha, Gamma and production is paused.** The [launcher](ci/Dispatch.java) and [release checks](ci/release/ReleaseSupport.java) still identify the original repository. The [stage](ci/stage-stack.yml) and [production](ci/production-access.yml) trust policies also refer to that identity. Before enabling promotion, review these bindings together with the workflow guards and AWS roles. Keep the existing checks intact.
 
 Use JDK 21 and Bash to check the launcher offline.
@@ -802,12 +845,20 @@ Older AWS dashboards and local feeds may continue to display their last recorded
 
 Both legacy build triggers are disabled. Submit new code and tests through GitHub.
 
-| Milestone | Revision | What changed |
-| --- | --- | --- |
-| Initial import | `4f82b75851d55887674e2e93ea1c2089e650643b` | Shared development snapshot |
-| Follow-up | `06145b23671279b0780e185688dd0444ec3ea557` | Tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788` |
-| Test refresh | `47db6e508fb61df6fc6c36d8e6f4aff97b28784f` | 15 changed files, tree `dc19858ac93bb9e3d4ab113701c658e41fb22337`. Retained GitHub story edits and checked answer binding and both packed catalogue formats. |
-| Guidance tests and application | `083f5a586e26277643209aed585dbf3a91b15b4f` through `c04835b112316389010c1526a02e71e5b904c405` | Matching changes to tests and application files |
-| Last automatic CodeCommit snapshot | `8fdb199a16598e73ce27a02dcdae2b78dfc8fa18` | Search and filter controls. Original tree `f1cf259c5cf5ead178ef1f112046dd2529669177`. |
+- **Milestone** — Initial import
+  - **Revision** — `4f82b75851d55887674e2e93ea1c2089e650643b`
+  - **What changed** — Shared development snapshot
+- **Milestone** — Follow-up
+  - **Revision** — `06145b23671279b0780e185688dd0444ec3ea557`
+  - **What changed** — Tree `74203892e5ba0d6cd5016efdbbffaa6c979ef788`
+- **Milestone** — Test refresh
+  - **Revision** — `47db6e508fb61df6fc6c36d8e6f4aff97b28784f`
+  - **What changed** — 15 changed files, tree `dc19858ac93bb9e3d4ab113701c658e41fb22337`. Retained GitHub story edits and checked answer binding and both packed catalogue formats.
+- **Milestone** — Guidance tests and application
+  - **Revision** — `083f5a586e26277643209aed585dbf3a91b15b4f` through `c04835b112316389010c1526a02e71e5b904c405`
+  - **What changed** — Matching changes to tests and application files
+- **Milestone** — Last automatic CodeCommit snapshot
+  - **Revision** — `8fdb199a16598e73ce27a02dcdae2b78dfc8fa18`
+  - **What changed** — Search and filter controls. Original tree `f1cf259c5cf5ead178ef1f112046dd2529669177`.
 
 </details>

@@ -99,33 +99,63 @@ The Fact Checker verifies the original text and edition before the handler retur
 postal delivery. The source says nothing about delivery. The Fact Checker rejects the claim and the whole response becomes
 `{"outcome":"unavailable"}`. Even the original passage stays private.
 
-| Input                                     | Result                     | Reason                                                   |
-| ----------------------------------------- | -------------------------- | -------------------------------------------------------- |
-| `map`                                     | `ready`                    | Every factual claim has current evidence.                |
-| `unsupported`, `unsafe`                   | `unavailable`              | The Fact Checker rejects the claim or the audit vetoes the answer. |
-| `missing`, `stale`                        | `unavailable`              | The catalogue has no current passage.                    |
-| `cancel`                                  | `cancelled`                | The caller cancels before work begins.                   |
-| `timeout`, `interrupted`                  | `timed_out`, `interrupted` | The fixture simulates a failed lookup.                   |
-| Unknown, missing, extra or mistyped field | `unavailable`              | Input rejected before generation.                        |
+- **Input** — `map`
+  - **Result** — `ready`
+  - **Reason** — Every factual claim has current evidence.
+- **Input** — `unsupported`, `unsafe`
+  - **Result** — `unavailable`
+  - **Reason** — The Fact Checker rejects the claim or the audit vetoes the answer.
+- **Input** — `missing`, `stale`
+  - **Result** — `unavailable`
+  - **Reason** — The catalogue has no current passage.
+- **Input** — `cancel`
+  - **Result** — `cancelled`
+  - **Reason** — The caller cancels before work begins.
+- **Input** — `timeout`, `interrupted`
+  - **Result** — `timed_out`, `interrupted`
+  - **Reason** — The fixture simulates a failed lookup.
+- **Input** — Unknown, missing, extra or mistyped field
+  - **Result** — `unavailable`
+  - **Reason** — Input rejected before generation.
 
 Only `ready` includes text. Coverage is the share of factual claims supported by the checked evidence.
 It must reach 100% to release a draft. It says nothing about the probability that an answer is correct.
 
 ## 3. Change one component
 
-| Responsibility    | Start here                                                                 | Preserve                                                       |
-| ----------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Lambda entry      | [DevHandler](src/main/java/com/projectgee/backend/DevHandler.java)         | Count before parsing and finish once.                          |
-| RPC contracts     | [GeeRpcFormat](GeeRpcFormat/README.md) | Versioned schemas, field checks and cross-field consistency. |
-| Input and output  | [DevProtocol](src/main/java/com/projectgee/backend/DevProtocol.java)       | Exact allowlist and outcome-only failures.                     |
-| Request lifecycle | [AgentService](src/main/java/com/projectgee/backend/AgentService.java)     | Shared workers and one request deadline.                       |
-| Fictional data    | [LibraryFixture](src/main/java/com/projectgee/backend/LibraryFixture.java) | Keep all synthetic behaviour outside the coordinator.          |
-| Decision pipeline | [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java) | Bind the catalogue and separate model callbacks for each request. |
-| Instructions      | [PromptLibrary](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
-| Model contracts   | [AnswerModel](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
-| Generation        | [DraftGenerator](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/DraftGenerator.java) | A single topic requires exactly one citation.                  |
-| Verification      | [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with the Fact Checker. |
-| Aggregate export  | [ServiceTotals](src/main/java/com/projectgee/backend/ServiceTotals.java)   | Bounded queue and no request content.                          |
+- **Responsibility** — Lambda entry
+  - **Start here** — [DevHandler](src/main/java/com/projectgee/backend/DevHandler.java)
+  - **Preserve** — Count before parsing and finish once.
+- **Responsibility** — RPC contracts
+  - **Start here** — [GeeRpcFormat](GeeRpcFormat/README.md)
+  - **Preserve** — Versioned schemas, field checks and cross-field consistency.
+- **Responsibility** — Input and output
+  - **Start here** — [DevProtocol](src/main/java/com/projectgee/backend/DevProtocol.java)
+  - **Preserve** — Exact allowlist and outcome-only failures.
+- **Responsibility** — Request lifecycle
+  - **Start here** — [AgentService](src/main/java/com/projectgee/backend/AgentService.java)
+  - **Preserve** — Shared workers and one request deadline.
+- **Responsibility** — Fictional data
+  - **Start here** — [LibraryFixture](src/main/java/com/projectgee/backend/LibraryFixture.java)
+  - **Preserve** — Keep all synthetic behaviour outside the coordinator.
+- **Responsibility** — Decision pipeline
+  - **Start here** — [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java)
+  - **Preserve** — Bind the catalogue and separate model callbacks for each request.
+- **Responsibility** — Instructions
+  - **Start here** — [PromptLibrary](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)
+  - **Preserve** — Resolve only trusted topic labels. Reject missing resources.
+- **Responsibility** — Model contracts
+  - **Start here** — [AnswerModel](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/AnswerModel.java)
+  - **Preserve** — Separate drafter and reviewer interfaces with remaining time.
+- **Responsibility** — Generation
+  - **Start here** — [DraftGenerator](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/DraftGenerator.java)
+  - **Preserve** — A single topic requires exactly one citation.
+- **Responsibility** — Verification
+  - **Start here** — [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java)
+  - **Preserve** — Review cited originals and check the full edition with the Fact Checker.
+- **Responsibility** — Aggregate export
+  - **Start here** — [ServiceTotals](src/main/java/com/projectgee/backend/ServiceTotals.java)
+  - **Preserve** — Bounded queue and no request content.
 
 The backend implements the typed model interfaces. Prompt and evidence adapters stay internal to the business package. A replacement reviewer needs only the review interface.
 The service passes no draft capability to the checker. To exercise a new failure, change the fictional fixture
@@ -198,22 +228,32 @@ Keep client counts separate. Never log prompts, topics, source IDs, user text or
 
 ## 6. Diagnose and recover
 
-| Symptom                         | First check                                            | Recovery                                                                           |
-| ------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Pin or checksum failure         | Inspect the changed lock entry and prompt output.      | Restore the last reviewed pin and digest together. Rebuild twice.                  |
-| A map request returns no answer | Run the contract and check the edition and passage ID. | Restore the fixture or adapter. Verify both `map` and `unsupported`.               |
-| Totals lag                      | Check exporter saturation and process shutdown.        | Compare aggregate starts and endings over a wider interval. Never replay requests. |
-| Template or JAR mismatch        | Compare the JAR digest with the workflow summary.      | Stop. Retrieve the matching build or rebuild the reviewed revision.                |
+- **Symptom** — Pin or checksum failure
+  - **First check** — Inspect the changed lock entry and prompt output.
+  - **Recovery** — Restore the last reviewed pin and digest together. Rebuild twice.
+- **Symptom** — A map request returns no answer
+  - **First check** — Run the contract and check the edition and passage ID.
+  - **Recovery** — Restore the fixture or adapter. Verify both `map` and `unsupported`.
+- **Symptom** — Totals lag
+  - **First check** — Check exporter saturation and process shutdown.
+  - **Recovery** — Compare aggregate starts and endings over a wider interval. Never replay requests.
+- **Symptom** — Template or JAR mismatch
+  - **First check** — Compare the JAR digest with the workflow summary.
+  - **Recovery** — Stop. Retrieve the matching build or rebuild the reviewed revision.
 
 The [Java workflow](../.github/workflows/agent.yml) is paused. When enabled, it synthesizes the private
 DEV stack with a placeholder account. It retains the JAR for seven days after a successful private main push.
 The artifact archive and deployed **JAR** have different digests. Use the JAR digest for verification.
 
-| Check | Inputs | What it proves |
-| --- | --- | --- |
-| Local Java contract | 17 original requests and 24 versioned cases | The adapter implements both contracts and recovers after failures. |
-| CDK synthesis | Tested JAR and template | The stack can be packaged without invoking a function. |
-| [CDK operator checks](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK/blob/b2bfc4af54ef8cf46a182b6965a9c57f630a4e05/scripts/dev.sh) | Eight named scenarios and one malformed request | Only `map` can return text across these nine invocations. |
+- **Check** — Local Java contract
+  - **Inputs** — 17 original requests and 24 versioned cases
+  - **What it proves** — The adapter implements both contracts and recovers after failures.
+- **Check** — CDK synthesis
+  - **Inputs** — Tested JAR and template
+  - **What it proves** — The stack can be packaged without invoking a function.
+- **Check** — [CDK operator checks](https://github.com/Project-Gee-MH-Advocacy/GeeAwsInfrastructureCDK/blob/b2bfc4af54ef8cf46a182b6965a9c57f630a4e05/scripts/dev.sh)
+  - **Inputs** — Eight named scenarios and one malformed request
+  - **What it proves** — Only `map` can return text across these nine invocations.
 
 A live check requires the approved DEV identity, `java21` runtime and matching digest.
 The build and workflow have no deployment step.
