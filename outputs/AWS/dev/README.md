@@ -4,8 +4,8 @@ The four queue consumers use `Pipeline::handleRequest` on Java 21. Each consumer
 
 ## Automatic deployment
 
-The [GitHub Actions workflow](../../../.github/workflows/dev-workers.yml) tests and deploys all four workers
-as one versioned ZIP. See the [runbook](../../../README.md#github-actions-for-dev-workers) for triggers,
+The [GitHub Actions workflow](../../../.github/workflows/dev-workers.yml) is paused. Its deployment process
+packages all four workers in one versioned ZIP. See the [runbook](../../../README.md#github-actions-for-dev-workers) for triggers,
 IAM scope, checks and rollback. The deployment check uses only bundled fixtures. The operator commands
 below are separate and never run during deployment.
 
