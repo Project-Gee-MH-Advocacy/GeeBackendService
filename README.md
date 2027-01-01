@@ -465,7 +465,7 @@ git diff --shortstat FETCH_HEAD^1 FETCH_HEAD
 The base tree is `40589325e1131ae23f098006785329db65812353` and the prompt tree is `75dc989c41891241d5af83f7a083a3ed2e8cb414`. The diff contains 43 new files and 36 modified files, with 4,731 insertions and 1,712 deletions.
 
 - **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
-- **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
+- **Release access.** The [promotion checks](#website-promotion) pin GeeBackendService. Staging and production remain paused. The public repository cannot supply a private release archive.
 
 ### Verify the application
 
@@ -712,7 +712,7 @@ Recheck the counts after the merge. Keep promotion and AWS verification separate
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml) is paused. Its verification job requires a private repository and still checks for the retired `GeePrivateBackend` identity.
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml) is paused. The [source checks](ci/release/ReleaseSource.java) require a private `Project-Gee-MH-Advocacy/GeeBackendService` repository with ID `1520090859` and owner ID `375974457`.
 It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
@@ -743,7 +743,7 @@ The AWS stages require both roles described below. An AWS failure stops promotio
 ### Release a reviewed revision
 
 > [!IMPORTANT]
-> **Online promotion to Alpha, Gamma and production is paused.** The [launcher](ci/Dispatch.java) and [release checks](ci/release/ReleaseSupport.java) still identify the original repository. The [stage](ci/stage-stack.yml) and [production](ci/production-access.yml) trust policies also refer to that identity. Before enabling promotion, review these bindings together with the workflow guards and AWS roles. Keep the existing checks intact.
+> **Online promotion to Alpha, Gamma and production is paused.** The [launcher](ci/Dispatch.java), [archive verifier](ci/release/FetchRelease.java), [stage template](ci/stage-stack.yml) and [production template](ci/production-access.yml) now name GeeBackendService. These source changes leave deployed AWS roles and GitHub settings untouched. The build and promotion jobs still have explicit pause guards. The build also needs a reviewed main push trigger and a private artifact source before it can supply a candidate. Review the deployed roles, branch protections and production environment before resuming.
 
 Use JDK 21 and Bash to check the launcher offline.
 
@@ -751,7 +751,7 @@ Use JDK 21 and Bash to check the launcher offline.
 bash ci/dispatch.sh --scope both --offline
 ```
 
-This checks the command syntax only. It makes no network calls and does not verify a build or deploy anything. For the local release tests, run `bash ci/check-release.sh`. The online `--check` option and the founder shortcut target the previous repository.
+This checks the command syntax only. It makes no network calls and does not verify a build or deploy anything. For the local release tests, run `bash ci/check-release.sh`. The read-only `--check` option uses GitHub CLI to verify the repository, its visibility and default branch, and both workflow states before looking for a successful build. It stops while the repository is public. The founder shortcut uses the same checks.
 
 <details>
 <summary>Previous promotion procedure, for reference only</summary>
@@ -766,7 +766,7 @@ The `kb` scope verifies that the two catalogues agree before publishing both com
 
 ### Stack lifecycle and recovery
 
-The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Its trust policy still names the retired repository’s `main` branch for access to the four release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
+The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Its trust policy pins the GeeBackendService repository and owner IDs, the promotion workflow name and `refs/heads/main`. Production additionally requires the `prod` environment. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
 
 The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
 
@@ -780,7 +780,7 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 
 ### Retrieve the verified package
 
-Artifact retrieval also depends on the original repository identity. Keep it paused during the move.
+The downloader rejects public runs, forks and runs from the retired repository. It checks the source again after downloading and before saving any files.
 
 When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml)
 downloads the exact run's archive with read-only access and checks its digest and all ten files. Use an authenticated GitHub CLI and JDK 21

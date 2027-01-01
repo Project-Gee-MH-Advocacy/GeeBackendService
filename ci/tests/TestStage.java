@@ -77,8 +77,16 @@ final class TestStage extends TestRelease {
                     .deploy(output),seconds==6?"p95":"maximum latency");
         }
         var env = Map.of("GITHUB_SHA",SHA,"GITHUB_REF","refs/heads/main","GITHUB_RUN_ATTEMPT","1",
-                "GITHUB_REPOSITORY",REPO,"RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch");
-        Release.authorize("prod",SHA,env);
+                "GITHUB_REPOSITORY",ReleaseSource.REPO,"GITHUB_REPOSITORY_ID","1520090859",
+                "GITHUB_REPOSITORY_OWNER_ID","375974457","RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch");
+        for (var stage : List.of("alpha","gamma","prod")) {
+            Release.authorize(stage,SHA,env);
+            for (var field : List.of("GITHUB_REPOSITORY","GITHUB_REPOSITORY_ID","GITHUB_REPOSITORY_OWNER_ID")) {
+                var missing = new HashMap<>(env);
+                missing.remove(field);
+                reject(() -> Release.authorize(stage,SHA,missing));
+            }
+        }
         for (var k : env.keySet()) reject(() -> Release.authorize("prod",SHA,changed(env,k,"invalid")));
         for (var k : List.of("AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN","AWS_WEB_IDENTITY_TOKEN_FILE"))
             reject(() -> Release.ensureOffline(Map.of(k,"x")));

@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          path: GeePrivateBackend
+          path: GeeBackendService
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -48,11 +48,11 @@ jobs:
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - name: Verify the release scripts, test revision and archive checks offline
-        working-directory: GeePrivateBackend
+        working-directory: GeeBackendService
         run: |
           bash ci/check-release.sh ../GeeTestingPlatform
       - name: Verify simulator, CLI checks and local HTTP
-        working-directory: GeePrivateBackend
+        working-directory: GeeBackendService
         run: |
           ./gee check
           ./gee local --smoke
@@ -62,10 +62,10 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright install --with-deps chromium
       - name: Check the contributor preview
-        working-directory: GeePrivateBackend
+        working-directory: GeeBackendService
         run: ./gee browser
       - name: Verify the Lambda through local SAM and Docker
-        working-directory: GeePrivateBackend
+        working-directory: GeeBackendService
         run: |
           command -v sam >/dev/null || { echo "AWS SAM CLI is required on the runner." >&2; exit 1; }
           sam --version

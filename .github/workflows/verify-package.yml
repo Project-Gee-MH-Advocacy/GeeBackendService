@@ -30,7 +30,9 @@ jobs:
     if: >-
       false &&
       github.event.repository.private == true &&
-      github.repository == 'Project-Gee-MH-Advocacy/GeePrivateBackend' &&
+      github.repository == 'Project-Gee-MH-Advocacy/GeeBackendService' &&
+      github.repository_id == '1520090859' &&
+      github.repository_owner_id == '375974457' &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'workflow_dispatch' &&
         (inputs.approval == '' || inputs.approval == format('PUBLISH {0}', github.sha))) ||

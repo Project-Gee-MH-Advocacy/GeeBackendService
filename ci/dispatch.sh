@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 classes=$(mktemp -d "${TMPDIR:-/tmp}/gee-dispatch.XXXXXXXX")
 trap 'rm -rf -- "$classes"' EXIT
 main=Dispatch
-sources=(Dispatch.java ../outputs/AWS/gee-com/ai/Json.java)
+sources=(Dispatch.java release/ReleaseSource.java ../outputs/AWS/gee-com/ai/Json.java)
 if [[ $# == 1 && $1 == --test ]]; then
   main=TestDispatch
   sources+=(TestDispatch.java)

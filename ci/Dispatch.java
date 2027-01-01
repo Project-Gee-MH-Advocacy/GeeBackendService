@@ -18,10 +18,7 @@ import java.util.concurrent.TimeoutException;
  * This launcher never changes repository or workflow permissions.
  */
 final class Dispatch {
-    static final String REPOSITORY = "Project-Gee-MH-Advocacy/GeePrivateBackend";
-    static final String WORKFLOW = ".github/workflows/local-development.yml";
-    static final String URL = "https://github.com/" + REPOSITORY + "/actions/workflows/verify-package.yml";
-    static final long REPOSITORY_ID = 1519397221L;
+    static final String URL = "https://github.com/" + ReleaseSource.REPO + "/actions/workflows/" + ReleaseSource.PROMOTION;
     private static final int MAX_METADATA = 8 * 1024 * 1024;
     private static final long MAX_ARCHIVE = 128L * 1024 * 1024;
     private static final Set<String> SCOPES = Set.of("patient", "founder", "both", "kb");
@@ -129,8 +126,21 @@ final class Dispatch {
 
     private Map<?, ?> get(String path, int timeout) throws IOException, InterruptedException {
         String json = gh.run(List.of("gh", "api", "--hostname", "github.com", "--method", "GET",
-                "repos/" + REPOSITORY + "/" + path), timeout, false);
+                "repos/" + ReleaseSource.REPO + (path.isEmpty() ? "" : "/" + path)), timeout, false);
         return object(Json.parse(json));
+    }
+
+    private void checkSource() throws IOException, InterruptedException {
+        var repo = get("", 30);
+        require(ReleaseSource.matches(repo) && "main".equals(repo.get("default_branch")),
+                "Unexpected repository, owner or default branch.");
+        require(Boolean.TRUE.equals(repo.get("private")),
+                "Release blocked. The website archive requires a private source repository.");
+        for (String file : List.of(ReleaseSource.BUILD, ReleaseSource.PROMOTION)) {
+            var workflow = get("actions/workflows/" + file, 30);
+            require((ReleaseSource.WORKFLOWS + file).equals(workflow.get("path")) && "active".equals(workflow.get("state")),
+                    "Release blocked. Expected an active workflow at " + file);
+        }
     }
 
     private String tip() throws IOException, InterruptedException {
@@ -144,17 +154,13 @@ final class Dispatch {
     private record Candidate(long run, long attempt, long artifact, String digest, long size) {}
 
     private Candidate candidate(String sha) throws IOException, InterruptedException {
-        var listing = get("actions/workflows/local-development.yml/runs?branch=main&event=push&head_sha="
+        var listing = get("actions/workflows/" + ReleaseSource.BUILD + "/runs?branch=main&event=push&head_sha="
                           + sha + "&per_page=1", 180);
         long id = positive(only(listing, "workflow_runs", "Expected one push run for the current main revision.").get("id"));
         String base = "actions/runs/" + id;
         var run = get(base, 180);
-        var repo = object(run.get("repository"));
-        require(REPOSITORY.equals(repo.get("full_name")) && Boolean.TRUE.equals(repo.get("private"))
-                && positive(repo.get("id")) == REPOSITORY_ID
-                && positive(object(run.get("head_repository")).get("id")) == REPOSITORY_ID,
-                "Unexpected private source repository.");
-        require(positive(run.get("id")) == id && WORKFLOW.equals(run.get("path"))
+        require(ReleaseSource.privateRun(run), "Unexpected private source repository.");
+        require(positive(run.get("id")) == id && (ReleaseSource.WORKFLOWS + ReleaseSource.BUILD).equals(run.get("path"))
                 && "push".equals(run.get("event")) && "main".equals(run.get("head_branch"))
                 && sha.equals(run.get("head_sha")), "Expected the exact reviewed main push and workflow.");
         long attempt = positive(run.get("run_attempt"));
@@ -164,8 +170,8 @@ final class Dispatch {
         var item = only(get(base + "/artifacts?name=" + name, 180), "artifacts",
                         "Expected one release artifact for this run attempt.");
         var source = object(item.get("workflow_run"));
-        require(positive(source.get("id")) == id && positive(source.get("repository_id")) == REPOSITORY_ID
-                && positive(source.get("head_repository_id")) == REPOSITORY_ID
+        require(positive(source.get("id")) == id && positive(source.get("repository_id")) == ReleaseSource.ID
+                && positive(source.get("head_repository_id")) == ReleaseSource.ID
                 && "main".equals(source.get("head_branch")) && sha.equals(source.get("head_sha")),
                 "Artifact does not belong to the requested push.");
         require(name.equals(item.get("name")) && Boolean.FALSE.equals(item.get("expired")), "Unexpected or expired artifact.");
@@ -195,6 +201,7 @@ final class Dispatch {
         out.println(URL);
         boolean sending = false;
         try {
+            checkSource();
             String sha = tip();
             require(options.sha == null || options.sha.equals(sha), "The requested SHA differs from current main.");
             Candidate release = candidate(sha);
@@ -205,12 +212,13 @@ final class Dispatch {
                 out.println("Read-only check complete. Review the package and media before requesting publication.");
                 return 0;
             }
+            checkSource();
             require(candidate(sha).equals(release) && tip().equals(sha),
                     "The run, artifact or branch changed. Review the new release first.");
             boolean publish = options.action.equals("--publish");
             String approval = publish ? "PUBLISH " + sha : "";
             sending = true;
-            gh.run(List.of("gh", "workflow", "run", "verify-package.yml", "--repo", REPOSITORY, "--ref", "main",
+            gh.run(List.of("gh", "workflow", "run", ReleaseSource.PROMOTION, "--repo", ReleaseSource.REPO, "--ref", "main",
                            "-f", "run_id=" + release.run, "-f", "scope=" + options.scope, "-f", "approval=" + approval),
                     45, true);
             out.println(publish ? "Publication requested." : "Staging requested without production approval.");

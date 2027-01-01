@@ -144,11 +144,12 @@ class TestRelease extends ReleaseSupport {
 
     static final class GitHub implements FetchRelease.Source {
         static final String NAME = "verified-"+SHA+"-2";
-        final Map<String,Object> repo = new HashMap<>(Map.of("id",41,"private",true,"full_name",REPO));
-        final Map<String,Object> run = new HashMap<>(Map.of("id",18,"run_attempt",2,"event","push","path",FetchRelease.WORKFLOW,
+        final Map<String,Object> repo = new HashMap<>(Map.of("id",ReleaseSource.ID,"private",true,
+                "full_name",ReleaseSource.REPO,"owner",Map.of("id",ReleaseSource.OWNER_ID)));
+        final Map<String,Object> run = new HashMap<>(Map.of("id",18,"run_attempt",2,"event","push","path",".github/workflows/local-development.yml",
                 "head_sha",SHA,"head_branch","main","status","completed","conclusion","success",
-                "head_repository",Map.of("id",41),"repository",repo));
-        final Map<String,Object> origin = new HashMap<>(Map.of("id",18,"repository_id",41,"head_repository_id",41,
+                "head_repository",Map.of("id",ReleaseSource.ID),"repository",repo));
+        final Map<String,Object> origin = new HashMap<>(Map.of("id",18,"repository_id",ReleaseSource.ID,"head_repository_id",ReleaseSource.ID,
                 "head_sha",SHA,"head_branch","main"));
         final Map<String,Object> item = new HashMap<>(Map.of("id",87,"expired",false,"name",NAME,"workflow_run",origin));
         final Map<String,Object> listing = new HashMap<>(Map.of("total_count",1,"artifacts",List.of(item)));
@@ -208,7 +209,15 @@ class TestRelease extends ReleaseSupport {
         ok(source.runs==0);
         source.badFields(source.run,Map.of("id",19,"run_attempt",0,"event","pull_request","head_branch","dev","head_sha","b".repeat(40),
                 "path","other","status","in_progress","conclusion","failure","head_repository",Map.of("id",42)));
-        source.badFields(source.repo,Map.of("private",false,"full_name","elsewhere","id",-1));
+        source.badFields(source.repo,Map.of("private",false,"full_name","elsewhere","id",-1,"owner",Map.of("id",1)));
+        // A replacement repository could match every returned ID and still be the wrong source.
+        var other = new GitHub(output);
+        other.repo.put("id",41);
+        other.run.put("head_repository",Map.of("id",41));
+        other.origin.put("repository_id",41);
+        other.origin.put("head_repository_id",41);
+        other.invalid();
+        ok(other.downloads==0);
         source.badFields(source.listing,Map.of("total_count",2,"artifacts",List.of(source.item,source.item)));
         source.badFields(source.item,Map.of("id",88,"name","other","expired",true,"digest","","size_in_bytes",FetchRelease.MAX_ARCHIVE+1));
         source.badFields(source.origin,Map.of("id",19,"head_sha","c".repeat(40),"head_branch","elsewhere",

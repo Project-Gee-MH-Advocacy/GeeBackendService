@@ -11,7 +11,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Shared, bounded I/O for private release checks. Never return cloud diagnostics to a runner. */
 class ReleaseSupport {
     static final int MIB = 1 << 20;
-    static final String REPO = "Project-Gee-MH-Advocacy/GeePrivateBackend";
     static final String PAGE = "gee-com.html";
     static final List<String> FOUNDER_FILES = List.of("Project-G.svg", "style.css", "index.html");
     static final Map<String,String> MIME = Map.of(

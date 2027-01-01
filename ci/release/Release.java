@@ -28,7 +28,10 @@ final class Release extends ReleaseSupport {
 
     static void authorize(String stage, String sha, Map<String,String> env) {
         require(sha.equals(env.get("GITHUB_SHA")) && "refs/heads/main".equals(env.get("GITHUB_REF"))
-                && REPO.equals(env.get("GITHUB_REPOSITORY")), "Expected a reviewed main commit.");
+                && ReleaseSource.REPO.equals(env.get("GITHUB_REPOSITORY"))
+                && Long.toString(ReleaseSource.ID).equals(env.get("GITHUB_REPOSITORY_ID"))
+                && Long.toString(ReleaseSource.OWNER_ID).equals(env.get("GITHUB_REPOSITORY_OWNER_ID")),
+                "Expected a reviewed main commit from GeeBackendService.");
         if (stage.equals("prod")) {
             require("workflow_dispatch".equals(env.get("GITHUB_EVENT_NAME"))
                     && "1".equals(env.get("GITHUB_RUN_ATTEMPT"))

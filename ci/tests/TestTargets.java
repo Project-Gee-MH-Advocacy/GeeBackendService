@@ -113,15 +113,30 @@ final class TestTargets extends TestRelease {
         }
     }
 
+    private static void checkTrust(String role, String scope) {
+        String issuer="token.actions.githubusercontent.com:";
+        String subject="repo:"+ReleaseSource.REPO.replace("/", "@"+ReleaseSource.OWNER_ID+"/")+"@"+ReleaseSource.ID;
+        for (var claim : List.of("aud: sts.amazonaws.com","ref: refs/heads/main",
+                "repository_id: '"+ReleaseSource.ID+"'","repository_owner_id: '"+ReleaseSource.OWNER_ID+"'",
+                "workflow: 'Promote verified websites'","sub: '"+subject+":"+scope+"'"))
+            ok(count(role,issuer+claim)==1);
+    }
     private static void policy() throws Exception {
+        String promotion=Files.readString(ROOT.resolve(ReleaseSource.WORKFLOWS + ReleaseSource.PROMOTION));
+        String verify=promotion.split("\n  verify:\n")[1].split("\n    runs-on:")[0];
+        for (String guard : List.of("github.event.repository.private == true",
+                "github.repository == '"+ReleaseSource.REPO+"'","github.repository_id == '"+ReleaseSource.ID+"'",
+                "github.repository_owner_id == '"+ReleaseSource.OWNER_ID+"'","github.ref == 'refs/heads/main'"))
+            ok(verify.contains(guard+" &&"));
+        ok(promotion.startsWith("name: Promote verified websites\n"));
+        String stage=Files.readString(ROOT.resolve("ci/stage-stack.yml"));
+        checkTrust(stage.split("\n  ReleaseRole:\n")[1],"ref:refs/heads/main");
         String access=Files.readString(ROOT.resolve("ci/production-access.yml"));
         ok(access.contains("Runtime: java21") && access.contains("Handler: PageSwitch::handleRequest")
                 && access.contains("S3ObjectVersion: !Ref SwitchVersion") && !access.contains("ZipFile:"));
         String role=access.split("\n  ReleaseRole:\n")[1];
+        checkTrust(role,"environment:prod");
         for (String token : List.of("token.actions.githubusercontent.com:environment: prod",
-                "token.actions.githubusercontent.com:ref: refs/heads/main",
-                "token.actions.githubusercontent.com:workflow: 'Promote verified websites'",
-                "repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:environment:prod",
                 "s3:if-none-match: '*'","s3:if-match: 'false'","Resource: !Ref SwitchVersion4"))
             ok(role.contains(token));
         var actions = new TreeSet<String>();
