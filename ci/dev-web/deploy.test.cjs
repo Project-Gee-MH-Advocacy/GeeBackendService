@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const {candidate,deploy,digest}=require('./deploy.cjs')
+const {candidate,deploy,digest,serialize}=require('./deploy.cjs')
 const current=require('../../outputs/AWS/Dev.json')
 const before=current.Resources.Web.Properties.Code.ZipFile
 const after=before+'\n'
@@ -41,8 +41,26 @@ test('Smoke failure rolls back only our revision',()=>{
   for(const concurrent of [false,true]){
     const io=fake()
     io.smoke=()=>{throw Error('smoke')}
-    if(concurrent)io.current=()=> 'newer'
+    if(concurrent)io.smoke=()=>{io.current=()=> 'newer';throw Error('smoke')}
     assert.throws(()=>deploy(current,next,io),/smoke/)
     assert.deepEqual(io.writes,concurrent?['candidate']:['candidate','rollback'])
   }
+})
+
+test('ASCII transport round-trips the literal handler and stays below the API limit',()=>{
+  const wire=serialize(current)
+  assert(!/[^\x00-\x7F]/.test(wire))
+  assert.deepEqual(JSON.parse(wire),current)
+  assert(Buffer.byteLength(wire)<=51200)
+})
+test('A lossy template is repaired only for the exact original live and tested digest',()=>{
+  const lossy=JSON.parse(JSON.stringify(current).replace(/[^\x00-\x7F]/g,'?'))
+  const io=fake()
+  if(digest(before)==='d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3'){
+    deploy(lossy,current,io)
+    assert.deepEqual(io.writes,['candidate'])
+  }
+  const drift=fake()
+  assert.throws(()=>deploy(lossy,next,drift),/differs/)
+  assert.deepEqual(drift.writes,[])
 })

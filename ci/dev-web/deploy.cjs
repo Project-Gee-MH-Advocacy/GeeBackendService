@@ -7,6 +7,10 @@ const stack = 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-g-
 const fn = 'project-g-dev'
 const digest = text => createHash('sha256').update(text).digest('hex')
 const parse = s => typeof s === 'string' ? JSON.parse(s) : s
+// CloudFormation GetTemplate can replace literal non-ASCII characters with '?'.
+// JSON escapes preserve the exact handler while keeping the submitted bytes ASCII.
+const serialize = body => JSON.stringify(body).replace(/[^\x00-\x7F]/g,
+  ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4,'0'))
 function candidate(current, code, expected) {
   assert.equal(digest(code), expected, 'Unverified build')
   const next = structuredClone(current)
@@ -20,7 +24,7 @@ function candidate(current, code, expected) {
   assert.equal(Endpoint.Properties.AuthType,'AWS_IAM')
   assert.equal(typeof Web.Properties.Code.ZipFile,'string')
   Web.Properties.Code.ZipFile = code
-  assert(Buffer.byteLength(JSON.stringify(next)) <= 51200,'Inline CloudFormation limit exceeded')
+  assert(Buffer.byteLength(serialize(next)) <= 51200,'Inline CloudFormation limit exceeded')
   return next
 }
 function aws(service,operation,...args) {
@@ -55,23 +59,28 @@ function smoke(url) {
   assert.equal(execFileSync('curl',[...args,'--aws-sigv4','aws:amz:ca-central-1:lambda','--config','-'],{encoding:'utf8',input:cfg}),'200')
 }
 function update(body, path) {
-  fs.writeFileSync(path,JSON.stringify(body),{mode:0o600,flag:'wx'})
+  fs.writeFileSync(path,serialize(body),{mode:0o600,flag:'wx'})
   cf('update-stack','--template-body','file://'+path,'--capabilities','CAPABILITY_NAMED_IAM')
   execFileSync('aws',['cloudformation','wait','stack-update-complete','--stack-name',stack,'--region','ca-central-1'],{stdio:'inherit'})
 }
 function deploy(current, next, io) {
-  const before = current.Resources.Web.Properties.Code.ZipFile
+  const recorded = current.Resources.Web.Properties.Code.ZipFile
+  const before = io.read().code
   const after = next.Resources.Web.Properties.Code.ZipFile
-  assert.equal(digest(io.read().code),digest(before),'Deployed code differs from stack template')
+  // Only the exact previously verified release may repair the December template.
+  const repair = digest(before)==='d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3' &&
+    before===after && recorded===before.replace(/[^\x00-\x7F]/g,'?') && recorded!==before
+  assert(repair || before===recorded,'Deployed code differs from stack template')
   io.fresh()
-  const changed = before!==after
+  const changed = before!==after || repair
   if (changed) io.update(next,'candidate')
   try {
     const live = io.read()
     assert.equal(digest(live.code),digest(after))
+    assert.equal(digest(io.current()),digest(after),'Stack readback mismatch')
     io.smoke(live.url)
   } catch (error) {
-    if (changed && io.current()===after) {
+    if (changed && !repair && io.current()===after) {
       io.update(current,'rollback')
       assert.equal(digest(io.read().code),digest(before))
     }
@@ -79,7 +88,7 @@ function deploy(current, next, io) {
   }
   console.log(changed?'DEV updated and verified':'DEV already current and verified',digest(after))
 }
-module.exports={candidate,deploy,digest}
+module.exports={candidate,deploy,digest,serialize}
 if(require.main===module) {
   try {
   const e=process.env
@@ -96,7 +105,7 @@ if(require.main===module) {
     update:(body,name)=>update(body,e.RUNNER_TEMP+'/'+name+'.json')
   })
   } catch (error) {
-    console.error('DEV verification failed:',error.name,error.status ?? '',error.code ?? '')
+    console.error('DEV verification failed:',error.name,error.status ?? '',error.code ?? '',String(error.stack).match(/deploy[.]cjs:[0-9]+:[0-9]+/)?.[0])
     process.exitCode=1
   }
 }
