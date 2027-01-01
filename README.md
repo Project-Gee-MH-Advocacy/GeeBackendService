@@ -503,21 +503,31 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ### Public AI contract
 
-Edit [the source Markdown](outputs/Gee-Operating-Contract.md). A push changing that file on `main`
-[updates the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/contract/Gee-Operating-Contract.md).
-The [publisher](.github/workflows/public-contract.yml) compares file contents, including edits within
-one version. It reads the latest public main branch even on a rerun. Edits made directly to the copy
-will be overwritten. Feature branches and private source repositories cannot publish.
+Edit [the source Markdown](outputs/Gee-Operating-Contract.md). Leave the version on line 3 and in
+the closing line alone. On a push to `main`, the [workflow](.github/workflows/public-contract.yml)
+increments the last number once for a change to the text, including whitespace. An editor who already
+advanced both labels gets no extra bump. Keep the two labels consistent. A rollback of the text gets
+a new number. A retry, an unrelated push or a repair to the public copy keeps the current number.
 
-The hourly check catches missed pushes, including commits that skip CI. To retry sooner, run
-[Publish public AI contract](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/public-contract.yml)
-on main. Check the log for matching Git blob IDs. If validation fails, check the title, line 3 version
-and closing line. Missing files and symlinks leave the last published copy intact.
+The numbering job uses the built-in GitHub token to commit only the labels and
+[edition record](ci/public-contract/edition.json). It checks the latest main and retries a racing
+push without forcing. Pull the bot commit before editing again. Only a matching, numbered file reaches
+[the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/contract/Gee-Operating-Contract.md).
+The hourly check covers skipped or missed runs. When push boundaries are unavailable, it counts
+outstanding contract edits along the main branch’s first-parent history. Direct edits to the copy
+will be replaced. Feature branches and private source repositories cannot publish.
 
-The main-only `public-ai-contract` environment holds `CONTRACT_DOCS_KEY`, a write deploy key for
-GeeTechnicalDocumentation. The key has repository-wide write access there. The script checks the
-single changed path before a fast-forward push and verifies both remote files afterward. The job has
-no AWS permissions. Run `bash ci/public-contract/test.sh` offline to test with temporary repositories.
+Run `bash ci/public-contract/test.sh` for offline checks. From an up-to-date checkout, run
+`node ci/public-contract/number.cjs --preview` to see the proposed version and SHA-256 of your edit.
+For an AI service release, review the text and update the independent operating contract checksum
+in [Stack.java](outputs/AWS/gee-com/ai/Stack.java) for those numbered bytes. The bot cannot approve or
+deploy a release. Keep the synthetic fixture ID stable across editions.
+
+To retry, run [Publish public AI contract](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/public-contract.yml)
+on main. The separate publishing job uses the main-only `public-ai-contract` environment.
+Its `CONTRACT_DOCS_KEY` has repository-wide write access to GeeTechnicalDocumentation. The script
+checks the single changed path before a fast-forward push and verifies both remote files afterward.
+Neither job has AWS access. Invalid input leaves the last published copy intact.
 
 ### GitHub Actions for DEV web
 

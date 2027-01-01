@@ -15,10 +15,10 @@ permissions:
   contents: read
 concurrency:
   group: public-ai-contract
-  cancel-in-progress: false
+  queue: max
 
 jobs:
-  publish:
+  number:
     if: >-
       github.repository_id == '1520090859' && github.repository_owner_id == '375974457' &&
       github.repository == 'Project-Gee-MH-Advocacy/GeeBackendService' &&
@@ -26,11 +26,34 @@ jobs:
       (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Only this job can write back to main. No documentation key or AWS access.
+    permissions:
+      contents: write
+    steps:
+      - name: Read the source and its first-parent history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ci/public-contract/
+            /outputs/Gee-Operating-Contract.md
+      - name: Exercise the publisher against offline fixtures
+        if: github.event_name != 'schedule'
+        run: bash ci/public-contract/test.sh
+      - name: Number changed text on main
+        run: node ci/public-contract/number.cjs --publish
+
+  publish:
+    needs: number
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     environment:
       name: public-ai-contract
       deployment: false
     steps:
-      - name: Read the current public source
+      - name: Read the numbered public source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: refs/heads/main
@@ -40,9 +63,6 @@ jobs:
           sparse-checkout: |
             /ci/public-contract/
             /outputs/Gee-Operating-Contract.md
-      - name: Exercise the publisher against offline fixtures
-        if: github.event_name != 'schedule'
-        run: bash source/ci/public-contract/test.sh
       - name: Open the documentation repository with its own deploy key
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
