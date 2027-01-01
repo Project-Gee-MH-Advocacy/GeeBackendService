@@ -13,6 +13,15 @@ public final class Services {
                 WidgetReportTests.main(args);
                 DevTests.main(args);
                 ChatTests.main(new String[]{"test_advocacy"});
+                ChatTests.main(new String[]{"chat_dev","--policy-ci"});
+                DevChatTests.main(new String[0]);
+                DevDataTests.main(new String[0]);
+                DevDrillTests.main(new String[0]);
+                DevMediaTests.main(new String[0]);
+                DevOperatorTests.main(new String[0]);
+                DevPackagingTests.main(new String[0]);
+                DevVoiceTests.main(new String[0]);
+                DevWatchTests.main(new String[0]);
             }
             case "test_member_auth","login_broker" -> AuthTests.main(args);
             case "identity","identity_bridge","build_identity","verify_identity","cognito_live" -> IdentityTools.main(args);

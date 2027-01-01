@@ -1,5 +1,6 @@
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.*;
 
 /** Standalone DEV operator commands. Service verification never calls these entry points. */
 final class DevCommand extends Dev {
@@ -10,15 +11,14 @@ final class DevCommand extends Dev {
         try { operation.run(); } catch(SecurityException expected) { return; }
         throw new AssertionError("DEV policy should have denied this request");
     }
-    static void batch() throws Exception {
-        var desk=new Desk("batch-"+token(10));
+    static void batch(Desk desk,Drills.Pause pause,LongSupplier nanos) throws Exception {
         var inputs=Map.of("note.txt","text","desk.png","image","signal.wav","audio","pattern.mp4","video");
         var jobs=new HashMap<String,String>();
         for(int i=0;i<25;i++) inputs.forEach((name,kind)->jobs.put(desk.intake(sha(name)),kind));
         require(jobs.size()==100);
         var waiting=new HashSet<>(jobs.keySet());
-        long end=System.nanoTime()+900_000_000_000L;
-        while(!waiting.isEmpty() && System.nanoTime()<end) {
+        long end=nanos.getAsLong()+900_000_000_000L;
+        while(!waiting.isEmpty() && nanos.getAsLong()<end) {
             for(String job:List.copyOf(waiting)) {
                 var state=desk.poll(job);
                 require(Set.of("SCAN","QUEUED","TRANSCRIBING","REVIEW").contains(state.get("status")));
@@ -29,18 +29,17 @@ final class DevCommand extends Dev {
                 waiting.remove(job);
             }
             System.out.println("Outputs ready "+(100-waiting.size()));
-            if(!waiting.isEmpty()) Thread.sleep(5000);
+            if(!waiting.isEmpty()) pause.sleep(5000);
         }
         require(waiting.isEmpty());
         var snapshot=desk.hydrate();
         require(rows(snapshot.get("jobs")).size()==100 && rows(snapshot.get("records")).isEmpty());
         for(String role:Pipeline.SCOPES.keySet()) require(desk.index(role).isEmpty());
     }
-    static void speech() throws Exception {
-        var store=DevStore.configure();
+    static void speech(DevStore store,Drills.Pause pause) throws Exception {
         String sha=sha("dialogue.mp4"),prefix="selftest/audio/"+sha.substring(0,8).toUpperCase(Locale.ROOT)+"/"+token(12)+"/";
         String name=Speech.start(store,prefix,Speech.extract(Media.sample(sha)));
-        Drills.waitFor(80,4,()->{
+        Drills.waitFor(80,4,pause,()->{
             String status=str(obj(store.aws.call("transcribe","GetTranscriptionJob",map("TranscriptionJobName",name)),"TranscriptionJob"),"TranscriptionJobStatus");
             require(!status.equals("FAILED"));
             if(!status.equals("COMPLETED")) return false;
@@ -57,11 +56,10 @@ final class DevCommand extends Dev {
             return true;
         });
     }
-    static void records() throws Exception {
-        var desk=new Desk("suite-"+token(8));
+    static void records(Desk desk,Drills.Pause pause) throws Exception {
         var jobs=new LinkedHashMap<String,String>();
         Media.FIXTURES.forEach((key,name)->jobs.put((String)name,desk.intake(key)));
-        Drills.waitFor(95,4,()->{
+        Drills.waitFor(95,4,pause,()->{
             var states=jobs.values().stream().map(job->desk.poll(job).get("status")).toList();
             return new HashSet<>(states).equals(Set.of("REVIEW"));
         });
@@ -108,6 +106,9 @@ final class DevCommand extends Dev {
         require(rows(snapshot.get("jobs")).isEmpty() && rows(snapshot.get("records")).size()==(jobs.size()-1)*4);
     }
     public static void main(String[] args) throws Exception {
+        run(args,DevStore::configure,Dev::local,Thread::sleep,System::nanoTime);
+    }
+    static void run(String[] args,Supplier<DevStore> stores,Supplier<Aws> clients,Drills.Pause pause,LongSupplier nanos) throws Exception {
         require(args.length>0);
         int count=switch(args[0]) {
             case "integration","vault_restore","deploy_sonnet_watch","prepare-media" -> 2;
@@ -115,15 +116,15 @@ final class DevCommand extends Dev {
         };
         require(args.length==count);
         switch(args[0]) {
-            case "integration" -> Drills.integration(Path.of(args[1]));
-            case "vault_restore" -> Drills.vault(args[1]);
-            case "recovery" -> Drills.recovery();
-            case "deploy_sonnet_watch" -> DeployWatch.deploy(args[1]);
-            case "sonnet" -> Sonnet.main(new String[0]);
-            case "dev_operations" -> Drills.operations();
-            case "dev_speech" -> speech();
-            case "dev_records" -> records();
-            case "dev_batch" -> batch();
+            case "integration" -> Drills.integration(Path.of(args[1]),stores.get(),pause);
+            case "vault_restore" -> Drills.vault(args[1],stores,pause);
+            case "recovery" -> Drills.recovery(stores.get(),pause);
+            case "deploy_sonnet_watch" -> DeployWatch.deploy(args[1],clients,pause);
+            case "sonnet" -> Sonnet.run(new String[0],clients);
+            case "dev_operations" -> Drills.operations(stores.get(),pause);
+            case "dev_speech" -> speech(stores.get(),pause);
+            case "dev_records" -> records(new Desk(stores.get(),"suite-"+token(8)),pause);
+            case "dev_batch" -> batch(new Desk(stores.get(),"batch-"+token(10)),pause,nanos);
             case "prepare-media" -> PrepareMedia.main(new String[]{args[1]});
             default -> throw new IllegalArgumentException("Unknown DEV command");
         }

@@ -33,15 +33,18 @@ final class ChatVoice extends Dev {
             return bytes;
         }
     }
-    private static void run(String... command) throws Exception {
-        var process = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+    interface Launcher { Process start(ProcessBuilder command) throws IOException; }
+    private static void run(Launcher launcher,String... command) throws Exception {
+        var process = launcher.start(new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD));
         try { require(process.waitFor(15,TimeUnit.SECONDS) && process.exitValue()==0); }
         finally { process.destroy(); }
     }
     // Only fixed reference phrases reach the Mac synthesizer. No user audio leaves this JVM.
     static byte[] reference(String phrase) throws Exception {
+        return reference(phrase,System.getenv("GEE_CHAT_VOICE_FIXTURES"),ProcessBuilder::start);
+    }
+    static byte[] reference(String phrase,String supplied,Launcher launcher) throws Exception {
         require(PHRASES.containsKey(phrase));
-        String supplied = System.getenv("GEE_CHAT_VOICE_FIXTURES");
         if (supplied != null) {
             var directory = Path.of(supplied).toRealPath();
             var path = directory.resolve(phrase.replace(' ','-') + ".wav");
@@ -53,8 +56,8 @@ final class ChatVoice extends Dev {
         var aiff = dir.resolve("synthetic.aiff");
         var wave = dir.resolve("synthetic.wav");
         try {
-            run("/usr/bin/say","-v","Samantha","-o",aiff.toString(),phrase);
-            run("/usr/bin/afconvert",aiff.toString(),wave.toString(),"-f","WAVE","-d","LEI16@16000","-c","1");
+            run(launcher,"/usr/bin/say","-v","Samantha","-o",aiff.toString(),phrase);
+            run(launcher,"/usr/bin/afconvert",aiff.toString(),wave.toString(),"-f","WAVE","-d","LEI16@16000","-c","1");
             return read(wave);
         } finally {
             Files.deleteIfExists(aiff);

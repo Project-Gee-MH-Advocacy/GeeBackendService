@@ -21,7 +21,7 @@ final class WorkerBundle {
     private static final LinkOption NO_LINK = LinkOption.NOFOLLOW_LINKS;
     private static final LocalDateTime STAMP = LocalDateTime.of(2025, 1, 1, 0, 0);
     private static final HexFormat HEX = HexFormat.of();
-    private record Member(Path source, String name, String hash) {}
+    record Member(Path source, String name, String hash) {}
 
     private static void require(boolean valid) {
         if (!valid) throw new IllegalArgumentException("Unsafe bundle entry or invalid fixture");
@@ -40,6 +40,18 @@ final class WorkerBundle {
         }
     }
 
+    static void className(String name) {
+        require(!name.contains("\\") && !name.contains(":") && !name.startsWith("/")
+                && name.chars().noneMatch(c -> c < 32));
+        require(name.matches("[A-Za-z0-9_$]+[.]class"));
+    }
+    static void fixture(Map.Entry<?,?> entry) {
+        require(entry.getKey() instanceof String hash && hash.matches("[0-9a-f]{64}"));
+        require(entry.getValue() instanceof String sample && sample.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*"));
+    }
+    static void validate(List<Member> result) {
+        require(result.size() < 65535 && result.stream().map(Member::name).distinct().count() == result.size());
+    }
     private static List<Member> members(Path root, Path deps, Path manifest) throws IOException {
         var result = new ArrayList<Member>();
         try (var walk = Files.walk(deps)) {
@@ -48,9 +60,7 @@ final class WorkerBundle {
                 require(Files.isRegularFile(file, NO_LINK));
                 var relative = deps.relativize(file);
                 String name = relative.toString().replace(java.io.File.separatorChar, '/');
-                require(!name.contains("\\") && !name.contains(":") && !name.startsWith("/")
-                        && name.chars().noneMatch(c -> c < 32));
-                require(name.matches("[A-Za-z0-9_$]+[.]class"));
+                className(name);
                 try (var in = new java.io.DataInputStream(Files.newInputStream(file, NO_LINK))) {
                     require(in.readInt() == 0xcafebabe && in.readUnsignedShort() == 0 && in.readUnsignedShort() == 65);
                 }
@@ -72,8 +82,7 @@ final class WorkerBundle {
         Path tests = root.getParent().getParent().resolve("tests");
         require(Files.isDirectory(tests, NO_LINK));
         for (var entry : ((Map<?, ?>) parsed).entrySet()) {
-            require(entry.getKey() instanceof String hash && hash.matches("[0-9a-f]{64}"));
-            require(entry.getValue() instanceof String sample && sample.matches("[a-zA-Z0-9][a-zA-Z0-9._-]*"));
+            fixture(entry);
             String name = (String) entry.getValue();
             Path parent = name.endsWith("pdf") ? tests : tests.resolve("fictional");
             require(Files.isDirectory(parent, NO_LINK));
@@ -91,7 +100,7 @@ final class WorkerBundle {
                 }
             }
         }
-        require(result.size() < 65535 && result.stream().map(Member::name).distinct().count() == result.size());
+        validate(result);
         return result;
     }
 

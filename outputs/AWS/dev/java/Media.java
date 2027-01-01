@@ -96,7 +96,6 @@ final class Media extends Dev {
         var files=new LinkedHashMap<String,byte[]>();
         var meta=map();
         var pages=new ArrayList<String>();
-        boolean draft=Boolean.TRUE.equals(record.get("draft"));
         var document=new DevPdf(record);
         if(kind.equals("image")) {
             var image=clean(data);
@@ -123,6 +122,12 @@ final class Media extends Dev {
             meta.put("duration",seconds);
             meta.put("references",java.util.stream.IntStream.rangeClosed(0,(int)seconds/30).map(i->i*30).boxed().toList());
         }
+        pageMetadata(meta,kind,record,pages);
+        files.put("copy.pdf",document.render());
+        return new Result(files,meta);
+    }
+    static void pageMetadata(Map<String,Object> meta,String kind,Map<String,?> record,List<String> pages) {
+        boolean draft=Boolean.TRUE.equals(record.get("draft"));
         int count=Math.max(1,pages.size());
         require(count<=300);
         meta.put("pageUIDs",draft?List.of():java.util.stream.IntStream.rangeClosed(1,count).mapToObj(i->uid(record,i)).toList());
@@ -131,7 +136,5 @@ final class Media extends Dev {
             meta.put("pages",pages);
             meta.put("needsOCR",kind.equals("image") || pages.stream().anyMatch(String::isBlank));
         }
-        files.put("copy.pdf",document.render());
-        return new Result(files,meta);
     }
 }

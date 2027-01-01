@@ -62,7 +62,7 @@ final class ChatTests extends Dev {
         }
     }
 
-    private static final class Stub extends Aws {
+    static class Stub extends Aws {
         int calls, writes, quota = 100_000;
         boolean logging, routed = true, correctProfile = true, busy;
         String reply = "{\"choice\":0}", reason = "end_turn";
@@ -206,7 +206,7 @@ final class ChatTests extends Dev {
     }
 
     // Exercise identical dispatch and reply code in isolated release builds without opening a port.
-    private static final class LocalExchange extends HttpExchange {
+    static class LocalExchange extends HttpExchange {
         final Headers request = new Headers(), response = new Headers();
         final String body, path;
         final ByteArrayOutputStream output = new ByteArrayOutputStream();

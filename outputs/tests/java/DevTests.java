@@ -84,7 +84,7 @@ public final class DevTests extends Dev {
             }
         } catch(java.io.IOException error) { throw new AssertionError(error); }
     }
-    private static final class Cloud extends Aws {
+    static class Cloud extends Aws {
         boolean logging,wrongModel,invalidRoute,disabled,failMail,duplicateMailbox,tagged=true,verified=true,wrongProfile;
         int quota=100_000,calls,deliveries,requests;
         String reply="Could I have a printed map, please?";
@@ -253,14 +253,15 @@ public final class DevTests extends Dev {
         }
     }
     /** Double at the AWS protocol boundary, including version and condition checks. */
-    private static final class Local extends DevStore {
+    static class Local extends DevStore {
         final Map<String,Map<String,Object>> records=new HashMap<>();
         final Map<String,byte[]> objects=new HashMap<>();
         final Map<String,String> latest=new HashMap<>();
         String tag="";
         boolean wrongKey;
         Map<String,?> message;
-        Local() { super(new Cloud(),"project-g-synthetic-dev-Records-Test",BUCKET,"arn:aws:kms:"+REGION+":"+ACCOUNT+":key/test",Map.of()); }
+        Local() { this(new Cloud()); }
+        Local(Aws client) { super(client,"project-g-synthetic-dev-Records-Test",BUCKET,"arn:aws:kms:"+REGION+":"+ACCOUNT+":key/test",Map.of()); }
         @Override String put(String key,byte[] data) {
             String version=token(8); latest.put(key,version); objects.put(key+"#"+version,data.clone()); return version;
         }

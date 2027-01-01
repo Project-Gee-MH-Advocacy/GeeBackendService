@@ -35,16 +35,18 @@ abstract class Dev {
     }
     static byte[] bytes(Object o) { return Json.stringify(o).getBytes(UTF_8); }
     static byte[] resource(String name) {
+        return resource(name,Dev.class::getResourceAsStream);
+    }
+    static byte[] resource(String name,java.util.function.Function<String,InputStream> loader) {
         require(name.matches("[A-Za-z0-9._/-]+") && !name.contains("..") && !name.startsWith("/"));
-        try (var in=Dev.class.getResourceAsStream("/"+name)) {
-            if (in!=null) return in.readAllBytes();
-            Path path=ROOT.resolve(name);
-            if (name.startsWith("samples/")) {
-                Path tests=ROOT.resolve("../../tests");
-                path=(name.endsWith(".pdf") ? tests : tests.resolve("fictional")).resolve(name.substring(8));
-            }
-            return Files.readAllBytes(path);
+        try (var in=loader.apply("/"+name)) {
+            return in!=null ? in.readAllBytes() : Files.readAllBytes(resourcePath(name));
         } catch (IOException e) { throw new UncheckedIOException(e); }
+    }
+    private static Path resourcePath(String name) {
+        if (!name.startsWith("samples/")) return ROOT.resolve(name);
+        Path tests=ROOT.resolve("../../tests");
+        return (name.endsWith(".pdf") ? tests : tests.resolve("fictional")).resolve(name.substring(8));
     }
     static Map<String,Object> parse(byte[] data) { return obj(Json.parse(new String(data,UTF_8))); }
     static Map<String,Object> map(Object... pairs) {

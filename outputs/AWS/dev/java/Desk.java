@@ -1,7 +1,7 @@
 import java.util.*;
 
 /** Desk operations are accessible only after the local broker has checked the actor. */
-final class Desk extends Dev {
+class Desk extends Dev {
     final DevStore store;
     final String name;
     Desk(String workspace) { this(DevStore.configure(),workspace); }

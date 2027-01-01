@@ -70,5 +70,9 @@ final class Sonnet extends Dev {
         if(!reserve(aws,table,at)) return map("state","cooldown");
         return map("state","4".equals(converse(aws,null,PROMPT,64))?"passed":"invalid");
     }
-    public static void main(String[] args) { require(args.length==0); System.out.println(Json.stringify(check(local(),null,false))); }
+    public static void main(String[] args) { run(args,Dev::local); }
+    static void run(String[] args,java.util.function.Supplier<Aws> clients) {
+        require(args.length==0);
+        System.out.println(Json.stringify(check(clients.get(),null,false)));
+    }
 }
