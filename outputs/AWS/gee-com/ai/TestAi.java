@@ -1209,7 +1209,7 @@ public final class TestAi {
         aws.resetCalls();
         String edition = string(rules, "release");
         check(edition.matches("[0-9]+[.][0-9]+"), "contract version");
-        check(string(rules, "contract").startsWith("# Gee operating contract\n\nv " + edition + "\n"), "contract edition");
+        check(string(rules, "contract").startsWith("# Gee Operating Contract v" + edition + "\n"), "contract edition");
         check(string(rules, "contract").contains("\n## 7. Topics\n"), "contract topics");
         eq(list(rules.get("fixtures")).size(), 132);
         for (Object invalid : new Object[]{-1, 132, true, "1", obj(), null, 1.5}) {

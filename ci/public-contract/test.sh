@@ -13,7 +13,7 @@ src=outputs/Gee-Operating-Contract.md
 dst=contract/Gee-Operating-Contract.md
 receipt=ci/public-contract/edition.json
 fixture() {
-  printf '# Gee operating contract\n\nv %s\n\n%s\n\n**End of Gee operating contract · v %s**\n' "$1" "$2" "$1"
+  printf '# Gee Operating Contract v%s\n\n%s\n\n**End of Gee operating contract · v %s**\n' "$1" "$2" "$1"
 }
 commit() {
   git -C upstream add -A
@@ -31,13 +31,14 @@ publish() {
   number
   bash "$here/sync.sh"
   git -C published show "main:$dst" | cmp - "upstream/$src"
-  [[ $(sed -n '3p' "upstream/$src") == "v $1" ]]
+  [[ $(sed -n '1p' "upstream/$src") == "# Gee Operating Contract v$1" ]]
   [[ $(tail -n 1 "upstream/$src") == "**End of Gee operating contract · v $1**" ]]
 }
 git init -q -b main upstream
 git init -q -b main editor
 mkdir -p upstream/outputs upstream/ci/public-contract editor/contract
-fixture 1.27 'Old lines' > "upstream/$src"
+# Begin with a real legacy layout so the first edit must read an old receipt.
+printf '# Gee operating contract\n\nv 1.27\n\nOld lines\n\n**End of Gee operating contract · v 1.27**\n' > "upstream/$src"
 cp "upstream/$src" "editor/$dst"
 node -e 'const text=require("node:fs").readFileSync(process.argv[1]);console.log(JSON.stringify({version:"1.27",sha256:require("node:crypto").createHash("sha256").update(text).digest("hex")},null,2))' "upstream/$src" > "upstream/$receipt"
 echo unrelated > upstream/outputs/another.md
@@ -52,12 +53,14 @@ git -C editor commit -qm 'Initial docs'
 git clone -q --bare editor published
 git -C editor remote add origin "$tmp/published"
 git clone -q --no-local --depth 1 published docs
-publish 1.27
+number
+bash "$here/sync.sh" | grep -F 'Verified v 1.27 at docs'
 
 fixture 1.27 'New lines. $HOME stays literal.' > "upstream/$src"
 change
 if bash "$here/sync.sh" >before.log 2>&1; then echo 'Unnumbered change leaked'; exit 1; fi
 publish 1.28
+[[ $(git -C published log -1 --format=%s) == 'Sync Gee operating contract v 1.28' ]]
 [[ $(git -C canonical diff --name-only main^ main) == "$(printf '%s\n%s' "$receipt" "$src")" ]]
 [[ $(git -C published diff --name-only main^ main) == "$dst" ]]
 initial=$(git -C published rev-parse main)
@@ -124,6 +127,10 @@ reject() {
   if number > error.log 2>&1; then echo 'Unsafe input accepted'; exit 1; fi
   [[ $(git -C published rev-parse main) == "$saved" ]]
 }
+fixture 1.100 'Mismatched labels' | sed '1s/v1.100/v1.101/' > "upstream/$src"
+reject
+fixture 1.100 'Invalid version' | sed '1s/v1.100/v01.100/' > "upstream/$src"
+reject
 echo 'Truncated text' > "upstream/$src"
 reject
 rm "upstream/$src"

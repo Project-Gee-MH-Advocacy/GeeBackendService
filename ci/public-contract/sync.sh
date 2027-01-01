@@ -35,9 +35,8 @@ for attempt in 1 2 3; do
   source_rev=$(read_main source)
   original=$(regular_blob source "$source_rev" "$src")
   git -C source cat-file blob "$original" > "$tmp/contract"
-  version=$(sed -n '3p' "$tmp/contract")
   # Never copy an unnumbered change that landed between these jobs.
-  (cd source && node "$here/number.cjs" --check "$source_rev")
+  version=$(cd source && node "$here/number.cjs" --check "$source_rev")
 
   parent=$(read_main docs)
   dst=$(contract_path "$parent")

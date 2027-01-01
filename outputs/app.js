@@ -2550,7 +2550,7 @@ function setupRightsBook(book){
    find.className='md-find'
    find.setAttribute('role','search')
    find.innerHTML='<input type="search" placeholder="Search contract" aria-label="Search contract" autocomplete="off" spellcheck="false"><output aria-live="polite"></output><button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" disabled>↑</button><button type="button" aria-label="Next match" title="Next match (Enter)" disabled>↓</button>'
-   const edition=lines[2].replace(/^v /,'v')
+   const edition=lines[0].replace(/^# Gee Operating Contract /,'')
    const intro=el('p','Gee’s operating contract ' + edition + ' explains how Gee answers questions and handles private information. Chat with Gee on ProjectGee.com uses Amazon Nova 2 Lite through Amazon Bedrock for supported general questions.')
    bar.before(intro,frame)
    frame.append(bar,find,editor,status)
@@ -2825,7 +2825,8 @@ function setupRightsBook(book){
     entry.textContent=heading.textContent.slice(prefix.length)
     // Keep links independent of section numbering and line offsets.
     const slug=entry.textContent.toLowerCase().replace(/^\d+(?:\.\d+)*\.?\s+/,'').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'section'
-    let anchor=slug
+    // A shared link to the title should still work after the version changes.
+    let anchor=prefix==='# '?'gee-operating-contract':slug
     for(let n=2;anchors.has(anchor);n++)anchor=slug+'-'+n
     anchors.set(anchor,entry)
     entry.dataset.anchor=anchor

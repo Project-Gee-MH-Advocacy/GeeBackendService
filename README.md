@@ -515,7 +515,7 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ### Public AI contract
 
-Edit [the source Markdown](outputs/Gee-Operating-Contract.md). Leave the version on line 3 and in
+Edit [the source Markdown](outputs/Gee-Operating-Contract.md). Leave the version in the title and in
 the closing line alone. On a push to `main`, the [workflow](.github/workflows/public-contract.yml)
 increments the last number once for a change to the text, including whitespace. An editor who already
 advanced both labels gets no extra bump. Keep the two labels consistent. A rollback of the text gets
