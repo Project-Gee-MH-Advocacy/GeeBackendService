@@ -55,16 +55,23 @@ To refresh the audio and poster assets after reviewing a fixture change, update 
 
 These commands access the synthetic AWS account through the `project-g-dev` CLI profile. Invoke them individually with `bash outputs/AWS/dev/operator.sh` followed by the command below. They are excluded from the offline test suite.
 
-| Command | Effect |
-| --- | --- |
-| `sonnet` | Read the Canadian routing, quota, logging and activation state. |
-| `deploy_sonnet_watch create` or `deploy_sonnet_watch update` | Upload the Java watcher archive and apply its isolated stack. The schedule can run fixed model prompts, send a notice to the tagged DEV mailbox and stop itself on success. |
-| `integration ../receipts.json` | Submit or resume all seven jobs and wait for owner review. |
-| `dev_records` | Exercise revisions and grants on a new synthetic desk. |
-| `dev_batch` | Submit 100 drafts to a new isolated desk and verify that no grants appear. |
-| `dev_speech` | Submit a fictional dialogue and check its speaker labels and timestamps. |
-| `dev_operations` | Check dashboard and alert delivery, then run a backup. |
-| `recovery` | Restore a temporary table and verify version rollback in object storage. |
-| `vault_restore JOB_ID` | Restore a matching recovery point into a new temporary table and verify snapshots. |
+- **Command** — `sonnet`
+  - **Effect** — Read the Canadian routing, quota, logging and activation state.
+- **Command** — `deploy_sonnet_watch create` or `deploy_sonnet_watch update`
+  - **Effect** — Upload the Java watcher archive and apply its isolated stack. The schedule can run fixed model prompts, send a notice to the tagged DEV mailbox and stop itself on success.
+- **Command** — `integration ../receipts.json`
+  - **Effect** — Submit or resume all seven jobs and wait for owner review.
+- **Command** — `dev_records`
+  - **Effect** — Exercise revisions and grants on a new synthetic desk.
+- **Command** — `dev_batch`
+  - **Effect** — Submit 100 drafts to a new isolated desk and verify that no grants appear.
+- **Command** — `dev_speech`
+  - **Effect** — Submit a fictional dialogue and check its speaker labels and timestamps.
+- **Command** — `dev_operations`
+  - **Effect** — Check dashboard and alert delivery, then run a backup.
+- **Command** — `recovery`
+  - **Effect** — Restore a temporary table and verify version rollback in object storage.
+- **Command** — `vault_restore JOB_ID`
+  - **Effect** — Restore a matching recovery point into a new temporary table and verify snapshots.
 
 The live exercises can incur charges. The backup drills create and remove isolated resources. No operator command is required for the worker build.

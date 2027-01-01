@@ -59,17 +59,24 @@ body size and reject duplicate JSON keys before decoding into maps and lists. Ne
 
 ## What the schemas check
 
-| Entry point | Accepted data |
-| --- | --- |
-| [asset](rpc/v1/asset.schema.json) | One record's transfer fields and one typed processor output. |
-| [output](rpc/v1/output.schema.json) | Exactly one of [text](rpc/v1/text.schema.json) including PDF, [image](rpc/v1/image.schema.json), [audio](rpc/v1/audio.schema.json) or [video](rpc/v1/video.schema.json). |
-| [turn](rpc/v1/turn.schema.json) | One speaker label, start, end and text. Audio and video may have no speech. |
-| [evidence](rpc/v1/evidence.schema.json) | A [source reference](rpc/v1/reference.schema.json) with spans or a [provider reference](rpc/v1/provider.schema.json) with a check date and excerpts. |
-| [request](rpc/v1/request.schema.json) and [response](rpc/v1/response.schema.json) | Synthetic DEV scenario and terminal result. Only a ready answer carries text, citations and full coverage. |
-| [selection](rpc/v1/selection.schema.json) and [passage](rpc/v1/passage.schema.json) | Approved topic codes and catalogue edition, or a passage from that edition. |
-| [generation](rpc/v1/generation.schema.json) and [draft](rpc/v1/draft.schema.json) | Instructions, rendered question, style and passages, or ordered candidate segments and citations. |
-| [review](rpc/v1/review.schema.json), [audit](rpc/v1/audit.schema.json) and [claim](rpc/v1/claim.schema.json) | Candidate and cited originals, then an independent review with one row per claim. A well-formed review can reject the draft. |
-| [totals](rpc/v1/totals.schema.json) | Aggregate service deltas. A completion can refer to a start from an earlier batch. |
+- **Entry point** — [asset](rpc/v1/asset.schema.json)
+  - **Accepted data** — One record's transfer fields and one typed processor output.
+- **Entry point** — [output](rpc/v1/output.schema.json)
+  - **Accepted data** — Exactly one of [text](rpc/v1/text.schema.json) including PDF, [image](rpc/v1/image.schema.json), [audio](rpc/v1/audio.schema.json) or [video](rpc/v1/video.schema.json).
+- **Entry point** — [turn](rpc/v1/turn.schema.json)
+  - **Accepted data** — One speaker label, start, end and text. Audio and video may have no speech.
+- **Entry point** — [evidence](rpc/v1/evidence.schema.json)
+  - **Accepted data** — A [source reference](rpc/v1/reference.schema.json) with spans or a [provider reference](rpc/v1/provider.schema.json) with a check date and excerpts.
+- **Entry point** — [request](rpc/v1/request.schema.json) and [response](rpc/v1/response.schema.json)
+  - **Accepted data** — Synthetic DEV scenario and terminal result. Only a ready answer carries text, citations and full coverage.
+- **Entry point** — [selection](rpc/v1/selection.schema.json) and [passage](rpc/v1/passage.schema.json)
+  - **Accepted data** — Approved topic codes and catalogue edition, or a passage from that edition.
+- **Entry point** — [generation](rpc/v1/generation.schema.json) and [draft](rpc/v1/draft.schema.json)
+  - **Accepted data** — Instructions, rendered question, style and passages, or ordered candidate segments and citations.
+- **Entry point** — [review](rpc/v1/review.schema.json), [audit](rpc/v1/audit.schema.json) and [claim](rpc/v1/claim.schema.json)
+  - **Accepted data** — Candidate and cited originals, then an independent review with one row per claim. A well-formed review can reject the draft.
+- **Entry point** — [totals](rpc/v1/totals.schema.json)
+  - **Accepted data** — Aggregate service deltas. A completion can refer to a start from an earlier batch.
 
 The asset envelope is a projection of an approved record. Copy only these fields. The eight-character
 ID identifies the asset, `seq` identifies the revision, and `version` identifies the RPC major version.

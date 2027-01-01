@@ -756,14 +756,34 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(examples[0].every(tags=>tags.includes('reply')))
     assert.equal(await editor.locator('example,decision,reply').count(),0)
     assert(!md.includes('<a id='))
-    const tables=md.match(/(?:^\|.*\n)+/gm)
-    assert.equal(tables.length,7)
-    for(const block of tables){
-     const rows=block.trim().split('\n')
-     for(const row of rows)assert.deepEqual([...row.matchAll(/\|/g)].map(m=>m.index),[...rows[0].matchAll(/\|/g)].map(m=>m.index))
+    // Each entry keeps its supporting fields directly below it in the read-only source.
+    const groups=md.split('\n\n').filter(block=>/^- \*\*[^*]+\*\* — /.test(block))
+    const layouts=[
+     [5,'Goal','Gee may','Boundary'],
+     [7,'Condition','What Gee does','Allowed processing'],
+     [11,'Question','Start here','Also check'],
+     [5,'Evidence','Response'],
+     [3,'Question','Passage','Internal evidence'],
+     [6,'Next message','Query','Response goal'],
+     [20,'Test','Required result']
+    ]
+    assert.equal(groups.length,layouts.length)
+    for(const [i,block] of groups.entries()){
+     const [count,...labels]=layouts[i]
+     const entries=block.split('\n- ')
+     assert.equal(entries.length,count)
+     for(const entry of entries){
+      const fields=entry.replace(/^- /,'').split('\n  - ')
+      assert.equal(fields.length,labels.length)
+      fields.forEach((field,j)=>{
+       const prefix='**'+labels[j]+'** — '
+       assert(field.startsWith(prefix)&&field.slice(prefix.length).trim())
+      })
+     }
     }
-    assert.equal(await editor.locator('.md-table-head').count(),7)
-    assert(md.split('\n').filter(l=>l.length>140&&!l.startsWith('|')).length<3)
+    assert.doesNotMatch(md,/^\|/m)
+    assert.equal(await editor.locator('.md-table-head').count(),0)
+    assert(md.split('\n').filter(l=>l.length>140).length<3)
     assert.equal(md,expected)
     const find=guide.getByRole('button',{name:'Find',exact:true})
     await find.click()
