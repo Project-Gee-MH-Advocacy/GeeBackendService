@@ -709,7 +709,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await fit()
    }
    // A consent preview is not a displayed answer. Opening one cannot bump
-   // confidence, missed replies or the denominator for the friction rate.
+   // confidence, missed replies or the denominator for the degraded response rate.
    await clearChat()
    await p.waitForLoadState('networkidle')
    const unopened=metrics.length

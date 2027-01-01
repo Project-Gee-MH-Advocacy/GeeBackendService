@@ -31,12 +31,12 @@
 .gs-report{grid-template-columns:minmax(0,43fr) minmax(0,57fr)}
 .gs-body :is(.gs-web,.gs-pair,.gs-kpis,.gs-load),#answers .gs-report{margin-top:1.25rem}
 .gs-report>div,.gs-web>div,.gs-pair>div,.gs-load,.gs-kpis>div{padding:clamp(18px,2.45vw,32px)}
-.gs-friction,.gs-rings,.gs .gs-score{background-color:#10394a;background-image:var(--ocean);color:white}
-.gs-friction{display:flex;align-items:center;justify-content:center;gap:clamp(14px,2vw,28px)}
-.gs-friction h3,.gs-gaps h3,.gs-history h3,.gs-pages h3,.gs-speed h3{font:normal clamp(1.45rem,2.3vw,2rem)/1.15 var(--serif);letter-spacing:-.03em}
-.gs :is(.gs-friction,.gs-score,.gs-rings) h3{color:white}
-.gs :is(.gs-friction,.gs-score,.gs-rings) small{color:#c5e7e1}
-.gs-friction b{display:block;margin:.48em 0 .15em;font-size:1.04rem}
+.gs-degraded,.gs-rings,.gs .gs-score{background-color:#10394a;background-image:var(--ocean);color:white}
+.gs-degraded{display:flex;align-items:center;justify-content:center;gap:clamp(14px,2vw,28px)}
+.gs-degraded h3,.gs-gaps h3,.gs-history h3,.gs-pages h3,.gs-speed h3{font:normal clamp(1.45rem,2.3vw,2rem)/1.15 var(--serif);letter-spacing:-.03em}
+.gs :is(.gs-degraded,.gs-score,.gs-rings) h3{color:white}
+.gs :is(.gs-degraded,.gs-score,.gs-rings) small{color:#c5e7e1}
+.gs-degraded b{display:block;margin:.48em 0 .15em;font-size:1.04rem}
 .gs-dial{width:min(43%,10.8rem);aspect-ratio:1;display:grid;place-items:center;position:relative}
 .gs-dial svg{position:absolute;width:100%;height:100%;transform:rotate(-90deg);stroke-width:7}
 .gs-dial circle{stroke:#ffffff29;stroke-linecap:butt}
@@ -101,8 +101,8 @@
 .gs-expand{font-size:.92rem}
 @media(max-width:850px){
  .gs-report,.gs-pair,.gs-load{grid-template-columns:minmax(0,1fr)}
- .gs-friction .gs-dial{width:min(42%,8rem)}
- .gs-friction{gap:2rem}
+ .gs-degraded .gs-dial{width:min(42%,8rem)}
+ .gs-degraded{gap:2rem}
  .gs-grid>div{padding:1.2em}
  .gs-hero{background-position:55% 55%}
  .gs-topics li{grid-template-columns:minmax(0,1fr) auto;gap:.5em}
@@ -118,10 +118,10 @@
  .gs-body>section+section{margin-top:1.6rem}
  .gs-web,.gs-list,.gs-kpis{grid-template-columns:minmax(0,1fr)}
  .gs-web>div+div,.gs-kpis>div+div{border-left:none;border-top:1px solid var(--edge)}
- .gs-friction{gap:1em}
+ .gs-degraded{gap:1em}
  .gs-grid>div{padding:.97em}
  .gs-grid h3,.gs-rings h3{font-size:.94rem}
- .gs-grid small,.gs-friction small{font-size:.84rem}
+ .gs-grid small,.gs-degraded small{font-size:.84rem}
  .gs-grid b{font-size:1.75rem}
  .gs-line,.gs-bin{grid-template-columns:1.6fr 1fr 3.2em;font-size:.85rem;gap:.48em}
  .gs-result{grid-template-columns:1fr 31%;gap:.55em}
@@ -132,8 +132,8 @@
 }
 html.enlarged .gs :is(.gs-report,.gs-pair,.gs-load,.gs-web,.gs-kpis,.gs-grid,.gs-list,.gs-switch,.gs-result,.gs-rings){grid-template-columns:minmax(0,1fr)}
 html.enlarged .gs :is(.gs-grid,.gs-web,.gs-kpis)>div+div{border:0;border-top:1px solid var(--edge)}
-html.enlarged .gs-friction{flex-wrap:wrap}
-html.enlarged .gs-friction .gs-dial{width:min(100%,9em)}
+html.enlarged .gs-degraded{flex-wrap:wrap}
+html.enlarged .gs-degraded .gs-dial{width:min(100%,9em)}
 html.enlarged .gs :is(.gs-bin,.gs-line,.gs-history button,.gs-topics li){grid-template-columns:1fr auto}
 html.enlarged .gs progress,html.enlarged .gs-topics li span+span{grid-area:2/1/3/3}
 html.enlarged .gs .gs-number{font-size:min(18vw,3rem)}
@@ -148,6 +148,6 @@ html.enlarged .gs-hero{background:#fcf6e7}
  .gs summary small{grid-area:2/1;text-align:left;margin:0;font-size:.83rem}
  .gs summary:has(small):after{grid-area:1/2/3/3}
 }
-.gs :is(.gs-dial,.gs-result,.gs-friction,.gs-line,.gs-bin)>*{min-width:0}
-.gs .gs-friction .gs-dial{flex:none}
-@media(max-width:370px){.gs-friction .gs-dial strong{font-size:1.24rem}}
+.gs :is(.gs-dial,.gs-result,.gs-degraded,.gs-line,.gs-bin)>*{min-width:0}
+.gs .gs-degraded .gs-dial{flex:none}
+@media(max-width:370px){.gs-degraded .gs-dial strong{font-size:1.24rem}}

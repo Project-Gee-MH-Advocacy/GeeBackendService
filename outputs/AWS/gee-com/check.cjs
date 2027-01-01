@@ -586,13 +586,19 @@ async function checkNewTabIcons(page){
      ['chat-stats','website','answers','original','speed','definitions'])
    assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),'7 days')
    assert.match(await p.locator('.gs-stamp').innerText(),/Snapshot .*UTC/)
+   // The three slow replies and two unmatched replies overlap by one.
+   await p.locator('.gs-degraded').getByText('4 of 20 replies',{exact:true}).waitFor()
    for(const label of ['1 day','30 days','7 days']){
      await p.locator('[data-period]').filter({hasText:label}).press('Enter')
      assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
      assert((await p.locator('#gs-window').innerText()).includes(label))
+     assert.equal(await p.locator('.gs-degraded h3').innerText(),'Degraded responses')
+     assert.equal(await p.locator('.gs-degraded strong').innerText(),'20%')
+     assert.equal(await p.locator('.gs-checks').getByText('Degraded responses',{exact:true}).count(),1)
      await fit()
    }
-   assert.match(await p.locator('.gs-live').innerText(),/Friction/)
+   assert.equal(await p.locator('#definitions summary').first().textContent(),'Degraded responses and check errors')
+   assert.doesNotMatch(await p.locator('.gs').textContent(),/friction/i)
    assert.equal(await p.locator('.gs-checks details').count(),3)
    for(const detail of await p.locator('.gs-checks summary,.gs-browser summary').all()){
      await detail.press('Enter')
@@ -639,6 +645,8 @@ async function checkNewTabIcons(page){
      assert.equal(await p.locator('.gs-dots .gs-miss').count(),100-n)
      assert.equal(await p.locator('.gs-review details[open]').count(),5)
      assert.equal(await p.locator('.gs-history [aria-pressed=true] strong').innerText(),n+'%')
+     assert.equal(await p.locator('.gs-kpis h3').first().innerText(),'Degraded responses')
+     assert.equal(await p.locator('[data-measure="Friction"] dt').innerText(),'Degraded responses')
      await fit()
    }
    await p.locator('.gs-expand').click()

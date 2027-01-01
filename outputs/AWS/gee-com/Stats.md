@@ -1,13 +1,14 @@
 # Our Stats
 
-The **Our Stats** navigation link opens `/rights/how-it-works?view=stats` without sign-in. The public page leads with friction, reported replies, claim support, latency, missing topics and checker errors. The website panel follows the same time selector. Controlled tests and definitions come last. The local build also produces `Our-Stats.html`.
+The **Our Stats** navigation link opens `/rights/how-it-works?view=stats` without sign-in. The public page leads with **Degraded responses**, reported replies, claim support, slow replies, missing topics and checker errors. The website panel follows the same time selector. Controlled tests and definitions come last. The local build also produces `Our-Stats.html`.
 
 ## Public totals
 
 The dated `report` in `stats.json` is a snapshot of production counters for 1, 7 and 30 UTC calendar days including the partial final day. Always show the measurement time. Use only the fixed numeric projection. Never include identifiers, requests, conversations, log entries or event series. An absent counter is unknown. A recorded zero is a result.
 
 * Chat uses sums from `ProjectGee/PROD`, service `GeeGateway`, suite `LiveAnswers` across both sites. Keep `LiveValidation` separate. Automated visits and repeated browser reports can contribute. Suppress chat periods with fewer than five replies.
-* Friction divides the recorded union of slow and unmatched replies by all reply reports. A reply in both categories counts once. Latency uses at least two seconds. Error rate counts checker exceptions. Claim support divides supported claims by the sum of all six completed claim verdicts. No percentage represents independent accuracy.
+* **Degraded responses** are replies that took at least two seconds to prepare or had no matching topic. Divide the count by all reported replies to get the rate. Count a reply once even if both apply.
+* Check errors count checker exceptions. Claim support divides supported claims by the sum of all six completed claim verdicts. No percentage represents independent accuracy.
 * Website totals use ProjectGee.com daily counters only. The two-site entry counter runs separately. Website activity omits optional visitor attributes and reports only page, browser timing and broad traffic counts.
 
 The standalone Java 21 handler in `../prod/java/PublicSummary.java` reads aggregate counters only. Package it with Web, Aws and Json. The separate `PublicStats.yml` stack takes the existing API ID, daily table, KMS key and a versioned JAR. It adds only GET /statistics/summary. The endpoint accepts no filters. Run the site suite before deployment and verify all three periods on both hosts before setting `refreshTotals` to true. The page requests `GET /statistics/summary` when opened and every five minutes while visible. If a refresh fails, the last successful totals stay on screen with their timestamp and a retry button. The bundled report provides an initial snapshot. The entry counter updates independently. No authentication or logging endpoint is part of this flow.

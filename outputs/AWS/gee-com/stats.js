@@ -19,6 +19,7 @@
  const table = rows => `<dl class="gs-list">${rows.map(([label,value,key])=>`<div${key?' data-measure="'+key+'"':''}><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`
  const tile = (label,value,note='') => `<div><h3>${label}</h3><b>${value}</b><small>${note}</small></div>`
  const periods=['1 day','7 days','30 days']
+ const degradedLabel='Degraded responses'
  const buttons = (name,label,items) => `<div class="gs-switch" role="group" aria-label="${label}">
   ${items.map((text,i)=>`<button type="button" data-${name}="${i}" aria-pressed="false">${text}</button>`).join('')}</div>`
  const picked=(name,i)=>list('[data-'+name+']').forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
@@ -90,7 +91,8 @@
    <section id="definitions" aria-labelledby="gs-def">
     <h2 id="gs-def">How to read the numbers</h2>
     <div class="gs-folds">
-     ${group('Friction, latency and errors',`<p>Friction counts a reply once if Gee couldn’t match a topic or took at least two seconds to prepare the reply. A reply can meet both conditions. Latency here is the share taking two seconds or longer. Check errors count automatic checks that stopped without a verdict. Each rate uses all reported replies.</p>
+     ${group(degradedLabel+' and check errors',`<p>We count a response as degraded if Gee took at least two seconds to prepare it or couldn’t match the question to a topic. A response that meets both conditions counts once.</p>
+     <p>Check errors count automatic checks that stopped without a verdict. Both percentages use all reported replies.</p>
      <p>Chat totals combine ProjectGee.com and the founder’s site. Browser reports can arrive late, repeat or include automated traffic. Separate validation runs are excluded. Periods end at the time shown and include that partial UTC day. A dash means a measurement is missing or a rate can’t be calculated. Chat totals need at least five replies.</p>`)}
      ${group('Answers, claims and feedback',`<p>The average score measures four structural checks. A low score means two or fewer passed. A flag records the first mismatch. The pass rate uses only answers with a verdict. We hide it when reported totals disagree. Ungraded replies include checker errors.</p>
      <p>Each proposed answer can contain several claims. Claim support counts claims backed by sources out of all graded claims, including those in drafts held back. Source support alone can’t tell you whether an answer is correct or complete. Readers can send ratings or report a problem separately.</p>`)}
@@ -113,7 +115,7 @@
 
  // Only names from this dictionary and nonnegative integer values can enter the report.
  const labels={
-  Answers:'Reported replies',Friction:'Friction',SlowAnswer:'Slow replies',NoMatch:'No match',
+  Answers:'Reported replies',Friction:degradedLabel,SlowAnswer:'Slow replies',NoMatch:'No match',
   Confidence:'Mean checklist score',LowConfidence:'Low scores',AutoPass:'Passed',AutoWrongAnswer:'Flagged',
   AutoUngraded:'Ungraded',AutoCheckError:'Check errors',HighConfidenceMismatch:'Flagged with full marks',
   IntentMismatch:'Wrong topic',WordingMismatch:'Changed wording',SourceMismatch:'Source mismatch',
@@ -143,9 +145,9 @@
   const checked=sum([graded,c.AutoUngraded])===n&&c.AutoWrongAnswer===sum([c.IntentMismatch,c.WordingMismatch,c.SourceMismatch])
   const ratio=(x,y)=>valid(x)&&valid(y)&&x<=y?fmt(x)+' / '+fmt(y):''
   box.innerHTML=`<div class="gs-report">
-   <div class="gs-friction">
+   <div class="gs-degraded">
     <div class="gs-dial">${ok?dial(100*f/n):''}<strong>${ok?pct(f,n):'—'}</strong></div>
-    <div><h3>Friction</h3><b>${ok?fmt(f)+' of ':''}${fmt(n)} replies</b><small>Slow or unmatched</small></div>
+    <div><h3>${labels.Friction}</h3><b>${ok?fmt(f)+' of ':''}${fmt(n)} replies</b><small>Slow or unmatched</small></div>
    </div>
    <div class="gs-grid">
     ${tile('Claims supported',pct(c.ClaimsSupported,claims),ratio(c.ClaimsSupported,claims))}
@@ -279,7 +281,7 @@
     <div><div class="gs-number">${r.clean}<span> / ${n}</span></div><h3>Direct and supported</h3></div>
     <div class="gs-dots" aria-hidden="true">${Array.from({length:n},(_,j)=>r.gaps.includes(j+1)?'<i class="gs-miss"></i>':'<i></i>').join('')}</div>
    </div><small>${r.clean} passed · ${n-r.clean} fell short</small>`
-  find('.gs-kpis').innerHTML=tile('Friction',pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')+
+  find('.gs-kpis').innerHTML=tile(labels.Friction,pct(r.friction,n),r.slow+' slow · '+r.unmatched+' unmatched')+
    tile('Source checks',r.ok+' / '+r.total,i?'Sentences':'Groups of claims')+
    tile('Median wait',r.median+' s','95% within '+r.p95+' s')
   find('#gs-more').textContent=id
