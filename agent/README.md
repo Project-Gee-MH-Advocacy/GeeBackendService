@@ -5,7 +5,7 @@
 **Private · Java 21 · Synthetic DEV requests**
 
 The handler uses [GeeRpcFormat](GeeRpcFormat/README.md) to validate messages and tracks outcomes.
-[GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/README.md) selects prompts, drafts and checks evidence.
+[GeeAgentBusinessLogicImpl](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl) selects prompts, drafts and checks evidence.
 The input is a fictional library scenario. The [website and SAM simulator](../README.md) have separate entry points.
 This handler has no browser route, live model, patient records or network client.
 
@@ -56,12 +56,12 @@ compares all three artifacts and proves a bad prompt checksum leaves the prior J
 
 To check the dependency list without a JDK or network, run `bash agent/scripts/test-lock.sh`.
 The [inventory check](scripts/check-lock.sh) runs before any dependency fetch in a full build.
-It expects five unique, alphabetically ordered names and complete commit identifiers. A missing module,
+It expects six unique, alphabetically ordered names and complete commit identifiers. A missing module,
 a duplicate, an unreviewed name, an extra field, a branch or an incomplete final line must fail.
 
 Use `bash agent/build.sh --rpc-only` for the standalone `agent/build/GeeRpcFormat.jar`. This check runs offline.
 Run `bash agent/build.sh --logic-only` to build `agent/build/GeeAgentBusinessLogicImpl.jar`
-with the RPC format, orchestrator, Fact Checker and prompt catalogue. [Package tests](GeeAgentBusinessLogicImpl/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
+with the RPC format, orchestrator, Fact Checker and prompt catalogue. [Package tests](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/test/java/com/projectgee/businesslogic/BusinessLogicTest.java)
 run without backend classes. Use `bash agent/build.sh` to also build `agent/build/agent.jar` with the handler,
 telemetry and the tested business package. Only the combined JAR is a Lambda artifact.
 Delete the three JARs to clean up. Temporary sources and classes are removed on exit.
@@ -120,12 +120,16 @@ It must reach 100% to release a draft. It says nothing about the probability tha
 | Input and output  | [DevProtocol](src/main/java/com/projectgee/backend/DevProtocol.java)       | Exact allowlist and outcome-only failures.                     |
 | Request lifecycle | [AgentService](src/main/java/com/projectgee/backend/AgentService.java)     | Shared workers and one request deadline.                       |
 | Fictional data    | [LibraryFixture](src/main/java/com/projectgee/backend/LibraryFixture.java) | Keep all synthetic behaviour outside the coordinator.          |
-| Decision pipeline | [GeeAgentBusinessLogicImpl](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java) | Bind the catalogue and separate model callbacks for each request. |
-| Instructions      | [PromptLibrary](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
-| Model contracts   | [AnswerModel](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
-| Generation        | [DraftGenerator](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/DraftGenerator.java) | A single topic requires exactly one citation.                  |
-| Verification      | [VerifiedAnswer](GeeAgentBusinessLogicImpl/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with the Fact Checker. |
+| Decision pipeline | [GeeAgentBusinessLogicImpl](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/main/java/com/projectgee/businesslogic/GeeAgentBusinessLogicImpl.java) | Bind the catalogue and separate model callbacks for each request. |
+| Instructions      | [PromptLibrary](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/main/java/com/projectgee/businesslogic/PromptLibrary.java)   | Resolve only trusted topic labels. Reject missing resources.   |
+| Model contracts   | [AnswerModel](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/main/java/com/projectgee/businesslogic/AnswerModel.java)       | Separate drafter and reviewer interfaces with remaining time.  |
+| Generation        | [DraftGenerator](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/main/java/com/projectgee/businesslogic/DraftGenerator.java) | A single topic requires exactly one citation.                  |
+| Verification      | [VerifiedAnswer](https://github.com/Project-Gee-MH-Advocacy/GeeAgentBusinessLogicImpl/blob/main/src/main/java/com/projectgee/businesslogic/VerifiedAnswer.java) | Review cited originals and check the full edition with the Fact Checker. |
 | Aggregate export  | [ServiceTotals](src/main/java/com/projectgee/backend/ServiceTotals.java)   | Bounded queue and no request content.                          |
+
+For a business rule change, run `bash scripts/test.sh` in GeeAgentBusinessLogicImpl first.
+After review, pin the merged commit in [sources.lock](sources.lock) and rerun the checks in section 1.
+The build takes both Java source trees from that commit. It never runs the library's build scripts.
 
 The backend implements the typed model interfaces. Prompt and evidence adapters stay internal to the business package. A replacement reviewer needs only the review interface.
 The service passes no draft capability to the checker. To exercise a new failure, change the fictional fixture

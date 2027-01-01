@@ -7,7 +7,7 @@ lock=$1
 destination=$2
 while read -r name revision extra; do
   case "$name" in
-    GeeAgentOrchestrator|GeeAgentTelemetry|GeeAgentFactChecker|GeeLargeLanguageModelPrompts|GeeTestingPlatform) ;;
+    GeeAgentBusinessLogicImpl|GeeAgentOrchestrator|GeeAgentTelemetry|GeeAgentFactChecker|GeeLargeLanguageModelPrompts|GeeTestingPlatform) ;;
     *) echo 'Unexpected dependency' >&2; exit 1 ;;
   esac
   [[ -z "$extra" && $revision =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid dependency pin' >&2; exit 1; }
@@ -24,6 +24,7 @@ while read -r name revision extra; do
   [[ $(git -C "$repo" rev-parse --verify "$revision^{commit}") == "$revision" ]] || exit 1
   paths=(src/main/java)
   case "$name" in
+    GeeAgentBusinessLogicImpl) paths=(src/main/java src/test/java) ;;
     GeeLargeLanguageModelPrompts) paths=(prompts evaluations scripts work-orders) ;;
     GeeTestingPlatform) paths=(agent/src) ;;
   esac

@@ -36,7 +36,7 @@ fi
 logic=GeeAgentBusinessLogicImpl
 sources="$work/inputs"
 mkdir "$work/logic" "$work/logic-tests" "$sources"
-grep -E '^(GeeAgentOrchestrator|GeeAgentFactChecker|GeeLargeLanguageModelPrompts)[[:space:]]' \
+grep -E '^(GeeAgentBusinessLogicImpl|GeeAgentOrchestrator|GeeAgentFactChecker|GeeLargeLanguageModelPrompts)[[:space:]]' \
   sources.lock > "$work/logic/sources.lock"
 bash scripts/resolve.sh "$work/logic/sources.lock" "$sources"
 bash scripts/prompts.sh "$sources/GeeLargeLanguageModelPrompts" "$work/logic/prompts"
@@ -45,9 +45,9 @@ compile=(javac --source "$release" --target "$release" -encoding UTF-8 -Xlint:al
 for name in GeeAgentOrchestrator GeeAgentFactChecker; do
   "${compile[@]}" -cp "$work/logic" -d "$work/logic" "$sources/$name"/src/main/java/com/projectgee/*/*.java
 done
-"${compile[@]}" -cp "$work/logic" -d "$work/logic" "$logic"/src/main/java/com/projectgee/businesslogic/*.java
+"${compile[@]}" -cp "$work/logic" -d "$work/logic" "$sources/$logic"/src/main/java/com/projectgee/businesslogic/*.java
 jar --create --file "$work/$logic.jar" --date="$stamp" -C "$work/logic" .
-"${compile[@]}" -cp "$work/$logic.jar" -d "$work/logic-tests" "$logic"/src/test/java/com/projectgee/businesslogic/*.java
+"${compile[@]}" -cp "$work/$logic.jar" -d "$work/logic-tests" "$sources/$logic"/src/test/java/com/projectgee/businesslogic/*.java
 java -ea -cp "$work/$logic.jar:$work/logic-tests" com.projectgee.businesslogic.BusinessLogicTest
 
 artifacts=(GeeRpcFormat.jar "$logic.jar")
