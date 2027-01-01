@@ -58,7 +58,8 @@ runtime="$tmp/runtime"
 mkdir "$runtime" "$runtime/prompts"
 cp prompts/runtime/*.md "$runtime/prompts/"
 "${compiler[@]}" -d "$runtime" Answer.java AwsClient.java Json.java LambdaHandler.java Router.java Prompts.java
-"${compiler[@]}" -cp "$runtime" -d "$classes" Stack.java TestStack.java TestAi.java TestRuntime.java TestRouter.java ../deploy/*.java
+"${compiler[@]}" -cp "$runtime" -d "$classes" Stack.java TestStack.java TestAi.java TestRuntime.java TestRouter.java ../deploy/*.java ../rights21/*.java
+java -ea -cp "$classes:$runtime" TestAssemble ../rights21/guide.html "$tmp"
 java -cp "$classes:$runtime" Stack "$data"
 java -cp "$classes:$runtime" TestStack "$data"
 cp "$data/bundle.json" "$data/version.txt" "$runtime/"
