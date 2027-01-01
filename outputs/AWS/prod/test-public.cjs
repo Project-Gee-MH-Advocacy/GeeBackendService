@@ -35,6 +35,13 @@ const root=process.argv[2]
    await demo.setViewportSize({width,height})
    const buttons=demo.locator('.gp-options button')
    assert.equal(await buttons.count(),3)
+   assert(await demo.locator('.gp-bar').evaluate(bar=>{
+    const title=bar.querySelector('b').getBoundingClientRect()
+    return title.width>0 && [...bar.querySelectorAll('button')].every(b=>{
+     const r=b.getBoundingClientRect()
+     return r.top<=title.top && r.bottom>=title.bottom && r.height>=44
+    })
+   }),width+'px header controls stay on one line')
    for(const button of await buttons.all()){
     await button.scrollIntoViewIfNeeded()
     const box=await button.boundingBox()
@@ -80,6 +87,8 @@ const root=process.argv[2]
    const empty=await field.boundingBox()
    assert.equal(await field.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
    await field.fill('one\ntwo')
+   assert(await field.evaluate(el=>getComputedStyle(el).outlineStyle==='none' &&
+    parseFloat(getComputedStyle(el.parentElement).outlineWidth)>=2),'One focus ring around the composer')
    assert(Math.abs((await field.boundingBox()).height-empty.height)<1)
    await field.fill('one\ntwo\nthree\nfour\nfive')
    assert((await field.boundingBox()).height>empty.height+60)
@@ -184,7 +193,14 @@ const root=process.argv[2]
    for(const question of ['What are my rights?','How do I request a review hearing?','What can I say?']){
     await ask(question)
     assert(await lastTurn.evaluate(inView),width+'px reply')
+    assert(await lastTurn.evaluate(el=>el.getBoundingClientRect().top-
+     el.closest('.gp-scroll').getBoundingClientRect().top<=10),width+'px latest reply starts at the top')
     assert.equal(await choices.count(),3)
+    assert(await choices.evaluateAll(items=>items.every((el,i)=>{
+     const box=el.getBoundingClientRect(),first=items[0].getBoundingClientRect()
+     return box.height>=44 && box.left===first.left && box.width===first.width &&
+      (!i||box.top>=items[i-1].getBoundingClientRect().bottom)
+    })),width+'px follow-ups stack in full-width rows')
     for(const choice of await choices.all())assert(await choice.evaluate(inView),width+'px follow-up')
     assert(await jump.isHidden())
    }

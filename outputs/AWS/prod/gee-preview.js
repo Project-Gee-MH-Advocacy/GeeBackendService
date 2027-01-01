@@ -67,7 +67,8 @@ function installGeePreview(){
   const root=document.createElement('section')
   root.className='gee-preview'
   root.setAttribute('aria-label','Gee Agent')
-  root.innerHTML=`<div class="gp-bar"><b>Gee Agent</b><button type="button" class="gp-clear">Clear chat</button><button type="button" class="gp-close">Close</button></div>
+  root.innerHTML=`<div class="gp-bar"><b>Gee Agent</b><button type="button" class="gp-clear">Clear chat</button>
+    <button type="button" class="gp-close" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
    <div class="gp-scroll" tabindex="0" aria-label="Conversation">
     <div class="gp-intro"><span>Local chat · ${liveLink.innerHTML}</span>
      <h1 tabindex="-1"></h1><p>I’m a guide for involuntary patients in B.C. I can help you understand your rights and practise what to say.</p>
@@ -79,10 +80,11 @@ function installGeePreview(){
      <button type="button" class="gp-forget">Forget nickname</button>
     </div>
     <div class="gp-log" role="log" aria-label="Gee’s replies" aria-live="polite"></div>
+    <div class="gp-cue" role="status" aria-atomic="true"></div>
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
    <button type="button" class="gp-jump" hidden>See questions</button>
-   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask about rights or Form 7"></textarea>
+   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small>Keep names and medical details out of chat. I’m not a doctor or lawyer. My answers never replace your care team’s instructions.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
@@ -260,18 +262,25 @@ function installGeePreview(){
     options.offsetTop<=scroll.scrollTop+1
   }
   scroll.addEventListener('scroll',updateJump,{passive:true})
-  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>requestAnimationFrame(updateJump))
-  for(const part of [scroll,log,options,q('.gp-intro')])resize?.observe(part)
+  // Let even a short reply scroll to the top, leaving earlier replies within reach.
+  function fitTurn(){
+   const turn=log.lastElementChild
+   if(turn)scroll.style.setProperty('--turn',options.offsetTop+options.offsetHeight-turn.offsetTop+'px')
+  }
+  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>requestAnimationFrame(()=>{fitTurn();updateJump()}))
+  for(const part of [scroll,log,options,q('.gp-intro'),q('.gp-cue')])resize?.observe(part)
   jump.onclick=()=>{
    scroll.scrollTop=options.offsetTop
    options.querySelector('button')?.focus({preventScroll:true})
   }
   function reveal(turn){
    jump.hidden=true
+   q('.gp-cue').textContent='Your turn. Choose a suggestion or type a message.'
    input.focus({preventScroll:true})
    // A tall draft can scroll the whole welcome page behind the fixed header.
    if(window.scrollY&&root.getBoundingClientRect().bottom+window.scrollY<=innerHeight)window.scrollTo(0,0)
-   scroll.scrollTop=Math.max(0,turn.offsetTop-8)
+   fitTurn()
+   scroll.scrollTop=Math.max(0,turn.offsetTop-6)
    updateJump()
   }
   function updateSend(){
@@ -303,6 +312,7 @@ function installGeePreview(){
   function restart(){
    practical.clear()
    jump.hidden=true
+   q('.gp-cue').textContent=''
    log.replaceChildren();setDraft('');topic=''
    greet();suggest(['rights','advisor','complaint'])
    scroll.scrollTop=0
