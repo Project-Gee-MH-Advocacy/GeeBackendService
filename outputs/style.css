@@ -3058,6 +3058,9 @@ main .knowledge .reading-intro,main .book.gee-page #geeSources .info-intro{font:
 #kb-browser .kb-copy{background:var(--kb-mist);font-size:1em}
 #kb-browser .kb-footnote{color:var(--kb-grey);font:400 .94em/1.55 system-ui,sans-serif;background:#f3f8f6;margin-top:1em;box-shadow:none}
 #kb-browser .kb-return{display:block;margin:1em auto 0;position:sticky;bottom:max(1em,env(safe-area-inset-bottom));box-shadow:0 3px 14px #08263933;z-index:2}
+main .knowledge #kb-browser .kb-return{position:static;box-shadow:none}
+#kb-browser .kb-show-more{display:block;margin:1em auto;min-height:48px;padding:.65em 1.3em}
+#kb-browser .kb-show-more[hidden]{display:none}
 #kb-browser :is(button,.kb-path):hover,#kb-browser #results :is(.kb-related,button.source-kind,details.kb-details summary):hover{border-color:var(--kb-sea);background:#e4f3ef;color:var(--kb-sea)}
 #kb-browser button:is(.kb-toggle,.kb-return,.kb-view,.kb-done),#kb-browser button[aria-pressed=true],#kb-browser #results button[aria-pressed=true],#kb-browser #no-matches button{background:linear-gradient(115deg,#006b61,#00574f);color:white;border-color:var(--kb-sea)}
 #kb-browser button:is(.kb-toggle,.kb-return,.kb-view,.kb-done):hover,#kb-browser #results button[aria-pressed=true]:hover,#kb-browser button[aria-pressed=true]:hover,#kb-browser #no-matches button:hover{background:var(--kb-ink);color:white;border-color:var(--kb-ink)}
@@ -3103,12 +3106,16 @@ html.enlarged #kb-browser #results .kb-badges .source-kind{max-width:100%}
 html.enlarged #kb-browser .kb-path{flex-basis:100%;max-width:100%;justify-content:space-between}
 html.enlarged main .knowledge .kb-intro{max-width:100%}
 html.enlarged #kb-browser .kb-find:has(.kb-intro):before{opacity:.24}
+html.enlarged main .knowledge .kb-intro h1{font-size:min(1.85rem,13vw);overflow-wrap:normal}
+@media(max-width:420px){
+ html.enlarged main .knowledge .kb-find{padding-inline:10px}
+}
 @media(forced-colors:active){
  #kb-browser button[aria-pressed=true]{outline:2px solid ButtonText;outline-offset:-5px}
  #kb-browser .kb-path:focus-within{outline-color:Highlight}
 }
 @media print{
- main .knowledge .kb-tools,#kb-browser :is(.kb-line,.kb-quick,#kb-drawer,.kb-return,.kb-status,.kb-keep,.kb-copy,.kb-more,.kb-go,.kb-manual,.kb-copied){display:none!important}
+ main .knowledge .kb-tools,#kb-browser :is(.kb-line,.kb-quick,#kb-drawer,.kb-return,.kb-show-more,.kb-status,.kb-keep,.kb-copy,.kb-more,.kb-go,.kb-manual,.kb-copied){display:none!important}
  #kb-browser .kb-find:before{display:none}
  #kb-browser #results{display:block}
  #kb-browser #results li.kb-entry:not([hidden]){break-inside:avoid;margin-bottom:1em;box-shadow:none}

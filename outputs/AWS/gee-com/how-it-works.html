@@ -44,7 +44,7 @@
 <p>If you already have a hearing application in front of you, try searching for <strong>Form 7</strong>. Opening the original form lets you read its instructions. You decide what to do with it.</p></details>
 <p class="how-safety"><strong>Need help right now?</strong> No one monitors the chat. Use the call button in hospital or tell someone nearby.</p>
 
-<h2 id="deep-dive" tabindex="-1">Technical deep dive</h2>
+<details class="technical"><summary id="deep-dive">Technical deep dive</summary>
 <p class="how-lead">How does Gee ask about your rights without sending the sentence you typed? The browser and the answer service share a catalogue. They can refer to the same topics by number.</p>
 <h3>How the browser finds the right subject</h3>
 <p>Consider “Can someone stay with me?” and “Why do I have to stay?” A search for <em>stay</em> would find both. The first person wants company. The second wants to understand why they’re being held. Gee looks at the surrounding words and the current conversation to choose a subject and a purpose.</p>
@@ -72,15 +72,16 @@
 <h3>What you share and what you can clear</h3>
 <p>Amazon Bedrock can process the general question, answer style, public sources and draft in Canada or the United States. The topic itself can reveal a sensitive interest. The optional count in the example controls a separate tally of question types and styles. Gee also collects operating totals, such as how often it returns a reply.</p>
 <p><strong>Clear chat</strong> removes the conversation and draft from the page. It can’t recall a request that has already left the device. On a shared phone, close any documents you opened separately and check <a href="/rights/privacy">what Gee counts and keeps</a>.</p>
+</details>
 <a class="how-next" href="/rights/how-it-works#checks">Follow the request through the answer checks →</a>
 </section>
 <section data-view="checks" data-title="Answer checks">
 <p class="how-lead">Pick the sentence that could change what you do next. Open <strong>Sources and checks</strong> underneath the answer and see whether the source says the same thing.</p>
 <h2>Check a sentence with us</h2>
 <p>Suppose you’ve already applied for a hearing. You need an interpreter and you’re wondering whether you can still ask. An answer that only tells you how to fill in the application leaves your real question open.</p>
-<blockquote>“Ask the Board office when you apply or at least three business days before your scheduled hearing.”</blockquote>
+<blockquote>“Ask the <mark>Board office</mark><sup>1</sup> when you apply <mark>or</mark><sup>2</sup> at least three <mark>business days</mark><sup>3</sup> before your scheduled hearing.”</blockquote>
 <p>Open the <a href="https://www.bcmhrb.ca/i-am-a-patient/apply-for-a-hearing/" rel="noreferrer">Board’s instructions for patients</a> and find the interpreter question. Read the whole paragraph. Three small details determine how useful that sentence is.</p>
-<dl class="how-list">
+<dl class="how-list numbered-checks">
 <dt>Who takes the request?</dt><dd>The Board office arranges the interpreter. You can ask staff to help you get in touch. If you’ve already asked for help, you could follow up with “Has the request reached the Board?”</dd>
 <dt>What does “or” let me do?</dt><dd>The Board describes two times to ask. An answer that mentions only the application could leave you thinking that was your only chance.</dd>
 <dt>What kind of days count?</dt><dd>The word “business” affects how you count back from a hearing. “At least” tells you the direction of the limit. If the date is close, check with the Board office directly.</dd>
@@ -150,8 +151,8 @@
 <p>If the problem is a failed source check, Gee holds the draft back. Try separating two questions, open the <a href="/rights">rights guide</a> or <a href="/get-help">ask an advocate</a> to help you read the original document.</p>
 <h2>How fast did the answers arrive?</h2>
 <p>In a separate one-minute test on 31 December 2026, six simulated chats repeated ten sample questions using Amazon Web Services. All 210 responses included citations.</p>
-<dl class="how-times"><div><dt>Median time</dt><dd>1.65 s</dd></div><div><dt>95% within</dt><dd>2.23 s</dd></div></dl>
-<p>The median is the middle of the results when we put them in order from fastest to slowest. The second figure tells you more about the longer waits. About five in every hundred responses took longer than 2.23 seconds. Your connection and the time your device takes to display a reply can add to the wait.</p>
+<dl class="how-times"><div><dt>Median time</dt><dd>1,650 ms</dd></div><div><dt>95% within</dt><dd>2,230 ms</dd></div></dl>
+<p>The median is the middle of the results when we put them in order from fastest to slowest. The second figure tells you more about the longer waits. About five in every hundred responses took longer than 2,230 ms. Your connection and the time your device takes to display a reply can add to the wait.</p>
 <p>This run tells us how quickly the service responded under one particular load. It can’t establish legal accuracy or the maximum number of people Gee can serve. <a href="/rights/how-it-works?view=stats#speed">Compare the timing results</a>.</p>
 <details><summary>Which version did we test?</summary>
 <p>AWS CodeBuild run 296 in Canada Central tested version <code>badefd54502834ec</code> at 14:32 UTC. That identifies the service used for this timing test. The five answer reviews above used their own builds.</p></details>

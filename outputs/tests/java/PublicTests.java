@@ -134,7 +134,7 @@ final class PublicTests extends Web {
             String contact="icareaboutyou@projectgee.com";
             var home=c.get(host,"/",200);
             String page=str(home,"body");
-            present(page,"id=\"visitorCount\">1,000<","href=\"/rights\">Explore my rights","mailto:"+contact,
+            present(page,"id=\"visitorCount\">1,000<","href=\"/rights\">Explore Your Rights","mailto:"+contact,
                 "apple-mobile-web-app-capable","href=\"/manifest.webmanifest\"","class=\"story-action\" href=\"/my-story\"");
             eq(c.updates.size(),2);check(c.fields().contains("gee_entry"));
             check(!home.containsKey("cookies")&&page.indexOf("let failure='resource'")<page.indexOf("<link rel=\"icon\""));
@@ -159,6 +159,7 @@ final class PublicTests extends Web {
             }
             String story=str(c.get(host,"/my-story",200),"body");
             present(story,"I began this story with five words.","Help us spread the word.","id=\"visitorCount\">999<","class=\"story-contact\"",
+                "If I can’t trust the police, the doctors, or even the nurses, who can I turn to?",
                 "setInterval(()=>sync(),5000)","id=\"the-night-i-left-home\"","class=\"source-link\" href=\"#original-email\"",
                 "class=\"source-link\" href=\"#original-messages\"","RE: Seperation and next steps");
             absent(story,"localStorage","<form");eq(matches(story,"src=\"data:image/jpeg;base64,"),6L);
@@ -171,9 +172,10 @@ final class PublicTests extends Web {
             String email=records[1].split("</section>",2)[0];
             present(email,"data-nosnippet","class=\"mail-fields\"","2026-12-24T19:27","Regards,<br>Gabriel");
             absent(email,"mailto:","[number withheld]");eq(matches(email,"<strong>"),2L);
-            String address="<b>(?:From|To)</b><span>[\\w.+-]+@[\\w.-]+</span>",licence="Commercial Pilot License Cert #CA[0-9]{6}\\b";
-            eq(matches(email,address),2L);eq(matches(email,licence),1L);
-            eq(matches(email.replaceAll(address,"").replaceAll(licence,""),"@|\\b[0-9]{6,}\\b"),0L);
+            present(email,"<b>From</b><span>Gabriel</span>","<b>To</b><span>Grace</span>");
+            String licence="Commercial Pilot License Cert #CA[0-9]{6}\\b";
+            eq(matches(email,licence),1L);
+            eq(matches(email.replaceAll(licence,""),"@|\\b[0-9]{6,}\\b"),0L);
             eq(c.updates.size(),5);
             eq(c.get(host,"/visitor-count",200).get("body"),"999");
             c.send(host,"HEAD","/rights/how-it-works",map(),"",List.of(),200);
