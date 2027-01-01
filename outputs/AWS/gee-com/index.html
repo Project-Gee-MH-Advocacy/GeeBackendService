@@ -97,25 +97,34 @@
 <p>You choose what to read, what to say and when to stop. This will always be free.</p></div>
 </div></section>
 <!--GEE_PAGE--><div class="reader guide">
-<a class="back" href="/">← Back to Project Gee</a>
-<div class="guide-grid">
-<section class="questions" aria-labelledby="rights-title">
+<div class="guide-tools"><a class="back" href="/">← Project Gee</a><a href="/rights/data-sources"><svg aria-hidden="true"><use href="#book"/></svg> Knowledge Base</a></div>
+<div class="guide-cover">
 <p class="eyebrow">British Columbia</p>
 <h1 id="rights-title">Know your rights</h1>
-<div class="choose-path">
-<h2>What happened to you?</h2>
-<p>Choose what fits. You don’t need to share any details.</p>
+<div class="companion">
+<a class="primary" href="/get-help" data-open="support"><svg aria-hidden="true"><use href="#hands"/></svg> Find an advocate</a>
+<a href="#words" data-open="words">Find the words</a>
+</div>
+</div>
+<div class="guide-grid">
+<section class="choose-path" hidden>
+<h2>What do you need?</h2>
+<input type="search" aria-label="Find a question" aria-describedby="guide-hint" placeholder="Try “records” or “interpreter”" autocomplete="off" spellcheck="false" enterkeyhint="search">
+<p id="guide-hint">Search this page. Leave out personal details.</p>
+<div class="guide-matches" hidden></div>
 <div role="group" aria-label="What would help right now?">
-<button data-path="0">They said I can’t leave</button>
-<button data-path="1">I didn’t understand my rights</button>
-<button data-path="2">I want a review hearing</button>
-<button data-path="3">I disagree with my treatment</button>
-<button data-path="4">I need an independent rights advisor</button>
-<button data-path="5">A medical provider mistreated me</button>
+<button data-path="0">Why I can’t leave</button>
+<button data-path="1">My rights notice</button>
+<button data-path="2">A review hearing</button>
+<button data-path="3">Treatment options</button>
+<button data-path="4">A rights advisor</button>
+<button data-path="5">Make a complaint</button>
 </div>
-<div class="path-links"><a href="#support" data-open="support">Find an advocate</a><button class="all-paths" hidden>Show all questions</button></div>
-</div>
-
+<button class="all-paths" hidden>Show all questions</button>
+<a href="/rights/data-sources#guide-records">My records</a>
+<a href="#gee" data-open="gee"><svg aria-hidden="true"><use href="#chat"/></svg> Chat with Gee AI</a>
+</section>
+<section class="questions" aria-label="Rights questions">
 <div class="qa"><details open><summary>Why can’t I leave?</summary><p>As an involuntary patient in B.C., you must be told why you’re being kept in hospital. The reasons are written on a medical certificate. You can ask to see it.</p>
 <blockquote>“Could you show me the certificate and explain the reasons one at a time?”</blockquote><a class="cite" href="/rights/data-sources#notice">B.C. Form 13.1, page 1 <span aria-hidden="true">→</span></a></details>
 <details><summary>What if I didn’t understand my rights?</summary><p>If you’re detained under section 22(1), you must get your rights notice in writing and have it explained aloud. If the first conversation was a blur, you can ask to go over it again.</p><blockquote>“I couldn’t take it all in. Could we read my rights together, slowly?”</blockquote><a class="cite" href="/rights/data-sources#law">Mental Health Act, section 34(1)–(3) <span aria-hidden="true">→</span></a></details>
@@ -136,18 +145,9 @@
 <details class="complaint-sources"><summary>Source details</summary><small>Hospital Complaints · Directory Link · SEQ 0<br>Patient Care Quality Office · Asset 6E772F56<br>Physician complaints · Asset 88958FF1<br>Nurse complaints · Asset D0C63AC9</small></details>
 </details>
 </div>
-<div class="more"><a href="/rights/data-sources"><svg aria-hidden="true"><use href="#book"/></svg> Knowledge Base</a><p><a href="https://www2.gov.bc.ca/assets/gov/health/forms/3513_1_fil.pdf" rel="noreferrer" target="_blank">Read the official B.C. rights notice (PDF)</a></p></div>
-</section>
-<section class="companion" aria-label="Support">
-<div class="inlet" aria-hidden="true"></div>
-<div class="side-copy">
-<h2>Want someone to talk to?</h2>
-<p>A rights advisor can help you understand your options. They’re independent of your care team.</p>
-<a class="primary" href="#support" data-open="support">Find an advocate <svg aria-hidden="true"><use href="#arrow"/></svg></a>
-<a href="#gee" data-open="gee">Chat with Gee AI</a><a href="#words" data-open="words">Find the words to ask</a>
-</div>
 </section>
 </div>
+<div class="more"><a href="https://www2.gov.bc.ca/assets/gov/health/forms/3513_1_fil.pdf" rel="noreferrer" target="_blank">Read the official B.C. rights notice (PDF)</a></div>
 <p class="note">This is general information. A rights advisor can help you understand your options. For legal or medical advice, speak with a qualified professional.</p>
 </div><!--GEE_PAGE--><div class="reader knowledge">
 <div class="kb-tools">
@@ -156,7 +156,7 @@
 </div>
 <div class="kb-intro">
 <h1>Knowledge Base</h1>
-<p class="reading-intro">Search B.C. laws, forms and support services by topic or source ID.</p>
+<p class="reading-intro">Find B.C. laws, forms and services by question, topic or source ID.</p>
 </div>
 <div id="kb-browser">
 <div id="kb-catalogue" hidden>__PUBLIC_KB_INDEX__</div>

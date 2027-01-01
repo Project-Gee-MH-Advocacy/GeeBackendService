@@ -799,7 +799,7 @@ async function start(path=null){
 {"ref":"MHRBFAQ","title":"Review panel questions and answers","note":"What can the panel decide and what evidence can I bring?","caption":"Mental Health Review Board","url":"https://www.bcmhrb.ca/faq/","topics":["hearing","rights"],"tags":["Mental Health Review Board","Directory Link"],"keywords":"MHRB FAQ hearing preparation panel certification criteria","related":[],"parts":[],"paths":{"hearing":13}},
 {"ref":"MHRBFAIR","title":"Hearing fairness and complaints (PDF)","note":"Who can I write to if I did not get a fair chance to speak?","caption":"Mental Health Review Board","url":"https://www.bcmhrb.ca/app/uploads/sites/431/2023/08/Appeal-Review-and-Complaint-Procedures-Final_Sept-26-2019.pdf#page=1","topics":["hearing","complaints","legal"],"tags":["Mental Health Review Board","Directory Link"],"keywords":"MHRB hearing process unfair bias complaint procedure panel","related":[],"parts":[],"paths":{"result":12,"complaints":16}},
 {"ref":"MHRBDIRECTIVE","title":"Extended leave review directive (PDF)","note":"How does a file review differ from a hearing request while on extended leave?","caption":"Mental Health Review Board","url":"https://www.bcmhrb.ca/app/uploads/sites/431/2023/08/Extended-Leave-Review-Panel-Hearing-Directive-June-2023.pdf#page=1","topics":["hearing","leave"],"tags":["Mental Health Review Board","Directory Link"],"keywords":"MHRB extended leave hearing mandatory review community","related":[],"parts":[],"paths":{"leave":12}},
-{"ref":"HIMFIX","title":"Correct an error in a health record","note":"What can I do if a note in my hospital chart is wrong?","caption":"Health Information Management","url":"https://www.himconnect.ca/patients/frequently-asked-questions/how-do-i-report-an-error-on-my-health-record","topics":["records","rights"],"tags":["Directory Link"],"keywords":"record correction fix mistakes inaccurate incorrect amend error medical chart notes","related":[],"parts":[],"paths":{"correction":1,"records":13}},
+{"ref":"HIMFIX","title":"Correct an error in a health record","note":"Write down what you think is wrong and what it should say. Ask the hospital’s records office how to send your written request. The original entry may stay in your chart.","caption":"Health Information Management","url":"https://www.himconnect.ca/patients/frequently-asked-questions/how-do-i-report-an-error-on-my-health-record","topics":["records","rights"],"tags":["Directory Link"],"keywords":"record correction fix mistakes inaccurate incorrect amend error medical chart notes wrong information change","related":[],"parts":[],"paths":{"correction":1,"records":13}},
 {"ref":"HIMCHILD","title":"Request a child’s health records","note":"Whose signature and what paperwork do I need to request my child’s chart?","caption":"Health Information Management","url":"https://www.himconnect.ca/patients/frequently-asked-questions/how-do-i-request-a-copy-of-my-childs-health-records","topics":["records","support","youth"],"tags":["Directory Link"],"keywords":"child minor parent guardian consent hospital chart medical record youth","related":[],"parts":[],"paths":{"youth":9,"records":14,"family":14}},
 {"ref":"OIPCREVIEW","title":"OIPC · Request a review of a records decision (PDF)","note":"How do I ask for a review if access to records was refused?","caption":"B.C. Information and Privacy Commissioner","url":"https://www.oipc.bc.ca/documents/infographics/2102#page=1","topics":["records","complaints"],"tags":["Independent Oversight","Directory Link"],"keywords":"refusal denied request review access file medical record hospital chart redacted FOI FIPPA","related":[],"parts":[],"paths":{"correction":5,"records":15}},
 {"ref":"PHSAASL","title":"Sign language, live captions and Deaf-Blind support","note":"How do I request an ASL interpreter, live captions or an intervenor for a health appointment?","caption":"Provincial Language Services","url":"https://www.phsa.ca/our-services/programs-services/provincial-language-services/deaf-deaf-blind-hard-of-hearing","topics":["support","access","rights"],"tags":["Directory Link"],"keywords":"ASL sign language interpreter deafblind hard of hearing captions captioning CART PHSA accessibility hospital signing American sign language","related":[],"parts":[],"paths":{"communication":2}},
@@ -1889,11 +1889,8 @@ function setupRightsBook(book){
   expand.setAttribute('aria-expanded',String(!example.hidden))
  }
  /* Shared source browser */
- function mountKnowledgeBase(root){
-  const data=JSON.parse(root.querySelector('#kb-catalogue').textContent)
-  const topics={rights:'My rights',forms:'Forms',hearing:'Review panel',cases:'Court cases',support:'Find help',complaints:'Complaints',records:'Records & privacy',treatment:'Treatment',leave:'Leave & discharge',timing:'Deadlines',police:'Police',legal:'Legal issues',youth:'Children & youth',access:'Language & accessibility',indigenous:'Indigenous support'}
-  const types=[...new Set(data.flatMap(r=>r.tags))].sort()
-  const paths={
+ function libraryQuestions(){
+  return {
    admission:'Why am I being held in hospital?',
    rights:'How can I speak to a rights advisor?',
    hearing:'How do I request a review hearing?',
@@ -1912,6 +1909,37 @@ function setupRightsBook(book){
    indigenous:'Where can I find Indigenous support?',
    police:'What if police were involved?'
   }
+ }
+ function libraryTopics(base){
+  const section=document.createElement('section'),heading=document.createElement('h2')
+  section.className='kb-start'
+  heading.textContent=base?'Explore the Knowledge Base':'Explore by topic'
+  section.append(heading)
+  const questions=libraryQuestions()
+  for(const [label,...keys] of [
+   ['Hospital care','admission','treatment','leave','police'],
+   ['Review hearings','hearing','prepare','result','lawyer'],
+   ['Records & complaints','records','correction','complaints','care'],
+   ['Finding support','rights','communication','family','youth','indigenous']
+  ]){
+   const group=document.createElement('details'),title=document.createElement('summary')
+   title.textContent=label
+   group.append(title)
+   for(const key of keys){
+    const link=document.createElement('a')
+    link.href=base+'#guide-'+key
+    link.textContent=questions[key]
+    group.append(link)
+   }
+   section.append(group)
+  }
+  return section
+ }
+ function mountKnowledgeBase(root){
+  const data=JSON.parse(root.querySelector('#kb-catalogue').textContent)
+  const topics={rights:'My rights',forms:'Forms',hearing:'Review panel',cases:'Court cases',support:'Find help',complaints:'Complaints',records:'Records & privacy',treatment:'Treatment',leave:'Leave & discharge',timing:'Deadlines',police:'Police',legal:'Legal issues',youth:'Children & youth',access:'Language & accessibility',indigenous:'Indigenous support'}
+  const types=[...new Set(data.flatMap(r=>r.tags))].sort()
+  const paths=libraryQuestions()
   const make=(tag,cls='',text='')=>{
    const element=document.createElement(tag)
    if(cls)element.className=cls
@@ -1942,6 +1970,12 @@ function setupRightsBook(book){
   const toggle=query('.kb-toggle'),reset=query('#clear-search'),note=query('.source-count'),empty=query('#no-matches')
   const topicSet=new Set(),typeSet=new Set(),groups=[...drawer.querySelectorAll('.kb-options')],buttons=[]
   const pick=query('.kb-pick'),kept=new Set()
+  const directory=intro?.classList.contains('kb-intro')?libraryTopics(''):null
+  const context=make('h2','kb-context'),related=make('details','kb-next')
+  if(directory){
+   context.tabIndex=-1
+   query('.kb-status').before(directory,context,related)
+  }
   let only=false
   const view=make('button','kb-view'),clear=make('button','kb-drop','Clear selection')
   view.type=clear.type='button'
@@ -1963,11 +1997,15 @@ function setupRightsBook(book){
    pick.append(option)
   }
   const quickKeys=['all','rights','forms','hearing','cases','support','complaints']
-  const initial=location.hash.slice(1)
   const pin={notice:'Form 13.1',law:'Section 34',advisor:'Section 34.3',review:'Section 25',form7:'Form 7',meeting:'Book a meeting'}
-  if(initial.startsWith('guide-')&&Object.hasOwn(paths,initial.slice(6)))pick.value=initial.slice(6)
-  if(Object.hasOwn(topics,initial))topicSet.add(initial)
-  if(Object.hasOwn(pin,initial))field.value=pin[initial]
+  function readLink(){
+   const key=location.hash.slice(1)
+   pick.value=key.startsWith('guide-')&&Object.hasOwn(paths,key.slice(6))?key.slice(6):''
+   topicSet.clear();typeSet.clear();only=false
+   if(Object.hasOwn(topics,key))topicSet.add(key)
+   field.value=Object.hasOwn(pin,key)?pin[key]:''
+  }
+  readLink()
   const nameOf=k=>k==='all'?'All':topics[k]||k
   const isType=k=>types.includes(k)
   const selected=k=>k==='all'?!pick.value&&!(topicSet.size+typeSet.size):(isType(k)?typeSet:topicSet).has(k)
@@ -2031,7 +2069,7 @@ function setupRightsBook(book){
     .replace(/\b(?:2nd|second medical) opinion\b/ig,'second opinion')
     .replace(/\b(?:move|change) (?:my |the )?(?:hearing )?date\b/ig,'reschedule')
     .replace(/\b(?:fill out|print|download) (?:a |the )?form\b/ig,'form')
-    .replace(/\b(?:translator|interpreter) (?:at|for) (?:my |the )?(?:review )?hearing\b/ig,'interpreter')
+    .replace(/\b(?:translator|interpreter) (?:at|for) (?:my |the )?(?:review )?hearing\b/ig,'interpreter hearing')
     .replace(/\b(?:get|make|file|submit|lodge) (?:a |an )?(?:formal )?complaint\b/ig,'complaint')
     .replace(/\b(?:m\.?h\.?r\.?b\.?)\b/ig,'MHRB').replace(/\battorneys?\b(?! general)/ig,'lawyer').replace(/\bform\s+seven\b/ig,'form 7').replace(/\b(section|s\.?)\s*(\d+(?:\.\d+)?)(?:\([a-z0-9.]+\))+/ig,'section $2')
    if(/^\d{1,2}(?:\.\d+)?$/.test(q))q=Number(q)<=22?'form '+q:'section '+q
@@ -2191,6 +2229,8 @@ function setupRightsBook(book){
     if(score>=0&&!guide){
      if(filing&&r.ref==='form')score+=60
      if(terms.includes('hearing')&&terms.includes('date')&&r.ref==='MHRBCONTACT')score+=40
+     if(terms.includes('hearing')&&terms.includes('interpreter')&&r.id==='998DA1DF')score+=40
+     if(r.ref==='HIMFIX'&&/\b(fix|correct|correction|wrong|inaccurate|error)\b/.test(typed))score+=50
      if(terms.includes('police')&&terms.includes('hospital')&&r.ref==='A28')score+=40
      if(terms.includes('patient')&&terms.includes('advocate')&&r.ref==='book')score+=45
      if(terms.includes('long')&&r.ref==='A23')score+=30
@@ -2244,6 +2284,23 @@ function setupRightsBook(book){
    const n=topicSet.size+typeSet.size
    toggle.querySelector('span').textContent=drawer.hidden?'Filters'+(n?' ('+n+')':''):'Close filters'
    query('.kb-question').textContent=paths[pick.value]||'Browse by question'
+   if(directory){
+    directory.hidden=!!(only||pick.value||n||field.value||!drawer.hidden)
+    if(context.dataset.path!==pick.value){
+     context.dataset.path=pick.value
+     context.hidden=related.hidden=!pick.value
+     context.textContent=paths[pick.value]||''
+     related.open=false
+     related.replaceChildren(make('summary','','Related questions'))
+     if(pick.value){
+      const current=directory.querySelector('a[href="#guide-'+pick.value+'"]')
+      for(const link of current.parentElement.querySelectorAll('a')){
+       if(link!==current)related.append(link.cloneNode(true))
+      }
+     }
+    }
+    back.textContent='↑ Back to search'+(kept.size?' · '+kept.size+' selected':'')
+   }
    reset.hidden=!field.value&&!n&&!tagSearch.value&&!pick.value
    note.textContent=visible+(visible===1?' source':' sources')+(only?' in selection':'')
    query('.kb-done').textContent=visible?'Show '+visible+(visible===1?' source':' sources'):'Close filters'
@@ -2271,6 +2328,23 @@ function setupRightsBook(book){
   tagSearch.oninput=()=>{tagFilter();reset.hidden=!field.value&&!topicSet.size&&!typeSet.size&&!tagSearch.value&&!pick.value}
   drawer.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();showDrawer(false)}}
   field.oninput=()=>{clearPin();filter()}
+  // Only the fixed question IDs belong in links. Free text stays in this tab.
+  if(directory)window.addEventListener('hashchange',event=>{
+   if(!root.isConnected)return
+   if(![event.oldURL,event.newURL].some(url=>new URL(url).hash.startsWith('#guide-')))return
+   readLink()
+   showDrawer(false)
+   if(pick.value){
+    context.focus({preventScroll:true})
+    context.scrollIntoView({block:'start'})
+   }else{
+    const hash=new URL(event.oldURL).hash
+    const prior=[...directory.querySelectorAll('a')].find(link=>link.hash===hash)
+    const summary=prior?.closest('details').querySelector('summary')
+    if(!directory.hidden&&summary)summary.focus()
+    else field.focus()
+   }
+  })
   field.onkeydown=e=>{
    if(e.key==='Enter'&&!e.isComposing){
     const first=list.querySelector('li:not([hidden]) .kb-primary')
