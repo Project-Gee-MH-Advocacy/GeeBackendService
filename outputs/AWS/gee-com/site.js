@@ -372,7 +372,16 @@ function showSupport(page){
 }
 function guideChoices(){
  const choices=all('[data-path]'),steps=all('.qa>details'),reset=$('.all-paths')
+ const menu=$('.choose-path'),field=menu.querySelector('input'),matches=$('.guide-matches')
+ const library=$('.guide-tools a:not(.back)').getAttribute('href')
  geePractical.guide(steps,false)
+ const interpreter=steps[2].querySelector('[data-question="interpreter"]')
+ if(interpreter){
+  const contact=document.createElement('p')
+  contact.className='board-contact'
+  contact.innerHTML='<a href="https://www.bcmhrb.ca/contact-us/" rel="noreferrer" target="_blank">Mental Health Review Board</a><a href="tel:+18336602325">Call 1-833-660-2325 in B.C.</a>'
+  interpreter.querySelector('.practical-next').after(contact)
+ }
  const actions=[
   ['Explore your options with a rights advisor','support'],
   ['Practise asking staff to explain','practice'],
@@ -389,19 +398,101 @@ function guideChoices(){
   action.dataset.open=target
   if(mode)action.dataset[mode]='1'
   action.textContent=label+' →'
-  step.append(action)
+  const sources=document.createElement('a')
+  sources.className='guide-sources'
+  sources.href=library+'#'+['guide-admission','rights','guide-hearing','guide-treatment','guide-rights','guide-complaints'][i]
+  sources.textContent='More sources on this topic →'
+  const quote=step.querySelector('blockquote')
+  const cue=document.createElement('strong')
+  cue.textContent='You can say'
+  quote.before(cue)
+  const firstGroup=step.querySelector('.practical-group')
+  step.insertBefore(action,firstGroup)
+  step.insertBefore(sources,firstGroup)
  })
- function pick(index){
+ const directory=libraryTopics(library)
+ $('.guide-grid').after(directory)
+ const list=menu.querySelector('[role=group]')
+ const options=[]
+ const clean=text=>text.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\b(records|hearings)\b/g,word=>word.slice(0,-1)).replace(/\btranslator\b/g,'interpreter').trim()
+ const aliases=['detention admission held certificate hospital stay go home here involuntary','notice form 13.1 explained','panel form 7','medication treatment second opinion','advice advocate talk','mistreatment staff care report']
+ const hints={
+  chart:'see access request hospital chart file health notes',
+  lawyer:'lawyer legal aid counsel representation speak talk',
+  interpreter:'language translation',
+  delay:'delay reschedule change date',
+  reasons:'result decision outcome',
+  family:'family',communication:'language translation accessibility',
+  youth:'child teen minor youth',leave:'home discharge',
+  correction:'fix correction wrong information error mistake inaccurate change health medical hospital chart notes'
+ }
+ for(const [index,step] of steps.entries()){
+  for(const item of [step,...step.querySelectorAll('.practical-group > details')]){
+   const label=item.querySelector('summary').textContent
+   const extra=item===step?choices[index].textContent+' '+aliases[index]:item.parentElement.querySelector('h3').textContent
+   const key=item===step?'':item.querySelector('[data-question]')?.dataset.question
+   options.push({index,item,label,terms:clean(label+' '+extra+' '+(hints[key]||''))})
+  }
+ }
+ for(const link of directory.querySelectorAll('a')){
+  const key=link.hash.slice(7)
+  options.push({label:link.textContent,terms:clean(link.textContent+' '+(hints[key]||'')),link})
+ }
+ const status=document.createElement('p')
+ status.setAttribute('role','status')
+ matches.before(status)
+ function search(){
+  const query=clean(field.value)
+  matches.replaceChildren()
+  list.hidden=!!query
+  matches.hidden=!query
+  status.textContent=''
+  if(!query)return
+  const words=query.split(' ').filter(word=>!/^(how|can|do|i|a|the|my|to|get|want|need|an|for|is|of|what|when|where|why|would|could|am|are|me|at|with|find|please)$/.test(word))
+  for(const {index,item,label,terms,link} of options){
+   if(!words.length||!words.every(word=>terms.includes(word)))continue
+   if(link){
+    const source=link.cloneNode(true)
+    source.textContent='Sources · '+label
+    matches.append(source)
+    continue
+   }
+   const button=document.createElement('button')
+   button.textContent=label
+   button.onclick=()=>pick(index,item)
+   matches.append(button)
+  }
+  const count=matches.childElementCount
+  status.textContent=count?count+(count===1?' question':' questions'):'No questions found. Try “hearing” or “records”.'
+  if(!count)list.hidden=false
+ }
+ function pick(index,item=steps[index]){
+  field.value='';search()
   choices.forEach((btn,n)=>btn.setAttribute('aria-pressed',n===index))
   steps.forEach((step,n)=>{step.hidden=index!==-1&&index!==n;step.open=index===n||index===-1&&n===0})
   reset.hidden=index===-1
   if(index!==-1){
-   steps[index].querySelector('summary').focus({preventScroll:true})
-   steps[index].scrollIntoView({block:'nearest'})
+   item.open=true
+   const title=item.querySelector('summary')
+   title.focus({preventScroll:true})
+   const rect=title.getBoundingClientRect()
+   if(rect.top<0||rect.bottom>innerHeight*.55)title.scrollIntoView({block:'start'})
+  }
+ }
+ field.oninput=search
+ field.onkeydown=event=>{
+  if(event.key==='Enter'&&!event.isComposing&&matches.firstElementChild){
+   event.preventDefault()
+   matches.firstElementChild.click()
   }
  }
  choices.forEach((btn,n)=>btn.onclick=()=>pick(n))
+ for(const [index,step] of steps.entries()){
+  step.addEventListener('toggle',()=>choices[index].classList.toggle('reading',step.open))
+ }
+ choices[0].classList.add('reading')
  reset.onclick=()=>{pick(-1);choices[0].focus()}
+ menu.hidden=false
  pick(-1)
 }
 

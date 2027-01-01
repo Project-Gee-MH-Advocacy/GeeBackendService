@@ -165,13 +165,8 @@ public final class SiteBuild {
             """.formatted(Stack.deflate(css.getBytes(UTF_8)));
     }
 
-    private static String style(boolean offline, String styles) throws IOException {
+    private static String style(String styles) throws IOException {
         String shared = PublicSite.PRACTICAL_CSS + PublicSite.FACT_CHECKER_CSS;
-        if (!offline) {
-            String admin = PublicSite.ADMIN_CSS;
-            if (admin.startsWith(PublicSite.PRACTICAL_CSS)) admin = admin.substring(PublicSite.PRACTICAL_CSS.length());
-            shared += admin;
-        }
         styles = compactCss(styles);
         return replace(styles, PUBLIC_STYLES, compactCss(shared) + STORY_STYLES);
     }
@@ -366,10 +361,17 @@ public final class SiteBuild {
         String how = section(base, "/* How Gee works */", "/* Same-tab pages and inline controls. */");
         String help = section(base, "/* Direct help and situation-based reading */",
             "/* A fixed writing area leaves the conversation independently scrollable. */");
-        base = replace(replace(replace(base, origin, ""), how, ""), help, "");
-        page = replace(page, "STYLES", style(offline, base) + icons);
+        // Compress secondary styles together, keeping footer rules in cascade order.
+        // Leave the navigation, primary reading layout, direct links and chat in the initial CSS.
+        String footer = section(base, "/* Same footer as the founder site. */", "/* End shared footer */");
+        String refinements = section(base, "/* Quiet mobile footer.", "/* End footer refinements */");
+        check(PublicSite.ADMIN_CSS.startsWith(PublicSite.PRACTICAL_CSS), "Expected shared styles first");
+        String admin = offline ? "" : PublicSite.ADMIN_CSS.substring(PublicSite.PRACTICAL_CSS.length());
+        for (String block : List.of(origin, how, help, footer, refinements)) base = replace(base, block, "");
+        String secondary = String.join("\n", footer, refinements, admin, origin, help, how);
+        page = replace(page, "STYLES", style(base) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(origin + "\n" + help + "\n" + how)));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(secondary)));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");
