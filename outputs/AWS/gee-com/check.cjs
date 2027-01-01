@@ -341,6 +341,9 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
    assert.equal(await p.locator('.actions .primary').innerText(),'Explore Your Rights')
+   assert(await p.locator('.hero .actions a').evaluateAll(links=>links.every(link=>
+     getComputedStyle(link).backgroundImage.startsWith('linear-gradient(90deg,'))),
+     'Landing buttons should fade from left to right at '+width)
    assert(rights.height>=48 && rights.bottom<=advocate.top && advocate.height>=44)
    assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
    assert(rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
