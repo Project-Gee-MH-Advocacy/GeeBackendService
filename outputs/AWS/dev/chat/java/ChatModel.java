@@ -39,7 +39,9 @@ final class ChatModel extends Dev {
         status = "AI available on request";
     }
     synchronized void budget(int cost) {
-        long now = System.nanoTime();
+        budget(cost,System.nanoTime());
+    }
+    synchronized void budget(int cost,long now) {
         while (!usage.isEmpty() && now - usage.getFirst().at >= 60_000_000_000L) usage.removeFirst();
         require(cost > 0 && usage.stream().mapToLong(Usage::maximum).sum() + cost <= Sonnet.LIMIT);
         usage.addLast(new Usage(now,cost));
@@ -68,10 +70,12 @@ final class ChatModel extends Dev {
     }
 
     static Map<String,Object> fictional(String key) {
-        var config = parse(resource("bedrock.json"));
+        return fictional(key,parse(resource("bedrock.json")),Dev::local);
+    }
+    static Map<String,Object> fictional(String key,Map<String,?> config,Supplier<Aws> clients) {
         require(Boolean.TRUE.equals(config.get("awsActivation")) && REGION.equals(config.get("region"))
                 && Sonnet.MODEL.equals(config.get("modelId")));
         require("status".equals(key) || FictionalChat.TOPICS.containsKey(key));
-        return "status".equals(key) ? FictionalChat.invoke(local(),"status","map") : FictionalChat.invoke(local(),"chat",key);
+        return "status".equals(key) ? FictionalChat.invoke(clients.get(),"status","map") : FictionalChat.invoke(clients.get(),"chat",key);
     }
 }

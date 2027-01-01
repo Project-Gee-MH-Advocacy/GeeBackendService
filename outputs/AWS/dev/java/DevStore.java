@@ -13,8 +13,8 @@ class DevStore extends Dev {
         require(table.startsWith("project-g-synthetic-dev-Records-") && BUCKET.equals(bucket)
             && key.startsWith("arn:aws:kms:"+REGION+":"+ACCOUNT+":key/"));
     }
-    static DevStore configure() {
-        var aws=local();
+    static DevStore configure() { return configure(local()); }
+    static DevStore configure(Aws aws) {
         var out=outputs(aws,"project-g-synthetic-dev");
         var queues=new HashMap<String,String>();
         for(String kind:TYPES) queues.put(kind,str(out,Character.toUpperCase(kind.charAt(0))+kind.substring(1)+"Queue"));

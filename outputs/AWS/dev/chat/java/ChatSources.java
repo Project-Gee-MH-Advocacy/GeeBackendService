@@ -136,16 +136,19 @@ final class ChatSources extends Dev {
         return "6BEB2BE4 · SEQ 16";
     }
     public static void main(String[] args) {
+        review(args,APPROVED,()->LocalDate.now(ZoneOffset.UTC),System::exit);
+    }
+    static void review(String[] args,Map<String,String> approved,java.util.function.Supplier<LocalDate> today,java.util.function.IntConsumer exit) {
         require(args.length == 0);
         Map<String,Map<String,Object>> refs;
         try { refs = evidence(); } catch (RuntimeException invalid) { refs = Map.of(); }
         boolean blocked = false;
-        for (var entry : APPROVED.entrySet()) {
-            var issues = inspect(entry.getKey(),refs,FACTS,entry.getValue(),LocalDate.now(ZoneOffset.UTC));
+        for (var entry : approved.entrySet()) {
+            var issues = inspect(entry.getKey(),refs,FACTS,entry.getValue(),today.get());
             System.out.println(entry.getKey() + " | " + CHECKED + " | " +
                     (issues.isEmpty() ? "Matches reviewed snapshot" : String.join(", ",issues)) + " | No professional review recorded");
             blocked |= !issues.isEmpty();
         }
-        if (blocked) System.exit(1);
+        if (blocked) exit.accept(1);
     }
 }

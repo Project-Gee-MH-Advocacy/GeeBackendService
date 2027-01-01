@@ -44,6 +44,9 @@ public final class SonnetWatch extends Dev {
         String table=FictionalChat.environment(NAME);
         var aws=new Aws(null,REGION,38);
         String owner=System.getenv("OWNER");
+        return handle(aws,table,owner,event);
+    }
+    Map<String,Object> handle(Aws aws,String table,String owner,Map<String,Object> event) {
         require(event.equals(Map.of("operation","check-dev-quota")) || event.equals(Map.of("operation","preflight")));
         try {
             if(event.get("operation").equals("preflight")) {

@@ -1,20 +1,21 @@
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.Supplier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Explicit synthetic-account integration and recovery operations. No automatic invocation. */
 final class Drills extends Dev {
     static final String VAULT="project-gee-synthetic-dev";
-    static void waitFor(int tries,int seconds,java.util.function.BooleanSupplier complete) throws InterruptedException {
+    interface Pause { void sleep(long millis) throws InterruptedException; }
+    static void waitFor(int tries,int seconds,Pause pause,java.util.function.BooleanSupplier complete) throws InterruptedException {
         for(int retry=0;retry<tries;retry++) {
             if(complete.getAsBoolean()) return;
-            Thread.sleep(seconds*1000L);
+            pause.sleep(seconds*1000L);
         }
         throw new IllegalStateException("DEV operation timed out");
     }
-    static void integration(Path receipts) throws Exception {
-        var store=DevStore.configure();
+    static void integration(Path receipts,DevStore store,Pause pause) throws Exception {
         require(!Files.isSymbolicLink(receipts));
         var jobs=Files.exists(receipts)?parse(Files.readAllBytes(receipts)):map();
         require(Media.FIXTURES.values().containsAll(jobs.keySet()));
@@ -26,7 +27,7 @@ final class Drills extends Dev {
             jobs.put(name,row.get("id")); Files.write(receipts,bytes(jobs),StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING,LinkOption.NOFOLLOW_LINKS);
         }
         var states=map();
-        waitFor(80,5,()->{
+        waitFor(80,5,pause,()->{
             jobs.forEach((name,id)->{
                 var row=store.get(id.toString());
                 require(!row.containsKey("timeline") && Boolean.TRUE.equals(row.get("draft")) && name.equals(Media.FIXTURES.get(row.get("sha"))));
@@ -50,8 +51,7 @@ final class Drills extends Dev {
         require(arn.equals(info.get("TableArn")) && "ACTIVE".equals(info.get("TableStatus")) && key.equals(kms(info))
             && rows(info.get("GlobalSecondaryIndexes")).stream().anyMatch(i->"Timeline".equals(i.get("IndexName"))));
     }
-    static void recovery() throws Exception {
-        var store=DevStore.configure();
+    static void recovery(DevStore store,Pause pause) throws Exception {
         try {
             String name=store.table,token=token(12),target="project-g-dev-restore-"+token;
             var backups=obj(store.db("DescribeContinuousBackups",map("TableName",name)),"ContinuousBackupsDescription","PointInTimeRecoveryDescription");
@@ -59,12 +59,12 @@ final class Drills extends Dev {
             var marker=map("id","check-"+token,"status","RECOVERY_TEST","expires",epoch()+86400);
             store.insert(marker);
             String arn=str(obj(store.db("CreateBackup",map("TableName",name,"BackupName",target)),"BackupDetails"),"BackupArn");
-            waitFor(120,5,()->"AVAILABLE".equals(obj(store.db("DescribeBackup",map("BackupArn",arn)),"BackupDescription","BackupDetails").get("BackupStatus")));
+            waitFor(120,5,pause,()->"AVAILABLE".equals(obj(store.db("DescribeBackup",map("BackupArn",arn)),"BackupDescription","BackupDetails").get("BackupStatus")));
             var key=attributes(map("id",marker.get("id")));
             store.db("DeleteItem",map("TableName",name,"Key",key)); require(store.get(str(marker,"id")).isEmpty());
             String kms=kms(table(store,name));
             store.db("RestoreTableFromBackup",map("TargetTableName",target,"BackupArn",arn,"SSESpecificationOverride",map("Enabled",true,"SSEType","KMS","KMSMasterKeyId",kms)));
-            waitFor(180,10,()->"ACTIVE".equals(table(store,target).get("TableStatus")));
+            waitFor(180,10,pause,()->"ACTIVE".equals(table(store,target).get("TableStatus")));
             String expected="arn:aws:dynamodb:"+REGION+":"+ACCOUNT+":table/"+target;
             try {
                 validate(table(store,target),kms,expected);
@@ -72,7 +72,7 @@ final class Drills extends Dev {
             } finally {
                 if(expected.equals(table(store,target).get("TableArn"))) {
                     store.db("DeleteTable",map("TableName",target));
-                    waitFor(120,5,()->{
+                    waitFor(120,5,pause,()->{
                         try { table(store,target); return false; }
                         catch(Aws.Failure e) { if(e.code.equals("ResourceNotFoundException")) return true; throw e; }
                     });
@@ -92,8 +92,7 @@ final class Drills extends Dev {
         return parse(aws.request("backup",content==null?"GET":"PUT",path,Map.of(),Map.of("content-type","application/json"),
             content==null?new byte[0]:bytes(content)));
     }
-    static void operations() throws Exception {
-        var store=DevStore.configure();
+    static void operations(DevStore store,Pause pause) throws Exception {
         var aws=store.aws;
         var output=outputs(aws,"project-gee-operations-dev");
         String queue=str(output,"AlertQueue"),alarm="ProjectGee-DEV-AlertTest";
@@ -128,13 +127,13 @@ final class Drills extends Dev {
                 }
             }
             if(notified && state.equals("COMPLETED")) return;
-            Thread.sleep(5000);
+            pause.sleep(5000);
         }
         throw new IllegalStateException("Verify DEV alarm and backup");
     }
-    static void vault(String jobId) throws Exception {
+    static void vault(String jobId,Supplier<DevStore> stores,Pause pause) throws Exception {
         require(jobId.matches("[a-zA-Z0-9-]{1,128}"));
-        var store=DevStore.configure();
+        var store=stores.get();
         var aws=store.aws;
         var job=backup(aws,"/backup-jobs/"+jobId,null);
         require(store.tableArn().equals(job.get("ResourceArn")) && "COMPLETED".equals(job.get("State")) && VAULT.equals(job.get("BackupVaultName")));
@@ -157,10 +156,10 @@ final class Drills extends Dev {
             "Tags",List.of(map("Key","Environment","Value","DEV")))),"Role");
         try {
             aws.call("iam","PutRolePolicy",map("RoleName",target,"PolicyName","RestoreOneTable","PolicyDocument",Json.stringify(policy)));
-            Thread.sleep(18000);
+            pause.sleep(18000);
             String op=str(backup(aws,"/restore-jobs",map("RecoveryPointArn",point,"IamRoleArn",role.get("Arn"),"ResourceType","DynamoDB",
                 "Metadata",map("encryptionType","KMS","kmsMasterKeyArn",key,"targetTableName",target))),"RestoreJobId");
-            waitFor(180,10,()->{
+            waitFor(180,10,pause,()->{
                 var result=backup(aws,"/restore-jobs/"+op,null);
                 require(!Set.of("FAILED","ABORTED").contains(result.get("Status")));
                 if(!"COMPLETED".equals(result.get("Status"))) return false;

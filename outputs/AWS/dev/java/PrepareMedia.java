@@ -9,10 +9,13 @@ import java.util.regex.*;
  * then pin outputs to the source digest. Lambda never runs an external decoder.
  */
 final class PrepareMedia extends Dev {
+    interface Decoder { Process start(ProcessBuilder command) throws java.io.IOException; }
     public static void main(String[] args) throws Exception {
+        prepare(args,ROOT.resolve("media"),ProcessBuilder::start);
+    }
+    static void prepare(String[] args,Path dest,Decoder decoder) throws Exception {
         require(args.length==1 && Files.isExecutable(Path.of(args[0])));
         var manifest=map();
-        var dest=ROOT.resolve("media");
         Files.createDirectories(dest);
         for (var entry:parse(resource("fixtures.json")).entrySet()) {
             String name=entry.getValue().toString(), sha=entry.getKey();
@@ -30,7 +33,7 @@ final class PrepareMedia extends Dev {
                     command.addAll(type.equals("poster.jpg")?List.of("-map","0:v:0","-frames:v","1","-vf","scale=480:-2","-update","1"):
                         List.of("-map","0:a:0","-vn","-ac","1","-ar","16000","-sample_fmt","s16","-map_metadata","-1","-f","flac"));
                     command.add(dest.resolve(out).toString());
-                    var proc=new ProcessBuilder(command).redirectInput(input.toFile()).redirectError(tmp.toFile()).start();
+                    var proc=decoder.start(new ProcessBuilder(command).redirectInput(input.toFile()).redirectError(tmp.toFile()));
                     if (!proc.waitFor(45,TimeUnit.SECONDS)) { proc.destroyForcibly(); throw new IllegalStateException("Media timeout"); }
                     String info=Files.readString(tmp);
                     if(proc.exitValue()!=0 && type.equals("speech.flac") && info.contains("matches no streams")) continue;

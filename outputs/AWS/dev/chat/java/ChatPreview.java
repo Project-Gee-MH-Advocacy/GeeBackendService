@@ -35,6 +35,16 @@ final class ChatPreview extends Dev implements AutoCloseable {
 
     ChatPreview(int port, ChatModel model, Function<String,Map<String,Object>> fiction, Assets assets,
                 Consumer<String> log) throws IOException {
+        this(port,model,fiction,assets,log,ChatPreview::open);
+    }
+    interface Listener { HttpServer create(int port) throws IOException; }
+    private static HttpServer open(int port) throws IOException {
+        System.setProperty("sun.net.httpserver.maxReqTime", "7");
+        System.setProperty("sun.net.httpserver.maxReqHeaders", "48");
+        return HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
+    }
+    private ChatPreview(int port, ChatModel model, Function<String,Map<String,Object>> fiction, Assets assets,
+                Consumer<String> log,Listener listener) throws IOException {
         this.model = model;
         this.fiction = fiction;
         this.assets = assets;
@@ -45,9 +55,7 @@ final class ChatPreview extends Dev implements AutoCloseable {
             origin = "http://" + host;
             return;
         }
-        System.setProperty("sun.net.httpserver.maxReqTime", "7");
-        System.setProperty("sun.net.httpserver.maxReqHeaders", "48");
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1",port),32);
+        server = listener.create(port);
         host = "127.0.0.1:" + server.getAddress().getPort();
         origin = "http://" + host;
         server.setExecutor(pool);
@@ -74,8 +82,8 @@ final class ChatPreview extends Dev implements AutoCloseable {
         ticket = null;
         request.getResponseHeaders().set("Set-Cookie",name + "=" + secret + "; Path=/; HttpOnly; SameSite=Strict");
     }
-    private synchronized void limit() {
-        long now = System.nanoTime();
+    private synchronized void limit() { limit(System.nanoTime()); }
+    synchronized void limit(long now) {
         while (!calls.isEmpty() && now - calls.getFirst() > 60_000_000_000L) calls.removeFirst();
         require(calls.size() < 24);
         calls.addLast(now);
@@ -161,14 +169,17 @@ final class ChatPreview extends Dev implements AutoCloseable {
             }
         }
     }
-    static void run(boolean advocacy, boolean fixture, boolean mock) throws Exception {
+    static ChatPreview preview(boolean advocacy, boolean fixture, boolean mock,Listener listener) throws IOException {
         var model = new ChatModel();
         model.status = mock ? "Simulated AI" : "Prepared replies · Sonnet is separate";
         Function<String,Map<String,Object>> service = advocacy ? null : ChatModel::fictional;
         if (fixture) service = key -> !mock ? map("state","pending") : key.equals("status") ? map("state","ready") :
                 map("state","answered","reply",Map.of("map","May I have a map?","quiet","Is there a quiet seat?",
                         "book","The singing sea.").get(key));
-        try (var server = new ChatPreview(advocacy ? 46932 : 0,model,service,Assets.load(model,advocacy),System.out::println)) {
+        return new ChatPreview(advocacy ? 46932 : 0,model,service,Assets.load(model,advocacy),System.out::println,listener);
+    }
+    static void run(boolean advocacy, boolean fixture, boolean mock) throws Exception {
+        try (var server = preview(advocacy,fixture,mock,ChatPreview::open)) {
             System.out.println(server.link());
             Thread.sleep(Duration.ofHours(8));
         }

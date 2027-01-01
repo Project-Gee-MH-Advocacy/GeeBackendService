@@ -82,12 +82,15 @@ final class DeployWatch extends Dev {
         return map("Resources",resources);
     }
     static byte[] archive() throws IOException {
+        return archive(type->type.getResourceAsStream("/"+type.getName()+".class"));
+    }
+    static byte[] archive(java.util.function.Function<Class<?>,InputStream> classes) throws IOException {
         var out=new ByteArrayOutputStream();
         try(var zip=new ZipOutputStream(out)) {
             for(Class<?> type:List.of(Aws.class,Aws.Failure.class,Aws.Response.class,Json.class,Dev.class,Invitations.class,
                 Sonnet.class,FictionalChat.class,FictionalChat.Topic.class,SonnetWatch.class,DevPrompt.class)) {
                 String file=type.getName()+".class";
-                try(var in=type.getResourceAsStream("/"+file)) {
+                try(var in=classes.apply(type)) {
                     require(in!=null);
                     var entry=new ZipEntry(file);
                     entry.setTimeLocal(LocalDateTime.of(2025,1,1,0,0)); zip.putNextEntry(entry);
@@ -102,9 +105,9 @@ final class DeployWatch extends Dev {
         }
         return out.toByteArray();
     }
-    static void deploy(String op) throws Exception {
+    static void deploy(String op,java.util.function.Supplier<Aws> clients,Drills.Pause pause) throws Exception {
         require(Set.of("create","update").contains(op));
-        var aws=local();
+        var aws=clients.get();
         String table=str(outputs(aws,"project-g-identity-dev"),"SessionTable");
         require(table.startsWith("project-g-identity-dev-Sessions-"));
         var encryption=obj(aws.call("dynamodb","DescribeTable",map("TableName",table)),"Table","SSEDescription");
@@ -123,7 +126,7 @@ final class DeployWatch extends Dev {
         aws.call("cloudformation",op.equals("create")?"CreateStack":"UpdateStack",map("StackName",STACK,
             "TemplateBody",body,"Capabilities",List.of("CAPABILITY_IAM"),"Tags",List.of(map("Key","Environment","Value","DEV"),map("Key","Project","Value","ProjectGee"))));
         for(int retry=0;retry<90;retry++) {
-            Thread.sleep(5000);
+            pause.sleep(5000);
             String state=str(rows(aws.call("cloudformation","DescribeStacks",map("StackName",STACK)).get("Stacks")).getFirst(),"StackStatus");
             if(state.equals(op.toUpperCase(Locale.ROOT)+"_COMPLETE")) return;
             require(state.endsWith("_IN_PROGRESS") && !state.contains("ROLLBACK"));

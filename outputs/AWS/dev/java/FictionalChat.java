@@ -54,9 +54,12 @@ public final class FictionalChat extends Dev {
         return map("state",state);
     }
     static String environment(String name) {
-        require(name.equals(System.getenv("AWS_LAMBDA_FUNCTION_NAME")) && REGION.equals(System.getenv("AWS_REGION"))
-            && ACCOUNT.equals(System.getenv("DEV_ACCOUNT")));
-        String table=System.getenv("TABLE");
+        return environment(name,System::getenv);
+    }
+    static String environment(String name,java.util.function.Function<String,String> env) {
+        require(name.equals(env.apply("AWS_LAMBDA_FUNCTION_NAME")) && REGION.equals(env.apply("AWS_REGION"))
+            && ACCOUNT.equals(env.apply("DEV_ACCOUNT")));
+        String table=env.apply("TABLE");
         require(table!=null && table.startsWith("project-g-identity-dev-Sessions-"));
         return table;
     }
