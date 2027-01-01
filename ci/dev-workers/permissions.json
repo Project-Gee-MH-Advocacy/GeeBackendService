@@ -125,6 +125,23 @@
           "aws:CalledViaLast": "cloudformation.amazonaws.com"
         }
       }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "events:DescribeRule",
+        "events:ListTargetsByRule",
+        "events:ListTagsForResource"
+      ],
+      "Resource": [
+        "arn:aws:events:ca-central-1:436001847949:rule/project-g-synthetic-dev-AudioReady-WY8mQeGqBBOY",
+        "arn:aws:events:ca-central-1:436001847949:rule/project-g-synthetic-dev-TranscriptReady-0qlkaV8M0h2x"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
     }
   ]
 }
