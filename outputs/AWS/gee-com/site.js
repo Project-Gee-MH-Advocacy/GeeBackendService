@@ -184,7 +184,7 @@ document.addEventListener('click',e=>{
  if(e.isTrusted&&a.dataset.open==='gee'&&prev==='gee')expandChat()
  if(a.dataset.opinion){
   const field=panel.querySelector('textarea')
-  field.value='Can I get a second opinion?';field.dataset.suggested=field.value
+  field.value='Can I get a second opinion?'
   field.dispatchEvent(new Event('input'));field.focus()
  }
 })

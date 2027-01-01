@@ -34,7 +34,7 @@ class El {
  append(...nodes){for(const n of nodes){n.remove();n.parent=this;this.children.push(n)}}
  prepend(...nodes){
   if(this.text){this.append(new El('text','',this.text));this.text=''}
-  for(const val of nodes.reverse()){const n=typeof val==='string'?new El('text','',val):val;n.parent=this;this.children.unshift(n)}
+  for(const val of nodes.reverse()){const n=typeof val==='string'?new El('text','',val):val;n.remove();n.parent=this;this.children.unshift(n)}
  }
  after(n){n.parent=this.parent;this.parent.children.splice(this.parent.children.indexOf(this)+1,0,n)}
  insertBefore(n,anchor){n.parent=this;this.children.splice(this.children.indexOf(anchor),0,n)}
@@ -70,8 +70,25 @@ async function main(){
  }}
  ctx.window=ctx
  vm.runInNewContext(script,ctx)
+ // Observe the input reaching the local matcher, including whitespace and typos.
+ let matched
+ const guide=vm.runInContext('geePractical',ctx),chat=guide.chat
+ guide.chat=(...args)=>{
+  const api=chat(...args)
+  return {...api,get(text){matched=text;return api.get(text)}}
+ }
  const reports=[]
  ctx.startQuestions(page,target=>reports.push(target),()=>{})
+ // A send during local catalogue loading clears the composer synchronously.
+ field.value='What is an approved home under the Mental Health Act?'
+ field.oninput()
+ const early=q('.send-question').onclick()
+ assert.equal(field.value,'')
+ assert.equal(q('.draft-status').textContent,'Checking available topics…')
+ field.value='  A second draft  ';field.oninput()
+ await early
+ assert.equal(field.value,'  A second draft  ')
+ assert.equal(log.childElementCount,0)
  // The public catalogue must finish streaming and decompressing before a question can be sent.
  const mode=q('.about-chat'),readyUntil=performance.now()+3000
  while(!mode.textContent.includes('AI can make mistakes.')&&performance.now()<readyUntil){
@@ -79,9 +96,15 @@ async function main(){
  }
  assert.match(mode.textContent,/AI can make mistakes.*No one monitors this chat/)
  function ask(s='How do I challenge my detention?'){
+  matched=undefined
   field.value=s;field.oninput();q('.send-question').onclick()
   const exchange=log.lastElementChild
   assert.equal(exchange.className,'chat-exchange')
+  assert.equal(field.value,'')
+  assert.deepEqual(exchange.children.map(n=>n.className),['gee-bubble'])
+  assert.deepEqual(exchange.querySelectorAll('.speaker').map(n=>n.querySelector('strong').textContent),['Gee Agent'])
+  assert.doesNotMatch(exchange.textContent,/In short,|Your topic:|Your message is hidden|TestExample/)
+  assert(!exchange.querySelector('h3'))
   return exchange.querySelector('.gee-turn')
  }
  const rating=n=>n.querySelector('.fact-checker-grade').textContent
@@ -95,6 +118,27 @@ async function main(){
   assert(!turn.querySelector('.answer-sources').contains(head))
  }
  const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.fact-checker-confidence')).onclick()
+ for(const greeting of ['hi','  Hi!  ','HELLO\nGee']){
+  const turn=ask(greeting)
+  assert.equal(matched,greeting)
+  assert.match(turn.querySelector('.answer-text').textContent,/I can explain/)
+  assert.doesNotMatch(log.textContent,/How can Gee help\?/)
+  assert(!turn.querySelector('.ai-request'))
+ }
+ assert.deepEqual(requests,['status'])
+ const draft='  Unsent example\n  '
+ field.value=draft;field.oninput()
+ q('.chat-prompts').firstElementChild.onclick()
+ assert.equal(field.value,draft)
+ assert(!log.textContent.includes(draft))
+ q('.erase').onclick()
+ await q('.chat-prompts').firstElementChild.onclick()
+ assert.equal(field.value,'')
+ assert.equal(log.childElementCount,1)
+ assert.equal(matched,'Why can’t I leave?')
+ assert(!log.textContent.includes(matched))
+ assert(!log.querySelector('.patient-bubble'))
+ q('.erase').onclick()
  assert.equal(rating(ask('I feel alone.')),'Not scored')
  assert.equal(rating(ask('My name is TestExample.')),'Not scored')
  // A privacy warning must not trap the next general question. The reviewed
@@ -104,7 +148,8 @@ async function main(){
  const beforeRights=requests.length
  for(const text of [typo,rights,'What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
-  assert.equal(turn.closest('.chat-exchange').querySelector('.chat-question')?.textContent,rights,text)
+  assert.equal(matched,text)
+  assert(!turn.closest('.chat-exchange').textContent.includes(rights))
   assert.match(turn.querySelector('.answer-text').textContent,/rights notice in writing/)
   assert.match(turn.querySelector('.direct-source').href,/#section34$/)
   assert.equal(rating(turn),'High')
@@ -123,7 +168,9 @@ async function main(){
  assert(!urgent.querySelector('.ai-request'))
  assert.equal(requests.length,beforeRights)
  q('.erase').onclick()
- assert.equal(rating(ask('How do I complain about my nurse?')),'High')
+ const practical=ask('How do I complain about my nurse?')
+ assert.equal(rating(practical),'High')
+ assert(!practical.textContent.includes('How do I complain about my nurse?'))
  const goal=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'ai/guide.json'))).goals
  function guidedReply(topic){
   const [,,facts,ask]=goal.find(([label])=>label.includes(topic))
@@ -137,6 +184,8 @@ async function main(){
  }
  payload=guidedReply('written reasons for detention')
  const reasons=ask('Why can’t I leave?')
+ assert(reasons.querySelector('.ai-topics'))
+ assert(!reasons.textContent.includes('Why can’t I leave?'))
  await reasons.querySelector('.ask-ai').onclick()
  singleReply(reasons)
  assert(reasons.querySelector('.ai-answer'))
@@ -237,8 +286,28 @@ async function main(){
  assert.equal(rating(turn),'Not scored')
  payload=pass;delay=true;turn=ask()
  const pending=turn.querySelector('.ask-ai').onclick()
+ assert(!turn.querySelector('.ai-topics'))
+ assert(!log.querySelector('.patient-bubble'))
  q('.erase').onclick();release();await pending
  assert.equal(log.childElementCount,0)
- console.log('PASS Fact Checker prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
+ // An automatic request and its explicit retry must never expose a question.
+ delay=false;customize.checked=false;payload={state:'offline'}
+ const beforeRetry=requests.length
+ turn=ask()
+ async function waitFor(selector){
+  const until=performance.now()+2000
+  while(!turn.querySelector(selector)&&performance.now()<until)await new Promise(resolve=>setTimeout(resolve,5))
+  assert(turn.querySelector(selector),selector)
+  assert(!log.querySelector('.ai-topics'))
+  assert(!log.querySelector('.patient-bubble'))
+  assert(!log.textContent.includes('How do I challenge my detention?'))
+ }
+ await waitFor('.gee-again')
+ payload=pass
+ turn.querySelector('.gee-again').onclick()
+ await waitFor('.ai-answer')
+ assert.equal(requests.length,beforeRetry+2)
+ assert.equal(requests.at(-1),requests.at(-2))
+ console.log('PASS Fact Checker, unchanged input, reply-only transcript, prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

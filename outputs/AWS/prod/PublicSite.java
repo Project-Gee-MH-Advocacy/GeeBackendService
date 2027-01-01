@@ -90,7 +90,7 @@ public final class PublicSite {
     static final String ADMIN_CSS = PRACTICAL_CSS + checked(read(PROD.resolve("admin.css")), "</style");
 
     static String practicalScript() {
-        return checked(pinned("practical.js", "ceedae12d5b614d864a3d634b5866b57ff89a4518a3d09e42b7ef27773c13c58"), "</script");
+        return checked(pinned("practical.js", "95544b84bb336ffd8f51b4f7a5b402992ddfe02b22090028ee0cd31a8689d00b"), "</script");
     }
 
     // Deliberate navigation only. No probe, return URL, or credentials on either public host.

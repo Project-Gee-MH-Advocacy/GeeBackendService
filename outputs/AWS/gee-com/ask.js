@@ -96,6 +96,7 @@ function startQuestions(page,countAnswer,activity){
    !/\b(i|im|me|my|we|us|our|now|today|here|danger|tonight|help me)\b/.test(words)
   const risk=generalLaw?words.replace(/\b(?:someone|a person|a witness) (?:is )?threatened for\b/g,'person facing retaliation for'):words
   if(/\b(unsafe|being hurt|threatened|in danger|might hurt|not sure im safe|afraid for my safety)\b/.test(risk))return 'safety'
+  if(rightsPrompt.test(s))return 'notice'
   if(topics.has(s))return topics.get(s)
   const general=s.replace(/\b(?:form\s*(?:13\.1|4\.[12]|7|seven)|section\s*(?:22(?:\(1\))?|25|31|34(?:\.3)?))\b/g,'')
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
@@ -147,11 +148,13 @@ function startQuestions(page,countAnswer,activity){
   return e
  }
  const updateButton=()=>{send.disabled=!field.value.trim()}
- const practical=geePractical.chat(prompts,field,updateButton)
- // The topic picker fills an approved prompt before the click bubbles here.
- prompts.addEventListener('click',e=>{
-  if(e.target.closest('button')&&field.value&&field.value===field.dataset.suggested)show()
- })
+ const practical=geePractical.chat(prompts,choose)
+ // Suggestions have their own path. Never write them into the composer.
+ function choose(prompt){
+  if(!field.value)return show(prompt)
+  q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
+  field.focus({preventScroll:true})
+ }
  const cue=q('.turn-cue')
  const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'})
  function stamp(time){
@@ -159,11 +162,11 @@ function startQuestions(page,countAnswer,activity){
   time.dateTime=now.toISOString()
   time.textContent=clock.format(now)
  }
- function byline(name){
+ function byline(){
   const line=node('div','','speaker')
   const time=node('time')
   stamp(time)
-  line.append(node('strong',name),time)
+  line.append(node('strong','Gee Agent'),time)
   return line
  }
  // Keep a single byline when the checked answer replaces the waiting message
@@ -183,32 +186,25 @@ function startQuestions(page,countAnswer,activity){
    if(state==='ready')stamp(speakers.get(turn).querySelector('time'))
   }
   const message=state==='waiting'?'Gee is working on your answer…':
-   state==='review'?'Your turn. Check your question, then send it.':
+   state==='review'?'Your turn. Check the topics before sending.':
    'Your turn. Type below or pick a question.'
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
  }
- function appendReply(turn,label,summary=''){
+ // Only Gee's reply belongs in the live log. Topic labels are not patient messages.
+ function appendReply(turn){
   const exchange=node('div','','chat-exchange')
-  const patient=node('div','','patient-bubble')
-  patient.append(byline('Patient'))
-  if(label)patient.append(node('div',label,'chat-question'))
-  else if(summary)patient.append(node('div','In short, “'+summary+'”','patient-summary'))
-  else patient.append(node('div','Your message is hidden for privacy.','hidden-message'))
   const reply=node('div','','gee-bubble')
-  speakers.set(turn,byline('Gee Agent'))
+  speakers.set(turn,byline())
   reply.append(turn)
-  exchange.append(patient,reply)
+  exchange.append(reply)
   log.append(exchange)
   setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn){
   placeSpeaker(turn)
-  // Leave the question in view when space allows. On short screens lead with the reply.
-  const exchange=turn.closest('.chat-exchange')
-  const start=stream.clientHeight<exchange.firstElementChild.offsetHeight+225?turn.parentElement:exchange
-  const top=start.getBoundingClientRect().top
+  const top=turn.parentElement.getBoundingClientRect().top
   stream.scrollTop+=top-stream.getBoundingClientRect().top-10
  }
  function answerHead(label,confidence,sources){
@@ -240,13 +236,7 @@ function startQuestions(page,countAnswer,activity){
   prompts.replaceChildren()
   for(const k of ids){
    const b=node('button',cards[k][0])
-   b.onclick=()=>{
-    if(!field.value.trim()||field.value===field.dataset.suggested){
-     field.value=cards[k][0];field.dataset.suggested=field.value
-     updateButton();return
-    }else q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
-    field.focus({preventScroll:true})
-   }
+   b.onclick=()=>choose(cards[k][0])
    prompts.append(b)
   }
  }
@@ -256,7 +246,7 @@ function startQuestions(page,countAnswer,activity){
  function reset(){
   edit++
   ai.stop();practical.clear()
-  warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
+  warned=false;log.replaceChildren();field.value=''
   q('.draft-status').textContent='';previous=''
   page.classList.remove('has-replies')
   setTurn()
@@ -269,8 +259,8 @@ function startQuestions(page,countAnswer,activity){
   try{
    if(known&&known!==key&&!['urgent','safety','private'].includes(key))return 2
    const [question,words,nonclaim]=reviewed.limits[key]
-   const heading=turn.querySelector('h3')
-   if((heading?.textContent||'')!==(['private','urgent','safety','unknown'].includes(key)?'':question))return 3
+   // Validate the selected card against the pinned catalogue without rendering its title.
+   if(cards[key][0]!==question)return 3
    const quote=turn.querySelector('blockquote')
    if((quote?.textContent||'')!==(words?'You could say“'+words+'”':''))return 3
    const text=turn.querySelector('.answer-text')?.textContent
@@ -288,42 +278,39 @@ function startQuestions(page,countAnswer,activity){
    return verdict||4
   }catch{return 5}
  }
- // Correct only complete, generic rights prompts. Never remove an unknown word
- // or a prefix/suffix that could contain personal details or a safety concern.
+ // Match complete generic rights requests without substituting text for the draft.
  const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
- async function show(){
-  if(!field.value.trim())return
+ async function show(question=field.value){
+  if(!question.trim())return
   const token=++edit,start=performance.now()
-  // A missing local match may still have a catalogue answer. Wait only for
-  // local decompression, never the network. Edits, clearing or closing cancel
-  // the delayed send. Do not capture the draft or defer urgent guidance.
-  if(ai.loading&&!rightsPrompt.test(normal(field.value))&&['unknown','private'].includes(route(field.value))){
-   q('.draft-status').textContent='Checking available topics…'
-   try{await ai.loading}catch{}
-   if(token!==edit||!page.isConnected)return
-  }
-  page.classList.add('has-replies')
-  field.blur()
-  const selected=field.value===field.dataset.suggested
   let key='private',known,query,style='next'
+  field.value='';updateButton()
+  q('.draft-status').textContent=''
   try{
-   const question=rightsPrompt.test(normal(field.value))?cards.notice[0]:field.value
    key=route(question)
+   // Clear the sent text immediately, even when the local catalogue is loading.
+   // A new edit, clear or close cancels the lookup without touching the new draft.
+   if(ai.loading&&['unknown','private'].includes(key)){
+    q('.draft-status').textContent='Checking available topics…'
+    try{await ai.loading}catch{}
+    if(token!==edit||!page.isConnected)return
+    q('.draft-status').textContent=''
+   }
+   page.classList.add('has-replies')
+   field.blur()
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    // The complete generic prompt has a reviewed answer. Show it immediately,
    // including while the answer service is starting or unavailable.
-   if(eligible&&question!==cards.notice[0])query=ai.prepare(question,key)
+   if(eligible&&!rightsPrompt.test(normal(question)))query=ai.prepare(question,key)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
    if(local){
     ai.stop();previous=''
     const item=node('section','','gee-turn')
     const audit=[],ok=practical.reply(local,question,item,audit)
-    field.value='';delete field.dataset.suggested;updateButton()
-    q('.draft-status').textContent=''
     const confidence=geeFactChecker.meter(geeFactChecker.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
-    appendReply(item,selected?item.querySelector('h3')?.textContent:'',ok?item.querySelector('h3')?.textContent:'')
+    appendReply(item)
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -351,14 +338,10 @@ function startQuestions(page,countAnswer,activity){
    if(query?.follow==='words'&&known==='practice')key='practice'
    if(!Object.hasOwn(cards,key))key='unknown'
   }catch{key='private';query=null}
-  field.value='';delete field.dataset.suggested;updateButton()
-  q('.draft-status').textContent=''
-  const [title,text,line,refs,next]=cards[key]
+  const [,text,line,refs,next]=cards[key]
   const missed=key==='unknown'
   previous=['unknown','private'].includes(key)?'':key
   const turn=node('section','','gee-turn')
-  const caption=node('h3',title)
-  if(!['private','urgent','safety','unknown'].includes(key))turn.append(caption)
   const body=node('p',text,'answer-text')
   turn.append(body)
   if(line){
@@ -410,8 +393,7 @@ function startQuestions(page,countAnswer,activity){
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
   if(key==='urgent')turn.setAttribute('role','alert')
-  appendReply(turn,!blocked&&known===key&&caption.parentNode?title:'',
-   !blocked&&caption.parentNode&&!query?.follow?title:'')
+  appendReply(turn)
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
    confidence.replaceWith(geeFactChecker.meter('unavailable'))
@@ -451,7 +433,7 @@ function startQuestions(page,countAnswer,activity){
    if(!e.repeat)show()
   }
  }
- send.onclick=show
+ send.onclick=()=>show()
  q('.erase').onclick=()=>{reset();q('.chat-more summary')?.focus({preventScroll:true})}
  reset();activity()
 }
