@@ -180,10 +180,15 @@ public final class Stack {
 
     private static Map<String, Object> rules() throws IOException {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "399e103228f6e103c46ad60fc3b0ece5723ac602c16b26436a7f12233a689aa0", "operating contract");
+        verify(contract.getBytes(UTF_8), "c15ca438f627a3b85857c77c6850dd3092f8adf3003c5c7f3556be1b9ba0a5de", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();
+        String label = contract.split("\n", 4)[2];
+        require(label.matches("v [0-9]+[.][0-9]+") &&
+            contract.stripTrailing().endsWith("**End of Gee operating contract · " + label + "**"),
+            "Inconsistent operating contract version");
+        rules.put("release", label.substring(2));
         rules.put("contract", contract.substring(0, contract.indexOf("## 8. Examples")).stripTrailing());
         rules.put("public_channel", Prompts.text("channel"));
         rules.put("fixtures", fixtures);
