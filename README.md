@@ -20,7 +20,7 @@ Compare your branch with `origin/main` before merging. The import preserved the 
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused, including [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
+> GitHub Actions is paused for preview and production promotion. The [DEV web](#github-actions-for-dev-web) and [DEV worker](#github-actions-for-dev-workers) jobs have separate deployment roles.
 > Record the revision, commands and local results with every change.
 
 ## Java answer service
@@ -411,7 +411,7 @@ Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-Keep all GitHub Actions workflows disabled, including DEV web, DEV workers, preview and promotion.
+Verify both DEV identities offline with `node ci/check-dev-identity.cjs`. It checks the repository, owner, branch, workflow names and trust policies in this checkout. It makes no AWS calls. Keep preview and production promotion paused.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -424,8 +424,8 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ### GitHub Actions for DEV web
 
-The [DEV web workflow](.github/workflows/dev-web.yml) is paused. The procedure below records the previous deployment path.
-The workflow and AWS trust policy reference the former repository. The web build also requires private visibility. Copying source does not grant deployment access.
+The [DEV web workflow](.github/workflows/dev-web.yml) requires the private `GeeBackendService` repository and its `main` branch.
+When enabled, it accepts selected changes to the DEV app, its deployment files or the shared identity check.
 The embedded Node.js application is separate from the public websites, the Java agent,
 personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
 
@@ -433,7 +433,7 @@ personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are 
    and builds `index.js`. Reproduce with Node 24 and JDK 21 using `bash ci/check-release.sh` and
    `node ci/dev-web/build.cjs "$(mktemp -d)/index.js"`. No AWS credentials are needed.
 2. Only a successful build permits the deploy job to use GitHub OIDC. The [trust policy](ci/dev-web/trust.json)
-   limits the role to the original repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
+   limits the role to this private repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
    scope writes to the existing private stack and its web function through CloudFormation.
 3. The deployer checks the identical source digest at the same commit, the branch head, IAM URL protection
    and live code against the deployed template. Only `Resources.Web.Properties.Code.ZipFile` changes.
@@ -461,7 +461,7 @@ A commit that skips GitHub CI also skips the push trigger. Use the main-branch m
 
 ### GitHub Actions for DEV workers
 
-The [DEV worker workflow](.github/workflows/dev-workers.yml) is paused. Its identity checks belong to the original repository.
+The [DEV worker workflow](.github/workflows/dev-workers.yml) verifies the private `GeeBackendService` repository and `main` branch before building the synthetic workers.
 Use the local tests below. Leave the AWS roles and repository identity checks unchanged.
 
 1. With JDK 21 and Node, run `bash outputs/tests/services.sh processing` and
@@ -490,7 +490,7 @@ verified the unchanged ZIP and all seven fixtures without writing the stack.
 
 ### Manual AWS DEV verification
 
-**Historical procedure.** The previous DEV web workflow is paused. This earlier synthetic
+**Historical procedure.** This earlier synthetic
 build remains separate. Do not start it as a prerequisite for DEV web.
 
 The Canada Central synthetic build is independent of GitHub Actions. A GitHub push does not copy a change
@@ -618,11 +618,27 @@ The AWS stages require both roles described below. An AWS failure stops promotio
 
 ### Release a reviewed revision
 
+> [!IMPORTANT]
+> **Online promotion to Alpha, Gamma and production is paused.** The [launcher](ci/Dispatch.java) and [release checks](ci/release/ReleaseSupport.java) still identify the original repository. The [stage](ci/stage-stack.yml) and [production](ci/production-access.yml) trust policies also refer to that identity. Before enabling promotion, review these bindings together with the workflow guards and AWS roles. Keep the existing checks intact.
+
+Use JDK 21 and Bash to check the launcher offline.
+
+```sh
+bash ci/dispatch.sh --scope both --offline
+```
+
+This checks the command syntax only. It makes no network calls and does not verify a build or deploy anything. For the local release tests, run `bash ci/check-release.sh`. The online `--check` option and the founder shortcut target the previous repository.
+
+<details>
+<summary>Previous promotion procedure, for reference only</summary>
+
 1. Open the successful **Project Gee local development** push on main and copy its numeric run ID. Review the exact SHA and the media rights. Verify that the current production settings support this release.
 2. Select **Run workflow** in **Promote verified websites** on main and enter the run ID. Leave **approval** empty to run Alpha and Gamma alone.
 3. To promote a reviewed release, choose the site scope and enter `PUBLISH <full private GitHub SHA>` as **approval** on a fresh dispatch. The workflow repeats Alpha and Gamma and checks the digest again. The production job requires the configured `prod` environment and role. A rerun cannot publish.
 
-With JDK 21, Bash and an authenticated GitHub CLI, use `bash ci/dispatch.sh --scope both --check` to inspect the candidate. The founder shortcut is `bash outputs/AWS/prod/publish.sh --check`. The `kb` scope verifies that the two catalogues agree before publishing both complete sites. Keep staging and promotion paused. No launcher patches a live page or starts an AWS build.
+The `kb` scope verifies that the two catalogues agree before publishing both complete sites. No launcher patches a live page or starts an AWS build.
+
+</details>
 
 ### Stack lifecycle and recovery
 
@@ -640,6 +656,8 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 
 ### Retrieve the verified package
 
+Artifact retrieval also depends on the original repository identity. Keep it paused during the move.
+
 When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/verify-package.yml)
 downloads the exact run's archive with read-only access and checks its digest and all ten files. Use an authenticated GitHub CLI and JDK 21
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
@@ -650,7 +668,7 @@ bash ci/release.sh fetch-release --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID"
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
 Do not apply them to start a new schedule. Keep GitHub dispatches paused.
-For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/workflows/production-preview.yml).
+For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
 Older AWS dashboards and local feeds may continue to display their last recorded value.
 
 <details>
