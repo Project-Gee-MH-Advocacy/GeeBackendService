@@ -35,7 +35,9 @@ public final class Router {
     }
 
     private static boolean text(Object value, int max) {
-        return value instanceof String s && !s.isBlank() && s.codePointCount(0, s.length()) <= max;
+        // Include non-breaking spaces and NEXT LINE, which String.isBlank() skips.
+        return value instanceof String s && s.codePointCount(0, s.length()) <= max
+                && s.codePoints().anyMatch(cp -> !Character.isWhitespace(cp) && !Character.isSpaceChar(cp) && cp != 0x85);
     }
 
     // Only validate the envelope here. The gateway screens the original, unmodified text.

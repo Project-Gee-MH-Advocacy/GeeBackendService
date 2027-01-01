@@ -94,8 +94,10 @@ final class Slots {
 
     private boolean javaRouter() {
         var router = props("Router");
+        var pin = map(router, "Code");
         return "java21".equals(router.get("Runtime")) && HANDLER.equals(router.get("Handler"))
-                && map(router, "Code").containsKey("S3ObjectVersion");
+                && ref("CodeBucket").equals(pin.get("S3Bucket"))
+                && immutable(pin.get("S3Key")) && immutable(pin.get("S3ObjectVersion"));
     }
 
     Slots drain(String observed) {
@@ -111,6 +113,8 @@ final class Slots {
             // configuration and code updates. First route only the live revision directly.
             require(map(props("Router"), "Code").containsKey("ZipFile")
                     && "index.handler".equals(props("Router").get("Handler")), "Unknown router");
+            // A direct invocation has no router to enforce a disabled chat revision.
+            require(observed.equals(routes.get(live + "_CHAT")), "Direct migration would bypass the chat gate");
             if (live == Color.GREEN) next.permission("GreenInvoke", live.answer());
             next.pointTo(live.answer(), live.id("Invoke"));
         } else {
@@ -214,12 +218,16 @@ final class Slots {
         Color live = active(observed), dest = live.other();
         require(javaRouter() && !observed.equals(verified) && revision(dest).equals(verified),
                 "Candidate not verified");
+        require(ref("Router").equals(props("RouterInvoke").get("FunctionName")), "Missing router permission");
         var receipt = map(resources, dest.answer(), "Metadata", "RouterCandidate");
         var artifact = map(receipt, "Code");
         require(verified.equals(receipt.get("Revision")) && ref("CodeBucket").equals(artifact.get("S3Bucket"))
                 && immutable(artifact.get("S3Key")) && immutable(artifact.get("S3ObjectVersion"))
                 && artifact.size() == 3, "Invalid router package");
         var next = new Slots(copy(template));
+        // Green carries a literal code pin. Blue uses the stack's CodeKey and CodeVersion parameters.
+        if (dest == Color.GREEN)
+            require(artifact.equals(props(dest.answer()).get("Code")), "Candidate and router packages disagree");
         next.vars("Router").put(dest.name(), verified);
         next.vars("Router").put(dest + "_CHAT", verified);
         next.props("Router").put("Code", artifact);

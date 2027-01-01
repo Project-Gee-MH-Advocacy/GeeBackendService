@@ -97,6 +97,13 @@ public final class TestRouter {
                 "{\"consent\":false," + good.substring(1), "[".repeat(1500),
                 Json.stringify(with(CHAT, "message", "😀".repeat(480))) + " ".repeat(15_000)))
             status(router, event(B, "chat/" + invalid), 400);
+        for (String blank : List.of("\u0085", "\u00a0", "\u2007", "\u202f", " \t\u00a0\u0085")) {
+            status(router, event(B, "chat/" + Json.stringify(with(CHAT, "message", blank))), 400);
+            for (String field : List.of("user", "assistant")) {
+                var history = List.of(with(PAIR, field, blank));
+                status(router, event(B, "chat/" + Json.stringify(with(CHAT, "history", history))), 400);
+            }
+        }
         check(received.isEmpty());
         String original = "chat/" + good;
         status(router, event(B, original), 200);

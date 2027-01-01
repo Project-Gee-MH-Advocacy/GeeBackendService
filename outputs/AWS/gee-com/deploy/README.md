@@ -41,4 +41,9 @@ sh deploy/plan.sh enable live.json live.html enable-plan --verified "$(cat build
 
 ### First migration of an inline router
 
-Drain temporarily points API Gateway directly at the live answer function. For a live green slot this adds a scoped `GreenInvoke` permission. Check both domains and wait for in-flight requests to finish. Stage replaces the disconnected inline handler with `Router::handleRequest` on `java21`. Confirm the new router’s hash, role and handler before enabling it. If staging fails, leave the verified direct route in place. After enabling, the next drain removes the temporary green permission. A repository merge alone leaves deployed AWS functions unchanged.
+The planner can send requests directly to the live answer function only when its chat setting already matches the served revision. A direct route cannot enforce a disabled chat revision. If chat is disabled, keep the current router in place. Never enable chat just to pass the migration check.
+
+1. Drain temporarily points API Gateway at the live answer function. For a live green slot the plan adds a scoped `GreenInvoke` permission. Check both domains and wait for in-flight requests to finish.
+2. Stage replaces the disconnected inline handler with `Router::handleRequest` on `java21`. Confirm the new router’s hash, role and handler before enabling it.
+3. Check the router’s literal S3 key and version against the staged gateway. For blue, compare the resolved stack parameters because the template contains references. For green, the planner also compares the literal gateway and router pins.
+4. If staging fails, leave the verified direct route in place. After enabling, the next drain removes the temporary green permission. A repository merge alone leaves deployed AWS functions unchanged.
