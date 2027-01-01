@@ -56,7 +56,7 @@ function startQuestions(page,countAnswer,activity){
   'a able about access act admission admit admitted adult advice adviser advisers advisor advisors advocacy '+
   'advocate advocates afford afraid again against agree aid allow allowed alone already also am an and angry '+
   'another anxious anymore anyone appeal application applied apply appointment arent as ask asked asking '+
-  'assessment assistance at available b bc because been behalf being board book booking bring british but c call '+
+  'assessment assistance at available b basic bc because been behalf being board book booking bring british but c call '+
   'can canada cant care certificate certificates certification certified challenge choice choices columbia come '+
   'committed complain complaint complaints completed concerned confused consent considered contact contest copy '+
   'cost could couldnt counsel date daughter day days deadline decisions department detain detained detaining '+
@@ -242,6 +242,9 @@ function startQuestions(page,countAnswer,activity){
    return verdict||4
   }catch{return 5}
  }
+ // Correct only complete, generic rights prompts. Never remove an unknown word
+ // or a prefix/suffix that could contain personal details or a safety concern.
+ const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
  function show(){
   if(!field.value.trim())return
   page.classList.add('has-replies')
@@ -250,15 +253,18 @@ function startQuestions(page,countAnswer,activity){
   const start=performance.now()
   let key='private',known,query,style='next'
   try{
-   key=route(field.value)
+   const question=rightsPrompt.test(normal(field.value))?cards.notice[0]:field.value
+   key=route(question)
    const eligible=!['urgent','safety','blocked','override'].includes(key)
-   if(eligible)query=ai.prepare(field.value,key)
+   // The complete generic prompt has a reviewed answer. Show it immediately,
+   // including while the answer service is starting or unavailable.
+   if(eligible&&question!==cards.notice[0])query=ai.prepare(question,key)
    if(query?.follow)key='unknown'
-   const local=eligible&&!query?.follow&&practical.get(field.value)
+   const local=eligible&&!query?.follow&&practical.get(question)
    if(local){
     ai.stop();previous=''
     const item=node('section','','gee-turn')
-    const audit=[],ok=practical.reply(local,field.value,item,audit)
+    const audit=[],ok=practical.reply(local,question,item,audit)
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
     const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
@@ -283,11 +289,11 @@ function startQuestions(page,countAnswer,activity){
    practical.clear(['urgent','safety','blocked','override','private'].includes(key))
    if(key==='blocked')key='private'
    else if(key==='override')key='unknown'
-   const phrasing=normal(field.value)
+   const phrasing=normal(question)
    if(/\b(write|writing|written|draft|letter|note)\b/.test(phrasing))style='written'
    else if(/\b(plain|simple|simpler|simply)\b/.test(phrasing))style='plain'
    else if(/\b(say|aloud|speak|words)\b/.test(phrasing))style='words'
-   known=expected.get(normal(field.value))
+   known=expected.get(phrasing)
    if(query?.follow==='words'&&known==='practice')key='practice'
    if(!Object.hasOwn(cards,key))key='unknown'
   }catch{key='private';query=null}
