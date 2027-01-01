@@ -576,7 +576,7 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  display:flex;align-items:center;justify-content:center;gap:8px;
  width:auto;min-width:0;min-height:48px;padding:10px 6px;
  font:600 .94rem/1.28 system-ui,sans-serif;letter-spacing:-.015em;
- border-radius:6px;box-shadow:0 2px 4px #0c30460d;text-align:center;text-decoration:none;
+ border-radius:4px;box-shadow:0 2px 4px #0c30460d;text-align:center;text-decoration:none;
  background:#fffefa linear-gradient(90deg,#fffefa,#e0f4ef);border:1px solid #5e9188;color:var(--teal)
 }
 .hero .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}

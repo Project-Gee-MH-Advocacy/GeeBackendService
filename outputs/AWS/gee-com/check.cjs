@@ -157,6 +157,7 @@ async function checkPhoneChat(browser,html){
  await checkPhoneChat(browser,static)
  assert.doesNotMatch(essay, /<article id="how-it-works">|function mountKnowledgeBase\(/)
  const errors=[]
+ let desktopButtons
  for (const width of [1440,390,320,768,1024]){
    const p=await browser.newPage({viewport:{width,height:880},reducedMotion:'reduce'})
    p.setDefaultTimeout(5000)
@@ -341,9 +342,14 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
    assert.equal(await p.locator('.actions .primary').innerText(),'Explore Your Rights')
-   assert(await p.locator('.hero .actions a').evaluateAll(links=>links.every(link=>
-     getComputedStyle(link).backgroundImage.startsWith('linear-gradient(90deg,'))),
-     'Landing buttons should fade from left to right at '+width)
+   const landingButtons=await p.locator('.hero .actions a').evaluateAll(links=>links.map(link=>{
+     const {backgroundImage,color,borderColor,borderRadius}=getComputedStyle(link)
+     return {backgroundImage,color,borderColor,borderRadius}
+   }))
+   if(width===1440)desktopButtons=landingButtons
+   assert.deepEqual(landingButtons,desktopButtons,'Match desktop button colors and corners at '+width)
+   assert(landingButtons.every(button=>button.backgroundImage.startsWith('linear-gradient(90deg,') && button.borderRadius==='4px'),
+     'Landing buttons should have horizontal gradients and 4px corners at '+width)
    assert(rights.height>=48 && rights.bottom<=advocate.top && advocate.height>=44)
    assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
    assert(rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
