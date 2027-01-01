@@ -227,23 +227,24 @@
 </div>
 <div class="chat-stream" tabindex="0" aria-label="Conversation">
 <div class="chat-hello">
-<h3>Hi, I’m Gee <span aria-hidden="true">👋</span></h3>
+<h3>Hi, I’m Gee</h3>
 <p>Let’s talk about your rights in B.C. or just chat.</p>
 <p class="about-chat"><span class="chat-status">I’m checking whether AI is available. No one monitors this chat. I can’t contact anyone for you.</span> My <a href="https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md" rel="noreferrer" target="_blank">operating contract</a>.</p>
 </div>
 <div class="chat-log response" role="log" aria-label="Send times and Gee’s replies" aria-live="polite" aria-relevant="additions"></div>
-<p class="follow-label">Tap to ask</p>
+<div class="turn-cue" role="status" aria-atomic="true"></div>
 <div class="chat-prompts" role="group" aria-label="Suggested questions"></div>
 </div>
 <div class="ask-area">
 <div class="turn-bar">
-<div class="turn-cue" role="status" aria-atomic="true"></div>
 <span class="draft-status" role="status"></span>
 <button type="button" class="latest" hidden aria-label="Go to latest reply">Latest <span aria-hidden="true">↓</span></button>
 <button type="button" class="jump-prompts" hidden>See questions</button>
 </div>
+<div class="composer">
 <label><textarea rows="2" maxlength="400" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="enter" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="Ask a question…" aria-label="Ask Gee" aria-describedby="send-keys"></textarea><span id="send-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send</span></label>
 <button type="button" class="send-question" disabled aria-label="Send"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button>
+</div>
 <small class="ask-hint">Questions may use AI in Canada or the US. Leave out personal details.</small>
 </div>
 </article>
@@ -259,7 +260,7 @@
 <div><dt>May be sent</dt><dd>With permission, Gee can send recent messages to Amazon Bedrock. Rights questions can send topic codes immediately. Choose <strong>Review before sending</strong> to check them first.</dd></div>
 </dl>
 <h2>What leaves my device?</h2>
-<p>Opening chat checks whether AI is available. That check sends no question. Each Patient bubble shows only the time you sent a message. Gee handles greetings and simple replies on your device.</p>
+<p>Opening chat checks whether AI is available. That check sends no question. Messages start hidden. Use <strong>Show message</strong> to see a safe message on this device. Gee discards messages that may contain personal details. Gee handles greetings and simple replies on your device.</p>
 <p>For a longer conversation, Gee asks before using Amazon Bedrock. If you choose <strong>Allow for this chat</strong>, Project Gee can send your message and up to three recent chat exchanges to Bedrock in Canada or the United States. Leave out personal details. Choose <strong>No thanks</strong> to keep that message on your device. Clear or close the chat to forget your choice and conversation. This can’t recall a message already sent.</p>
 <p>For rights questions, Send can immediately send codes for the topic, question type, answer style and your counting choice. A topic may reveal a sensitive interest. To check the topic first, open <strong>Chat options (•••)</strong> and select <strong>Review before sending</strong>.</p>
 <p>Amazon Bedrock may process a general question, style, public sources and draft answer in Canada or the United States.</p>

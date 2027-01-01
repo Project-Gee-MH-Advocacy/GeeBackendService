@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
-async function checkSuggestionIcons(panel){
+async function checkSuggestions(panel){
  assert.equal(await panel.locator('.practical-picker,select[aria-label="Browse questions by topic"]').count(),0)
  const valid=await panel.locator('.chat-prompts button').evaluateAll(buttons=>buttons.every(button=>{
    const icons=button.querySelectorAll(':scope > svg.gee-external')
@@ -7,6 +7,15 @@ async function checkSuggestionIcons(panel){
      !getComputedStyle(button,'::after').content.includes('↗')
  }))
  assert(valid,'Same-tab questions must not carry new-tab icons')
+ assert(await panel.locator('.chat-prompts button').evaluateAll(items=>{
+   const first=items[0].getBoundingClientRect()
+   return items.every((el,i)=>{
+     const r=el.getBoundingClientRect()
+     const aligned=r.left===first.left&&r.width===first.width&&(!i||r.top>=items[i-1].getBoundingClientRect().bottom)
+     return aligned&&r.height>=(el.closest('.starters')?48:44)&&el.scrollWidth<=el.clientWidth+1&&
+       r.left>=0&&r.right<=innerWidth&&getComputedStyle(el).backgroundImage==='none'
+   })
+ }),'Questions should stack in full-width rows without clipping')
 }
 async function checkButtonIcons(page){
  // Exercise native submit targets and controls using window.open without opening a tab.
@@ -483,7 +492,7 @@ async function checkPhoneChat(browser,html){
        const chatPanel=p.locator('dialog [data-panel=gee]')
        const hello=chatPanel.locator('.chat-hello')
        assert(await hello.isVisible())
-       assert.equal(await hello.locator('h3').textContent(),'Hi, I’m Gee 👋')
+       assert.equal(await hello.locator('h3').textContent(),'Hi, I’m Gee')
        assert.equal(await chatPanel.locator('.chat-links,.chat-about,[data-open=practice],[data-open=support]').count(),0)
        const contract=hello.locator('.about-chat a')
        assert.equal(await contract.textContent(),'operating contract')
@@ -493,24 +502,8 @@ async function checkPhoneChat(browser,html){
        assert.doesNotMatch(await chatPanel.innerText(),/preview/i)
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
-       await checkSuggestionIcons(chatPanel)
-       // The launch click can land under a centered suggestion. Compare idle fills.
+       await checkSuggestions(chatPanel)
        await p.mouse.move(0,0)
-       const fills=items=>items.map(el=>getComputedStyle(el).backgroundImage)
-       const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
-       if(width>=680){
-         assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
-         assert.equal(new Set(gradients).size,3)
-       }else assert(gradients.every(fill=>fill==='none'))
-       assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>{
-         const first=items[0].getBoundingClientRect()
-         return items.every((el,i)=>{
-           const r=el.getBoundingClientRect()
-           const aligned=innerWidth>=680?Math.abs(r.top-first.top)<1:
-             r.left===first.left&&r.width===first.width&&(!i||r.top>=items[i-1].getBoundingClientRect().bottom)
-           return aligned&&r.height>=48&&el.scrollWidth<=el.clientWidth+1&&r.left>=0&&r.right<=innerWidth
-         })
-       }),'All three suggested questions fit at '+width)
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
          const r=el.getBoundingClientRect()
@@ -607,7 +600,8 @@ async function checkPhoneChat(browser,html){
          const banner=dialog.querySelector('.chat-tools'),r=banner.getBoundingClientRect()
          const controls=['#heading','.chat-more summary','#close']
          return Math.abs(r.top-dialog.getBoundingClientRect().top)<1 && r.height<=(innerWidth>700?80:120) &&
-           getComputedStyle(banner).backgroundColor==='rgb(12, 48, 70)' &&
+           getComputedStyle(banner).backgroundColor==='rgb(255, 255, 255)' &&
+           getComputedStyle(banner).color==='rgb(12, 48, 70)' &&
            controls.every(selector=>{
              const el=banner.querySelector(selector)||dialog.querySelector(selector),b=el.getBoundingClientRect()
              return b.width>0 && b.height>0 && b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom &&
@@ -642,13 +636,13 @@ async function checkPhoneChat(browser,html){
        assert.equal(await question.innerText(),'Why can’t I leave?')
        const composerFill=el=>getComputedStyle(el).backgroundColor
        const emptyFill=await input.evaluate(composerFill)
-       const sendFill=el=>getComputedStyle(el).backgroundImage
-       const idleSend=await send.evaluate(sendFill)
+       const idleSend=await send.evaluate(composerFill)
        assert.equal(emptyFill,'rgb(255, 255, 255)')
        await input.fill('Keep this fictional draft')
        assert.equal(await input.evaluate(composerFill),emptyFill)
-       assert((await send.evaluate(sendFill)).startsWith('linear-gradient(150deg'))
-       assert.notEqual(await send.evaluate(sendFill),idleSend)
+       assert.equal(await send.evaluate(composerFill),'rgb(0, 103, 95)')
+       assert.notEqual(await send.evaluate(composerFill),idleSend)
+       assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).outlineWidth)>=2))
        await question.click()
        assert.equal(await input.inputValue(),'Keep this fictional draft')
        assert(await hello.isVisible())
@@ -656,7 +650,7 @@ async function checkPhoneChat(browser,html){
        assert.equal(counts.length,0)
        await input.fill('')
        await showReply(()=>question.click())
-       await checkSuggestionIcons(chatPanel)
+       await checkSuggestions(chatPanel)
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question,.patient-summary,.hidden-message').count(),0)
@@ -667,7 +661,21 @@ async function checkPhoneChat(browser,html){
        assert(await patient.isVisible())
        assert(await patient.locator('.privacy-note').isVisible())
        assert(await keys.isVisible())
-       assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy')
+       const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacyShow message'
+       assert.equal(await patient.textContent(),hiddenPatient)
+       const toggle=patient.locator('.show-message')
+       assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+       assert((await toggle.boundingBox()).height>=44)
+       await input.fill('Keep this draft')
+       await toggle.press('Enter')
+       assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+       assert.equal(await toggle.textContent(),'Hide message')
+       assert.equal(await patient.locator('.sent-message').innerText(),'Why can’t I leave?')
+       await toggle.click()
+       assert.equal(await patient.textContent(),hiddenPatient)
+       assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+       assert.equal(await input.inputValue(),'Keep this draft')
+       await input.fill('')
        const replyFill=await chatPanel.locator('.chat-exchange > .gee-bubble').evaluate(composerFill)
        assert.equal(replyFill,'rgb(225, 246, 232)')
        assert.equal(new Set([replyFill,emptyFill,await patient.evaluate(composerFill)]).size,3)
@@ -718,7 +726,9 @@ async function checkPhoneChat(browser,html){
        await check('Can I get an advocate for my hearing?',/1-888-685-6222/)
        await check('What is the capital of Peru?',/Lima/)
        await check('My name is TestExample, PHN 9230123481. What are my rights?',/personal details private/)
+       assert.equal(await patient.last().locator('button').count(),0)
        await check('My name is TestExample and I can’t breathe',/call button now/)
+       assert.equal(await patient.last().locator('button').count(),0)
        assert(!/TestExample|9230123481|Peru/.test(await p.locator('dialog').innerText()))
        assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
        assert.equal(await p.locator('.gee-turn .fact-checker-confidence').count(),7)

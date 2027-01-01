@@ -1,4 +1,4 @@
-// Only send times go in patient bubbles. Rights questions use approved topic codes.
+// Patient messages start redacted. Rights questions use approved topic codes.
 function startQuestions(page,countAnswer,activity){
  page.classList.add('gee')
  const q=s=>page.querySelector(s), field=q('textarea'), send=q('.send-question')
@@ -146,7 +146,7 @@ function startQuestions(page,countAnswer,activity){
  const practical=geePractical.chat(prompts,choose)
  // Suggestions have their own path. Never write them into the composer.
  function choose(prompt){
-  if(!field.value)return show(prompt)
+  if(!field.value)return show(prompt,true)
   q('.draft-status').textContent='Your draft is still here. Send or clear it before choosing a suggestion.'
   field.focus({preventScroll:true})
  }
@@ -159,9 +159,15 @@ function startQuestions(page,countAnswer,activity){
   jump.hidden=!latest.hidden||!log.childElementCount||prompts.getBoundingClientRect().bottom<=view.bottom+1
  }
  stream.addEventListener('scroll',updateLatest,{passive:true})
+ // Leave just enough room to scroll the newest exchange to the top.
+ function fitTurn(){
+  const last=log.lastElementChild
+  const end=prompts.offsetHeight?prompts:cue
+  if(last)stream.style?.setProperty('--turn',Math.ceil(end.getBoundingClientRect().bottom-last.getBoundingClientRect().top)+'px')
+ }
  if(typeof ResizeObserver!=='undefined'){
   // Changing the button can resize the stream. Update outside the layout callback.
-  const resize=new ResizeObserver(()=>requestAnimationFrame(updateLatest))
+  const resize=new ResizeObserver(()=>requestAnimationFrame(()=>{fitTurn();updateLatest()}))
   resize.observe(stream)
   resize.observe(log)
   resize.observe(prompts)
@@ -206,30 +212,53 @@ function startQuestions(page,countAnswer,activity){
    placeSpeaker(turn)
    if(state==='ready'||state==='chat')stamp(speakers.get(turn).querySelector('time'))
   }
-  const message=state==='waiting'?'Gee is working on your answer…':
+  const message=state==='waiting'?'Gee is replying…':
    state==='consent'?'Choose whether to send.':
    state==='review'?'Your turn. Check the topics before sending.':
-   log.childElementCount?'Your turn':'Ask Gee'
+   log.childElementCount?'Your turn. Choose a suggestion or type a message.':'Ask Gee'
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
  }
- // Only the byline and a fixed privacy notice belong here. Never copy text or inferred topics into it.
- function appendReply(turn,sentAt){
+ // Only a screened, whole message may reach this control. Keep it out of the
+ // DOM until requested, and never leave two messages open together.
+ let hideMessage
+ function appendReply(turn,sentAt,message){
   const exchange=node('div','','chat-exchange')
   const patient=node('div','','patient-bubble')
-  patient.append(byline('Patient',sentAt),node('div','Message redacted for privacy','privacy-note'))
+  const redacted='Message redacted for privacy'
+  const note=node('div',redacted,'privacy-note')
+  patient.append(byline('Patient',sentAt),note)
+  if(message){
+   const toggle=node('button','Show message','show-message')
+   toggle.type='button'
+   toggle.setAttribute('aria-expanded','false')
+   patient.setAttribute('aria-live','off')
+   function display(open){
+    note.className=open?'sent-message':'privacy-note'
+    note.textContent=open?message:redacted
+    toggle.textContent=open?'Hide message':'Show message'
+    toggle.setAttribute('aria-expanded',String(open))
+    hideMessage=open?()=>display(false):null
+   }
+   toggle.onclick=()=>{
+    const open=toggle.getAttribute('aria-expanded')==='false'
+    hideMessage?.()
+    if(open)display(true)
+   }
+   patient.append(toggle)
+  }
   const reply=node('div','','gee-bubble')
   speakers.set(turn,byline('Gee Agent'))
   reply.append(turn)
   exchange.append(patient,reply)
   log.append(exchange)
   prompts.classList.remove('starters')
-  q('.follow-label').textContent='You can ask'
   setTurn()
   if(log.childElementCount>8)log.firstElementChild.remove()
  }
  function reveal(turn,fitReply=false){
   placeSpeaker(turn)
+  fitTurn()
   // Keep the send time in view when the opening paragraph still fits.
   const exchange=turn.closest('.chat-exchange')
   const answer=turn.querySelector('.answer-text,.ai-explanation')
@@ -278,22 +307,26 @@ function startQuestions(page,countAnswer,activity){
  const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead,setTurn)
  const chat=conversation(page,normal,node,ai.chat)
  let edit=0
- page.addEventListener('gee-close',()=>edit++,{once:true})
+ const conceal=()=>hideMessage?.()
+ document.addEventListener?.('visibilitychange',conceal)
+ page.addEventListener('gee-close',()=>{
+  edit++;conceal()
+  document.removeEventListener('visibilitychange',conceal)
+ },{once:true})
  function reset(){
-  edit++
+  edit++;conceal()
   ai.stop();practical.clear();chat.clear()
   warned=false;log.replaceChildren();field.value=''
   q('.draft-status').textContent='';previous=''
   page.classList.remove('has-replies')
   prompts.classList.add('starters')
-  q('.follow-label').textContent='Tap to ask'
   latest.hidden=jump.hidden=true
   setTurn()
   updateButton();suggest(['reason','panel','advisor'])
   stream.scrollTop=0
  }
  // General conversation has no rights catalogue entry or evidence score.
- function converse(question,reply,sentAt,start){
+ function converse(question,reply,sentAt,start,message){
   ai.stop();practical.clear()
   // A quick acknowledgement must not erase an unresolved safety follow-up.
   if(!reply||!['urgent','safety'].includes(previous))previous=''
@@ -303,7 +336,7 @@ function startQuestions(page,countAnswer,activity){
   const turn=node('section','','gee-turn')
   const body=node('p',reply?reply[0]:'Thinking…','answer-text')
   turn.append(body)
-  appendReply(turn,sentAt)
+  appendReply(turn,sentAt,message)
   suggest([])
   let position
   // Follow the newest reply unless the reader has scrolled back while waiting.
@@ -355,12 +388,23 @@ function startQuestions(page,countAnswer,activity){
    return verdict||4
   }catch{return 5}
  }
+ // A topic match alone cannot authorize redisplay. Require a whole phrase
+ // and check the original characters too, before normalization can hide any.
+ const plainMessage=/^[a-zA-Z ,.?!’'\n👋🏻-🏿🙂😊😀\uFE0F]+$/u
+ function canShow(raw,phrase,quick,rights){
+  if(reviewed.limits[expected.get(phrase)]?.[0]===raw)return true
+  if(!plainMessage.test(raw))return false
+  const words=phrase.replace(/[?!.]+$/,'')
+  return quick&&quick[1]!=='offer'||rights||expected.has(phrase)||requestHelp.test(words)||
+   /^(?:(?:how (?:can|do)|can) i (?:ask for|request) a review hearing|what next|tell me more)$/.test(words)
+ }
  // Match complete generic rights requests without substituting text for the draft.
  const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
- async function show(question=field.value){
+ async function show(question=field.value,suggestion=false){
   if(!question.trim())return
+  conceal()
   const token=++edit,start=performance.now(),sentAt=new Date()
-  let key='private',known,query,style='next',keepSafety=false
+  let key='private',known,query,message,style='next',keepSafety=false
   field.value='';updateButton()
   q('.draft-status').textContent=''
   try{
@@ -372,7 +416,8 @@ function startQuestions(page,countAnswer,activity){
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    // A whole-message match can answer even before the catalogue loads.
    const reply=eligible&&chat.quick(phrasing)
-   if(reply)return converse(question,reply,sentAt,start)
+   if(eligible&&key!=='quiet'&&(suggestion||canShow(question,phrasing,reply,generalRights)))message=question
+   if(reply)return converse(question,reply,sentAt,start,message)
    chat.interrupt()
    const routeKey=key
    if(key==='unmatched')key='private'
@@ -392,7 +437,7 @@ function startQuestions(page,countAnswer,activity){
    if(eligible&&!generalRights)query=ai.prepare(question,key,casual,chat.continuing)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
-   if(!local&&!query&&casual)return converse(question,null,sentAt,start)
+   if(!local&&!query&&casual)return converse(question,null,sentAt,start,message)
    chat.resetTopic()
    if(local){
     ai.stop();previous=''
@@ -400,7 +445,8 @@ function startQuestions(page,countAnswer,activity){
     const audit=[],ok=practical.reply(local,question,item,audit)
     const confidence=geeFactChecker.meter(geeFactChecker.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
-    appendReply(item,sentAt)
+    // Practical questions also require a complete match in the local guide.
+    appendReply(item,sentAt,plainMessage.test(question)?question:message)
     if(ok&&query){
      // Preserve the exact cited guide when a draft is unavailable or withheld.
      const card=item.querySelector('.gee-practical')
@@ -426,7 +472,7 @@ function startQuestions(page,countAnswer,activity){
    known=expected.get(phrasing)
    if(query?.follow==='words'&&known==='practice')key='practice'
    if(!Object.hasOwn(cards,key))key='unknown'
-  }catch{chat.clear();key='private';query=null}
+  }catch{chat.clear();key='private';query=null;message=null}
   const [,text,line,refs,next]=cards[key]
   const missed=key==='unknown'
   if(!keepSafety)previous=['unknown','private'].includes(key)?'':key
@@ -482,7 +528,7 @@ function startQuestions(page,countAnswer,activity){
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
   if(key==='urgent')turn.setAttribute('role','alert')
-  appendReply(turn,sentAt)
+  appendReply(turn,sentAt,message)
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
    confidence.replaceWith(geeFactChecker.meter('unavailable'))

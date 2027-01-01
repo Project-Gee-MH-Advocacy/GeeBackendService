@@ -136,7 +136,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await field.fill(text);await send.click();assert.equal(await field.inputValue(),'')
     assert.equal(await p.locator('dialog .chat-log :is(.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
     const patient=p.locator('dialog .chat-exchange').last().locator('.patient-bubble')
-    assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy')
+    const toggle=patient.locator('.show-message')
+    const action=await toggle.count()?'Show message':''
+    assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy'+action)
+    if(action)assert.equal(await toggle.getAttribute('aria-expanded'),'false')
     assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
    }
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
@@ -332,6 +335,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const turn=p.locator('dialog .gee-turn').last()
     const reply=await turn.locator('.answer-text').innerText()
     assert.equal(await offer.count(),0,kind)
+    assert.equal(await p.locator('dialog .patient-bubble').last().locator('button').count(),0,kind)
     assert.equal(await p.locator('dialog .chat-question').count(),0,kind)
     assert.doesNotMatch(await turn.innerText(),/rowan|zorvella|000333|0000000000|test@example|42b|z\.q\.|1901|epilepsy|indigo|i have sent your complaint/i)
     if(kind==='urgent'){
@@ -830,7 +834,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await submit.click()
    await Promise.race([held,new Promise(resolve=>{const timer=setTimeout(resolve,3000);timer.unref()})])
    assert.equal(typeof release,'function')
-   assert.match(await p.locator('dialog .turn-cue').innerText(),/^Gee is working/)
+   assert.equal(await p.locator('dialog .turn-cue').innerText(),'Gee is replying…')
    assert(await p.locator('dialog .chat-prompts').isHidden())
    await clearChat()
    release()

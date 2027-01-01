@@ -58,7 +58,7 @@ class El {
 async function main(){
  const page=new El('article'),body=new El('body'),field=new El('textarea')
  body.append(page)
- for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','follow-label','turn-cue','draft-status','latest','jump-prompts','erase','about-chat'])page.append(new El('div',cls))
+ for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','turn-cue','draft-status','latest','jump-prompts','erase','about-chat'])page.append(new El('div',cls))
  page.querySelector('.about-chat').append(new El('span','chat-status'))
  const customize=new El('input','customize-gee')
  customize.checked=true
@@ -140,7 +140,9 @@ async function main(){
   assert.deepEqual(exchange.children.map(n=>n.className),['patient-bubble','gee-bubble'])
   const patient=exchange.firstElementChild,time=patient.querySelector('time')
   assert(time.textContent&&Number.isFinite(Date.parse(time.dateTime)))
-  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy')
+  const toggle=patient.querySelector('.show-message')
+  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?'Show message':''))
+  if(toggle)assert.equal(toggle.getAttribute('aria-expanded'),'false')
   return time.dateTime
  }
  function ask(s='How do I challenge my detention?'){
@@ -156,6 +158,30 @@ async function main(){
   return exchange.querySelector('.gee-turn')
  }
  const rating=n=>n.querySelector('.fact-checker-grade').textContent
+ {
+  const before=requests.length
+  ask('Hi Gee!')
+  const first=log.lastElementChild
+  const toggle=first.querySelector('.show-message')
+  toggle.onclick()
+  assert.equal(first.querySelector('.sent-message').textContent,'Hi Gee!')
+  ask('What are my rights?')
+  patientTime(first)
+  const second=log.lastElementChild
+  const next=second.querySelector('.show-message')
+  next.onclick()
+  assert.equal(second.querySelector('.sent-message').textContent,'What are my rights?')
+  toggle.onclick()
+  patientTime(second)
+  toggle.onclick()
+  patientTime(first)
+  assert.equal(requests.length,before)
+  for(const bad of ['My name is TestExample. What are my rights?', 'My PHN is 0000000000', 'Hi\u200b Gee!', 'I feel exhausted', 'I feel alone.', 'I cannot breathe', 'Help me, TestExample']){
+   ask(bad)
+   assert(!log.lastElementChild.querySelector('.show-message'),bad)
+  }
+  q('.erase').onclick()
+ }
  function singleReply(turn){
   for(const cls of ['.fact-checker-confidence','.answer-head','.answer-sources','.answer-label'])
    assert.equal(turn.querySelectorAll(cls).length,1,cls)
@@ -540,7 +566,7 @@ async function main(){
    const {signal,request}=chats.at(-1)
    assert.equal(request.history.length,0)
    assert.equal(signal.aborted,false)
-   assert.match(q('.turn-cue').textContent,/working/)
+   assert.equal(q('.turn-cue').textContent,'Gee is replying…')
    if(urgent)assert.equal(ask('I can’t breathe').getAttribute('role'),'alert')
    else q('.erase').onclick()
    assert.equal(signal.aborted,true)

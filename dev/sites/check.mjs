@@ -127,7 +127,7 @@ const body = new Element('body')
 const page = new Element('article')
 body.append(page)
 for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
-  'turn-cue', 'latest', 'jump-prompts', 'follow-label',
+  'turn-cue', 'latest', 'jump-prompts',
   'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
   page.append(new Element('div', name))
 }
@@ -239,5 +239,5 @@ assert(q('.ai-answer').textContent.includes('Simulated reply'))
 assert(q('.ai-answer').querySelector('a').href.endsWith('#section25'))
 q('.erase').onclick()
 assert(!q('.ai-answer'))
-assert.equal(q('.follow-label').textContent, 'Tap to ask')
+assert.equal(q('.turn-cue').textContent, 'Ask Gee')
 console.log('Verified both site bundles, local links, guest sign-in and sign-out, source index, chat preview, simulated reply, citation and clear.')
