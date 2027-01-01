@@ -10,7 +10,7 @@ The dated `report` in `stats.json` is a snapshot of production counters for 1, 7
 * Friction divides the recorded union of slow and unmatched replies by all reply reports. A reply in both categories counts once. Latency uses at least two seconds. Error rate counts checker exceptions. Claim support divides supported claims by the sum of all six completed claim verdicts. No percentage represents independent accuracy.
 * Website totals use ProjectGee.com daily counters only. The two-site entry counter runs separately. Website activity omits optional visitor attributes and reports only page, browser timing and broad traffic counts.
 
-The current release uses the dated report. The entry counter updates independently.
+The page requests `GET /statistics/summary` when opened and every five minutes while visible. If a refresh fails, the last successful totals stay on screen with their timestamp and a retry button. The bundled report provides an initial snapshot. The entry counter updates independently.
 
 ## Controlled tests
 
