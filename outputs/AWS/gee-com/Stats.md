@@ -1,10 +1,20 @@
 # Our Stats
 
-The eighth navigation link opens `/rights/how-it-works?view=stats`. It uses the existing public page and the existing visitor counter. It does not require a new server route, analytics service or admin access. Keep the default How Gee works page and its active link separate. The local build also produces `Our-Stats.html`.
+The **Our Stats** navigation link opens `/rights/how-it-works?view=stats` without sign-in. The public page leads with friction, reported replies, claim support, latency, missing topics and checker errors. The website panel follows the same time selector. Controlled tests and definitions come last. The local build also produces `Our-Stats.html`.
 
-## What the numbers cover
+## Public totals
 
-The figures in `stats.json` come from controlled tests on 31 December 2026. They describe the specific runs below. Never use them as a measure of live accuracy or reader satisfaction.
+The dated `report` in `stats.json` is a snapshot of production counters for 1, 7 and 30 UTC calendar days including the partial final day. Always show the measurement time. Use only the fixed numeric projection. Never include identifiers, requests, conversations, log entries or event series. An absent counter is unknown. A recorded zero is a result.
+
+* Chat uses sums from `ProjectGee/PROD`, service `GeeGateway`, suite `LiveAnswers` across both sites. Keep `LiveValidation` separate. Automated visits and repeated browser reports can contribute. Suppress chat periods with fewer than five replies.
+* Friction divides the recorded union of slow and unmatched replies by all reply reports. A reply in both categories counts once. Latency uses at least two seconds. Error rate counts checker exceptions. Claim support divides supported claims by the sum of all six completed claim verdicts. No percentage represents independent accuracy.
+* Website totals use ProjectGee.com daily counters only. The two-site entry counter runs separately. Website activity omits optional visitor attributes and reports only page, browser timing and broad traffic counts.
+
+The current release uses the dated report. The entry counter updates independently.
+
+## Controlled tests
+
+The review, hard-question, speed and feedback fixtures in `stats.json` come from controlled tests on 31 December 2026. They describe the specific runs below. Never use them as a measure of live accuracy or reader satisfaction.
 
 - **Harder questions.** Compare two runs of the same 100 harder questions on 31 December 2026. The 17:01 UTC retest (build c94e4275ba740091) showed 100 answers. All 100 passed separate review for directness and support, including cases 60 and 76. The chart by topic covers the 16:50 UTC run. The topic counts were aggregated from the Before and After columns of the same dated snapshot of Gee-hard-100-comparison.csv (SHA-256 d6dbe71d2024cb7ba58e7df81c400c128ed5aea02de7fd66cd314591e3fe2193). The initial hard run included ten service outages. Case 60 had an incorrect reply and case 76 was withheld in the featured retest. Use complete runs and a separate AI review of directness and support. Keep the timing, examples and totals together. Subsequent tests may differ.
 - **Answer review.** The direct-answer review (`Gee-direct-answers.csv` and the run summaries) used the same 100 fictional questions for the baseline and builds 289, 305, 311 and 316. The headline counts a question only if the displayed answer addressed it fully and stayed within the cited evidence. An unanswered question stays in the denominator. The gap numbers are one-based positions in the test set. Baseline checks covered groups of claims. Later checks covered sentences. An automatic pass can still fail the separate review.

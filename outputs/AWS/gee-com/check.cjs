@@ -550,7 +550,15 @@ async function checkNewTabIcons(page){
      }
      await p.keyboard.press('Escape');assert(!await p.locator('dialog').isVisible())
    }
-   // Our Stats uses the public counter already present in the footer.
+   // The public entry counter and the dated production figures are separate.
+   await p.route('**/statistics/summary',async r=>{
+     const h=await r.request().allHeaders()
+     assert.equal(r.request().url(),'https://projectgee.com/statistics/summary')
+     assert.equal(r.request().method(),'GET')
+     assert(!h.cookie&&!h.referer&&!h.authorization)
+     const chat={Answers:20,SlowAnswer:3,NoMatch:2,Friction:4,AutoCheckError:0}
+     return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,chat,web:null}))}})
+   })
    if(width<=680&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
    await p.waitForURL('https://projectgee.com/rights/how-it-works?view=stats')
@@ -559,6 +567,23 @@ async function checkNewTabIcons(page){
    assert.equal(await p.locator('header nav [aria-current]').textContent(),'Our Stats')
    assert.equal(await p.locator('main .hero,main .how-nav,dialog[open]').count(),0)
    assert.equal(await p.locator('.gs [data-measure]').count(),35)
+   assert.deepEqual(await p.locator('.gs-body>section').evaluateAll(nodes=>nodes.map(n=>n.id)),
+     ['chat-stats','website','answers','original','speed','definitions'])
+   assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),'7 days')
+   assert.match(await p.locator('.gs-stamp').innerText(),/Snapshot .*UTC/)
+   for(const label of ['1 day','30 days','7 days']){
+     await p.locator('[data-period]').filter({hasText:label}).press('Enter')
+     assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
+     assert((await p.locator('#gs-window').innerText()).includes(label))
+     await fit()
+   }
+   assert.match(await p.locator('.gs-live').innerText(),/Friction/)
+   assert.equal(await p.locator('.gs-checks details').count(),3)
+   for(const detail of await p.locator('.gs-checks summary,.gs-browser summary').all()){
+     await detail.press('Enter')
+     await fit()
+     await detail.press('Enter')
+   }
    assert.deepEqual(await p.locator('.gs-rings strong').allTextContents(),['98','100'])
    const topics=p.locator('.gs-topics')
    await topics.locator('summary').press('Enter')
