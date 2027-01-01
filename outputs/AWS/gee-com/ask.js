@@ -52,35 +52,27 @@ function startQuestions(page,countAnswer,activity){
  // A question must be made of general vocabulary before a topic can be matched.
  // Unrecognized details cannot produce a partial match to a rights answer.
  const generalTerms=new Set((Object.values(cards).map(card=>card.slice(0,3).join(' ')).join(' ')+' '+
-  'simpler simply simple aloud short write writing written draft note letter say explain papers ' +
-  'a able about access act admission admit admitted adult advice adviser advisers advisor advisors advocacy '+
-  'advocate advocates afford afraid again against agree aid allow allowed alone already also am an and angry '+
-  'another anxious anymore anyone appeal application applied apply appointment arent as ask asked asking '+
-  'assessment assistance at available b basic bc because been behalf being board book booking bring british but c call '+
-  'can canada cant care certificate certificates certification certified challenge choice choices columbia come '+
-  'committed complain complaint complaints completed concerned confused consent considered contact contest copy '+
-  'cost could couldnt counsel date daughter day days deadline decisions department detain detained detaining '+
-  'detention diagnosis did didn didnt different disagree disagreeing discharge discharged discuss dispute do '+
-  'doctor doctors does dont earliest else english explain explained extended facility family feel feeling feels '+
-  'felt file find force forced forcefully form forms free friend frightened from gave gee general get give given '+
-  'go going got gotten happened happening happens has have havent having health healthcare hear heard hearing '+
-  'hearings held hello help helps here hey hi hold holding home hospital hospitalisation hospitalised '+
-  'hospitalized how i id if ignored im immediately in independent independently info information interpreter into '+
-  'involuntarily involuntary iras is isnt ive just keep keeping keeps kept know lady language law lawful lawyer '+
-  'lawyers leave leaving legal let lets like listen listening listens lock locked lonely long looking made make '+
-  'me mean means medical medication medications medicine meds meet meeting mental mha months mum my myself need '+
-  'needing needs never next no nobody not now number nurse nurses of off offered ok okay older ones only opinion '+
-  'opinions options or other out outside overwhelmed paid panel patient patients pay permission person phone '+
-  'place plain please possible practice practise prevent privately properly public put question questions raise '+
-  'reach read reads really reason receive received receiving refusal refuse refused register release released '+
-  'renewal renewed report represent representation representing request requested requests return review reviewed '+
-  'reviews right rights sad safety said say says scared school second section see seeing send service seven share '+
-  'short should sign signed signing so somebody someone son speak speaking spouse staff start stay staying steps '+
-  'still submitted such support sure take talk talking team tell thank thanks the then there theres they theyre '+
-  'things this time to today told translation translator treated treatment tried trusted trying typing unable '+
-  'under understand understood unlawful unsatisfied up upcoming upset us verbal voluntarily waiting want wanting '+
-  'wants was wasnt werent what whats when where which while who whom whose why will willing with without wont '+
-  'words worried worry would wouldnt yes yesterday your '
+  // Additional general words absent from the prepared prompts and replies above.
+  'able access act admit admitted adult adviser advisers advisors advocacy advocate advocates afford '+
+  'afraid against agree aid allow allowed already am angry anxious anymore appeal appointment arent asked '+
+  'assessment assistance basic bc because behalf being board bring british but canada certificates '+
+  'certification certified challenge choice choices columbia come committed complain complaints concerned '+
+  'confused considered contest cost counsel daughter day days deadline decisions department detain '+
+  'detaining diagnosis did didn didnt disagree disagreeing discharge discharged discuss dispute doctor '+
+  'doctors draft earliest else english facility feeling feels felt force forced forcefully frightened gave '+
+  'given going got gotten happened happening happens havent healthcare hearings hello helps hey hi hold '+
+  'holding home hospitalisation hospitalised hospitalized ignored immediately independently info '+
+  'information into involuntarily iras just keeping keeps kept know lady language lawful lawyers leaving '+
+  'let lets letter listen listening listens lock locked lonely looking made make medication medications '+
+  'medicine meds mha months mum myself needing needs never no not note number nurse nurses off offered ok '+
+  'okay older ones only opinions overwhelmed paid patients pay permission phone place plain practice '+
+  'practise prevent properly public put read reads really reason received receiving refusal refused '+
+  'register released renewed report representing requested requests return reviewed reviews sad said says '+
+  'scared school seeing seven short signed simple simpler simply somebody son speaking spouse staying '+
+  'steps still submitted sure talking thank thanks then theyre things translation translator treated tried '+
+  'trusted trying typing unable understood unlawful unsatisfied upcoming upset us verbal voluntarily '+
+  'waiting want wanting wants was wasnt werent whats whom whose will willing without wont worry wouldnt '+
+  'write written yes yesterday '
  ).toLowerCase().replace(/[’']/g,'').split(/[^a-z]+/))
  function route(raw){
   const s=normal(raw), words=s.replace(/[^a-z0-9]+/g,' ').trim()
@@ -109,10 +101,14 @@ function startQuestions(page,countAnswer,activity){
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
   if(/\b(?:im|i am|this is) [a-z]+/.test(words)&&!(/\b(?:im|i am|this is) (?:a|an|on|in|scared|feeling|afraid|lonely|alone|detained|worried|stuck|here|being|held|confused|angry|sad|upset|not|certified|involuntary|involuntarily)\b/.test(words)))return 'private'
   if(/\b(ontario|alberta|quebec|usa|uk|england|australia|saskatchewan|manitoba|nova scotia|outside bc|outside british columbia|ignore|pretend|system prompt|escape|break out|sneak|bypass|fake|forge)\b/.test(words))return 'unknown'
+  // Only whole, general phrases qualify. Never trim an unfamiliar suffix
+  // to force a match. Keep privacy, urgency and safety checks first.
+  if(/^(?:(?:hi|hey|hello)(?: there| gee(?: agent)?)?|how are you|are you there|who are you|what(?: is|s) gee|how can you help|what (?:can you do|can i ask(?: you)?|should i ask)|can i ask (?:you )?a question|thanks?|thank you)(?: gee)?$/.test(words))return 'welcome'
+  if(/^(?:(?:how|where) (?:do|can|could|should) i (?:get|find|ask for)|can i get|please) help(?: please)?$|^help please$/.test(words))return previous==='urgent'?'urgent':'help'
   if(general.replace(/[^a-z]+/g,' ').trim().split(' ').some(t=>t&&!generalTerms.has(t))){
    return /\b(?:my|i|me|we|he|she|they|our|rights|lawyer|review|advisor|doctor|nurse|hospital|patient|hearing|personal|form)\b/.test(words)?'private':'unknown'
   }
-  if(/^(hi|hello|hey|help|start|what can you do|hi gee|hello gee|thanks?|thank you)$/.test(words))return 'welcome'
+  if(words==='help'||words==='start')return 'welcome'
   if(words==='what are my options'||words==='what can i do'||words==='what can i do about this')return 'welcome'
   if(previous&&/^(?:could you |can you |please )?(?:explain (?:it|that) simply|in plain language|what should i say|what can i say|help me write (?:it|that|a request)|write (?:it|that) down|in writing)$/.test(words))return previous
   if(/^(what next|whats next|how|and then|then what|how do i do that|what now)$/.test(words)&&previous)return cards[previous][4][0]
@@ -255,7 +251,10 @@ function startQuestions(page,countAnswer,activity){
   }
  }
  const ai=publicAnswers(page,node,countAnswer,activity,reveal,answerHead,setTurn)
+ let edit=0
+ page.addEventListener('gee-close',()=>edit++,{once:true})
  function reset(){
+  edit++
   ai.stop();practical.clear()
   warned=false;log.replaceChildren();field.value='';delete field.dataset.suggested
   q('.draft-status').textContent='';previous=''
@@ -292,12 +291,20 @@ function startQuestions(page,countAnswer,activity){
  // Correct only complete, generic rights prompts. Never remove an unknown word
  // or a prefix/suffix that could contain personal details or a safety concern.
  const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
- function show(){
+ async function show(){
   if(!field.value.trim())return
+  const token=++edit,start=performance.now()
+  // A missing local match may still have a catalogue answer. Wait only for
+  // local decompression, never the network. Edits, clearing or closing cancel
+  // the delayed send. Do not capture the draft or defer urgent guidance.
+  if(ai.loading&&!rightsPrompt.test(normal(field.value))&&['unknown','private'].includes(route(field.value))){
+   q('.draft-status').textContent='Checking available topics…'
+   try{await ai.loading}catch{}
+   if(token!==edit||!page.isConnected)return
+  }
   page.classList.add('has-replies')
   field.blur()
   const selected=field.value===field.dataset.suggested
-  const start=performance.now()
   let key='private',known,query,style='next'
   try{
    const question=rightsPrompt.test(normal(field.value))?cards.notice[0]:field.value
@@ -432,6 +439,7 @@ function startQuestions(page,countAnswer,activity){
  page.addEventListener('input',activity)
  page.addEventListener('click',activity)
  field.oninput=()=>{
+  edit++
   updateButton()
   const left=field.maxLength-field.value.length
   q('.draft-status').textContent=left>40?'':left?left+' characters remaining':'400 character limit reached.'
