@@ -38,7 +38,40 @@ final class TestStage extends TestRelease {
             } finally { active.decrementAndGet(); }
         }
     }
+    private static void rehearsalGuards() {
+        var store=new Stage.Memory();
+        String owner=store.account(), bucket="project-gee-web-"+owner+"-alpha";
+        for (var option : List.of("kms","etag","owner","bucket")) {
+            reject(() -> store.put(option.equals("bucket")?"other":bucket,PAGE,option.equals("owner")?"other":owner,
+                    bytes("private"),Map.of(),option.equals("kms")?"key":null,option.equals("etag")?"etag":null),
+                    "Unexpected rehearsal write");
+        }
+        reject(() -> store.get(bucket,PAGE,"other"),"Unexpected rehearsal owner");
+    }
+
+    private static void integrationFailures(Path output, Map<String,byte[]> files) {
+        for (var edit : List.of(Map.entry("index.html","/Project-G.svg"),Map.entry("style.css","{"),
+                Map.entry("style.css","}"),Map.entry("Project-G.svg","<svg"),Map.entry("Project-G.svg","</svg>"),
+                Map.entry(PAGE,SitePackage.ESSAY),Map.entry(PAGE,SitePackage.ROUTE),Map.entry(PAGE,"GEE_NONCE"))) {
+            String key=edit.getKey();
+            var broken=changed(files,key,bytes(text(files.get(key)).replace(edit.getValue(),"")));
+            reject(() -> new Stage("alpha",SHA,DIGEST,broken,new Stage.Memory(),System::nanoTime).deploy(output),"integration");
+            ok(Files.notExists(output));
+        }
+        var calls=new AtomicInteger();
+        var storage=new Stage.Memory() {
+            @Override Aws.Response get(String bucket,String key,String owner) {
+                var response=super.get(bucket,key,owner);
+                return calls.incrementAndGet()<=4 ? response : new Aws.Response(503,response.headers(),response.body());
+            }
+        };
+        var nanos=new AtomicLong();
+        reject(() -> new Stage("gamma",SHA,DIGEST,files,storage,() -> nanos.addAndGet(300_000_000L)).deploy(output),
+                "Gamma read failed");
+        ok(calls.get()>=5 && calls.get()<=7 && Files.notExists(output));
+    }
     static void run(Path tmp) throws Exception {
+        rehearsalGuards();
         var files = all();
         for (String stage : List.of("alpha","gamma")) {
             var store = new Storage();
@@ -63,6 +96,7 @@ final class TestStage extends TestRelease {
             reject(() -> new Stage("alpha",SHA,DIGEST,invalid,store,System::nanoTime));
         ok(store.starts.isEmpty() && store.writes==0);
         var output = tmp.resolve("failed");
+        integrationFailures(output,files);
         for (String fault : List.of("content-length","x-amz-server-side-encryption","bytes","throw")) {
             var bad = new Storage();
             bad.error=fault;

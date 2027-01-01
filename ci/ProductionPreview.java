@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -32,6 +33,7 @@ final class ProductionPreview {
     record Result(Map<String,Object> metrics, boolean passed) {}
     interface Fetcher { Response get(HttpRequest request, int limit) throws IOException, InterruptedException; }
     interface Monitor { Result measure(Path preview) throws IOException, InterruptedException; }
+    interface Sender { CompletableFuture<HttpResponse<Void>> send(HttpRequest request, Body body); }
 
     private static void require(boolean ok) {
         if (!ok) throw new IllegalArgumentException("Unexpected preview data");
@@ -56,9 +58,9 @@ final class ProductionPreview {
             .connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    private static Response download(HttpClient client, HttpRequest request, int limit) throws IOException, InterruptedException {
+    static Response download(Sender sender, HttpRequest request, int limit) throws IOException, InterruptedException {
         var body = new Body(limit);
-        var task = client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArrayConsumer(body));
+        var task = sender.send(request, body);
         try {
             var response = task.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
             var types = response.headers().allValues("Content-Type");
@@ -110,7 +112,10 @@ final class ProductionPreview {
     }
 
     static Result result(int exitCode, String stdout) {
-        var metrics = validate(Json.parse(stdout));
+        return evaluate(exitCode, validate(Json.parse(stdout)));
+    }
+
+    static Result evaluate(int exitCode, Map<String,Object> metrics) {
         boolean passed = exitCode == 0 && (int) metrics.get("GatewayFailure") == 0
             && (int) metrics.get("WrongAnswer") == 0 && (int) metrics.get("CorrectAnswer") == 26
             && (int) metrics.get("UngradedAnswer") == 2 && (int) metrics.get("UnexpectedRecovery") == 0;
@@ -128,11 +133,14 @@ final class ProductionPreview {
     }
 
     static Result measure(Path monitor, Path preview) throws IOException, InterruptedException {
-        var child = process(monitor, preview).start();
+        return measure(process(monitor, preview).start(), 165);
+    }
+
+    static Result measure(Process child, long timeoutSeconds) throws IOException, InterruptedException {
         try (var reader = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var output = reader.submit(() -> child.getInputStream().readNBytes(8193));
             try {
-                if (!child.waitFor(165, TimeUnit.SECONDS)) throw new IOException("Preview timed out");
+                if (!child.waitFor(timeoutSeconds, TimeUnit.SECONDS)) throw new IOException("Preview timed out");
                 byte[] bytes = output.get(1, TimeUnit.SECONDS);
                 require(bytes.length <= 8192);
                 return result(child.exitValue(), new String(bytes, UTF_8));
@@ -181,14 +189,18 @@ final class ProductionPreview {
         return result.passed() ? 0 : 1;
     }
 
-    public static void main(String[] args) throws IOException {
+    static int execute(String[] args, Map<String,String> env, Sender sender, Monitor monitor, PrintStream out) throws IOException {
         if (args.length != 0) throw new IllegalArgumentException("No arguments expected");
-        Path directory = Path.of(System.getenv("RUNNER_TEMP"));
-        Path summary = Path.of(System.getenv("GITHUB_STEP_SUMMARY"));
+        return run(Path.of(env.get("RUNNER_TEMP")), Path.of(env.get("GITHUB_STEP_SUMMARY")),
+                (request, limit) -> download(sender, request, limit), monitor, out);
+    }
+
+    public static void main(String[] args) throws IOException {
         Path monitor = Path.of("outputs/AWS/prod/gateway/monitor.sh").toAbsolutePath();
         int exit;
         try (var client = client()) {
-            exit = run(directory, summary, (request, limit) -> download(client, request, limit),
+            exit = execute(args, System.getenv(),
+                (request, body) -> client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArrayConsumer(body)),
                 preview -> measure(monitor, preview), System.out);
         }
         System.exit(exit);

@@ -1,5 +1,6 @@
 import java.nio.file.*;
 import java.util.*;
+import java.util.function.IntFunction;
 
 /** Local release commands. Only the promote command may use a cloud identity. */
 final class Release extends ReleaseSupport {
@@ -16,14 +17,14 @@ final class Release extends ReleaseSupport {
     private static void done(Map<String,String> options) {
         require(options.isEmpty(),"Unknown or inapplicable option.");
     }
-    private static void append(String env, String line) throws Exception {
-        if (System.getenv(env)!=null)
-            Files.writeString(Path.of(System.getenv(env)),line+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);
+    private static void append(String path, String line) throws Exception {
+        if (path!=null)
+            Files.writeString(Path.of(path),line+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);
     }
-    private static void receipt(Map<String,?> report) throws Exception {
+    private static void receipt(Map<String,String> env, Map<String,?> report) throws Exception {
         String json = Json.stringifySorted(report);
         System.out.println(json);
-        append("GITHUB_STEP_SUMMARY","\n```json\n"+json+"\n```");
+        append(env.get("GITHUB_STEP_SUMMARY"),"\n```json\n"+json+"\n```");
     }
 
     static void authorize(String stage, String sha, Map<String,String> env) {
@@ -41,6 +42,11 @@ final class Release extends ReleaseSupport {
             require(env.getOrDefault(key,"").isEmpty(),"Rehearsal requires a runner without AWS credentials.");
     }
     static void execute(String[] args) throws Exception {
+        execute(args,System.getenv(),FetchRelease::github,
+                timeout -> new ReleaseCloud(new Aws(null,ReleaseCloud.REGION,timeout)),AWS,SiteTargets::verifyPublic);
+    }
+    static void execute(String[] args, Map<String,String> env, FetchRelease.Source source,
+                        IntFunction<ReleaseCloud> connect, Path root, SiteTargets.Probe probe) throws Exception {
         require(args.length>0, "Expected fetch-release, promote or rehearse.");
         String mode = args[0];
         boolean fetch = mode.equals("fetch-release"), offline = mode.equals("rehearse");
@@ -52,7 +58,7 @@ final class Release extends ReleaseSupport {
         for (; i<args.length; i+=2) require(options.put(args[i],args[i+1])==null,"Repeated option.");
         String sha = argument(options,"sha");
         checkSha(sha);
-        var github = new FetchRelease(FetchRelease::github);
+        var github = new FetchRelease(source);
         if (fetch) {
             long run = positive(Long.parseLong(argument(options,"run-id")));
             Path output = Path.of(argument(options,"output"));
@@ -70,33 +76,33 @@ final class Release extends ReleaseSupport {
             var result = github.fetch(sha,run,folder,null,digest);
             var candidate = SitePackage.readPackage(folder,"both");
             SiteTargets.validate(candidate,sha);
-            receipt(Map.of("revision",sha,"run",run,"attempt",result.attempt(),"artifact",result.artifact(),
+            receipt(env,Map.of("revision",sha,"run",run,"attempt",result.attempt(),"artifact",result.artifact(),
                     "sha256",result.digest(),"assets",candidate.files().keySet().stream().sorted().toList()));
-            append("GITHUB_OUTPUT","digest="+result.digest());
+            append(env.get("GITHUB_OUTPUT"),"digest="+result.digest());
             return;
         }
         checkDigest(digest);
         if (offline) {
-            ensureOffline(System.getenv());
+            ensureOffline(env);
             require(Set.of("alpha","gamma").contains(stage), "Only nonproduction stages can be rehearsed.");
-        } else authorize(stage,sha,System.getenv());
+        } else authorize(stage,sha,env);
         boolean prod = stage.equals("prod");
         String scope = prod ? optional(options,"scope","both") : "both";
         Path output = prod ? null : Path.of(argument(options,"output"));
         done(options);
         var candidate = SitePackage.readPackage(folder,scope);
         SiteTargets.validate(candidate,sha);
-        var cloud = offline ? new Stage.Memory() : new ReleaseCloud(new Aws(null,ReleaseCloud.REGION,prod?55:8));
+        var cloud = offline ? new Stage.Memory() : connect.apply(prod?55:8);
         if (!prod) {
             var report = new Stage(stage,sha,digest,candidate.files(),cloud,System::nanoTime).deploy(output);
-            receipt(Map.of("stage",stage,"revision",sha,"digest",digest,"checks",report,
+            receipt(env,Map.of("stage",stage,"revision",sha,"digest",digest,"checks",report,
                     "mode",offline?"rehearsal":"AWS","aws_deployed",!offline));
             return;
         }
-        String function = System.getenv("GEE_SWITCH_FUNCTION_ARN");
-        String plan = new SiteTargets(cloud,candidate,sha,function,AWS).inspect();
-        new SiteTargets(cloud,candidate,sha,function,AWS).apply(plan,SiteTargets::verifyPublic);
-        receipt(Map.of("stage",stage,"revision",sha,"digest",digest,"scope",scope,
+        String function = env.get("GEE_SWITCH_FUNCTION_ARN");
+        String plan = new SiteTargets(cloud,candidate,sha,function,root).inspect();
+        new SiteTargets(cloud,candidate,sha,function,root).apply(plan,probe);
+        receipt(env,Map.of("stage",stage,"revision",sha,"digest",digest,"scope",scope,
                 "verified",candidate.files().keySet().stream().sorted().toList()));
     }
     public static void main(String[] args) {

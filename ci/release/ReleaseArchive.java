@@ -51,30 +51,34 @@ final class ReleaseArchive extends ReleaseSupport {
 
     static Map<String,byte[]> unpack(byte[] zip, Map<String,Integer> limits, int budget) throws IOException {
         central(zip, limits.size());
-        var result = new TreeMap<String,byte[]>();
         Path tmp = Files.createTempFile("gee-release-", ".zip");
         try {
             Files.write(tmp, zip, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
             try (var archive = new ZipFile(tmp.toFile())) {
-                check(archive.size() == limits.size());
-                var entries = archive.entries();
-                while (entries.hasMoreElements()) {
-                    var member = entries.nextElement();
-                    String name = member.getName();
-                    long size = member.getSize();
-                    check(!result.containsKey(name) && size > 0 && size <= limits.getOrDefault(name,0)
-                            && size <= budget && (member.getMethod() == ZipEntry.STORED || member.getMethod() == ZipEntry.DEFLATED));
-                    try (var input = archive.getInputStream(member)) {
-                        byte[] data = input.readNBytes((int)size + 1);
-                        var crc = new CRC32();
-                        crc.update(data);
-                        check(data.length == size && member.getCrc() == crc.getValue());
-                        result.put(name, data);
-                        budget -= data.length;
-                    }
-                }
+                return unpack(archive,limits,budget);
             }
         } finally { Files.deleteIfExists(tmp); }
+    }
+
+    static Map<String,byte[]> unpack(ZipFile archive, Map<String,Integer> limits, int budget) throws IOException {
+        var result = new TreeMap<String,byte[]>();
+        check(archive.size() == limits.size());
+        var entries = archive.entries();
+        while (entries.hasMoreElements()) {
+            var member = entries.nextElement();
+            String name = member.getName();
+            long size = member.getSize();
+            check(!result.containsKey(name) && size > 0 && size <= limits.getOrDefault(name,0)
+                    && size <= budget && (member.getMethod() == ZipEntry.STORED || member.getMethod() == ZipEntry.DEFLATED));
+            try (var input = archive.getInputStream(member)) {
+                byte[] data = input.readNBytes((int)size + 1);
+                var crc = new CRC32();
+                crc.update(data);
+                check(data.length == size && member.getCrc() == crc.getValue());
+                result.put(name, data);
+                budget -= data.length;
+            }
+        }
         check(result.keySet().equals(limits.keySet()));
         return result;
     }

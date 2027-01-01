@@ -18,11 +18,16 @@ final class FetchRelease extends ReleaseSupport {
     FetchRelease(Source source) { this.source = source; }
 
     static byte[] github(String endpoint, int limit) throws Exception {
+        return download(command(endpoint).start(),limit);
+    }
+    static ProcessBuilder command(String endpoint) {
         var pb = new ProcessBuilder("gh", "api", "--hostname", "github.com", "--method", "GET",
                 "repos/" + REPO + "/actions/" + endpoint).redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.environment().put("GH_PROMPT_DISABLED", "1");
         pb.environment().put("GH_NO_UPDATE_NOTIFIER", "1");
-        var child = pb.start();
+        return pb;
+    }
+    static byte[] download(Process child, int limit) throws Exception {
         try {
             child.getOutputStream().close();
             try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
