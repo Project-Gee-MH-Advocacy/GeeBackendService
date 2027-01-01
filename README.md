@@ -17,7 +17,7 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused except for [DEV web](#github-actions-for-dev-web).
+> GitHub Actions is paused except for [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
 > Record local results for all other changes.
 
 ## Java answer service
@@ -409,7 +409,7 @@ Run `./gee browser` with the [browser dependencies](#run-checks). To check the c
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
 The production preview, Alpha, Gamma and production promotion workflows stay paused. Keep
-the backend repository enabled for DEV web alone. The other repositories remain disabled.
+the backend repository enabled for DEV web and DEV workers. The other repositories remain disabled.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -456,6 +456,27 @@ escape non-ASCII characters in JSON and verify the stack source again after upda
 
 Keep the trigger paths in mind. Public website edits and documentation-only pushes do not deploy this app.
 A commit that skips GitHub CI also skips the push trigger. Use the main-branch manual run to reconcile a skipped build.
+
+### GitHub Actions for DEV workers
+
+[DEV worker build and deploy](.github/workflows/dev-workers.yml) runs on relevant main pushes and
+manual runs on main. Use **Run workflow** on the current main branch to retry. The repository and
+owner IDs are fixed. Pull requests and forks cannot deploy. Keep the other four backend workflows off.
+
+1. With JDK 21 and Node, run `bash outputs/tests/services.sh processing` and
+   `node --test ci/dev-workers/test.cjs`. Follow the [bundle guide](outputs/AWS/dev/README.md).
+   The build job uploads one synthetic ZIP for one day and passes its digest and artifact ID to deploy.
+2. Only deploy receives the short-lived [AWS identity](ci/dev-workers/trust.json).
+   Its [policy](ci/dev-workers/permissions.json) limits writes to the DEV build prefix and synthetic stack.
+   Check the main revision, archive digest, encrypted object version, current code and queue counts.
+   A busy queue blocks an update. Keep new synthetic jobs on hold during runtime changes.
+3. CloudFormation updates the code, runtime and handler of Text, Image, Audio and Video in place.
+   The [deployment script](ci/dev-workers/deploy.cjs) compares each live hash with the tested ZIP and
+   invokes each Java worker with `{"deploymentCheck":true}`. Expect 2 text, 1 image, 2 audio and 2 video
+   fixtures. Checks run in memory without writing records or starting transcription.
+4. Identical deployments repeat verification without updating the stack. On a failed update, inspect
+   CloudFormation rollback events. A failed live check attempts to restore the previous template only
+   if the stack still matches this deployment. Check live hashes before retrying. Never bypass drift checks.
 
 ### Manual AWS DEV verification
 

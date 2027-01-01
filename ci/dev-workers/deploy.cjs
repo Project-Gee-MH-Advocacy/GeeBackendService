@@ -82,6 +82,13 @@ function upload(path,digest) {
   assert.equal(head.SSEKMSKeyId,kms)
   return head.VersionId
 }
+// Accept concurrent editorial changes only when GitHub proves a complete forward comparison.
+function unrelated(diff) {
+  const safe = path => ['README.md','AGENTS.md','outputs/AWS/dev/README.md'].includes(path) ||
+    (path.startsWith('outputs/AWS/gee-com/') && path !== 'outputs/AWS/gee-com/ai/Json.java')
+  return diff.status==='ahead' && diff.files?.length>0 && diff.files.length<300 &&
+    diff.files.every(f=>safe(f.filename) && (!f.previous_filename || safe(f.previous_filename)))
+}
 function main() {
   const e=process.env, dir=e.RUNNER_TEMP, path=dir+'/workers.zip'
   const digest=hash(fs.readFileSync(path))
@@ -90,7 +97,12 @@ function main() {
   assert.equal(e.GITHUB_REF,'refs/heads/main')
   function fresh() {
     const head=execFileSync('gh',['api','repos/'+e.GITHUB_REPOSITORY+'/git/ref/heads/main','--jq','.object.sha'],{encoding:'utf8'}).trim()
-    assert.equal(head,e.GITHUB_SHA,'Stale revision. Rerun on current main.')
+    if (head!==e.GITHUB_SHA) {
+      assert.match(head,/^[0-9a-f]{40}$/)
+      const changes=execFileSync('gh',['api','repos/'+e.GITHUB_REPOSITORY+'/compare/'+e.GITHUB_SHA+'...'+head,
+        '--jq','{status, files:[.files[]|{filename,previous_filename}]}'],{encoding:'utf8'})
+      assert.ok(unrelated(JSON.parse(changes)),'Stale worker revision. Rerun on current main.')
+    }
     const [live]=cf('describe-stacks').Stacks
     assert.ok(!live.RoleARN && ['UPDATE_COMPLETE','CREATE_COMPLETE','UPDATE_ROLLBACK_COMPLETE'].includes(live.StackStatus))
   }
@@ -133,7 +145,7 @@ function main() {
     }
   })
 }
-module.exports={plan,release,kinds,queues,fn}
+module.exports={unrelated,plan,release,kinds,queues,fn}
 if (require.main===module) {
   try { main() } catch (err) {
     console.error('Deployment failed',String(err.stderr || err.message).slice(0,400),err.stack.split('\n').find(x=>x.includes('deploy.cjs:')))

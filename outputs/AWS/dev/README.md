@@ -2,6 +2,13 @@
 
 The four queue consumers use `Pipeline::handleRequest` on Java 21. Each consumer checks its own queue ARN, the record version, the malware scan result and the original file digest. A queue message carries only a job identifier and an object version. Processing stops at owner review. Role checks run again when a member opens a record.
 
+## Automatic deployment
+
+The [GitHub Actions workflow](../../../.github/workflows/dev-workers.yml) tests and deploys all four workers
+as one versioned ZIP. See the [runbook](../../../README.md#github-actions-for-dev-workers) for triggers,
+IAM scope, checks and rollback. The deployment check uses only bundled fixtures. The operator commands
+below are separate and never run during deployment.
+
 ## Run locally
 
 From the private repository root, put JDK 21 on `PATH`. The following commands use in-memory AWS doubles. They never contact a model or send mail.

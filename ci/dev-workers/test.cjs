@@ -47,3 +47,15 @@ test('restore only our own failed deployment',()=>{
     a.equal(live,drift?'newer':t)
   }
 })
+
+test('allow only complete forward changes outside worker inputs',()=>{
+  const {unrelated}=require('./deploy.cjs')
+  const file={filename:'outputs/AWS/gee-com/site.js'}
+  const check=(files,status='ahead')=>unrelated({status,files})
+  a.ok(check([file]))
+  a.ok(!check([file],'diverged'))
+  a.ok(!check(Array(300).fill(file)))
+  a.ok(!check([{...file,previous_filename:'outputs/AWS/dev/java/Pipeline.java'}]))
+  a.ok(!check([{filename:'outputs/AWS/gee-com/ai/Json.java'}]))
+  a.ok(!check([{filename:'.github/workflows/dev-workers.yml'}]))
+})
