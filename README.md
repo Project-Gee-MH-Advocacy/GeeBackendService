@@ -382,7 +382,7 @@ The business logic and complete agent builds need read access to the private pro
 | What to check | Command | Expected result |
 | --- | --- | --- |
 | Dependency list | `bash agent/scripts/test-lock.sh` | Six invalid source lists rejected, no JDK required |
-| RPC format only | `bash agent/build.sh --rpc-only` | 519 checks across 20 schemas and a digest for `GeeRpcFormat.jar` |
+| RPC format only | `bash agent/build.sh --rpc-only` | 538 checks across 20 schemas and a digest for `GeeRpcFormat.jar` |
 | Business logic only | `bash agent/build.sh --logic-only` | Isolated tests and a digest for the business logic JAR |
 | Complete DEV agent | `bash agent/scripts/test-build.sh` | Three JARs, asset fixtures, 17 legacy requests, 24 v1 cases and failed-upgrade recovery |
 
