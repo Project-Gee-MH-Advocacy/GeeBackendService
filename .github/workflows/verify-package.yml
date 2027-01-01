@@ -1,9 +1,5 @@
 name: Promote verified websites
 on:
-  workflow_run:
-    workflows: ["Project Gee local development"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       run_id:
@@ -32,6 +28,7 @@ env:
 jobs:
   verify:
     if: >-
+      false &&
       github.event.repository.private == true &&
       github.repository == 'Project-Gee-MH-Advocacy/GeePrivateBackend' &&
       github.ref == 'refs/heads/main' &&
@@ -50,10 +47,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - name: Require the current main push and verify all nine files
+      - name: Select JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Require the current main push and verify all ten files
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,7 +59,7 @@ jobs:
           set -euo pipefail
           [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
-          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+          bash ci/release.sh promote fetch --run "$RELEASE_RUN" --sha "$REVISION" \
             --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
 
       - name: Select deployment mode once for both stages
@@ -76,7 +74,7 @@ jobs:
             false|'')
               echo 'mode=rehearsal' >> "$GITHUB_OUTPUT"
               echo '## Rehearsal only' >> "$GITHUB_STEP_SUMMARY"
-              echo 'AWS deployment is disabled. Storage reads use Moto. This run cannot promote to production.' >> "$GITHUB_STEP_SUMMARY"
+              echo 'AWS deployment is disabled. Storage reads use the Java in-memory simulator. This run cannot promote to production.' >> "$GITHUB_STEP_SUMMARY"
               if [[ -n "$RELEASE_APPROVAL" ]]; then
                 echo '::error::Production requires both AWS test stages.'
                 exit 1
@@ -85,6 +83,7 @@ jobs:
           esac
 
   alpha:
+    if: ${{ false }}
     name: Alpha · Unit and integration · ${{ needs.verify.outputs.mode }}
     needs: verify
     permissions:
@@ -100,10 +99,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - name: Require the current main push and verify all nine files
+      - name: Select JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Require the current main push and verify all ten files
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -111,10 +111,8 @@ jobs:
           set -euo pipefail
           [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
-          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+          bash ci/release.sh promote fetch --run "$RELEASE_RUN" --sha "$REVISION" \
             --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
-      - name: Install the pinned AWS SDK
-        run: python -m pip install --disable-pip-version-check boto3==1.45.11
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -127,8 +125,7 @@ jobs:
         if: needs.verify.outputs.mode == 'rehearsal'
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check 'moto[s3]==5.2.7'
-          python -B ci/rehearse.py alpha --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
+          bash ci/release.sh rehearse alpha --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
             --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Use short-lived alpha credentials for this deployment step
         if: needs.verify.outputs.mode == 'AWS'
@@ -152,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
-          python -B ci/promote.py alpha --sha "$REVISION" --run "$RELEASE_RUN" \
+          bash ci/release.sh promote alpha --sha "$REVISION" --run "$RELEASE_RUN" \
             --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Run unit and integration tests with the Alpha readback
         env:
@@ -163,9 +160,10 @@ jobs:
           bash outputs/tests/gee_contract/contract.sh unit
           bash outputs/AWS/gee-com/build.sh test
           node outputs/AWS/gee-com/oracle-test.cjs "$RUNNER_TEMP/deployed/gee-com.html"
-          python -B outputs/tests/public_resources.py "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
+          bash outputs/tests/services.sh public_resources "$RUNNER_TEMP/deployed" "$RUNNER_TEMP/deployed/gee-com.html"
 
   gamma:
+    if: ${{ false }}
     name: Gamma · Harness and load · ${{ needs.verify.outputs.mode }}
     needs: [verify, alpha]
     permissions:
@@ -181,10 +179,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - name: Require the current main push and verify all nine files
+      - name: Select JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Require the current main push and verify all ten files
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -192,10 +191,8 @@ jobs:
           set -euo pipefail
           [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
-          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+          bash ci/release.sh promote fetch --run "$RELEASE_RUN" --sha "$REVISION" \
             --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
-      - name: Install the pinned AWS SDK
-        run: python -m pip install --disable-pip-version-check boto3==1.45.11
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -208,8 +205,7 @@ jobs:
         if: needs.verify.outputs.mode == 'rehearsal'
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check 'moto[s3]==5.2.7'
-          python -B ci/rehearse.py gamma --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
+          bash ci/release.sh rehearse gamma --sha "$REVISION" --folder "$RUNNER_TEMP/verified" \
             --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Use short-lived gamma credentials for this deployment step
         if: needs.verify.outputs.mode == 'AWS'
@@ -233,7 +229,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
-          python -B ci/promote.py gamma --sha "$REVISION" --run "$RELEASE_RUN" \
+          bash ci/release.sh promote gamma --sha "$REVISION" --run "$RELEASE_RUN" \
             --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --output "$RUNNER_TEMP/deployed"
       - name: Run the browser harness against the Gamma readback
         env:
@@ -248,7 +244,7 @@ jobs:
   prod:
     name: Prod · Approved website release
     needs: [verify, gamma]
-    if: needs.verify.outputs.mode == 'AWS' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == format('PUBLISH {0}', github.sha)
+    if: false && needs.verify.outputs.mode == 'AWS' && github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && inputs.approval == format('PUBLISH {0}', github.sha)
     environment: prod
     permissions:
       contents: read
@@ -263,10 +259,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: '3.12'
-      - name: Require the current main push and verify all nine files
+      - name: Select JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Require the current main push and verify all ten files
         id: verify
         env:
           GH_TOKEN: ${{ github.token }}
@@ -274,10 +271,8 @@ jobs:
           set -euo pipefail
           [[ "$REVISION" == "$GITHUB_SHA" && "$RELEASE_RUN" =~ ^[0-9]+$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
-          python -B ci/promote.py fetch --run "$RELEASE_RUN" --sha "$REVISION" \
+          bash ci/release.sh promote fetch --run "$RELEASE_RUN" --sha "$REVISION" \
             --folder "$RUNNER_TEMP/verified" --digest "${DIGEST:-}"
-      - name: Install the pinned AWS SDK
-        run: python -m pip install --disable-pip-version-check boto3==1.45.11
       - name: Verify the protected production targets
         env:
           ROLE: ${{ vars.GEE_PROD_ROLE_ARN }}
@@ -312,5 +307,5 @@ jobs:
           [[ "${{ steps.verify.outputs.digest }}" == "$DIGEST" && -n "$DIGEST" ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$REVISION" ]]
           unset GH_TOKEN
-          python -B ci/promote.py prod --sha "$REVISION" --run "$RELEASE_RUN" \
+          bash ci/release.sh promote prod --sha "$REVISION" --run "$RELEASE_RUN" \
             --folder "$RUNNER_TEMP/verified" --digest "$DIGEST" --scope "$SCOPE"

@@ -3,66 +3,65 @@ phases:
   install:
     runtime-versions:
       java: corretto21
-      python: 3.12
       nodejs: 24
     commands:
-      - python -m pip install -r outputs/AWS/dev/requirements.txt boto3 moto==5.2.7 cfn-lint
       - npm install --no-save --ignore-scripts playwright@1.62.1
       - npx playwright install --with-deps chromium
   build:
     commands:
+      - javac --release 21 -proc:none -encoding UTF-8 -Xlint:all -Werror -d .template-checks outputs/AWS/gee-com/ai/Json.java outputs/AWS/dev/DevValidation.java
       - CI=true GEE_REPORT=gee-contract-results.json node outputs/tests/gee_contract/run.cjs --shared-dev
       - bash outputs/tests/gee_contract/contract.sh unit
       - CI=true GUIDE_REPORT=gee-guidance-results.json bash outputs/tests/gee_contract/contract.sh gateway --cloudwatch
       - node --check outputs/app.js
       - node --check outputs/AWS/gee-com/site.js
-      - cfn-lint -r ca-central-1 -t outputs/AWS/gee-com/Site.yml
+      - java -cp .template-checks DevValidation outputs/AWS/gee-com/Site.yml
       - bash outputs/AWS/gee-com/build.sh answer answer-package
       - cp answer-package/gee-answer.json answer-package/gee-answer.jar answer-package/gee-workers.jar .
-      - cfn-lint -r ca-central-1 -t gee-answer.json
-      - python outputs/AWS/gee-com/test.py
+      - java -cp .template-checks DevValidation gee-answer.json
+      - bash outputs/tests/services.sh site
       - bash outputs/AWS/gee-com/build.sh patient gee-com.html
       - CI=true node outputs/AWS/gee-com/check.cjs gee-com.html
       - CI=true node outputs/AWS/gee-com/ai/browser.cjs gee-com.html
       - node --check outputs/server.mjs
-      - cfn-lint -r ca-central-1 -t outputs/AWS/dev/Delivery.json outputs/AWS/dev/FictionalDev.json outputs/AWS/prod/Public.yml outputs/AWS/prod/Regional.yml outputs/AWS/prod/Identity.yml
-      - python outputs/tests/public_routes.py
-      - python outputs/tests/public_telemetry.py
-      - python outputs/tests/advocacy_web.py
-      - python outputs/tests/advocacy_guests.py
-      - python outputs/tests/advocacy_traffic.py
-      - python outputs/tests/advocacy_trends.py
-      - python outputs/tests/test_member_auth.py
-      - python outputs/AWS/prod/build_identity.py identity-ready.yml
-      - cfn-lint -r ca-central-1 -t identity-ready.yml
-      - python outputs/AWS/dev/identity.py identity-dev.yml
-      - cfn-lint -r ca-central-1 -t identity-dev.yml
-      - python outputs/tests/dev_sonnet.py
-      - python outputs/tests/test_sonnet_watch.py
-      - python outputs/tests/chat_dev.py --policy-ci
+      - java -cp .template-checks DevValidation outputs/AWS/dev/Delivery.json outputs/AWS/dev/FictionalDev.json outputs/AWS/prod/Public.yml outputs/AWS/prod/Regional.yml outputs/AWS/prod/Identity.yml
+      - bash outputs/tests/services.sh public_routes
+      - bash outputs/tests/services.sh public_telemetry
+      - bash outputs/tests/services.sh advocacy_web
+      - bash outputs/tests/services.sh advocacy_guests
+      - bash outputs/tests/services.sh advocacy_traffic
+      - bash outputs/tests/services.sh advocacy_trends
+      - bash outputs/tests/services.sh test_member_auth
+      - bash outputs/tests/services.sh package runtime.jar
+      - bash outputs/tests/services.sh build_identity identity-ready.yml
+      - java -cp .template-checks DevValidation identity-ready.yml
+      - bash outputs/tests/services.sh identity identity-dev.yml
+      - java -cp .template-checks DevValidation identity-dev.yml
+      - bash outputs/tests/services.sh dev_sonnet
+      - bash outputs/tests/services.sh test_sonnet_watch
+      - bash outputs/tests/services.sh chat_dev --policy-ci
       - node --check outputs/AWS/dev/chat/features.js
       - node --check outputs/AWS/dev/chat/advocacy.js
-      - python outputs/tests/test_advocacy.py
+      - bash outputs/tests/services.sh test_advocacy
       - CI=true node outputs/tests/advocacy.cjs
       - node --check outputs/AWS/dev/chat/capture.js
-      - python outputs/tests/dev_mail.py
+      - bash outputs/tests/services.sh dev_mail
       - bash outputs/AWS/dev/templates.sh operations project-g-synthetic-dev-Records-Test operations.json
-      - cfn-lint -r ca-central-1 -t operations.json
-      - python outputs/tests/processing.py
+      - java -cp .template-checks DevValidation operations.json
+      - bash outputs/tests/services.sh processing
       - node outputs/tests/flows.cjs
       - CI=true node outputs/tests/browser.cjs
       - CI=true node outputs/tests/private_form.cjs
-      - CI=true DEV_PYTHON=python node outputs/tests/login_integration.cjs
-      - "python -m pip install -r outputs/AWS/dev/requirements.txt --target bundle --only-binary=:all:"
+      - CI=true node outputs/tests/login_integration.cjs
       - bash outputs/AWS/gee-com/build.sh founder public.zip
       - unzip -q public.zip -d public-preview
       - CI=true node outputs/AWS/prod/test-public.cjs public-preview
       - CI=true node outputs/tests/source_checks.cjs public-preview gee-com.html
-      - CI=true python outputs/tests/public_resources.py public-preview gee-com.html
+      - CI=true bash outputs/tests/services.sh public_resources public-preview gee-com.html
       - CI=true bash outputs/AWS/prod/gateway/monitor.sh public-preview
       - bash outputs/AWS/prod/gateway/monitor.sh --stack > public-monitor.json
-      - cfn-lint -r ca-central-1 -t public-monitor.json
-      - bash outputs/AWS/dev/bundle.sh bundle workers.zip
+      - java -cp .template-checks DevValidation public-monitor.json
+      - bash outputs/AWS/dev/bundle.sh workers.zip
       - test -s workers.zip
 artifacts:
   files:
@@ -70,6 +69,7 @@ artifacts:
     - gee-guidance-results.json
     - identity-ready.yml
     - identity-dev.yml
+    - runtime.jar
     - workers.zip
     - public.zip
     - gee-com.html

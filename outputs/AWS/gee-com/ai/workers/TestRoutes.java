@@ -23,7 +23,7 @@ public final class TestRoutes {
         var message = Map.of("role", "user", "content", List.of(Map.of("text", Json.stringify(input))));
         int tokens = "answer_rights".equals(tool) && props.containsKey("claim1") ? 384 : 192;
         var request = Map.of("system", List.of(Map.of("text", "Library fixture")), "messages", List.of(message),
-                "toolConfig", config, "inferenceConfig", Map.of("maxTokens", tokens, "temperature", 0.0));
+                "toolConfig", config, "inferenceConfig", Map.of("maxTokens", tokens, "temperature", props.containsKey("message") ? 0.55 : 0.0));
         return Map.of("version", VERSION, "profile", ModelWorker.NOVA, "request", request);
     }
 

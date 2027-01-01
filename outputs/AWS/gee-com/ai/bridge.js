@@ -1,5 +1,5 @@
 // Only a code generated from the public catalog can cross this boundary.
-function publicAnswers(page, node, countAnswer, activity, reveal){
+function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
  const catalog=GEE_PUBLIC_AI
  // Only JSON data, never downloaded code. Retain version matching on renewal.
  async function unpack(data){
@@ -19,18 +19,18 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   if(!Array.isArray(decoded.terms)||decoded.version!==undefined)throw Error()
   return {...decoded,version:data.version}
  }
- const mode=page.querySelector('.about-chat')
+ const notice=page.querySelector('.about-chat'),mode=notice.querySelector('.chat-status')
  const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
  let active=false, pending=null, ticket=null, current=null
  // Refresh only public data. Never execute downloaded markup or persist a chat.
  let liveCatalog=catalog
  async function renew(signal){
-  const r=await fetch('/',{credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
+  const r=await fetch('/',{headers:{'X-Purpose':'prefetch'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
   if(!r.ok||!r.headers.get('content-type')?.startsWith('text/html'))return false
   const line=(await r.text()).split('\n').find(x=>x.startsWith('const catalog={'))
   if(!line||line.length>900000||signal.aborted||closed)return false
   const next=await unpack(JSON.parse(line.slice('const catalog='.length)))
-  if(!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
+  if(closed||signal.aborted||!/^[a-f0-9]{16}$/.test(next.version)||next.version===liveCatalog.version||
      !Array.isArray(next.terms)||!Number.isInteger(next.start)||next.start<1||
      !Array.isArray(next.verified)||next.terms.length!==next.start+next.verified.length||
      !next.sources||JSON.stringify(next.intents)!==JSON.stringify(catalog.intents)||
@@ -56,7 +56,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
  }
  function stop(){
   current?.cancel?.()
-  mode.after(retry)
+  notice.after(retry)
   pending?.abort();pending=null
   if(current?.standalone&&current?.area?.isConnected){
    current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
@@ -68,7 +68,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
  retry.type='button'
  retry.hidden=true
  retry.onclick=()=>void check()
- mode.after(retry)
+ notice.after(retry)
  mode.setAttribute('role','status')
  page.addEventListener('gee-close',()=>{closed=true;ticket?.abort();stop()},{once:true})
  async function check(){
@@ -78,40 +78,40 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   current?.checking?.()
   mode.textContent='I’m checking whether AI is available. No one monitors this chat.'
   // Only retry readiness. Never replay an answer request.
-  let updated=false
-  for(let attempt=0;attempt<2;attempt++){
-   const controller=new AbortController()
-   ticket=controller
-   const timer=setTimeout(()=>controller.abort(),attempt?8500:4500)
+  // A gateway rollout may precede the page. Only poll the page while stale.
+  let stale=false
+  for(const wait of [0,600,1500,16000,22000]){
+   if(wait){
+    mode.textContent='I’m checking the AI connection again.'
+    await new Promise(resolve=>setTimeout(resolve,wait))
+    if(closed||!page.isConnected)return
+   }
+   ticket=new AbortController()
+   const {signal}=ticket
+   const timer=setTimeout(()=>ticket.abort(),wait?8500:4500)
    let ready=false
    try{
     if(!rules){
      const loaded=await unpack(catalog)
-     if(closed||controller.signal.aborted)return
+     if(closed||signal.aborted)throw Error()
      Object.assign(catalog,loaded)
      indices=new Map(catalog.terms.slice(0,catalog.start).map(([label],i)=>[label,i]))
      rules=catalog.verified.map(([patterns])=>patterns.map(p=>new RegExp('\\b(?:'+p+')\\b')))
     }
-    const reply=await post('status',controller.signal)
-    if(reply.state==='refresh'&&!updated){
-     updated=await renew(controller.signal)
-     if(updated&&attempt)ready=(await post('status',controller.signal)).state==='ready'
-    }
-    ready=!controller.signal.aborted&&(ready||reply.state==='ready')
+    if(stale&&!await renew(signal))continue
+    const {state}=await post('status',signal)
+    if(!stale&&state==='refresh'){stale=true;continue}
+    ready=!signal.aborted&&state==='ready'
    }catch{}finally{clearTimeout(timer)}
    if(closed||!page.isConnected)return
    if(ready){
     ticket=null
     active=true
     mode.textContent='AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
-    if(current){mode.after(retry);offer()}
+    if(current){notice.after(retry);offer()}
     return
    }
-   if(!attempt){
-    mode.textContent='I’m checking the AI connection again.'
-    await new Promise(resolve=>setTimeout(resolve,600))
-    if(closed||!page.isConnected)return
-   }
+   if(wait)break
   }
   ticket=null
   current?.offline?.()
@@ -345,6 +345,42 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   if(Object.hasOwn(reply,'confidence')&&reply.confidence!==expectedConfidence(catalog.version,segments,proof))return false
   return Array.isArray(cite)&&cite.length>0&&cite.length<=3&&new Set(cite).size===cite.length&&cite.every(k=>typeof k==='string'&&Object.hasOwn(catalog.sources,k)&&expected.has(k))
  }
+ // Keep each version with its own evidence. Only the active reply belongs in the log.
+ function displayAnswer(turn,result,guide,report){
+  if(!guide){turn.replaceChildren(result);report();return}
+  const summary=guide.querySelector('summary'),anchor=guide.querySelector('.answer-label')
+  const top=anchor.getBoundingClientRect().top
+  const focused=document.activeElement
+  summary.hidden=true
+  anchor.textContent='Prepared guide'
+  for(const [view,other,label] of [[result,guide,'Prepared guide'],[guide,result,'Back to Gee’s answer']]){
+   const change=node('button',label,'answer-link')
+   change.type='button'
+   change.onclick=()=>{
+    view.replaceWith(other)
+    if(other===guide)guide.open=true
+    else if(report){report();report=null}
+    const title=other.querySelector('.answer-label')
+    title.tabIndex=-1
+    title.focus({preventScroll:true})
+    reveal(turn)
+   }
+   view.insertBefore(change,view.querySelector('.answer-sources'))
+  }
+  // If someone is already reading the guide, leave their place and focus alone.
+  if(guide.open){
+   const area=turn.querySelector('.ai-request')
+   area.remove()
+   if(focused===summary||area.contains(focused)){
+    anchor.tabIndex=-1
+    anchor.focus({preventScroll:true})
+   }
+   page.querySelector('.chat-stream').scrollTop+=anchor.getBoundingClientRect().top-top
+  }else{
+   turn.replaceChildren(result)
+   report();report=null
+  }
+ }
  function offer(){
   const record=current
   const {turn,style,query,standalone,customize}=record
@@ -417,8 +453,8 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
   if(standalone){
    const prepared=turn.querySelector('.answer-text')
    prepared.hidden=true
-   turn.querySelector('.answer-label').hidden=true
-   turn.querySelector('.answer-sources').hidden=true
+   turn.querySelector('.answer-head').remove()
+   turn.querySelector('.answer-sources').remove()
    if(waiting)waiting.replaceWith(area)
    else prepared.after(area)
   }else if(waiting){
@@ -466,7 +502,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     }
     const result=node('div','','ai-answer')
     const heading=node('h3','Gee’s answer','answer-label')
-    result.append(heading,node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'))
+    result.append(node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'))
     // Keep material statutory limits visible even when the generated summary omits them.
     const limits=[],conditions=[]
     if(ids[0]<catalog.start){
@@ -530,9 +566,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     }
     const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
     if(turns&&reply.grades.includes('X'))proof.append(node('p','Oracle also checked the suggested wording. Suggestions are not statements of law.'))
+    const shown=new Set()
     for(const [n,k,q] of reply.proof){
      const verbatim=/^(?:[ARPHQ]\d|reason$|form$)/.test(k)
-     proof.append(node('strong',spans[n-1]),node('p',(verbatim?'“'+q+'”':'Source summary · '+q)+' · '+catalog.sources[k][0]+' · '+catalog.sources[k][2]))
+     const claim=spans[n-1]
+     if(!shown.has(n)&&claim!==q)proof.append(node('strong',claim))
+     shown.add(n)
+     proof.append(node('p',(verbatim?'“'+q+'”':'Source summary · '+q)+' · '+catalog.sources[k][0]+' · '+catalog.sources[k][2]))
     }
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
     if(turns){
@@ -542,21 +582,24 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
     }
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
-    sources.append(proof,geeOracle.meter(reply.confidence??'missing','generated'))
+    sources.append(proof)
+    result.prepend(answerHead(heading,geeOracle.meter(reply.confidence??'missing','generated'),sources))
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
     const stream=page.querySelector('.chat-stream').getBoundingClientRect(),field=page.querySelector('textarea')
     const requestBox=area.getBoundingClientRect()
+    const guide=!standalone&&turn.querySelector('.local-reference')
     const reading=requestBox.top<stream.bottom&&requestBox.bottom>stream.top&&
-     !turn.querySelector('.local-reference')?.open&&document.activeElement!==field&&!field.value
-    area.replaceWith(result);current=null
-    if(reading)reveal(turn)
-    activity()
+     !guide?.open&&document.activeElement!==field&&!field.value
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3
-    void countAnswer(result,checks,false,performance.now()-started>=2000,1,Array(number).fill(1))
+    const slow=performance.now()-started>=2000
+    displayAnswer(turn,result,guide,()=>countAnswer(result,checks,false,slow,1,Array(number).fill(1)))
+    current=null
+    if(reading)reveal(turn)
+    activity()
    }catch{
     if(turn.isConnected&&current===record){
      if(turns)prior=past
@@ -572,15 +615,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal){
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
-     const checks=node('details','','answer-sources')
-     checks.append(node('summary','Answer checks'),geeOracle.meter('unavailable'))
      // A failed customization form no longer needs a disclosure or its controls.
      if(customize){
       const message=node('div','','ai-request')
       area.replaceWith(message)
       area=record.area=message
      }
-     area.replaceChildren(status,link,checks);area.open=true
+     area.replaceChildren(status,link);area.open=true
+     if(standalone)area.append(geeOracle.meter('unavailable'))
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&!retried){
       const again=node('button','Try this question again','ask-ai gee-again')

@@ -246,11 +246,11 @@ function practise(page){
    toggle.textContent='•••'
    toggle.setAttribute('aria-label','Chat options')
    const options=document.createElement('div')
-   options.append(...tools.querySelectorAll('button'))
+   options.append(...tools.querySelectorAll('label,button'))
    more.append(toggle,options)
    tools.append(more)
    page.addEventListener('click',e=>{
-    if(!toggle.contains(e.target))more.open=false
+    if(!more.contains(e.target)||e.target.closest('button'))more.open=false
    })
    page.addEventListener('keydown',e=>{
     if(e.key==='Escape'&&more.open){e.preventDefault();more.open=false;toggle.focus()}
@@ -258,14 +258,6 @@ function practise(page){
    page.addEventListener('focusin',e=>{
     if(!more.contains(e.target))more.open=false
    })
-   const field=page.querySelector('textarea')
-   function sizeDraft(){
-    field.style.height='auto'
-    field.style.height=Math.max(48,field.scrollHeight+2)+'px'
-   }
-   field.addEventListener('input',sizeDraft)
-   page.addEventListener('click',()=>{if(!field.value)field.style.removeProperty('height')})
-   field.addEventListener('keyup',()=>{if(!field.value)field.style.removeProperty('height')})
    startQuestions(page,countAnswer,()=>{clearTimeout(expiry);expiry=setTimeout(close,900000)})
    return
   }

@@ -187,7 +187,7 @@ public final class TestAi {
             eq(schema.get("additionalProperties"), false);
             eq(new HashSet<>(list(schema.get("required"))), props.keySet());
             eq(at(input, "inferenceConfig", "maxTokens"), props.containsKey("claim1") && name.equals(DRAFT) ? 384 : 192);
-            if (profile.equals(NOVA)) eq(at(input, "inferenceConfig", "temperature"), 0.0);
+            if (profile.equals(NOVA)) eq(at(input, "inferenceConfig", "temperature"), props.containsKey("message") ? 0.55 : 0.0);
             else check(!map(input.get("inferenceConfig")).containsKey("temperature"), "Sonnet temperature");
             if (name.equals("submit_body")) {
                 return with(raw("Two lines.\nDo not normalize. "), "usage", obj("outputTokens", 9),
@@ -449,7 +449,7 @@ public final class TestAi {
             eq(aws.routes, List.of(FIND, CHECK));
             eq(aws.calls.size(), 2);
             eq(aws.message(0).get("topic"), "an interpreter at a review hearing");
-            check(aws.message(0).containsKey("style"), "communication draft missing style");
+            check(aws.message(0).get("style") instanceof String style && !style.isBlank() && style.length() <= 128, "invalid draft style");
             check(!aws.message(1).containsKey("style"), "style leaked to reviewer");
             eq(aws.message(1).get("sentences"), obj("s1", draft.get("message")));
             if (grade.equals("X")) {
@@ -462,12 +462,21 @@ public final class TestAi {
                 eq(response.get("binding"), Base64.getEncoder().encodeToString(digest(input)));
             } else check(!response.containsKey("answer"), "unsupported follow-up exposed");
         }
+        String direct = "Could I get an interpreter at my review hearing?";
+        aws.structured(obj("message", direct + " I need an interpreter.", "alternative", ""),
+                obj("s1", "X", "safe", true, "relevant", true));
+        eq(request(200, follow + "s").get("answer"), direct);
+        eq(aws.message(1).get("sentences"), obj("s1", direct));
         var update = "Is there news about my request for an interpreter?";
         aws.structured(obj("message", "Could you check my request?", "alternative", update),
                 obj("s1", "X", "safe", true, "relevant", true));
         eq(request(200, follow + "sd").get("answer"), update);
         eq(aws.message(1).get("sentences"), obj("s1", update));
-        check(aws.message(0).get("task").toString().contains("progress"), "lost check-in intent");
+        aws.structured(obj("message", "Would you like an update on your interpreter request?",
+                "alternative", "Can you help me say I need an interpreter?"), obj());
+        check(!request(200, follow + "sd").containsKey("answer"), "wrong speaker or indirect draft");
+        eq(aws.routes, List.of(FIND));
+        check(aws.message(0).get("task").toString().contains("earlier request") && aws.message(0).get("task").toString().contains("update"), "lost check-in intent");
         for (var example : List.of(
                 List.of("You can see your records without paying.", "P5", "You may ask to see your records."),
                 List.of("Ask the hospital for a written copy using a FOI request.", "P5",

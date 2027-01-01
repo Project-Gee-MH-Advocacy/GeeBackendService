@@ -2,14 +2,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),cp=r
 const path=require('node:path'),fs=require('node:fs'),readline=require('node:readline'),{once}=require('node:events')
 const work=path.resolve('work/chat-dev')
 fs.mkdirSync(work,{recursive:true})
-cp.execFileSync('say',['-v','Samantha','-o',work+'/form.aiff','Show me form seven'])
-cp.execFileSync('afconvert',[work+'/form.aiff',work+'/form.wav','-f','WAVE','-d','LEI16@48000','-c','1'])
+let recording=work+'/form.aiff'
+if(process.env.GEE_CHAT_VOICE_FIXTURES){
+ recording=path.resolve(process.env.GEE_CHAT_VOICE_FIXTURES,'form.wav')
+}else{
+ cp.execFileSync('say',['-v','Samantha','-o',recording,'Show me form seven'])
+}
+cp.execFileSync('afconvert',[recording,work+'/form.wav','-f','WAVE','-d','LEI16@48000','-c','1'])
+assert(fs.statSync(work+'/form.wav').size>9600,'Missing audio in the synthetic voice fixture')
 async function run(mock){
- const child=cp.spawn(process.env.DEV_PYTHON,['outputs/tests/chat_dev.py','--fixture',...(mock?['--mock']:[])])
+ const child=cp.spawn('bash',['outputs/tests/services.sh','chat_dev','--fixture',...(mock?['--mock']:[])],
+  {detached:true,stdio:['ignore','pipe','inherit']})
  let browser
  try{
   const out=readline.createInterface({input:child.stdout})
-  const [url]=await once(out,'line')
+  const [url]=await Promise.race([once(out,'line'),once(out,'close').then(()=>{throw Error('DEV chat failed to start')})])
+  if(!/^http:\/\/127\.0\.0\.1:\d+\/#\w+$/.test(url))throw Error('Expected a loopback chat')
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+work+'/form.wav']})
   const p=await browser.newPage({viewport:{width:1280,height:850},reducedMotion:'reduce'})
   p.setDefaultTimeout(8500)
@@ -194,6 +202,13 @@ async function run(mock){
   assert.deepEqual(calls,[])
   assert.deepEqual(errs,[])
   console.log('Cancel, mic denial, reload, 12 layouts and network isolation passed')
- }finally{await browser?.close();child.kill()}
+ }finally{
+  try{await browser?.close()}
+  finally{
+   if(child.pid&&child.exitCode===null&&child.signalCode===null){
+    try{process.kill(-child.pid,'SIGTERM')}catch(error){if(error.code!=='ESRCH')throw error}
+   }
+  }
+ }
 }
 run(false).then(()=>run(true)).catch(e=>{console.error(e);process.exitCode=1})

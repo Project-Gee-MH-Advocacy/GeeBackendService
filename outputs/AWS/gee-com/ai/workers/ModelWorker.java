@@ -78,7 +78,7 @@ final class ModelWorker {
         int tokens = "answer_rights".equals(name) && fields.contains("claim1") ? 384 : 192;
         var inference = object(request.get("inferenceConfig"));
         if (!Integer.valueOf(tokens).equals(inference.get("maxTokens"))
-                || (NOVA.equals(profile) ? inference.size() != 2 || !Double.valueOf(0).equals(inference.get("temperature"))
+                || (NOVA.equals(profile) ? inference.size() != 2 || !Double.valueOf(fields.equals(Set.of("message", "alternative")) ? 0.55 : 0.0).equals(inference.get("temperature"))
                                          : inference.size() != 1)) throw new IllegalArgumentException();
         var result = model.apply(profile, request);
         return Map.of("route", route, "version", version, "response", result);

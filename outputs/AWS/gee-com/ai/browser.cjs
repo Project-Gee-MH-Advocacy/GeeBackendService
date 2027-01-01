@@ -37,10 +37,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      if(!initial){
       renewals++
       const h=await req.allHeaders()
-      if(h.cookie||h.referer||req.postData())errors.push('unexpected data on update')
+      if(h.cookie||h.referer||req.postData()||h['x-purpose']!=='prefetch')errors.push('unexpected data on update')
      }
      const html=width===391?(before+home+after).replace(version,'833a78a399523243'):before+home+after
-     return r.fulfill({contentType:'text/html',body:initial&&width===390?html.replace(version,stale):html})
+     return r.fulfill({contentType:'text/html',body:width===390&&renewals<2?html.replace(version,stale):html})
     }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
     if(url===origin+'/answer-metrics'){
@@ -53,7 +53,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        headers.origin!==origin||!/^[a-f0-9]{16}$/.test(headers['x-gee-answer']))errors.push('headers')
     const code=req.postData()
     requests.push(code)
-    if(headers['x-gee-answer']===stale)return r.fulfill({status:403,json:{}})
+    if(headers['x-gee-answer']===stale){
+     if(code!=='status'||requests.length!==1)errors.push('replayed stale request')
+     return r.fulfill({status:403,json:{}})
+    }
     if(code==='status')return r.fulfill({json:{state:requests.length<=offline?'offline':'ready'}})
     if(hold)await new Promise(resolve=>{release=resolve;signal()})
     return r.fulfill({json:payload}).catch(()=>{})
@@ -68,7 +71,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    await p.locator('dialog .about-chat').filter({hasText:'AI can make mistakes.'}).waitFor({state:'attached'})
    assert.deepEqual(requests,Array(offline+1).fill('status'))
-   assert.equal(renewals,width===390?1:0)
+   assert.equal(renewals,width===390?2:0)
    requests.splice(0,offline)
    assert(await p.locator('dialog .gee-reconnect').isHidden())
    const field=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
@@ -76,8 +79,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
-   assert.match(await p.locator('dialog .about-chat').textContent(),/No one monitors this chat/)
-   assert.match(await p.locator('dialog .chat-about').textContent(),/Amazon Nova 2 Lite.*Amazon Bedrock/)
+   assert.equal(await p.locator('dialog .about-chat').textContent(),'AI can make mistakes. No one monitors this chat. I can’t contact anyone for you. My operating contract.')
+   assert(await p.locator('dialog .about-chat a').isVisible())
    const options=p.locator('dialog .chat-more')
    async function clearChat(){
     await options.locator('summary').click()
@@ -387,8 +390,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(requests.length,2)
    assert.match(requests[1],/^ask\/7\/[0-9.]+\/next\/0$/)
    await clearChat()
-   await p.locator('dialog .chat-about summary').click()
-   await p.locator('dialog .customize-gee').check()
+   await options.locator('summary').click()
+   await options.locator('.customize-gee').check()
    await ask('How do I ask for a review hearing in BC?')
    await offer.waitFor()
    assert.match(await offer.locator('.ai-question').innerText(),/review hearings/)
@@ -404,7 +407,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const rect=answer.getBoundingClientRect(),stream=answer.closest('.chat-stream').getBoundingClientRect()
     return rect.top>=stream.top-1&&rect.top+parseFloat(getComputedStyle(answer).lineHeight)<=stream.bottom
    }))
-   assert(await checked.locator('.oracle-confidence').isHidden())
+   const turn=checked.locator('..')
+   assert.equal(await turn.locator('.oracle-confidence').count(),1)
+   assert.equal(await turn.locator('.answer-sources').count(),1)
+   assert(await checked.getByRole('meter').isVisible())
+   assert(await checked.locator('.oracle-reason').isHidden())
+   assert(await checked.evaluate(el=>{
+    const bar=el.querySelector('.oracle-track').getBoundingClientRect()
+    const title=el.querySelector('.answer-label').getBoundingClientRect()
+    const body=el.querySelector('.ai-explanation').getBoundingClientRect()
+    return bar.width>0&&bar.height>0&&bar.left>=title.right-1&&bar.bottom<body.top&&bar.right<=body.right+1
+   }),'Keep the segmented bar beside the title, above the answer')
    assert.equal(await checked.locator('.answer-feedback,.gp-vote').count(),0)
    assert.doesNotMatch(await checked.textContent(),/Rate (this )?answer/i)
    const sources=checked.locator('.answer-sources')
@@ -412,7 +425,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await sources.locator(':scope > summary').innerText(),'Sources and checks')
    assert.equal(await sources.locator('a').count(),filing.cite.length)
    assert(!await sources.locator('a').first().isVisible())
-   await sources.locator(':scope > summary').press('Enter')
+   await checked.locator('.oracle-heading').press('Enter')
+   assert(await checked.locator('.oracle-reason').isVisible())
+   await checked.getByRole('button',{name:'View sources'}).press('Enter')
+   assert(await sources.locator(':scope > summary').evaluate(s=>s===document.activeElement))
+   await checked.locator('.oracle-heading').press('Enter')
    assert(await sources.locator('a').first().isVisible())
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'High')
    assert.equal(await checked.locator('.oracle-grade').innerText(),'High')
@@ -428,6 +445,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await sources.locator(':scope > summary').click()
    assert.equal(await checked.locator('a').count(),filing.cite.length)
    assert(await checked.locator('a[href$="#section6"]').count()===1)
+   const active=p.locator('.gee-turn').last()
+   const sent=requests.length
+   await active.getByRole('button',{name:'Prepared guide'}).press('Enter')
+   assert.equal(await checked.count(),0)
+   assert.equal(await active.locator('.answer-sources').count(),1)
+   assert.equal(await active.locator('.oracle-confidence').count(),1)
+   assert(await active.locator('.answer-text').isVisible())
+   await active.getByRole('button',{name:'Back to Gee’s answer'}).click()
+   assert.equal(await active.locator('.oracle-confidence').count(),1)
+   assert.equal(await checked.locator('.ai-explanation').innerText(),filing.answer)
+   assert.equal(requests.length,sent)
    await fit()
    for(const text of ['How can I correct mistakes in my medical records?', 'How do I get a mistake in my chart corrected?']){
     await ask(text)

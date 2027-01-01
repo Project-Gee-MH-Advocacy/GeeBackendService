@@ -5,7 +5,7 @@ import {randomBytes,createHash} from 'node:crypto'
 import {readFileSync,existsSync} from 'node:fs'
 import https from 'node:https'
 if(!process.send||!existsSync('dev.crt')||existsSync('private/g.sqlite'))throw Error('Isolated DEV launcher required')
-const broker=spawn(process.env.DEV_PYTHON||'python3',[process.env.DEV_BROKER],{stdio:['pipe','pipe','inherit']})
+const broker=spawn('bash',[process.env.GEE_SERVICES,process.env.DEV_BROKER],{stdio:['pipe','pipe','inherit']})
 const pending=[]
 const unavailable=()=>({status:503,msg:'Identity service unavailable.'})
 broker.on('exit',code=>{

@@ -6,12 +6,19 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-[Java answer service](#java-answer-service) · [Local development](#local-development) · [Java DEV](#java-agent-checks) · [Run checks](#run-checks) · [Health checks](#five-minute-production-health-checks) · [Release verification](#release-verification)
+**Table of contents**
+
+| Task | Read in order |
+| --- | --- |
+| Get started | [Java answer service](#java-answer-service) · [Local development](#local-development) · [Contributor preview](#start-a-contributor-preview) |
+| Follow a question | [Trace a review hearing request](#trace-a-review-hearing-request) · [Both websites and test records](#run-both-websites-and-test-records) · [Select the answer service](#select-the-answer-service) |
+| Test a change | [Optional AWS sandbox](#optional-personal-aws-sandbox) · [Run checks](#run-checks) · [Java agent checks](#java-agent-checks) |
+| Verify a release | [Production health checks](#five-minute-production-health-checks) · [Release verification](#release-verification) · [Website promotion](#website-promotion) |
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused. Record the revision, commands and results in your review.
-> Keep Actions disabled until the owner explicitly resumes it.
+> GitHub Actions is paused except for [DEV web](#github-actions-for-dev-web).
+> Record local results for all other changes.
 
 ## Java answer service
 
@@ -72,9 +79,16 @@ bash ci/check-release.sh
 | `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
 | `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
 
-Keep both JARs separate from the nine-file website archive. Website promotion checks the deployed service and
-cannot install the gateway or the private workers. The page renderers embedded in AWS templates,
-account and worker services, and portions of release verification still require Python.
+Keep the two answer JARs separate from the ten-file release archive. The archive includes `runtime.jar` for the page, counter, dashboard and identity handlers. Website promotion cannot install a runtime. Before a separately approved infrastructure change, stage the exact JAR in a versioned, private S3 bucket in the stack region. Supply `RuntimeBucket`, `RuntimeKey` and `RuntimeVersion` to the patient, regional and identity templates. The page switch has its own artifact and parameters `SwitchBucket`, `SwitchKey` and `SwitchVersion`. Keep the previous templates and object versions together for rollback.
+
+The [Java 21 service checks](outputs/tests/services.sh) use synthetic records and local AWS doubles. Run these commands from a clean checkout. The package commands require new output paths.
+
+```bash
+bash outputs/tests/services.sh all
+bash outputs/tests/services.sh public_routes
+bash outputs/tests/services.sh package ../runtime.jar
+bash ci/release.sh package-switch ../switch.jar
+```
 
 The [offline release checks](ci/check-release.sh) compare the contributor revisions, check workflow file paths
 and run the Java launcher, preview, monitor and gateway tests. Expect `Release checks passed` followed by
@@ -114,7 +128,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach a821c04bfbf0de546ef485b68061773819642f11
+git -C GeeTestingPlatform switch --detach 7cb6620ab933be94545059c107e6af91d40cd349
 cd GeePrivateBackend
 ./gee local --smoke
 ```
@@ -243,11 +257,10 @@ processing workers. To include them, pass the `build/<sha256>.zip` key printed b
 bash outputs/AWS/dev/templates.sh delivery ../Delivery.json
 bash outputs/AWS/dev/templates.sh stack ../base.json
 bash outputs/AWS/dev/templates.sh operations project-g-synthetic-dev-Records-Test ../operations.json
-bash outputs/AWS/dev/bundle.sh "$DEPENDENCY_DIRECTORY" ../workers.zip
+bash outputs/AWS/dev/bundle.sh ../workers.zip
 ```
 
-The bundle command expects a prepared directory of worker dependencies. It builds only the synthetic
-processing archive. The website answer service has [separate Java packages](#java-answer-service).
+The Java 21 worker build reads the seven allowlisted synthetic inputs. It validates each digest and includes the reviewed audio and poster derivatives alongside the worker classes. The website answer service has [separate Java packages](#java-answer-service).
 
 ## Optional personal AWS sandbox
 
@@ -300,10 +313,7 @@ resource check stops the operation. Investigate it in your personal account befo
 | `./gee test` | Offline checks followed by the 13 sibling contributor suites |
 
 For browser and full contributor tests use the complete GeeTestingPlatform checkout.
-Follow its README for
-the dependencies, including Python 3.12, `npm ci --ignore-scripts` and `npx playwright install chromium` in that checkout.
-Set `TEST_PYTHON` to the virtual environment interpreter as needed. For the original service tests install the
-checkout's AWS/dev/requirements.txt plus boto3, moto with DynamoDB, S3 and SQS support, and PyYAML in that environment.
+Use JDK 21 for services, tests and release checks. Browser tests require Node 24, `npm ci --ignore-scripts` and `npx playwright install chromium` in the test checkout.
 The separate [source finder checks](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/blob/main/modules/README.md)
 need their own public sibling checkouts. Run those from GeeTestingPlatform. To exercise the release launcher
 offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deployment request.
@@ -311,7 +321,7 @@ offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deploym
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 The paused [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/a821c04bfbf0de546ef485b68061773819642f11)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/7cb6620ab933be94545059c107e6af91d40cd349)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 The release job runs the pinned private checkout checks against the same backend revision.
 All four jobs have read-only repository access and use no deployment secrets.
@@ -355,7 +365,13 @@ The five-minute checks never increment, reset or backfill the counter. Zero new 
 The health log reports `badge`, `visitors` and `visitorsWWW` separately. Retired founder aliases serve a move notice and are excluded.
 No counts or page contents are logged by the probe.
 
-Both page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
+If readiness returns 403 during a release, the probe reads the homepage again immediately,
+then at 18 and 40 seconds from the start of the run if needed. It retries `status` **once**
+only after validating a different public revision. A healthy recovery logs `initialResult` as
+`http-403`, `retried` as true and `result` as `ok`. A missing update or failed retry still
+fails the run. The visitor checks run once.
+
+All page reads use prefetch headers to avoid counting visits. No page scripts execute. The probe
 sends no questions, cookies or credentials. Readiness does not test answer quality or generate model
 output. Keep the separate model probe and the disabled six-hour preview unchanged.
 
@@ -387,15 +403,13 @@ The [Java DEV agent](agent/README.md) tests fictional scenarios with
 a simulated model. The [contributor preview](#start-a-contributor-preview) uses a separate simulator.
 A passing result in one path does not exercise the other two.
 
-The [local development workflow](.github/workflows/local-development.yml) and every other workflow are disabled.
-Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` first, then
-`python3.12 -B -m unittest discover -s ci -p 'test_*.py'` for the remaining archive and promotion checks.
+The [local development workflow](.github/workflows/local-development.yml) and the original release workflows remain disabled.
+Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh` for the Java 21 archive, stage and promotion checks. The offline template checks cover structure and references. They do not verify cloud configuration or permissions.
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-The following pipeline descriptions are for reference. A push creates no release artifact during the pause.
-The website monitor, Alpha, Gamma and production promotion are paused in Actions. Leave the repository setting
-and each workflow disabled. A failed or missing run does not authorize a restart or another deployment path.
+The production preview, Alpha, Gamma and production promotion workflows stay paused. Keep
+the backend repository enabled for DEV web alone. The other repositories remain disabled.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -405,6 +419,107 @@ When enabled, [Production preview](https://github.com/Project-Gee-MH-Advocacy/Ge
 It also runs on changes to the monitor on main and on manual request. The browser tests 14 synthetic replies at each of two widths
 offline. The run summary and seven-day numeric report show the results. Latency measures local preview responses.
 GitHub does not update CloudWatch or automatically synchronize later CodeCommit changes.
+
+### GitHub Actions for DEV web
+
+[DEV web build and deploy](.github/workflows/dev-web.yml) runs on main for changes to
+`outputs/AWS/Dev.json`, `ci/dev-web/` or the workflow itself. To recheck main, select **Run workflow**
+on that workflow. The embedded Node.js application is separate from the public websites, the Java agent,
+personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
+
+1. The build runs the offline release checks, exercises the actual inline handler with fictional requests
+   and builds `index.js`. Reproduce with Node 24 and JDK 21 using `bash ci/check-release.sh` and
+   `node ci/dev-web/build.cjs "$(mktemp -d)/index.js"`. No AWS credentials are needed.
+2. Only a successful build permits the deploy job to use GitHub OIDC. The [trust policy](ci/dev-web/trust.json)
+   limits the role to this repository, main and workflow name. The [permissions](ci/dev-web/permissions.json)
+   scope writes to the existing private stack and its web function through CloudFormation.
+3. The deployer checks the identical source digest at the same commit, the branch head, IAM URL protection
+   and live code against the deployed template. Only `Resources.Web.Properties.Code.ZipFile` changes.
+   If the code matches, it skips the update and repeats verification.
+4. Verify the downloaded Lambda ZIP hash, its `index.js` contents, unsigned HTTP 403 and signed HTTP 200.
+   CloudFormation handles failed updates. On a failed post-update check the job attempts to restore
+   the prior template if the deployed code still matches this run. Inspect stack events and the running
+   function before retrying. Never force past drift or enable legacy jobs to fix a failure.
+
+**Verified 31 December 2026 UTC** · [Push run 53058665903](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53058665903)
+built and deployed revision `993bc8b0`. The running handler matched the build SHA-256
+`d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3`. Both HTTP checks passed.
+An earlier attempt rolled back because CloudFormation could not read the runtime role.
+Keep the scoped runtime role and key metadata permissions in the deployment policy.
+
+### Manual AWS DEV verification
+
+**Historical procedure.** GitHub Actions now builds and deploys DEV web directly. This earlier synthetic
+build remains separate. Do not start it as a prerequisite for DEV web.
+
+The Canada Central synthetic build is independent of GitHub Actions. A GitHub push does not copy a change
+into CodeCommit. The manual path publishes a candidate to the private AWS source branch and produces a
+verified build artifact. It ends before deployment. Keep Actions, source polling and automatic triggers off.
+
+**Read-only check.** In `ca-central-1`, use `project-g-synthetic-dev` for the CodeCommit repository,
+CodePipeline pipeline and CodeBuild project. For an existing run, start at step 3. Do not start a new run
+just to verify a previous one.
+
+1. For an approved DEV change, read the current CodeCommit `dev` head with `GetBranch`. Compare the reviewed
+   files against that revision. Apply only the agreed source changes and fictional fixtures. Exclude local
+   records, credentials and generated reports. Use `CreateCommit` with that exact `parentCommitId` and
+   `branchName=dev`. If the branch moves, review the new diff before retrying. Record the returned AWS commit ID
+   separately from any GitHub SHA.
+2. For an approved build, call CodePipeline `StartPipelineExecution` with one `sourceRevisions` entry.
+   Use `actionName=Source`, `revisionType=COMMIT_ID` and the full CodeCommit ID as `revisionValue`.
+   Save the execution ID. CodeBuild takes its input from CodePipeline.
+3. Look up that execution with `GetPipelineExecution` and `ListActionExecutions`. Require successful
+   `Source` and `Verify` actions. Compare the source revision with the recorded commit. Use the Verify
+   action’s external execution ID with CodeBuild `BatchGetBuilds`. Require `SUCCEEDED` and an exact
+   `resolvedSourceVersion` match. For historical runs, use the recorded revision even if the branch has advanced.
+4. Follow the Verify action’s `VerifiedDevBundle` location. Check the object with S3 `HeadObject` for nonzero
+   length and KMS encryption. Inspect the buildspec at the AWS revision for the expected inventory.
+   Object metadata alone cannot establish individual file contents. Stop on a mismatch or missing evidence.
+
+**Verified example · 31 December 2026 UTC.** CloudTrail recorded `CreateCommit` at 22:26:48 and a pinned
+`StartPipelineExecution` one second later. Execution `e4e055d2-7d82-494a-8a79-23eadfee039e` and CodeBuild
+#360 both succeeded on `e2640749747e7c6ad0a6ba03a14f57e5025a0577`. The encrypted object was 84,936,422 bytes.
+The AWS buildspec declared nine files. The GitHub [candidate buildspec](outputs/AWS/dev/buildspec.yml)
+also lists the gateway, worker and web runtime JARs. This execution gives no assurance about those archives, a running DEV service,
+the live model or either public site. Verify any deployment separately against the target stack and artifact.
+
+### AWS DEV deployment after CodeBuild
+
+**There is no verified handoff from CodeBuild to the DEV web application.** In Canada Central on
+31 December 2026, the pipeline ended at `Verify`. The buildspec at the revision used by build #360
+contained no deployment command. The default EventBridge rules showed no matching build or pipeline
+completion trigger. The artifact bucket had no notification configuration. Keep the build output
+private. Do not use the worker ZIP as a web application package.
+
+The deployed resources tell two separate stories. All times below are UTC on 30 December 2026.
+
+| Time | Target | Deployment evidence |
+| --- | --- | --- |
+| 22:12:11–22:13:19 | `project-g-dev` | CloudTrail recorded a browser-initiated CloudFormation `CreateStack`. The deployed template supplies inline `Code.ZipFile` for the Node.js 24 `Web` Lambda. The function URL requires AWS IAM. The stack remained at `CREATE_COMPLETE`. |
+| 23:27:15–23:27:47 | `project-g-synthetic-dev` | An encrypted ZIP appeared in the stack bucket. An AWS CLI `UpdateStack` at 23:27:18 updated the Python 3.12 Text, Image, Audio and Video functions from that S3 key. |
+| 23:28:27–23:28:55 | Synthetic processing roles | A second `UpdateStack` changed four IAM roles. It did not replace the worker code. |
+| 23:43:49 | Synthetic delivery | CodePipeline was created after both deployments. Its artifact cannot be the source of either observed deployment. |
+
+**Read-only verification for a later candidate**
+
+1. Record the pipeline execution, resolved source revision and artifact location as described above.
+   Check CloudTrail for `CreateStack`, `UpdateStack`, `ExecuteChangeSet` and direct Lambda code changes
+   after the build. Correlate the target with CloudFormation stack events. A role update alone is insufficient.
+2. Use `GetTemplate` and `ListStackResources` on the target stack. For `Web`, compare the deployed inline
+   source with the reviewed application revision in a private workspace. Check the function URL authorization
+   separately. The stack template has no input for `VerifiedDevBundle`.
+3. For workers, resolve the template's S3 bucket and key. Check the object with `HeadObject` and compare
+   each function's `GetFunctionConfiguration` result with the intended ZIP digest. Decode `CodeSha256`
+   from Base64 before comparing with hexadecimal SHA-256. All four deployed functions matched
+   `build/b8eb18d516e2fd1ec822b27ad817c886178c847439a1e9578811f2c53576eb00.zip`
+   and reported 78,669,298 bytes, matching the object size. The template pins a key without a version ID.
+4. Confirm `Active` and `Successful` on the affected functions and run an authorized fictional smoke test
+   before declaring application readiness. Without a matching target change, record **build verified,
+   deployment unconfirmed**. This read-only audit did not exercise the application.
+
+A repeatable deployment of the current web candidate still needs a reviewed web template or package
+and an approved change to the target. The historical stack creation is not a release procedure for
+the current websites, the Java agent or the personal SAM sandbox.
 
 ## Website promotion
 
@@ -432,8 +547,8 @@ Recheck the counts after the merge. Keep promotion and AWS verification separate
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
-[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) would start after a successful push run on the current private `main` branch.
-It checks the original run, attempt, commit, archive digest and nine filenames. Every stage downloads that same verified package.
+[Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml) is paused. Its release checks require a successful push run on the current private `main` branch.
+It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
 It tests the returned patient page with Oracle and resource checks. Gamma runs the Java monitor and browser
@@ -449,9 +564,16 @@ Alpha and Gamma use isolated, private S3 stacks. The browser tests run on the re
 
 ### Enable AWS stages
 
-Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with Moto simulating storage in memory. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
+Without the repository variable `GEE_TEST_STAGES_ENABLED=true`, the two jobs are explicitly labelled **rehearsal**. They run the same unit, integration, harness and load commands on the verified package, with a Java in-memory storage simulator. Rehearsal timings measure the simulator. Rehearsals cannot authorize a release.
 
-Provision both roles as described below before setting the variable in GitHub Actions. With Actions and the stage jobs enabled, the next successful main push or manual test dispatch will use AWS. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
+For a local rehearsal, use the verified archive directory and its `sha256:` digest in a shell without AWS credentials. Each command creates a new directory containing the four returned assets.
+
+```sh
+bash ci/release.sh rehearse alpha --folder ../verified-release --sha "$REVIEWED_GITHUB_SHA" --digest "$DIGEST" --output ../alpha
+bash ci/release.sh rehearse gamma --folder ../verified-release --sha "$REVIEWED_GITHUB_SHA" --digest "$DIGEST" --output ../gamma
+```
+
+The AWS stages require both roles described below. An AWS failure stops promotion. The workflow never falls back to rehearsal after an AWS error.
 
 ### Release a reviewed revision
 
@@ -467,7 +589,9 @@ The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issue
 
 The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
 
-The founder site uses a gateway handoff. The release check pins both the portable Regional template and the exact deployed template after the handoff. A change to either hash requires a separate review. For the patient site the build generates the answer revision from source and compares it with the existing answer service before publication. This workflow never replaces the answer service.
+For a separately approved infrastructure update, build `bash ci/release.sh package-switch ../switch.jar` from the same checkout as the patient template. The package binds the exact bytes of `Site.yml` by SHA-256. Use the versioned object coordinates `SwitchBucket`, `SwitchKey` and `SwitchVersion` in the access stack. The switch requires the Java 21 patient stack and preserves every parameter except `PageKey`, including the runtime object version. The release role can invoke only the published numeric version. The website workflow verifies the answer revision and leaves the answer service unchanged.
+
+**Founder promotion remains blocked pending a reviewed Java gateway handoff.** The [reviewed hashes](ci/founder-handoff.json) identify the previous portable and deployed Regional templates. Retain that pair until the new portable template and the exact deployed handoff have both been reviewed. The `founder`, `both` and `kb` scopes check both hashes before writing any assets. Local Alpha and Gamma rehearsals require no deployed template.
 
 The operator confirms the exact commit in a manual dispatch. This is a single-operator confirmation. Configure required reviewers separately if available. GitHub can write only the release assets and request a patient page change through the pinned function. The function checks the existing stack, template, prior page and encrypted object hash before changing the page key. It reuses the existing template. A gateway or routing change requires separate review.
 
@@ -476,11 +600,11 @@ Review the failed stage before retrying. A post-write failure attempts to restor
 ### Retrieve the verified package
 
 When enabled, after a successful main push, [Promote verified websites](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/verify-package.yml)
-downloads the exact run's archive with read-only access and checks its digest and all nine files. Use an authenticated GitHub CLI and Python 3.12
+downloads the exact run's archive with read-only access and checks its digest and all ten files. Use an authenticated GitHub CLI and JDK 21
 to repeat this check in a trusted checkout. Choose the reviewed **GitHub** SHA and the run ID from **Project Gee local development**.
 
 ```sh
-python3.12 ci/fetch_release.py --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
+bash ci/release.sh fetch-release --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID" --output ../verified-release
 ```
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.

@@ -16,4 +16,4 @@ The figures in `stats.json` come from controlled tests on 31 December 2026. They
 
 Keep the aggregate test data, explanations, units, dates and review example together. Update the fixed chart sizes and assertions if the test design changes. The 35 data-measure attributes correspond to the published chat metric names in the regional stack. Do not put conversation text, individual reports, credentials or private dashboard links into public assets.
 
-Build from the repository root with `bash outputs/AWS/gee-com/build.sh patient gee-com.html`, run `python outputs/AWS/gee-com/test.py` and use the existing browser checks in `check.cjs` to verify navigation, chart selection, enlarged text and mobile layout.
+Build from the repository root with `bash outputs/AWS/gee-com/build.sh patient gee-com.html`, run `bash outputs/tests/services.sh site` and use the existing browser checks in `check.cjs` to verify navigation, chart selection, enlarged text and mobile layout.

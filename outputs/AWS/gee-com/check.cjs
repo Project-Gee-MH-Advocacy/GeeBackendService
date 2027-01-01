@@ -7,6 +7,41 @@ async function checkSuggestionIcons(panel){
  }))
  assert(valid,'Use one decorative Cloudscape icon for each same-tab suggestion')
 }
+async function checkButtonIcons(page){
+ // Exercise native submit targets and controls using window.open without opening a tab.
+ const counts=await page.evaluate(async()=>{
+   const fixture=document.createElement('div')
+   fixture.innerHTML=`<form id="test-new-tab" target="_blank">
+     <button>Submit</button><button formtarget="_self">Here</button>
+     <button type="button" data-new-tab>Preview</button><button type="button">Stay</button>
+     <button formtarget="_BLANK">Open</button></form>
+     <button form="test-new-tab">Outside form</button>
+     <a role="button" href="/rights" target="_blank">Guide</a>
+     <header><button data-new-tab>Header</button></header>
+     <footer><button data-new-tab>Footer</button></footer>`
+   document.body.append(fixture)
+   const buttons=[...fixture.querySelectorAll('button,a')]
+   const icons=async()=>{
+     await new Promise(requestAnimationFrame)
+     return buttons.map(b=>b.querySelectorAll('svg.gee-external[aria-label="Opens in a new tab"]').length)
+   }
+   const first=await icons()
+   fixture.querySelector('form').target='_self'
+   buttons[1].formTarget='_blank'
+   buttons[2].removeAttribute('data-new-tab')
+   buttons[4].type='button'
+   buttons[6].target='_self'
+   const second=await icons()
+   fixture.remove()
+   return [first,second]
+ })
+ assert.deepEqual(counts,[[1,0,1,0,1,1,1,0,0],[0,1,0,0,0,0,0,0,0]])
+}
+async function checkVisibleButton(page,selector){
+ const icon=page.locator(selector+' > svg.gee-external[aria-label="Opens in a new tab"]')
+ assert.equal(await icon.count(),1,selector)
+ assert(await icon.isVisible(),selector)
+}
 async function checkNewTabIcons(page){
  const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
    const external=link.target.toLowerCase()==='_blank'&&!link.closest('header,footer,[role="banner"],[role="contentinfo"]')
@@ -58,6 +93,9 @@ async function checkNewTabIcons(page){
    })
    await p.goto('https://projectgee.com/my-story')
    await checkNewTabIcons(p)
+   await checkVisibleButton(p,'main a.story-code')
+   await checkVisibleButton(p,'main .story-guide a')
+   await checkButtonIcons(p)
    assert.match(await p.locator('main .gee-story').innerText(),/Alexa was already in people’s homes when I joined Amazon[\s\S]*Alexa’s artifacts/)
    assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
    assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
@@ -150,7 +188,7 @@ async function checkNewTabIcons(page){
    }
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
-   assert(await p.locator('#visitorCount').isVisible())
+   assert.equal(await p.locator('#visitorCount').isVisible(),width>760)
    const signed=p.locator('.signed')
    const titleBox=await p.locator('#pledge').boundingBox()
    const ink=await signed.locator('svg').boundingBox()
@@ -198,7 +236,8 @@ async function checkNewTabIcons(page){
    const footer=p.locator('footer')
    const owner=p.locator('footer a.mac-admin')
    assert.equal(await owner.isVisible(),width>960)
-   assert(await owner.locator('..').locator('code').isVisible())
+   assert.equal(await footer.isVisible(),width>760)
+   assert.equal(await owner.locator('..').locator('code').isVisible(),width>760)
    if(width<=960){
     assert.equal(await owner.evaluate(a=>getComputedStyle(a).display),'none')
    }else{
@@ -251,9 +290,9 @@ async function checkNewTabIcons(page){
      assert.equal(await toggle.getAttribute('aria-expanded'),'false')
    }
    assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
-   assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
-   assert.match(await footer.innerText(),/Canada · 24\/7/)
-   for(const scheme of ['tel','sms']){
+   if(width>760) assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
+   if(width>760) assert.match(await footer.innerText(),/Canada · 24\/7/)
+   if(width>760) for(const scheme of ['tel','sms']){
      const button=footer.locator('a[href^="'+scheme+':988"]')
      assert(await button.evaluate(a=>a.offsetHeight>=44 && getComputedStyle(a,'::before').top==='5px'))
    }
@@ -287,10 +326,23 @@ async function checkNewTabIcons(page){
      await fit()
      if(key==='gee'){
        const chatPanel=p.locator('dialog [data-panel=gee]')
+       const hello=chatPanel.locator('.chat-hello')
+       assert(await hello.isVisible())
+       assert.equal(await hello.locator('h3').textContent(),'Hi, I’m Gee 👋')
+       assert.equal(await chatPanel.locator('.chat-links,.chat-about,[data-open=practice],[data-open=support]').count(),0)
+       const contract=hello.locator('.about-chat a')
+       assert.equal(await contract.textContent(),'operating contract')
+       assert.equal(await contract.getAttribute('href'),'https://gabrielisntcrazy.com/rights/operating-contract')
+       assert.equal(await contract.getAttribute('rel'),'noreferrer')
+       assert.equal(await contract.getAttribute('target'),'_blank')
        assert.doesNotMatch(await chatPanel.innerText(),/preview/i)
        assert.doesNotMatch(await p.locator('.actions .secondary').getAttribute('aria-label'),/preview/i)
        assert.equal(await chatPanel.locator('.chat-prompts button').count(),3)
        await checkSuggestionIcons(chatPanel)
+       const fills=items=>items.map(el=>getComputedStyle(el).backgroundImage)
+       const gradients=await chatPanel.locator('.chat-prompts button').evaluateAll(fills)
+       assert(gradients.every(fill=>fill.startsWith('linear-gradient(')))
+       assert.deepEqual(gradients,await p.locator('.hero .actions a').evaluateAll(fills))
        assert(await chatPanel.locator('.chat-prompts button').evaluateAll(items=>items.every(el=>el.getBoundingClientRect().height>=44 && el.scrollWidth<=el.clientWidth+1)))
 
        assert(await p.locator('body>dialog[open]').evaluate(el=>{
@@ -300,11 +352,22 @@ async function checkNewTabIcons(page){
            el.querySelector('.ask-area').getBoundingClientRect().bottom<=innerHeight+1
        }),'Chat must follow the viewport and keep the composer visible')
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
+       const fiveRows=async()=>assert(await input.evaluate(el=>{
+         const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
+         return el.rows===5&&Math.abs(el.clientHeight-padding-5*parseFloat(css.lineHeight))<2&&
+           parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
+       }),'Five visible lines with space above the input at '+width)
+       await fiveRows()
+       await input.fill('one\ntwo\nthree\nfour\nfive')
+       await fiveRows()
+       assert(await input.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+       await input.fill('')
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
        const showReply=async submit=>{
          const counted=p.waitForResponse('https://projectgee.com/answer-metrics')
          await submit()
+         assert(await hello.isHidden())
          const guide=last.locator('.local-reference')
          if(await guide.count()){
            assert(!await guide.evaluate(d=>d.open))
@@ -325,6 +388,8 @@ async function checkNewTabIcons(page){
          await options.locator('.erase').click()
          assert(!await options.evaluate(d=>d.open))
          assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
+         assert(await hello.isVisible())
+         await fiveRows()
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
@@ -344,6 +409,7 @@ async function checkNewTabIcons(page){
        assert(!await reportButton.isVisible())
        await menu.press('Enter')
        assert(await reportButton.isVisible())
+       assert(await options.getByRole('checkbox',{name:'Review before sending'}).isVisible())
        await p.keyboard.press('Escape')
        assert(await chatPanel.isVisible())
        assert(!await options.evaluate(d=>d.open))
@@ -366,9 +432,17 @@ async function checkNewTabIcons(page){
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-start-'+width+'.png'})
        const question=p.locator('dialog .chat-prompts button').first()
        assert.equal(await question.innerText(),'Why can’t I leave?')
+       const composerFill=el=>getComputedStyle(el).backgroundImage
+       const emptyFill=await input.evaluate(composerFill)
+       const idleSend=await send.evaluate(composerFill)
+       assert(emptyFill.startsWith('linear-gradient(150deg'))
        await input.fill('Keep this fictional draft')
+       assert.equal(await input.evaluate(composerFill),emptyFill)
+       assert((await send.evaluate(composerFill)).startsWith('linear-gradient(150deg'))
+       assert.notEqual(await send.evaluate(composerFill),idleSend)
        await question.click()
        assert.equal(await input.inputValue(),'Keep this fictional draft')
+       assert(await hello.isVisible())
        assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
        assert.equal(counts.length,0)
        await input.fill('')
@@ -377,11 +451,17 @@ async function checkNewTabIcons(page){
        assert.equal(await input.inputValue(),'')
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question').innerText(),'Why can’t I leave?')
+       const bubbles=await chatPanel.locator('.chat-exchange :is(.chat-question,.gee-turn)').evaluateAll(
+         nodes=>nodes.map(node=>getComputedStyle(node).backgroundImage))
+       assert.equal(bubbles.length,2)
+       assert(bubbles.every(fill=>fill.startsWith('linear-gradient(150deg')))
+       assert.notEqual(bubbles[0],bubbles[1])
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
        await input.press('End');await input.press('Enter')
+       assert(await hello.isVisible())
        assert.equal(counts.length,0)
        await showReply(()=>input.press('Control+Enter'))
        assert.match(await last.innerText(),/section 22/)
@@ -394,7 +474,9 @@ async function checkNewTabIcons(page){
        }),'The reply should lead the suggested wording and checks at '+width)
        const sources=last.locator('.answer-sources > summary')
        assert(await last.locator('.direct-source').first().isHidden())
-       assert(await last.locator('.oracle-confidence').isHidden())
+       assert(await last.locator('.answer-head .oracle-confidence').isVisible())
+       assert(await last.locator('.oracle-reason').isHidden())
+       assert.equal(await last.getByRole('meter').getAttribute('aria-valuetext'),'High')
        if(process.env.SNAPS)await p.screenshot({path:'work/ask-reply-'+width+'.png'})
        await sources.click()
        assert.equal(await last.locator('.direct-source').count(),2)
@@ -403,7 +485,8 @@ async function checkNewTabIcons(page){
        assert(await last.locator('.oracle-confidence').isVisible())
        assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
        await sources.click()
-       assert(await last.locator('.oracle-confidence').isHidden())
+       assert(await last.locator('.answer-head .oracle-confidence').isVisible())
+       assert(await last.locator('.direct-source').first().isHidden())
        await check('What next?',/Form 7 is/)
        await check('I would like a second opinion about my treatment',/another medical opinion/)
        await check('How do I get an independent rights advisor?',/independent of your care team/)
@@ -423,7 +506,10 @@ async function checkNewTabIcons(page){
        await p.keyboard.press('Escape')
        await p.click('.actions .secondary')
        assert.equal(await input.inputValue(),'')
+       assert(await hello.isVisible())
        if(width===320)await p.setViewportSize({width,height:880})
+       await p.keyboard.press('Escape')
+       await p.click('main [data-open=words]')
        await p.click('dialog [data-open=practice]')
        assert(await p.locator('dialog [data-panel=practice]').isVisible())
        counts.length=0
@@ -515,6 +601,7 @@ async function checkNewTabIcons(page){
      await p.waitForURL('https://projectgee.com'+path)
      assert(await p.locator('main .service-page h1').isVisible())
      assert.equal(await p.locator('.hero,dialog[open]').count(),0)
+     if(path==='/get-help')await checkVisibleButton(p,'main .advice a.primary')
      if(path==='/rights/how-it-works'){
        const guideBar=p.locator('main .how-nav')
        const verifyGuide=async (label,title)=>{

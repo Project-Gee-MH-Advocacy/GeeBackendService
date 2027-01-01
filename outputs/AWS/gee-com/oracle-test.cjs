@@ -47,6 +47,7 @@ async function main(){
  const page=new El('article'),body=new El('body'),field=new El('textarea')
  body.append(page)
  for(const cls of ['ask-hint','chat-stream','send-question','chat-log','chat-prompts','draft-status','erase','about-chat'])page.append(new El('div',cls))
+ page.querySelector('.about-chat').append(new El('span','chat-status'))
  const customize=new El('input','customize-gee')
  customize.checked=true
  page.append(field,customize)
@@ -61,7 +62,8 @@ async function main(){
  }}
  ctx.window=ctx
  vm.runInNewContext(script,ctx)
- ctx.startQuestions(page,()=>{},()=>{})
+ const reports=[]
+ ctx.startQuestions(page,target=>reports.push(target),()=>{})
  // The public catalogue must finish streaming and decompressing before a question can be sent.
  const mode=q('.about-chat'),readyUntil=performance.now()+3000
  while(!mode.textContent.includes('AI can make mistakes.')&&performance.now()<readyUntil){
@@ -75,6 +77,15 @@ async function main(){
   return exchange.querySelector('.gee-turn')
  }
  const rating=n=>n.querySelector('.oracle-grade').textContent
+ function singleReply(turn){
+  for(const cls of ['.oracle-confidence','.answer-head','.answer-sources','.answer-label'])
+   assert.equal(turn.querySelectorAll(cls).length,1,cls)
+  const head=turn.querySelector('.answer-head')
+  assert(head.contains(turn.querySelector('.oracle-confidence')))
+  assert.equal(head.querySelectorAll('.oracle-step').length,3)
+  assert(!turn.querySelector('.answer-sources').contains(head))
+ }
+ const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.oracle-confidence')).onclick()
  assert.equal(rating(ask('I feel alone.')),'Not scored')
  assert.equal(rating(ask('My name is TestExample.')),'Not scored')
  assert.equal(rating(ask('How do I complain about my nurse?')),'High')
@@ -89,6 +100,34 @@ async function main(){
    .update(JSON.stringify([answer,cite,proof,ask])).digest('base64')
   return {state:'answered',answer,ask,confidence:'high',cite,proof,binding}
  }
+ payload=guidedReply('written reasons for detention')
+ const reasons=ask('Why can’t I leave?')
+ await reasons.querySelector('.ask-ai').onclick()
+ singleReply(reasons)
+ assert(reasons.querySelector('.ai-answer'))
+ assert.match(reasons.textContent,/Evidence for 1 claim/)
+ assert.doesNotMatch(reasons.textContent,/Evidence for 2 claims|BC5DF991/)
+ swap(reasons)
+ singleReply(reasons)
+ assert(!reasons.querySelector('.ai-answer'))
+ assert.match(reasons.textContent,/Evidence for 2 claims/)
+ assert.match(reasons.textContent,/BC5DF991/)
+ assert.equal(reasons.querySelector('.claim-proof').parentNode,reasons.querySelector('.answer-sources'))
+ swap(reasons)
+ singleReply(reasons)
+ assert.equal(reasons.querySelector('.ai-explanation').textContent,payload.answer)
+ const reading=ask('Why can’t I leave?')
+ const previous=reports.length
+ reading.querySelector('.local-reference').open=true
+ await reading.querySelector('.ask-ai').onclick()
+ singleReply(reading)
+ assert(!reading.querySelector('.ai-answer'))
+ assert.equal(reports.length,previous)
+ swap(reading)
+ assert(reading.querySelector('.ai-answer'))
+ swap(reading);swap(reading)
+ assert.equal(reports.length,previous+1)
+ assert.equal(reports.at(-1),reading.querySelector('.ai-answer'))
  payload=guidedReply('booking rights advice and getting help from intake')
  for(const text of ['How do I find a rights advisor?', 'Where can I find an independent rights adviser?', 'How do I contact a rights advisor?']){
   const reply=ask(text)
@@ -104,7 +143,8 @@ async function main(){
  for(const invalid of [{...sealed,confidence:'moderate'},{...sealed,ask:sealed.ask+'?'},{...sealed,binding:undefined}]){
   payload=invalid;turn=ask(hearing);await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
-  assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
+  assert(!turn.querySelector('.ai-request').querySelector('.oracle-grade'))
+  singleReply(turn)
  }
  payload=pass
  turn=ask()
@@ -114,18 +154,20 @@ async function main(){
  assert.equal(rating(turn.querySelector('.ai-answer')),'High')
  assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'3')
  assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
- assert.equal(turn.querySelectorAll('.oracle-confidence').length,2)
+ singleReply(turn)
  const answer=turn.querySelector('.ai-answer')
  assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
  assert.equal(answer.children[1].className,'ai-explanation')
  assert(!answer.querySelector('.answer-sources').open)
- assert(answer.querySelector('.answer-sources').contains(answer.querySelector('.oracle-confidence')))
+ answer.querySelector('.oracle-confidence').querySelector('button').onclick()
+ assert(answer.querySelector('.answer-sources').open)
  assert.equal(answer.querySelector('.answer-sources').querySelectorAll('.direct-source').length,pass.cite.length)
  assert.match(answer.querySelector('.claim-proof').querySelector('summary').textContent,/Evidence for 1 claim/)
  for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
   payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
-  assert.equal(rating(turn.querySelector('.ai-request')),'Not scored')
+  assert(!turn.querySelector('.ai-request').querySelector('.oracle-grade'))
+  singleReply(turn)
   assert.equal(rating(turn.querySelector('.local-reference')),'High')
  }
  const suggestion={...pass,answer:pass.answer+' Ask staff for help.',confidence:'moderate'}
@@ -133,15 +175,23 @@ async function main(){
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
  assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'2')
+ swap(turn)
+ singleReply(turn)
+ assert.equal(rating(turn),'High')
+ swap(turn)
+ assert.equal(rating(turn),'Moderate')
  payload={...suggestion,confidence:'high'}
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert(!turn.querySelector('.ai-answer'))
  payload={...pass,confidence:'high',proof:[[1,'A25',pass.answer]]}
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'High')
+ assert.equal(turn.querySelector('.claim-proof').textContent.split(pass.answer).length,2)
  delete payload.confidence
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Not scored')
+ assert.equal(turn.querySelector('.oracle-track')['aria-hidden'],'true')
+ assert.equal(turn.querySelector('.oracle-track')['aria-valuenow'],undefined)
  turn=ask();turn.querySelector('.direct-source').href='changed'
  await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn),'Not scored')

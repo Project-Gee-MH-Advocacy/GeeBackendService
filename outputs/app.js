@@ -6,17 +6,23 @@
  const template=document.createElement('template')
  template.innerHTML='<svg class="gee-external" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Opens in a new tab" focusable="false"><path d="M13 9.01172V3.01172H7"/><path d="M13.02 3L7 9.01"/><path d="M3 5.01172V13.0117H9H11.01"/></svg>'
  // data-new-tab marks the label of a control that calls window.open.
- const newTab='a[target="_blank" i][href],[data-new-tab]'
- const selector=newTab+',[data-panel=gee] .chat-prompts button'
- const labels='a,button,[data-new-tab]'
+ const newTab='a[href][target="_blank" i],button[target="_blank" i],[role=button][target="_blank" i],[data-new-tab]'
+ const labels='a,button,[role=button],[data-new-tab]'
+ function opensTab(label){
+  if(label.matches(newTab))return true
+  if(!label.matches('button')||label.type!=='submit')return false
+  const target=label.getAttribute('formtarget')??label.form?.target
+  return target?.toLowerCase()==='_blank'
+ }
  function sync(label){
   const icon=label.querySelector(':scope > svg.gee-external')
-  if(!label.matches(selector)||label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
+  const decorative=!opensTab(label)
+  if((decorative&&!label.matches('[data-panel=gee] .chat-prompts button'))||
+     label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
    icon?.remove()
    return
   }
   // Suggestions stay in the chat. Only new tabs get a spoken label.
-  const decorative=!label.matches(newTab)
   if(icon&&icon.hasAttribute('aria-hidden')===decorative)return
   const svg=template.content.firstElementChild.cloneNode(true)
   if(decorative){
@@ -29,16 +35,21 @@
  }
  function scan(root){
   if(root.matches(labels))sync(root)
-  if(root.childElementCount)root.querySelectorAll(selector).forEach(sync)
+  if(root.childElementCount)root.querySelectorAll(labels).forEach(sync)
  }
  scan(document.body)
  // Chat replies, source search and the reader add or move links after page load.
  new MutationObserver(changes=>{
   for(const change of changes){
-   if(change.type==='attributes'||(change.removedNodes.length&&change.target.matches(labels)))sync(change.target)
+   const el=change.target
+   if(change.type==='attributes'){
+    if(el.matches('form'))Array.from(el.elements).filter(c=>c.matches('button')).forEach(sync)
+    else if(change.attributeName==='role')scan(el)
+    else sync(el)
+   }else if(change.removedNodes.length&&el.matches(labels))sync(el)
    for(const node of change.addedNodes)if(node.nodeType===1&&!node.matches('svg'))scan(node)
   }
- }).observe(document.body,{subtree:true,childList:true,attributeFilter:['href','target','data-new-tab']})
+ }).observe(document.body,{subtree:true,childList:true,attributeFilter:['href','target','formtarget','form','type','role','data-new-tab']})
 })()
 /* End new-tab icons */
 function prepareStoryShare(article){

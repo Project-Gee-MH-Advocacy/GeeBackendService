@@ -1,0 +1,60 @@
+name: DEV web build and deploy
+on:
+  push:
+    branches: [main]
+    paths:
+      - outputs/AWS/Dev.json
+      - ci/dev-web/**
+      - .github/workflows/dev-web.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: project-g-dev-web
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository_id == '1519397221' && github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: bash ci/check-release.sh
+      - id: build
+        run: node ci/dev-web/build.cjs "$RUNNER_TEMP/index.js"
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /outputs/AWS/Dev.json
+            /ci/dev-web/deploy.cjs
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::436001847949:role/ProjectGeeDevWebActions
+          role-session-name: dev-web-${{ github.run_id }}
+          aws-region: ca-central-1
+          allowed-account-ids: '436001847949'
+          retry-max-attempts: 3
+      - run: node ci/dev-web/deploy.cjs
+        env:
+          EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}

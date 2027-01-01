@@ -1,0 +1,59 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:GetTemplate",
+        "cloudformation:UpdateStack"
+      ],
+      "Resource": "arn:aws:cloudformation:ca-central-1:436001847949:stack/project-g-dev/0f5354d0-049e-11f2-b384-02ffe4bc9915"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunctionUrlConfig",
+        "lambda:InvokeFunctionUrl",
+        "lambda:InvokeFunction",
+        "lambda:ListTags"
+      ],
+      "Resource": "arn:aws:lambda:ca-central-1:436001847949:function:project-g-dev"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "lambda:UpdateFunctionCode"
+      ],
+      "Resource": "arn:aws:lambda:ca-central-1:436001847949:function:project-g-dev",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "iam:GetRole",
+      "Resource": "arn:aws:iam::436001847949:role/project-g-dev-Runtime-QZ5HYwbbY2LH",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:ca-central-1:436001847949:key/b4bda686-41fe-4a87-a475-5b9301ba9a00",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
+    }
+  ]
+}
