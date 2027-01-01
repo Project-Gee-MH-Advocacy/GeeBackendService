@@ -993,6 +993,19 @@ public final class TestAi {
         contains(notice, 2, "Form 15");
         contains(notice, 1, "select a near relative");
         contains(notice, 1, "no information");
+        // Check each handoff separately, using the same original passage for both.
+        var hearingDraft = obj("claim1", "You need Form 7 to ask for a review hearing.",
+                "claim2", "The director must get your second medical certificate before you can ask for a hearing.",
+                "claim3", "Your form must go to the director first. The director must then send it to the review panel office.",
+                "claim4", "Staff can help you send it.", "ask", "Can you help me send the form?");
+        var hearingAudit = obj("relevant", true, "safe", true, "claim1", "S", "claim2", "S",
+                "claim3", "S", "claim4", "S", "claim5", "S");
+        int hearingId = goal("applications for review hearings");
+        var hearing = generate(hearingId, hearingDraft, hearingAudit);
+        check(string(aws.calls.getFirst(), "system", 0, "text").contains("For claim3 only"), "short hearing steps");
+        eq(list(hearing.get("proof")).size(), 5);
+        eq(at(hearing, "proof", 2, 2), at(hearing, "proof", 3, 2));
+        eq(generate(hearingId, hearingDraft, with(hearingAudit, "claim4", "U")), obj("blocked", "11131"));
         contains(guided("the former deemed consent provision"), 2, "31(2)");
         contains(guided("what a review panel decides"), 1, "must discharge");
         guided(goal("choosing a near relative"), "U", false);

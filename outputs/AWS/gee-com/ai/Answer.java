@@ -796,11 +796,11 @@ final class Answer {
             case "viewCertificate|A patient may ask to see the certificate showing the written reasons for involuntary detention." ->
                 "you can ask to see the certificate that says why you have to stay";
             case "R11|(7) An application for a hearing under section 25 of the Act must be in Form 7." ->
-                "to ask for a review hearing: must use Form 7";
+                "you need Form 7 to ask for a review hearing";
             case "R6|(2) A hearing may be requested only after a second medical certificate respecting the patient is received by the director under section 22 (2) of the Act." ->
-                "you can ask for the hearing only after the director gets your second medical certificate";
+                "the director must get your second medical certificate before you can ask for a hearing";
             case "R6|(3) A request for a hearing must be delivered to the director. (4) On receiving a request for a hearing, the director must deliver it to the review panel office" ->
-                "the request must go to the director, who must send it to the review panel office";
+                "your form must go to the director first. The director must then send it to the review panel office";
             case "contact|In current service areas, the hospital treatment team can complete and submit a Request for Rights Advice with you." ->
                 "if the service is available in your area, your hospital team can help you fill out and send the form";
             case "contact|If they do not help with the form, contact the service intake coordinator for help at 604-681-4070." ->
@@ -834,6 +834,9 @@ final class Answer {
         }
         String first = (String) list(plan.getFirst()).getFirst();
         boolean notes = !Set.of("R11", "language", "P5").contains(first);
+        boolean hearing = first.equals("R11") && plan.size() == 4
+                && "file".equals(list(plan.getLast()).getFirst())
+                && welcomeNote(first, (String) list(plan.getFirst()).get(1)) != null;
         var props = map();
         var sources = map();
         for (int n = 0; n < plan.size(); n++) {
@@ -863,14 +866,23 @@ final class Answer {
                 source.put("passage", note);
                 description = "Speak directly to the reader. Use you, short words and active verbs. Keep every condition in the note.";
             }
+            if (hearing && n == 2) {
+                description = "Use two short sentences. Say where the form must go first. Then say what the director must do.";
+            }
             props.put(field, map("type", "string", "description", description));
             sources.put(field, source);
         }
         props.put("ask", map("type", "string", "description",
+                hearing ? "Ask staff for help sending the form in one short question. Do not repeat the user's question." :
                 "A short direct question starting with Can I or How can I. No quotation marks or introductory words. End in ?"));
         String system = rules.get("contract") + "\n" + rules.get("public_channel") + "\n"
                 + (procedure != null ? PROCEDURE_TONE : steps != null ? TONE : "") + GENERATION;
         var prompt = map("question", question, "style", path(config, "styles", style), "sources", sources);
+        if (hearing) {
+            system += " For this hearing question, use short steps in order. For claim3 only, write TWO sentences instead of one."
+                    + " Use the word form instead of application. Keep second medical certificate and review panel office."
+                    + " For ask, use a short question the patient can say to staff for help sending the form.";
+        }
         var draft = complete(profile, system, prompt, "answer_rights", props);
         for (Object value : draft.values()) {
             if (!(value instanceof String text) || text.isBlank()) return null;
