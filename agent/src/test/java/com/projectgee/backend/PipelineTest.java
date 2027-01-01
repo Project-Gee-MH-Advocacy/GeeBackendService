@@ -2,6 +2,10 @@ package com.projectgee.backend;
 
 import com.projectgee.testing.AgentContract;
 import com.projectgee.rpc.v1.RpcFormat;
+import com.projectgee.telemetry.ServiceMetric;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +19,7 @@ public final class PipelineTest {
     public static void main(String[] args) {
         publicContract();
         versionedContract();
+        metricLogs();
         telemetryFailure();
         schedulerFailure();
         queuedMetrics();
@@ -22,7 +27,7 @@ public final class PipelineTest {
     }
 
     private static void versionedContract() {
-        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, ignored -> {}))) {
+        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, (batch, readings) -> {}))) {
             // Exercise the same consumer expectations through the opt-in v1 adapter.
             AgentContract.verify(input -> {
                 var request = new HashMap<>(input);
@@ -45,7 +50,8 @@ public final class PipelineTest {
 
     private static void publicContract() {
         List<String> totals = new ArrayList<>();
-        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, batch -> totals.add(ServiceTotals.encode(batch))))) {
+        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run,
+                (batch, readings) -> totals.add(ServiceTotals.encode(batch))))) {
             AgentContract.verify(handler::handleRequest);
             var counts = handler.totals();
             require(counts.started() == 17 && counts.observed() == 17);
@@ -64,10 +70,37 @@ public final class PipelineTest {
         }
     }
 
+    private static void metricLogs() {
+        var bytes = new ByteArrayOutputStream();
+        try (var out = new PrintStream(bytes, false, StandardCharsets.UTF_8);
+             var handler = new DevHandler(new ServiceTotals(Runnable::run, ServiceTotals.logSink(out)))) {
+            var input = Map.<String, Object>of("scenario", "map", "question", "violet paper boat");
+            require("unavailable".equals(handler.handleRequest(input).get("outcome")));
+            require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
+        }
+        var lines = bytes.toString(StandardCharsets.UTF_8).lines().toList();
+        require(lines.size() == 8);
+        for (int i = 0; i < lines.size(); i += 2) {
+            String totals = lines.get(i);
+            String metrics = lines.get(i + 1);
+            require(totals.startsWith("{\"version\":1,\"population\":\"service\",\"started\":"));
+            require(!totals.contains("metricSet") && !totals.contains("DURATION"));
+            require(metrics.matches("\\{\"metricSet\":\"GeeAgentDevServiceV1\"(,\"[A-Z0-9_]+\":[0-9]+)+\\}"));
+            require(!metrics.contains("REPHRASED") && !metrics.contains("violet"));
+            if (i > 0) require(metrics.contains("\"EXPORT_SENT\":1,"));
+        }
+        require(lines.get(1).equals("{\"metricSet\":\"GeeAgentDevServiceV1\",\"UNRESOLVED\":1,\"PEAK_UNRESOLVED\":1}"));
+        require(lines.get(3).contains("\"UNRESOLVED\":0,") && lines.get(3).contains("\"UNAVAILABLE_DURATION_US\":"));
+        require(!lines.get(5).contains("\"UNAVAILABLE_DURATION_US\":"));
+        require(lines.get(7).contains("\"READY_DURATION_US\":"));
+    }
+
     private static void telemetryFailure() {
         AtomicInteger calls = new AtomicInteger();
-        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, batch -> {
-            calls.incrementAndGet();
+        try (DevHandler handler = new DevHandler(new ServiceTotals(Runnable::run, (batch, readings) -> {
+            if (calls.incrementAndGet() == 2) {
+                require(readings.getOrDefault(ServiceMetric.DROPPED_OBSERVATIONS, 0L) == 1);
+            }
             throw new java.io.IOException("Simulated sink unavailable");
         }))) {
             require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
@@ -80,12 +113,13 @@ public final class PipelineTest {
         var totals = new ServiceTotals(task -> {
             attempts.incrementAndGet();
             throw new IllegalStateException("Synthetic exporter startup failure");
-        }, batch -> { throw new AssertionError("No export should be attempted"); });
+        }, (batch, readings) -> { throw new AssertionError("No export should be attempted"); });
         try (DevHandler handler = new DevHandler(totals)) {
             require("ready".equals(handler.handleRequest(Map.of("scenario", "map")).get("outcome")));
             require("unavailable".equals(handler.handleRequest(null).get("outcome")));
             var counts = handler.totals();
             require(attempts.get() == 4 && counts.started() == 2 && counts.observed() == 2);
+            require(totals.serviceMetrics().get(ServiceMetric.SCHEDULE_REJECTED) == 4);
             require(counts.ready() == 1 && counts.unavailable() == 1);
         }
     }
@@ -96,7 +130,15 @@ public final class PipelineTest {
         var counters = new ServiceTotals(task -> {
             if (!queue.isEmpty()) throw new java.util.concurrent.RejectedExecutionException();
             queue.add(task);
-        }, batch -> deliveries.add(batch.started()));
+        }, (batch, readings) -> {
+            require(readings.getOrDefault(ServiceMetric.SCHEDULE_REJECTED, 0L) == 33);
+            require(readings.getOrDefault(ServiceMetric.UNRESOLVED, -1L) == 0);
+            long samples = readings.entrySet().stream()
+                    .filter(entry -> entry.getKey().name().startsWith("DURATION_"))
+                    .mapToLong(Map.Entry::getValue).sum();
+            require(samples == batch.observed() && samples == 17);
+            deliveries.add(batch.started());
+        });
         try (DevHandler handler = new DevHandler(counters)) {
             AgentContract.verify(handler::handleRequest);
             require(deliveries.isEmpty() && queue.size() == 1);

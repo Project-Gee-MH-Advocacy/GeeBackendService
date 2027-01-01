@@ -164,7 +164,21 @@ resolved catalogue and the packaged gateway tests exercise the resulting request
 The 17 public requests produce 17 starts, 2 ready, 12 unavailable, 1 cancelled, 1 timed out and 1 interrupted.
 An unmatched start can indicate work in progress or a missing observation. Never infer a successful response from it.
 
-The exporter writes versioned service deltas to standard output. A single worker can have one more flush queued.
+The exporter writes two JSON records to standard output per nonempty batch.
+The first preserves the six service counts in the v1 RPC totals format.
+The second has `metricSet` set to `GeeAgentDevServiceV1` and up to 30 fixed numeric
+[service metrics](https://github.com/Project-Gee-MH-Advocacy/GeeAgentTelemetry/blob/27d42787db91aafb27fde00e8ea19f5d5a37c7ba/README.md#51-read-service-metrics).
+These are synthetic DEV measurements. Keep them separate from live traffic and public statistics.
+The worker creates no CloudWatch custom metrics and makes no network calls.
+
+Filter the second record by `metricSet` to investigate slow requests or lost exports.
+Sum the seven duration bands to count observed endings. Sum `DURATION_5000_TO_10000_MS`
+and `DURATION_GT_10000_MS` for endings over five seconds. Skip the ratio when no endings
+were observed. Use the maximum of `PEAK_UNRESOLVED` for peak open starts per worker.
+Check `SCHEDULE_REJECTED` for queue pressure and `DROPPED_OBSERVATIONS` for uncertain sends.
+Send results appear in the next nonempty batch, so the last result may stay local.
+
+A single worker can have one more flush queued.
 The private tests hold that queue, refuse scheduling and fail delivery. None of those conditions retries an answer.
 A failed send drops its detached batch. Runtime suspension or termination can lose a final flush.
 Keep client counts separate. Never log prompts, topics, source IDs, user text or exception payloads.

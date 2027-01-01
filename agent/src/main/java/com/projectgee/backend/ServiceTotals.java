@@ -3,8 +3,12 @@ package com.projectgee.backend;
 import com.projectgee.rpc.v1.RpcFormat;
 import com.projectgee.telemetry.AttemptMetrics;
 import com.projectgee.telemetry.AttemptMetrics.Snapshot;
+import com.projectgee.telemetry.ServiceMetric;
+import java.io.IOException;
+import java.io.PrintStream;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.StringJoiner;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
@@ -16,14 +20,14 @@ import java.util.concurrent.TimeUnit;
 final class ServiceTotals implements AutoCloseable {
     private final AttemptMetrics counts = new AttemptMetrics(AttemptMetrics.Population.SERVICE);
     private final Executor exporter;
-    private final AttemptMetrics.Sink sink;
+    private final AttemptMetrics.ServiceSink sink;
 
     ServiceTotals() {
         this(new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1)),
-                batch -> System.out.println(encode(batch)));
+                logSink(System.out));
     }
 
-    ServiceTotals(Executor exporter, AttemptMetrics.Sink sink) {
+    ServiceTotals(Executor exporter, AttemptMetrics.ServiceSink sink) {
         this.exporter = exporter;
         this.sink = sink;
     }
@@ -38,10 +42,15 @@ final class ServiceTotals implements AutoCloseable {
         return counts.snapshot();
     }
 
+    Map<ServiceMetric, Long> serviceMetrics() {
+        return counts.serviceMetrics();
+    }
+
     void schedule() {
         try {
-            exporter.execute(() -> counts.exportTo(sink));
+            exporter.execute(() -> counts.exportServiceTo(sink));
         } catch (RuntimeException schedulingFailure) {
+            counts.recordScheduleRejection();
             // A full queue or a failed thread factory must never block the response.
             // A later flush can drain pending counts. Never replay a request for export.
         }
@@ -49,6 +58,24 @@ final class ServiceTotals implements AutoCloseable {
 
     @Override public void close() {
         if (exporter instanceof ExecutorService service) service.shutdown();
+    }
+
+    static AttemptMetrics.ServiceSink logSink(PrintStream out) {
+        return (batch, readings) -> {
+            out.println(encode(batch));
+            out.println(encodeMetrics(readings));
+            if (out.checkError()) throw new IOException("Service metrics write failed");
+        };
+    }
+
+    /** Separate, flat DEV log record. Only library-defined numeric fields can be emitted. */
+    private static String encodeMetrics(Map<ServiceMetric, Long> readings) {
+        var json = new StringJoiner(",", "{", "}").add("\"metricSet\":\"GeeAgentDevServiceV1\"");
+        for (ServiceMetric metric : ServiceMetric.values()) {
+            Long value = readings.get(metric);
+            if (value != null) json.add("\"" + metric.name() + "\":" + value);
+        }
+        return json.toString();
     }
 
     static String encode(Snapshot batch) {
