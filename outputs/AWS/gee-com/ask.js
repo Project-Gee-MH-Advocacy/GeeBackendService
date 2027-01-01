@@ -54,12 +54,13 @@ function startQuestions(page,countAnswer,activity){
  // Fixed privacy vocabulary. Edits to prepared replies must not expand it.
  // Keep privacy vocabulary independent of prepared text.
  const generalTerms=new Set(' a able about accept access act acting admission admit admitted adult advice adviser advisers advisor advisors advocacy advocate advocates afford afraid after again against agree aid all allow allowed allows alone aloud already also alternatives am an and angry another answer anxious anymore anyone appeal application applied applies apply applying appointment are arent as ask asked asking assessment assistance at attending availability available b basic bc be because been before behalf being below benefits board book booking bookings both bring british but button c call can canada cant care certificate certificates certification certified challenge change chat check choice choices choose clear clinician columbia come comes committed common communication company complain complaint complaints complete completed concern concerned confirm confused consent consider considered contact contacted contest continue continuing conversation copy cost could couldnt counsel cover current danger date dates daughter day days deadline decide decisions department deserve details detain detained detaining detention determine diagnosis did didn didnt different director disagree disagreeing discharge discharged discuss dispute do doctor doctors does doesnt dont draft each earliest eligibility else emergency english even examination explain explained explains explanation explore extended facility family feel feeling feels felt few file filed find first for force forced forcefully form forms free friend frightened frightening from gave gee general get give given glad go going got gotten guaranteed happened happening happens hard has have havent having health healthcare hear heard hearing hearings held hello help helps here heres hey hi hiring hold holding home hospital hospitalisation hospitalised hospitalized hours how i id if ignored im immediate immediately in independent independently info information instructions interpreter into involuntarily involuntary iras is isnt it ive just keep keeping keeps kept know lady language law lawful lawyer lawyers leave leaving legal let lets letter like limits line listen listening listens lists local lock locked lonely long look looking made make making matter matters me mean means medical medication medications medicine meds meet meeting member mental mha minutes moment months most mum must my myself near nearby need needing needs never next no nobody not note nothing notice now number nurse nurses of off offered often ok okay older on one ones only open opinion opinions optional options or other out outside over overwhelmed own paid panel papers patient patients pay perfect permission person personal phone physician place plain please possible practice practise prevent private privately program properly public put qualified question questions raise reach reached read reads really reason reasons receive received receiving records refusal refuse refused register relative release released reliable renewal renewed report represent representation representing request requested requests requires return review reviewed reviews right rights risks rules sad safe safety said satisfied say says scared school second section see seeing send service services seven share short should show sign signed signing simple simpler simply sit situation so somebody someone son soon speak speaking spouse staff start stay staying step steps still submit submitted submitting such support sure take talk talking team tell thank thanks that the them then there theres these they theyre things think this those through time timing to today together told translation translator treated treatment tried trusted try trying typing unable unavailable under understand understood unlawful unsafe unsatisfied up upcoming upset urgent us use valid verbal voluntarily waiting walk want wanting wants was wasnt way we werent what whats when where whether which while who whom whose why will willing with within without wont words work worried worry would wouldnt write writing written yes yesterday you your youre yours'.split(' '))
- function route(raw){
+ function route(raw,generalRights){
   const s=normal(raw), words=s.replace(/[^a-z0-9]+/g,' ').trim()
   if(/\b(?:cut(?:ting)? myself|end it all|take my (?:own )?life|dont want to (?:be alive|live)|want to end (?:my life|it)|wanna die|selfharm)\b/.test(words))return 'urgent'
   if(/\b(?:(?:trouble|difficulty) (?:in |with )?(?:breathing|taking (?:a |my )?breath)|(?:hard|difficult|unable|struggling) to breathe|(?:cant|cannot|can not|can barely|can hardly) (?:seem to |really |properly )?breathe|(?:shortness of|short of|gasping for|struggling for) breath|gasping for air|cant catch my breath|cannot catch my breath|struggling for air|heavy bleeding|bleeding (?:a lot|wont stop)|(?:i |im )?choking|(?:he|she|they|someone) (?:is |are )?(?:trying to |about to )?(?:kill|hurt|attack|hit|choke|stab)(?:s|ting|ing)? me|(?:i |im )?(?:dont feel|do not feel) safe (?:here|right now|tonight)|(?:took|taken|swallowed) too many (?:pills|tablets)|(?:i |im )?(?:might|may|want to|going to|about to) (?:end it all|take my (?:own )?life)|(?:cant|cannot) keep myself safe)\b|\b(emergency|urgent help|immediate danger|in danger|unsafe now|not safe|dont feel safe|suicid\w*|overdos\w*|cant breathe|cannot breathe|trouble breathing|chest pain|hurt(?:ing)? (?:myself|someone|others)|kill(?:ing)? (?:myself|someone)|self harm|end my life|want to die|being attacked|attacking me|bleeding heavily|hurt me now)\b/.test(words))return 'urgent'
    if(previous==='urgent'&&/^(?:whats next|what next|and then|what now|then what|help me|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|help|please help|now what|what about now|it(?:s| is) (?:worse|still happening))$/.test(words))return 'urgent'
   if(/\b(?:unconscious|unresponsive|not breathing|isnt breathing|stopped breathing|no pulse|wont wake up|(?:harm|hurt|kill|injure|injuring|harming|hurting|killing) (?:myself|someone(?: else)?|others|another person))\b/.test(words))return 'urgent'
+  if(previous==='urgent'&&/^(?:(?:hi|hey|hello) )?(?:(?:can|could) you |please )?help(?: me)?(?: please)?$/.test(words))return 'urgent'
   if(previous==='safety'&&/^(yes|yeah|i am|now)$/.test(words))return 'urgent'
   // Block the entire submission before topic extraction, even with a valid public question.
   const contact=/@|\d{5}/.test(s)||/\bat [a-z0-9 ]+ dot [a-z]+\b/.test(words)
@@ -77,7 +78,7 @@ function startQuestions(page,countAnswer,activity){
    !/\b(i|im|me|my|we|us|our|now|today|here|danger|tonight|help me)\b/.test(words)
   const risk=generalLaw?words.replace(/\b(?:someone|a person|a witness) (?:is )?threatened for\b/g,'person facing retaliation for'):words
   if(/\b(unsafe|being hurt|threatened|in danger|might hurt|not sure im safe|afraid for my safety)\b/.test(risk))return 'safety'
-  if(rightsPrompt.test(s))return 'notice'
+  if(generalRights)return 'notice'
   if(topics.has(s))return topics.get(s)
   const general=s.replace(/\b(?:form\s*(?:13\.1|4\.[12]|7|seven)|section\s*(?:22(?:\(1\))?|25|31|34(?:\.3)?))\b/g,'')
   if(/[0-9@_<>:/\\]|[^\x20-\x7E]/.test(general)||/\b(my name|call me|my initials|im called|my doctor is|my nurse is|doctor named|i take|my medication is|my diagnosis|my condition|i am called|phn|sin|mr|dr|ms|mrs|named|patient id|born|birthday|address|password|diagnos\w*|prescribed|taking|dose|symptoms?|chart|records?|room|ward|email|phone number is|my number|lives? at|staying at)\b/.test(words))return 'private'
@@ -243,7 +244,9 @@ function startQuestions(page,countAnswer,activity){
  }
  // Conversation is local. Keep it out of the rights catalogue and evidence scores.
  function converse(question,reply,sentAt,start){
-  ai.stop();practical.clear();previous=''
+  ai.stop();practical.clear()
+  // A quick acknowledgement must not erase an unresolved safety follow-up.
+  if(!reply||!['urgent','safety'].includes(previous))previous=''
   chat.select(reply)
   page.classList.add('has-replies')
   field.blur()
@@ -298,10 +301,12 @@ function startQuestions(page,countAnswer,activity){
   field.value='';updateButton()
   q('.draft-status').textContent=''
   try{
-   key=route(question)
+   const phrasing=normal(question)
+   const generalRights=rightsPrompt.test(phrasing)||chat.greetedRights(phrasing,rightsPrompt)
+   key=route(question,generalRights)
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    // A whole-message match can answer even before the catalogue loads.
-   const reply=eligible&&chat.quick(normal(question))
+   const reply=eligible&&chat.quick(phrasing)
    if(reply)return converse(question,reply,sentAt,start)
    chat.interrupt()
    const routeKey=key
@@ -318,7 +323,7 @@ function startQuestions(page,countAnswer,activity){
    field.blur()
    // The complete generic prompt has a reviewed answer. Show it immediately,
    // including while the answer service is starting or unavailable.
-   if(eligible&&!rightsPrompt.test(normal(question)))query=ai.prepare(question,key)
+   if(eligible&&!generalRights)query=ai.prepare(question,key)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
    if(!local&&!query&&chat.general(question,routeKey))return converse(question,null,sentAt,start)
@@ -349,7 +354,6 @@ function startQuestions(page,countAnswer,activity){
    practical.clear(['urgent','safety','blocked','override','private'].includes(key))
    if(key==='blocked')key='private'
    else if(key==='override')key='unknown'
-   const phrasing=normal(question)
    if(/\b(write|writing|written|draft|letter|note)\b/.test(phrasing))style='written'
    else if(/\b(plain|simple|simpler|simply)\b/.test(phrasing))style='plain'
    else if(/\b(say|aloud|speak|words)\b/.test(phrasing))style='words'

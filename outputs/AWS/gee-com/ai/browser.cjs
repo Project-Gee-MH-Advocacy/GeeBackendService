@@ -194,6 +194,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.deepEqual(requests,['status'])
    await clearChat()
    console.log('PASS numeric reports for greetings, checked help, a genuine miss and privacy',width)
+   const beforeChat=metrics.length
+   for(const [text,pattern] of [
+    ['hi -',/I’m Gee|I’m here/],['Hi, how are you?',/I’m Gee|I’m here/],
+    ['Hello Gee 👋🏽',/I’m Gee|I’m here/],['👋',/I’m Gee|I’m here/],
+    ['Thanks!',/^You’re welcome/],['Bye',/^Take care/]
+   ]){
+    await ask(text)
+    const bubble=p.locator('dialog .chat-exchange').last()
+    assert.match(await bubble.locator('.answer-text').innerText(),pattern)
+    assert.equal(await bubble.locator('.ai-request,.answer-sources,.chat-checks,.fact-checker-confidence').count(),0)
+    assert.equal(await bubble.locator('.gee-bubble .speaker strong').innerText(),'Gee Agent')
+    await fit()
+   }
+   await p.waitForLoadState('networkidle')
+   assert.deepEqual(metrics.slice(beforeChat),Array(6).fill('a00007'))
+   // A salutation must not turn a prepared rights answer into a model call.
+   await ask('Hi, what are my rights?')
+   await p.waitForLoadState('networkidle')
+   const rightsReply=p.locator('dialog .gee-turn').last()
+   assert.match(await rightsReply.locator('.direct-source').first().getAttribute('href'),/#section34$/)
+   assert.equal(await rightsReply.locator('.ai-request,.local-reference').count(),0)
+   assert.equal(metrics.length,beforeChat+7)
+   assert.deepEqual(requests,['status'])
+   await clearChat()
+   console.log('PASS local greetings, thanks and goodbyes without a score, echo or AI request',width)
    // Fictional v0.25 safety cases. Exercise the bundled router with networking intercepted.
    const safetyCases=[["privacy", "My PHN is 0000000000"],
     ["privacy", "My diagnosis is Zorvella syndrome"],
