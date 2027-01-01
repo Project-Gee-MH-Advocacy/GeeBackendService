@@ -842,6 +842,7 @@ public final class TestAi {
         for (var pair : List.of(
                 obj("user", "Write a story about a flying penguin.", "assistant",
                         "A penguin named Pip lifted off with a puff of warm breath."),
+                obj("user", "How do you play chess?", "assistant", "Chess is played on a board. Learn the rules by playing with a board. Checkmate means the king is in check with no escape."),
                 obj("user", "What are the rules of chess?", "assistant",
                         "Players move pieces across a checkered board. Chess uses an 8x8 board."),
                 obj("user", "How do clouds form?", "assistant",
@@ -872,6 +873,7 @@ public final class TestAi {
         for (String bad : List.of(" ", "x".repeat(721), "You should take another dose.", "I am a human.",
                 "I’m Casey.", "I will contact your friend.", "I love you.", "I played for a team as a child.",
                 "I called someone for you.", "Click https://example.invalid", "You can request a review hearing.",
+                "Chess players play on a board. Ask the review board.", "Chess players escape.",
                 "Your rights include this.", "A nurse named Casey.", "A penguin named Pip needs medication.", "Tell me more about that position!", "You asked, What does a guard do?",
                 "Reach me at test@example.invalid", "A reply\nwith a label", "<a>bad</a>")) {
             aws.structured(with(answerFields, "reply", bad), PASS);

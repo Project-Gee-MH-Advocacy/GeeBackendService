@@ -405,6 +405,7 @@ async function main(){
    ['New topic, invent a tiny story about a penguin who wants to fly a hot air balloon.', 'A penguin named Pip rose above the snow with a puff of warm breath.'],
    ['Thanks, now add a twist.', 'A cheerful gull took the wheel.'],
    ['What is that called?', 'It is called a plot twist.'],
+   ['How do you play chess?', 'Chess is played on a board. Learn the rules by playing with a board. Checkmate means the king is in check with no escape.'],
    ['What are the rules of chess?', 'Players move pieces across a checkered board. Chess uses an 8x8 board.'],
    ['How do clouds form?', 'Clouds form when water vapour cools.'],
    ['Why is that?', 'Cool air holds less water vapour.'],
@@ -465,7 +466,7 @@ async function main(){
    assert(!turn.querySelector('.gee-chat-allow'))
    assert.equal(chats.length,noPersonal,question)
   }
-  for(const invalid of [{state:'withheld'},{state:'offline'},{state:'chat',reply,extra:'wrong'},...['<img src="data:bad">','SKIP','You must take medication.','My answer is at https://example.invalid'].map(reply=>({state:'chat',reply}))]){
+  for(const invalid of [{state:'withheld'},{state:'offline'},{state:'chat',reply,extra:'wrong'},...['<img src="data:bad">','SKIP','Chess players play on a board. Ask the review board.','Chess players escape.','You must take medication.','My answer is at https://example.invalid'].map(reply=>({state:'chat',reply}))]){
    respond=async()=>invalid
    const turn=ask('Tell me about whales')
    await tick()

@@ -139,6 +139,10 @@ function conversation(page,normal,node,sendChat){
    .replace(/\b(?:clouds?|stars?|planets?|rainbows?|rocks?|snowflakes?|galaxies|mountains?|waves?) forms?\b/g,'nature')
    .replace(/^(?:what (?:is|was)|whats) (?:it|that|this) called$/,'term')
   if(!reply&&privateActivity(words))return false
+  if(reply&&/\b(?:chess|checkers|checkmate|chessboard|pawns?)\b/.test(words))words=words
+   .replace(/\b(?:on|across|around|with|off) (?:a|the) board\b/g,'playingfield')
+   .replace(/\b(?:king (?:has|with)|in check with) no escape\b/g,'checkmate')
+   .replace(/\b(?:learn|follow|explain) the rules\b/g,'play')
   // "Form" can be a verb in a science answer. Keep numbered forms blocked.
   if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
   // Match the meaning in reviewed everyday output. Keep input screening strict.

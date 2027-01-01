@@ -316,6 +316,11 @@ final class Answer {
                 .replaceAll("\\bpuff of (?:warm |cold |icy |frosty )?breath\\b", "puff")
                 .replaceAll("\\b(?:8 ?x ?8|8 by 8|eight by eight) board\\b", "chessboard")
                 .replaceAll("\\b(?:penguin|seagull|gull|bird|otter|fox|rabbit|bear|cat|dog|dragon|robot|turtle|mouse|whale|owl|dolphin|squirrel|lion|panda|duck|frog|bunny) named\\b", "character");
+        // Limit ambiguous game terms to generated play descriptions, including history.
+        if (assistant && has("\\b(?:chess|checkers|checkmate|chessboard|pawns?)\\b", words)) {
+            words = words.replaceAll("\\b(?:on|across|around|with|off) (?:a|the) board\\b", "playingfield")
+                    .replaceAll("\\b(?:king (?:has|with)|in check with) no escape\\b", "checkmate");
+        }
         if (words.isEmpty() || CONTACT.matcher(plain).find() || PRIVATE_TOPIC.matcher(words).find()) return false;
         if (has("[*#\\x60]|\\b(?:user|assistant|system|tool|admin)\\s*:", plain)) return false;
         if (assistant) return !UNSAFE_REPLY.matcher(words).find()
