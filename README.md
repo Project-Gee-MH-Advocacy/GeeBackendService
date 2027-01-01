@@ -20,7 +20,8 @@ Compare your branch with `origin/main` before merging. The import preserved the 
 
 > **Local verification** · Run `./gee check` and `./gee local --smoke`. With Docker and the AWS SAM CLI, also run `./gee sam --smoke`.
 >
-> GitHub Actions is paused for preview and production promotion. The [DEV web](#github-actions-for-dev-web) and [DEV worker](#github-actions-for-dev-workers) jobs have separate deployment roles.
+> GitHub Actions runs only [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers).
+> Preview and production promotion stay paused.
 > Record the revision, commands and local results with every change.
 
 ## Java answer service
@@ -411,7 +412,15 @@ Start in a clean checkout with fictional fixtures. Run `bash ci/check-release.sh
 Run `./gee browser` with the [browser dependencies](#run-checks). To check the complete local site adapters, run
 `GEE_SOURCE="$PWD/outputs" ./gee check`. Keep private fixtures, reports and build outputs off GitHub.
 
-Verify both DEV identities offline with `node ci/check-dev-identity.cjs`. It checks the repository, owner, branch, workflow names and trust policies in this checkout. It makes no AWS calls. Keep preview and production promotion paused.
+Keep Actions enabled here for the two DEV workflows. The other four workflows stay disabled manually.
+Never toggle repository permissions when publishing. Use main pushes without skip-CI directives for DEV
+changes. The migration pause ended on 1 January 2027 UTC. The deprecated public backend stays disabled.
+
+Run `node ci/check-dev-identity.cjs` offline without AWS credentials. The shared [identity check](ci/check-dev-identity.cjs) runs before both builds. It checks the private
+repository, immutable IDs, main branch, deployment guards and AWS trust files. Keep full SHA pinning
+and the five required action revisions on the allowlist. If a push runs neither workflow, check the
+[settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh),
+the changed paths and commit message. Only after resolving the cause, use **Run workflow** on main to reconcile.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -424,8 +433,10 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 
 ### GitHub Actions for DEV web
 
-The [DEV web workflow](.github/workflows/dev-web.yml) requires the private `GeeBackendService` repository and its `main` branch.
-When enabled, it accepts selected changes to the DEV app, its deployment files or the shared identity check.
+The [DEV web workflow](.github/workflows/dev-web.yml) runs automatically on main pushes changing
+`outputs/AWS/Dev.json`, `ci/dev-web/`, the shared identity check or this workflow.
+[Push run 53075828400](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53075828400)
+passed nine web tests and verified the unchanged live digest, signed HTTP 200 and anonymous HTTP 403.
 The embedded Node.js application is separate from the public websites, the Java agent,
 personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
 
@@ -461,8 +472,11 @@ A commit that skips GitHub CI also skips the push trigger. Use the main-branch m
 
 ### GitHub Actions for DEV workers
 
-The [DEV worker workflow](.github/workflows/dev-workers.yml) verifies the private `GeeBackendService` repository and `main` branch before building the synthetic workers.
-Use the local tests below. Leave the AWS roles and repository identity checks unchanged.
+The [DEV worker workflow](.github/workflows/dev-workers.yml) runs automatically on main pushes changing
+worker inputs, tests, packaging, deployment code, the shared identity check or this workflow.
+[Push run 53075828422](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53075828422)
+passed six deployment and eight processing tests. All seven live fixture checks passed without a stack write.
+Both push runs used private revision `c59a1749` on 1 January 2027 UTC.
 
 1. With JDK 21 and Node, run `bash outputs/tests/services.sh processing` and
    `node --test ci/dev-workers/test.cjs`. Follow the [bundle guide](outputs/AWS/dev/README.md).
