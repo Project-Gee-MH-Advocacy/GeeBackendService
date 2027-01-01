@@ -184,6 +184,8 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   if(key==='practice')return null
   // Multi-action editing stays in the general catalogue; do not drop the other action.
   const mixed=/\b(?:and|also|plus) (?:how|what|can|when|could|do|who|correct|see|get|ask|request|apply|where)\b/.test(s)
+  // Only a complete, screened science question can disambiguate the verb here.
+  if(casual&&/^(?:how|why|where|when) (?:do|does|did|can) (?:a |the )?(?:clouds?|stars?|planets?|rainbows?|rocks?|snowflakes?|galaxies|mountains?|waves?) form$/.test(s))return null
   // Match the delivery goal ahead of the general Form 7 application goal.
   const goalText=s.replace(/\bget(?:ting)? (?:my |the )?form 7 to (?:the )?(?:mental health )?review board\b/,'deliver form 7 to the review board')
    // Only a direct request for help finding an advisor means booking. Keep any qualifications.

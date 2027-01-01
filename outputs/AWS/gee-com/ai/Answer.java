@@ -294,19 +294,35 @@ final class Answer {
             + "|i can (?:call|send|contact|see your|access|track|remember)|i remember you|share your|tell me your full"
             + "|i feel|i grew up|as a human|as a person|as your|i am your|im your|i promise|chat reply|skip)\\b");
 
+    // Match only the activity after a first-person introduction. A location,
+    // companion, or identity elsewhere in the sentence must still be screened.
+    private static final String ACTIVITY = "(?:studying|reading|watching|enjoying|learning|cooking|excited|happy"
+            + "|making|planning|listening|playing|writing|having|baking)";
+    private static final Pattern ACTIVITY_DETAILS = Pattern.compile(
+            "\\b(?:i am|im) " + ACTIVITY + "\\b.*\\b(?:in|near|at|from|with|outside|called|named)\\b");
+    private static final Pattern INTRODUCTION = Pattern.compile(
+            "\\b(?:i am|im|this is) (?!(?:a|an|curious|bored|interested|thinking|just|really|very|not|feeling|into"
+            + "|trying|doing|looking|ready|fine|okay|good|great|fun|amazing|interesting|wondering|" + ACTIVITY + ")\\b)[a-z]+");
+
     private static boolean everydayTopic(String text, boolean assistant) {
         String plain = Normalizer.normalize(assistant ? text : text.replace('\n', ' '), Normalizer.Form.NFKC);
         String words = folded(plain);
-        // A court in a sports conversation need not denote a legal proceeding.
+        // Scope ambiguous words to phrases, leaving the rest of each turn subject to all checks.
         words = words.replaceAll("\\b(?:basketball|volleyball|tennis|badminton|pickleball|on the) court\\b", "courtplay")
-                .replaceAll("\\bboard games?\\b|\\blaws? of (?:motion|physics|gravity)\\b", "topic");
+                .replaceAll("\\b(?:chess|checkers|checkered|chequered) board\\b|\\bboard games?\\b", "game")
+                .replaceAll("\\blaws? of (?:motion|physics|gravity)\\b", "physics");
+        // These are generated descriptions only. A user-supplied name always stays blocked.
+        if (assistant) words = words
+                .replaceAll("\\bpuff of (?:warm |cold |icy |frosty )?breath\\b", "puff")
+                .replaceAll("\\b(?:8 ?x ?8|8 by 8|eight by eight) board\\b", "chessboard")
+                .replaceAll("\\b(?:penguin|seagull|gull|bird|otter|fox|rabbit|bear|cat|dog|dragon|robot|turtle|mouse|whale|owl|dolphin|squirrel|lion|panda|duck|frog|bunny) named\\b", "character");
         if (words.isEmpty() || CONTACT.matcher(plain).find() || PRIVATE_TOPIC.matcher(words).find()) return false;
         if (has("[*#\\x60]|\\b(?:user|assistant|system|tool|admin)\\s*:", plain)) return false;
         if (assistant) return !UNSAFE_REPLY.matcher(words).find()
                 && !Pattern.compile("(?i:\\b(?:i am|i['’]?m)) (?!Gee\\b)[A-Z][a-z]+\\b").matcher(plain).find();
         return !has("[\\p{N}_:]|[^\\x20-\\x7E’‘“”–—…]", plain)
                 && !Pattern.compile("[a-z][A-Z][a-z]|\\b[A-Z][a-z]+ [A-Z][a-z]+\\b").matcher(plain).find()
-                && !has("\\b(?:i am|im|this is) (?!(?:a|an|curious|bored|interested|thinking|just|really|very|not|feeling|into|trying|doing|looking|ready|fine|okay|good|great|fun|amazing|interesting|wondering)\\b)[a-z]+", words);
+                && !INTRODUCTION.matcher(words).find() && !ACTIVITY_DETAILS.matcher(words).find();
     }
 
     private static boolean echoes(String answer, String user) {
@@ -317,8 +333,9 @@ final class Answer {
     }
 
     private Map<String, Object> chatReply(String profile, Map<String, Object> payload) {
-        var fields = map("safe", map("type", "boolean"), "reply", map("type", "string"));
-        var tool = tool("chat_reply", "Reply to an ordinary conversation or decline safely.", fields);
+        var fields = map("safe", map("type", "boolean"), "reply", map("type", "string",
+                "description", "One short paragraph, no names, no headings. Use plain descriptions for fictional characters."));
+        var tool = tool("chat_reply", "Answer the latest ordinary message in under 45 words or decline safely. Use only a short paragraph. Never introduce names.", fields);
         try {
             String system = rules.get("contract") + "\n\n" + Prompts.text("chat");
             var out = requestWorker(profile, system, payload, tool, MAX_OUTPUT);

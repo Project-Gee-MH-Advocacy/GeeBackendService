@@ -377,7 +377,15 @@ public final class SiteBuild {
         page = page.replace("PAINTING", landscape)
             .replace("SHIELD", "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(
                 read("Project-G.svg").replaceAll(">\\s+<", "><").getBytes(UTF_8)));
-        check(count(page, PAGE) == 4 && page.codePointCount(0, page.length()) < 900_000, "Invalid public page " + page.codePointCount(0, page.length()));
+        // The handler selects one body between the shared header and footer.
+        // Measure each route separately. The final byte caps below still cover the entire package.
+        String[] panels = page.split(Pattern.quote(PAGE), -1);
+        check(panels.length == 5, "Expected three public page bodies");
+        for (int i = 1; i <= 3; i++) {
+            String route = panels[0] + panels[i] + panels[4];
+            int length = route.codePointCount(0, route.length());
+            check(length < 900_000, "Invalid public page " + i + " size " + length);
+        }
         checkFrame(page);
         exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
             "document.cookie");
