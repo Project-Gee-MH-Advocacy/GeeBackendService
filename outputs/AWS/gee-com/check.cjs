@@ -381,9 +381,10 @@ async function checkNewTabIcons(page){
          await submit()
          assert(await hello.isHidden())
          const guide=last.locator('.local-reference')
+         // The mocked service is offline. The separate guide must open by itself.
          if(await guide.count()){
-           assert(!await guide.evaluate(d=>d.open))
-           await guide.locator('summary').first().click()
+           await last.locator('.local-reference[open] .answer-text').waitFor()
+           assert.equal(await guide.locator('.answer-label').innerText(),'Prepared guide')
          }
          await counted
          await last.locator('.answer-text').waitFor()
@@ -472,10 +473,11 @@ async function checkNewTabIcons(page){
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
-       await input.press('End');await input.press('Enter')
+       await input.press('End');await input.press('Shift+Enter')
+       assert((await input.inputValue()).endsWith('\n'))
        assert(await hello.isVisible())
        assert.equal(counts.length,0)
-       await showReply(()=>input.press('Control+Enter'))
+       await showReply(()=>input.press(width===1440?'Control+Enter':'Enter'))
        assert.match(await last.innerText(),/section 22/)
        assert(await last.evaluate(el=>{
          const answer=el.querySelector('.answer-text'),rect=answer.getBoundingClientRect()

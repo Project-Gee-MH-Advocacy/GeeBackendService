@@ -23,7 +23,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
  const production=location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.host)
  let active=false, pending=null, ticket=null, current=null
  // Refresh only public data. Never execute downloaded markup or persist a chat.
- let liveCatalog=catalog
+ let liveCatalog=catalog,rejectedVersion
  async function renew(signal){
   const r=await fetch('/',{headers:{'X-Purpose':'prefetch'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',mode:'same-origin',signal})
   if(!r.ok||!r.headers.get('content-type')?.startsWith('text/html'))return false
@@ -80,7 +80,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
   // Only retry readiness. Never replay an answer request.
   // A gateway rollout may precede the page. Only poll the page while stale.
   let stale=false
-  for(const wait of [0,600,1500,16000,22000]){
+  for(const wait of [0,400,900]){
    if(wait){
     mode.textContent='I’m checking the AI connection again.'
     await new Promise(resolve=>setTimeout(resolve,wait))
@@ -88,7 +88,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    }
    ticket=new AbortController()
    const {signal}=ticket
-   const timer=setTimeout(()=>ticket.abort(),wait?8500:4500)
+   const timer=setTimeout(()=>ticket.abort(),wait?2500:4500)
    let ready=false
    try{
     if(!rules){
@@ -381,6 +381,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    report();report=null
   }
  }
+ // Put the separate, checked guide above retry controls on short screens.
+ function prepared(guide,open){
+  guide.querySelector('summary').hidden=open
+  guide.querySelector('.answer-label').textContent='Prepared guide'
+  if(open)guide.parentNode.prepend(guide)
+  else guide.parentNode.append(guide)
+  guide.open=open
+ }
  function offer(){
   const record=current
   const {turn,style,query,standalone,customize}=record
@@ -465,31 +473,59 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    reference.append(node('summary','Read the prepared guide'),...turn.childNodes)
    turn.append(area,reference)
   }
-  let retried=false
+  let attempts=0
+  // Keep an independently checked guide separate from an unavailable draft.
+  const guide=turn.querySelector('.local-reference')
+  function showGuide(){
+   if(customize||standalone||!guide||guide.open||!record.recheck())return
+   prepared(guide,true)
+  }
   const request=async()=>{
-   if(pending||current!==record||!turn.isConnected||!area.open||!Object.hasOwn(catalog.styles,select.value)||!record.recheck())return
+   if(pending||current!==record||!turn.isConnected||!area.open)return
+   if(!Object.hasOwn(catalog.styles,select.value)||!record.recheck()){
+    guide?.remove()
+    status.textContent='I couldn’t check the sources. Please ask again.'
+    area.replaceChildren(status,geeOracle.meter('unavailable'))
+    return
+   }
+   if(guide&&!customize&&guide.querySelector('summary').hidden)prepared(guide,false)
    const started=performance.now(),controller=new AbortController()
    pending=controller
    const timer=setTimeout(()=>controller.abort(),23500)
-   const target=liveCatalog
-   const ids=query.ids.map(id=>translate(id,target))
    const topicKey=JSON.stringify([query.intent,query.ids])
    const past=record.history?.topicKey===topicKey?record.history:null
    const moves={words:'s',how:'h',next:'n',written:'w',plain:'p',waiting:'d',refused:'r',other:'o',clarify:'c',more:'m'}
    const move=select.value==='next'?query.follow:select.value
    const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
-   const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')+(turns?'/'+turns:'')
-   let findings=[],state='offline'
+   let findings=[],state='offline',sent=false
 
    edit.remove();submit.disabled=select.disabled=box.disabled=true
-   status.textContent='Writing your answer and checking sources…'
    try{
+    // A previously ready tab can outlive its gateway. Recheck only public
+    // data until the service accepts the catalogue. No automatic replay.
+    if(rejectedVersion){
+     status.textContent='Reconnecting…'
+     const {signal}=controller
+     if(rejectedVersion===liveCatalog.version)await renew(signal)
+     if(signal.aborted||current!==record||!area.isConnected)throw Error()
+     rejectedVersion=liveCatalog.version
+     if((await post('status',signal)).state!=='ready'||signal.aborted)throw Error()
+     if(current!==record||!area.isConnected)return
+     if(!record.recheck()){state='changed';throw Error()}
+     rejectedVersion=null
+    }
+    const catalog=liveCatalog
+    const ids=query.ids.map(id=>translate(id,catalog))
     if(ids.includes(-1)){state='changed';throw Error()}
-    const catalog=target
+    const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')+(turns?'/'+turns:'')
+    status.textContent='Writing your answer and checking sources…'
+    attempts++;sent=true
     const reply=await post(code,controller.signal)
+    if(controller.signal.aborted||current!==record)throw Error()
     if(reply.state==='refresh'){
+     rejectedVersion=catalog.version
      state='refresh'
-     if(await renew(controller.signal))state='updated'
+     await renew(controller.signal)
      throw Error()
     }
     state=reply?.state
@@ -589,14 +625,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
     // Don't move someone reading an older reply, using the guide or typing a new draft.
     const stream=page.querySelector('.chat-stream').getBoundingClientRect(),field=page.querySelector('textarea')
     const requestBox=area.getBoundingClientRect()
-    const guide=!standalone&&turn.querySelector('.local-reference')
     const reading=requestBox.top<stream.bottom&&requestBox.bottom>stream.top&&
      !guide?.open&&document.activeElement!==field&&!field.value
     // checked() validated the reply, citations and claimed grade. Full sentence
     // coverage earns the fourth point. Legacy or partial coverage stays at three.
     const checks=reply.confidence==='high'?4:3
     const slow=performance.now()-started>=2000
-    displayAnswer(turn,result,guide,()=>countAnswer(result,checks,false,slow,1,Array(number).fill(1)))
+    displayAnswer(turn,result,!standalone&&guide,()=>countAnswer(result,checks,false,slow,1,Array(number).fill(1)))
     current=null
     if(reading)reveal(turn)
     activity()
@@ -604,15 +639,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
     if(turn.isConnected&&current===record){
      if(turns)prior=past
      const unavailable=state==='offline'||controller.signal.aborted
-     const retryable=unavailable||state==='incomplete'||state==='updated'||state==='refresh'
+     const retryable=unavailable||state==='incomplete'||state==='refresh'
      status.textContent=unavailable?'I couldn’t reach the answer service. You can try again later.':
       state==='repeated'?'That would repeat my previous reply. Could you say which part you want to explore?':
-      state==='updated'?'Gee updated while you were chatting. You can send this question again.':
       state==='changed'?'This topic has changed. Please ask in different words.':
-      state==='refresh'?'I couldn’t connect to the current service. Please try again shortly.':
+      state==='refresh'?(attempts<2?'I lost the connection. Try again in a moment.':'I still can’t connect. Please ask again later.'):
       state==='incomplete'?'The accuracy check returned an incomplete result. I held back the draft.':
       state==='insufficient'?'I couldn’t verify an answer from these sources. Try asking about one topic at a time.':
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
+     showGuide()
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
      // A failed customization form no longer needs a disclosure or its controls.
@@ -624,19 +659,18 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
      area.replaceChildren(status,link);area.open=true
      if(standalone)area.append(geeOracle.meter('unavailable'))
      // Never replay an ask automatically or retry a rejected source check.
-     if(retryable&&!retried){
+     if(retryable&&attempts<2){
       const again=node('button','Try this question again','ask-ai gee-again')
       again.type='button'
       again.onclick=()=>{
-       if(retried||pending||current!==record||!again.isConnected)return
-       retried=true
+       if(pending||current!==record||!again.isConnected)return
        box.checked=false
        area.replaceChildren(status)
        void request()
       }
       status.after(again)
      }
-     void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
+     if(sent)void countAnswer(area,0,false,performance.now()-started>=2000,findings.length?4:5,findings)
     }
    }finally{clearTimeout(timer);if(pending===controller)pending=null}
   }
@@ -657,11 +691,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead){
    reference.append(node('summary','Read the prepared guide'),...saved)
    turn.append(note,reference)
    if(standalone)reference.hidden=true
-   current.checking=()=>{note.textContent='Checking the connection…'}
+   current.checking=()=>{
+    note.textContent='Checking the connection…'
+    if(reference.querySelector('summary').hidden)prepared(reference,false)
+   }
    note.setAttribute('role','status')
    current.cancel=()=>{note.textContent='This question is closed.'}
    current.offline=()=>{
     note.textContent='I couldn’t connect. Try this question again.'
+    if(!standalone&&!reference.open&&recheck())prepared(reference,true)
     note.after(retry)
    }
    if(!ticket)void check()

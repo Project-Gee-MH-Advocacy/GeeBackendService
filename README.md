@@ -425,7 +425,7 @@ GitHub does not update CloudWatch or automatically synchronize later CodeCommit 
 ### GitHub Actions for DEV web
 
 The [DEV web workflow](.github/workflows/dev-web.yml) is paused. The procedure below records the previous deployment path.
-The workflow and AWS trust policy reference the former repository. Copying source does not grant deployment access.
+The workflow and AWS trust policy reference the former repository. The web build also requires private visibility. Copying source does not grant deployment access.
 The embedded Node.js application is separate from the public websites, the Java agent,
 personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are outside this path.
 
@@ -478,6 +478,15 @@ Use the local tests below. Leave the AWS roles and repository identity checks un
 4. Identical deployments repeat verification without updating the stack. On a failed update, inspect
    CloudFormation rollback events. A failed live check attempts to restore the previous template only
    if the stack still matches this deployment. Check live hashes before retrying. Never bypass drift checks.
+
+**Verified 1 January 2027 UTC** · [Push run 53073206988](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53073206988)
+migrated all four consumers from Python to Java 21. All eight processing cases and six deployment tests passed.
+The live functions matched SHA-256 `f9003f71b449341d4b026a24f52e73df3bb855a6a866c7c12013e7f688f09564`.
+All seven fixture checks passed. Keep CloudFormation read access to the object key metadata and the
+two existing notification rules. Missing access caused earlier rollbacks. Run the [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh) before any future release.
+
+[Repeat run 53073396773](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53073396773)
+verified the unchanged ZIP and all seven fixtures without writing the stack.
 
 ### Manual AWS DEV verification
 

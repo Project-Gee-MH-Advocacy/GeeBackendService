@@ -221,7 +221,11 @@ async function main(){
  assert.equal(turn.querySelector('.oracle-track')['aria-hidden'],'true')
  assert.equal(turn.querySelector('.oracle-track')['aria-valuenow'],undefined)
  turn=ask();turn.querySelector('.direct-source').href='changed'
+ const beforeMismatch=requests.length
  await turn.querySelector('.ask-ai').onclick()
+ assert.equal(requests.length,beforeMismatch)
+ assert.match(turn.querySelector('.ai-status').textContent,/couldn’t check the sources/)
+ assert(!turn.querySelector('.local-reference'))
  assert.equal(rating(turn),'Not scored')
  payload=pass;delay=true;turn=ask()
  const pending=turn.querySelector('.ask-ai').onclick()
