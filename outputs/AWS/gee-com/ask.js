@@ -66,6 +66,9 @@ function startQuestions(page,countAnswer,activity){
   if(/\b(?:unconscious|unresponsive|not breathing|isnt breathing|stopped breathing|no pulse|wont wake up|(?:harm|hurt|kill|injure|injuring|harming|hurting|killing) (?:myself|someone(?: else)?|others|another person))\b/.test(words))return 'urgent'
   if(safetyFollowUp&&(requestHelp.test(follow)||/^(?:(?:how )?(?:can|could) you |please )?help(?: me)?(?: please)?$/.test(follow)))return 'urgent'
   if(previous==='safety'&&/^(?:(?:yes|yeah|yep)(?: please| i am)?|i am|now)(?: right now)?$/.test(follow))return 'urgent'
+  // A direct safety disclosure must get the local safety card even when
+  // the same message contains identifying details. Neither path sends text.
+  if(/\b(?:i feel (?:unsafe|threatened)|(?:i am|im) (?:unsafe|feeling unsafe|being (?:hurt|threatened)|afraid for my safety|not sure (?:im|i am) safe)|i have been threatened|(?:someone|they|he|she) (?:has |have )?threatened me)\b/.test(words))return 'safety'
   // Block the entire submission before topic extraction, even with a valid public question.
   const contact=/@|\d{5}/.test(s)||/\bat [a-z0-9 ]+ dot [a-z]+\b/.test(words)
   const personal=/\b(?:is called|named|passcode|test results|my bed|my initials|my (?:diagnosis|symptoms?|medication is|phn|name|chart number)|patient id|phn|born on|email|password|diagnosed|my (?:doctor|nurse) is)\b/.test(words)
@@ -314,13 +317,15 @@ function startQuestions(page,countAnswer,activity){
  async function show(question=field.value){
   if(!question.trim())return
   const token=++edit,start=performance.now(),sentAt=new Date()
-  let key='private',known,query,style='next'
+  let key='private',known,query,style='next',keepSafety=false
   field.value='';updateButton()
   q('.draft-status').textContent=''
   try{
    const phrasing=normal(question)
    const generalRights=rightsPrompt.test(phrasing)||chat.greetedRights(phrasing,rightsPrompt)
    key=route(question,generalRights)
+   // A privacy block is not a resolution of the preceding safety concern.
+   keepSafety=key==='blocked'&&['urgent','safety'].includes(previous)
    const eligible=!['urgent','safety','blocked','override'].includes(key)
    // A whole-message match can answer even before the catalogue loads.
    const reply=eligible&&chat.quick(phrasing)
@@ -381,7 +386,7 @@ function startQuestions(page,countAnswer,activity){
   }catch{chat.clear();key='private';query=null}
   const [,text,line,refs,next]=cards[key]
   const missed=key==='unknown'
-  previous=['unknown','private'].includes(key)?'':key
+  if(!keepSafety)previous=['unknown','private'].includes(key)?'':key
   const turn=node('section','','gee-turn')
   const body=node('p',text,'answer-text')
   turn.append(body)
@@ -422,7 +427,7 @@ function startQuestions(page,countAnswer,activity){
   if(blocked){
    const fallback=['safety','urgent'].includes(key)?'If you’re in danger, tell someone safe nearby you need help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
    turn.replaceChildren(node('p',fallback,'answer-text'))
-   previous=key==='urgent'?'urgent':''
+   if(!keepSafety)previous=key==='urgent'?'urgent':''
   }else{
    if(turn.querySelector('.review-note'))warned=true
    if(result===1)turn.querySelector('.source-details').append(node('p',

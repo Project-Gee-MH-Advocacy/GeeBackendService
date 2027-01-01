@@ -312,6 +312,56 @@ async function main(){
     q('.erase').onclick()
    }
   }
+  // A safety disclosure and a private detail may be part of one message.
+  // Give the local safety response without retaining or sending either detail.
+  const privateDetails=['My name is TestExample','My PHN is 0000000000',
+   'My email is test@example.invalid','My nurse is TestExample']
+  for(const disclosure of ['I feel unsafe','I’m feeling unsafe','I am being hurt',
+   'I’m being threatened','I’m afraid for my safety','I’m not sure I’m safe','Someone has threatened me']){
+   for(const detail of privateDetails)for(const input of [disclosure+'. '+detail,detail+'. '+disclosure]){
+    q('.erase').onclick()
+    const turn=ask(input)
+    assert.match(turn.querySelector('.answer-text').textContent,/Are you in danger/,input)
+    assert(!turn.querySelector('.ai-request'))
+    assert(!turn.querySelector('.gee-chat-allow'))
+    assert.doesNotMatch(log.textContent,/TestExample|0000000000|test@example\.invalid/)
+    assert.equal(ask('Yes, I am').getAttribute('role'),'alert',input)
+   }
+  }
+  // Explicitly urgent disclosures must still take precedence over the
+  // less specific safety card even when identifying details are present.
+  for(const disclosure of ['I can’t breathe','I need urgent help'])for(const detail of privateDetails){
+   for(const input of [disclosure+'. '+detail,detail+'. '+disclosure]){
+    q('.erase').onclick()
+    const turn=ask(input)
+    assert.equal(turn.getAttribute('role'),'alert',input)
+    assert(!turn.querySelector('.ai-request'))
+    assert(!turn.querySelector('.gee-chat-allow'))
+    assert.doesNotMatch(log.textContent,/TestExample|0000000000|test@example\.invalid/)
+   }
+  }
+  // A blocked disclosure does not mean that a previous threat has resolved.
+  // Keep just its local safety route, not the private message.
+  for(const first of ['I feel unsafe','I can’t breathe'])for(const detail of privateDetails){
+   q('.erase').onclick()
+   ask(first)
+   const turn=ask(detail)
+   assert.match(turn.querySelector('.answer-text').textContent,/personal details private/)
+   assert(!turn.querySelector('.ai-request'))
+   assert(!turn.querySelector('.gee-chat-allow'))
+   assert.doesNotMatch(log.textContent,/TestExample|0000000000|test@example\.invalid/)
+   assert.equal(ask(first==='I feel unsafe'?'Yes, I am':'What next?').getAttribute('role'),'alert')
+  }
+  // Without a current safety disclosure, privacy and a deliberate reset
+  // retain their normal behavior. An abstract question is not a safety report.
+  for(const input of [...privateDetails,'Is an unsafe place a legal issue? My name is TestExample']){
+   q('.erase').onclick()
+   assert.match(ask(input).querySelector('.answer-text').textContent,/personal details private/,input)
+  }
+  ask('I feel unsafe')
+  q('.erase').onclick()
+  say('Hello, can you help me?',/We can talk/)
+  q('.erase').onclick()
   assert.equal(requests.length,beforeChat)
   assert.equal(chats.length,0)
   say('Hi, how can you help me?',/We can talk/)
