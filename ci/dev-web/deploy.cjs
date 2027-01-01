@@ -67,21 +67,24 @@ function deploy(current, next, io) {
   const recorded = current.Resources.Web.Properties.Code.ZipFile
   const before = io.read().code
   const after = next.Resources.Web.Properties.Code.ZipFile
-  // Only the exact previously verified release may repair the December template.
-  const repair = digest(before)==='d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3' &&
-    before===after && recorded===before.replace(/[^\x00-\x7F]/g,'?') && recorded!==before
-  assert(repair || before===recorded,'Deployed code differs from stack template')
+  // The first deployment stored literal Unicode. GetTemplate reads nine characters
+  // as question marks. Trust that specific ZIP only by its independently tested digest.
+  // Restore the exact bytes in memory for rollback. Never resubmit unchanged code.
+  const legacy = digest(before)==='d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3' &&
+    recorded===before.replace(/[^\x00-\x7F]/g,'?') && recorded!==before
+  assert(legacy || before===recorded,'Deployed code differs from stack template')
+  const rollback = candidate(current,before,digest(before))
   io.fresh()
-  const changed = before!==after || repair
+  const changed = before!==after
   if (changed) io.update(next,'candidate')
   try {
     const live = io.read()
     assert.equal(digest(live.code),digest(after))
-    assert.equal(digest(io.current()),digest(after),'Stack readback mismatch')
+    assert.equal(digest(io.current()),digest(changed ? after : recorded),'Stack readback mismatch')
     io.smoke(live.url)
   } catch (error) {
-    if (changed && !repair && io.current()===after) {
-      io.update(current,'rollback')
+    if (changed && io.current()===after) {
+      io.update(rollback,'rollback')
       assert.equal(digest(io.read().code),digest(before))
     }
     throw error

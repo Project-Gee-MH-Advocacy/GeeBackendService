@@ -53,14 +53,21 @@ test('ASCII transport round-trips the literal handler and stays below the API li
   assert.deepEqual(JSON.parse(wire),current)
   assert(Buffer.byteLength(wire)<=51200)
 })
-test('A lossy template is repaired only for the exact original live and tested digest',()=>{
+test('Legacy template accepts only the verified live bytes and skips an identical update',()=>{
   const lossy=JSON.parse(JSON.stringify(current).replace(/[^\x00-\x7F]/g,'?'))
   const io=fake()
+  io.current=()=>lossy.Resources.Web.Properties.Code.ZipFile
   if(digest(before)==='d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3'){
     deploy(lossy,current,io)
-    assert.deepEqual(io.writes,['candidate'])
+    assert.deepEqual(io.writes,[])
+    const recovery=fake()
+    recovery.smoke=()=>{throw Error('smoke')}
+    assert.throws(()=>deploy(lossy,next,recovery),/smoke/)
+    assert.deepEqual(recovery.writes,['candidate','rollback'])
+    assert.equal(recovery.read().code,before)
   }
   const drift=fake()
+  drift.read=()=>({code:before+' '})
   assert.throws(()=>deploy(lossy,next,drift),/differs/)
   assert.deepEqual(drift.writes,[])
 })
