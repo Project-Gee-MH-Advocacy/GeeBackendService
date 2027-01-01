@@ -146,15 +146,38 @@ header #sizes{top:100%}
  header .nav .type{position:absolute;top:1px;right:6px;margin:0}
  header .nav #zoom{color:white;min-height:44px;min-width:44px;padding:0 6px;gap:4px}
 }
-.origin-cover{position:relative;isolation:isolate;display:grid;place-items:center;min-height:clamp(120px,11vw,180px);overflow:hidden;border-radius:6px;text-align:center;background:#12283d;color:white}.origin-sky{position:absolute;inset:0;z-index:-2;width:100%;height:100%;stroke:none;fill:initial}.origin-cover:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#05182d3b,#05182d4f 50%,transparent 90%)}.origin-heading{padding:5px 0 clamp(20px,2.6vw,36px);text-shadow:0 1px 5px #081d35ba}.origin-heading h2{margin:.1em 0;font-size:clamp(1.65rem,3vw,2.5rem);color:white}.origin-question{font:1.3em/1.42 var(--serif);color:var(--teal)}
-.origin-contact{border-top:1px solid var(--border);padding-top:1em;font-size:.94rem}
+.reader[data-panel=story]{max-width:52.75rem;padding-top:1rem}
+.reader[data-panel=story] .back{margin-bottom:1rem}
+.origin-cover{position:relative;isolation:isolate;display:grid;align-items:center;min-height:clamp(120px,11vw,180px);overflow:hidden;border-radius:6px;background:#071c31;color:white}
+.origin-sky{position:absolute;right:-12%;width:80%;height:100%;z-index:-1;stroke:none;fill:initial;mask-image:linear-gradient(90deg,transparent,#000 48%)}
+.origin-heading{padding:6px 7%;font:600 clamp(2.35rem,5.25vw,4rem)/1.05 var(--serif);letter-spacing:-.045em}
+.origin-heading i{font-weight:normal;color:#ffebc3}
+[data-panel=story] .origin-cover .origin-heading :is(h1,h2){margin:.26em 0 0;font:.48em/1.12 var(--serif);color:white;letter-spacing:-.02em}
+.origin-heading :is(h1,h2):before{content:"";display:inline-block;vertical-align:middle;width:1.65em;margin-right:.45em;border-top:1px solid #f6d397}
+.origin-text{max-width:45.25rem;margin:auto;font:clamp(1.125rem,1rem + .4vw,1.3125rem)/1.65 var(--serif);color:var(--ink)}
+.origin-text p{margin:1.1em 0;text-wrap:pretty}
+.origin-text h3{font-size:1.62em;margin:1.75em 0 .7em;text-wrap:balance}
+.origin-text h3:first-child{margin-top:1em}
+.origin-bridge{margin:1.75em auto;text-align:center;font:.92rem/1.5 system-ui;color:#31565a}
+.origin-bridge img{display:block;width:min(336px,100%);height:auto;border-radius:5px;margin:0 auto .75em}
+.origin-package{font-size:.9em;overflow-wrap:anywhere}
+.origin-text blockquote{font:italic 1.8em/1.3 var(--serif);margin:1em auto;text-align:center;background:none;border:0;padding:0;color:var(--teal)}
+.origin-text blockquote span{font:.75em system-ui;color:#477c77}
+.origin-extra summary{cursor:pointer;color:var(--teal);padding:.5em 0}
+.origin-text .origin-hour,.origin-ending,.origin-links,.origin-contact{border-top:1px solid var(--border);padding-top:1em;margin-top:2em}
+.origin-hour time{font-size:1.42em}
+.origin-hour em{display:block;color:var(--teal)}
+.origin-question,.origin-paper{font:italic 1.25em/1.5 var(--serif);color:#105756}
+.origin-paper{border-left:2px solid #88bbb0;padding-left:.8em}
+.origin-ending small,.origin-contact{font:600 .94rem/1.5 system-ui;color:#31565a}
+.origin-ending h3{margin-top:.3em}
+.origin-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.5em;font:1rem/1.5 system-ui}
+.origin-links a{text-decoration:none}
+.origin-links strong{text-decoration:underline;text-underline-offset:.2em}
+.origin-links strong:after{content:" →"}
+.origin-links span{display:block;font-weight:400;color:var(--ink);margin-top:.4em}
 .origin-contact a{display:block;overflow-wrap:anywhere;padding:.35em 0}
-.origin-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem;margin:1.5rem 0 2rem}
-.origin-links a{padding:1.1rem 1.2rem;border-radius:6px;background:#eaf5ee;text-decoration:none;color:var(--ink)}
-.origin-links a:hover,.origin-links a:focus-visible{background:#daeee6}
-.origin-links strong{display:block;color:var(--teal);text-decoration:underline;text-underline-offset:.2em}
-.origin-links strong::after{content:" →"}
-.origin-links span{display:block;margin-top:.45em;font-size:.94em;line-height:1.5}
+@media(max-width:540px){html.enlarged .origin-heading h1:before{display:none}html.enlarged .origin-heading{font-size:min(2.35rem,15vw)}html.enlarged .origin-text h3{font-size:min(1.5em,12vw)}}
 @media(min-width:761px) and (max-width:1080px){.art:after{background:linear-gradient(90deg,var(--paper) 6%,#fffaf0f5 26%,#fffaf0d1 40%,#fffaf053 54%,transparent 67%)}}
 .legal a{display:inline-block}
 @media(max-width:580px){.legal p:last-child{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:0}.legal p:last-child a{padding:.45em;font-size:.92rem}.legal p:last-child span{display:none}}
@@ -163,23 +186,6 @@ header #sizes{top:100%}
 .response .gp-vote{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .response .gp-vote span{flex-basis:100%;font-size:.9em}
 .response .gp-vote button{min-height:44px}
-/* The story title and the sunrise occupy different parts of the illustration. */
-.origin-cover{min-height:clamp(60px,5.5vw,90px);align-content:center;justify-items:start;text-align:left;padding:6px clamp(12px,3vw,28px);background:#071c31}
-.origin-sky{left:auto;right:-12%;width:80%;height:100%;mask-image:linear-gradient(90deg,transparent,#000 40%)}
-.origin-cover:before{background:linear-gradient(90deg,#071c31 5%,#071c31b8 35%,transparent 80%)}
-.origin-heading{padding:0;text-shadow:0 1px 4px #031529}
-.origin-byline{display:block;font-size:.94rem;line-height:1.35;font-weight:600;color:#fff}
-.origin-heading h2+.origin-byline{margin-top:.22em}
-.origin-heading h2,html.enlarged .origin-heading h2{margin:0;line-height:1.16;font-size:clamp(1.28rem,3.7vw,2.04rem);letter-spacing:-.025em}
-.origin-heading i{color:#ffe1a3}
-.origin-bridge{margin:1.45rem auto;text-align:center;font-size:.85rem;line-height:1.5}
-.origin-bridge img{display:block;width:min(168px,100%);height:auto;border-radius:6px;margin:0 auto .55rem}
-.origin-text>h3:first-child{margin-top:1em}
-.origin-question,.origin-paper,.origin-hour{font:1.2em/1.5 var(--serif);color:var(--teal)}
-.origin-package{font-size:.92em;overflow-wrap:anywhere}
-.origin-hour,.origin-paper,.origin-ending{background:#e8f2ef;border-radius:6px;text-align:center;padding:1em;margin:1.3em 0}
-.origin-ending h3{margin-top:.35em}
-.origin-extra summary{cursor:pointer}
 header nav a[aria-current]{text-decoration:underline;text-underline-offset:.42em;text-decoration-color:#00746a;text-decoration-thickness:2px}
 header .nav .type{z-index:2}
 .actions .secondary small{font:inherit;background:none;padding:0;color:inherit;font-weight:450;font-size:.92em}
