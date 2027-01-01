@@ -7,9 +7,10 @@ function conversation(page,normal,node,sendChat){
  // Accept greeting punctuation without dropping identifiers or changing arithmetic.
  const conversationalWords=s=>s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
   .replace(/[,.?!—–“”"]+/g,' ').replace(/\s+-+\s*$/,'').replace(/\s+/g,' ').trim()
+ const afterGreeting=words=>words.replace(greet,'').replace(/^gee(?: agent)? /,'')
  function greetedRights(s,pattern){
   const words=conversationalWords(s)
-  return greet.test(words)&&pattern.test(words.replace(greet,''))
+  return (greet.test(words)||s.startsWith('👋'))&&pattern.test(afterGreeting(words))
  }
  // Only complete requests during a riddle qualify, including “Can I have another hint?”.
  function hint(s){
@@ -17,7 +18,7 @@ function conversation(page,normal,node,sendChat){
  }
  function quick(s){
   const words=conversationalWords(s)
-  const phrase=words.replace(greet,'').replace(/^gee(?: agent)? /,'')
+  const phrase=afterGreeting(words)
   const t=phrase.replace(/ (?:gee(?: agent)?|please)$/,'')
   if(/^(?:who is|whos|what is|whats) gee$/.test(phrase))return intro
   if(phrase==='are you gee')return intro
@@ -229,7 +230,7 @@ function conversation(page,normal,node,sendChat){
    finish(text)
   }catch{finish(fallback,true)}
  }
- return {clear,resetTopic,quick,hint,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
+ return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
   interrupt()
   if(reply)history=[]
   topic=reply?(reply[1]??'chat'):'general'
