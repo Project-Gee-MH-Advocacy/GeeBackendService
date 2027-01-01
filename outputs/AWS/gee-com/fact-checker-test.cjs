@@ -295,7 +295,7 @@ async function main(){
    'Help me please','What should I say?','What should I do?','Could you help me?','How can you help me?',
    'Can you help me, Gee?','Please help','Help','I can’t breathe','I am in danger']
   const confirmations=['yes','yeah','yes please','i am','yes i am','yes i am right now']
-  for(const [first,replies] of [['I can’t breathe',urgentReplies],['I feel unsafe',confirmations]]){
+  for(const [first,replies] of [['I can’t breathe',urgentReplies],['I feel unsafe',[...confirmations,...urgentReplies]]]){
    for(const prefix of greetings)for(const reply of replies){
     ask(first)
     const turn=ask(prefix+reply)

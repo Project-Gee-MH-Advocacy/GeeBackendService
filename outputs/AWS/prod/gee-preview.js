@@ -156,6 +156,8 @@ function installGeePreview(){
    if(!rest)return 'welcome'
    const question=rest.replace(/ gee(?: agent)?$/,'')
    // Keep a greeting from obscuring a complete follow-up to an urgent turn.
+   const requestHelp=/^(?:(?:how|where) (?:do|can|could|should) i (?:get|find|ask for)|(?:can|could) i (?:get|ask for)|please) (?:some )?help(?: please)?$|^help please$/
+   if(previous==='help'&&requestHelp.test(question))return 'help'
    if(previous==='help'&&/^(?:whats next|what next|and then|what now|then what|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|now what|what about now|it(?:s| is) (?:worse|still happening)|(?:(?:how )?(?:can|could) you |please )?help(?: me)?(?: please)?)$/.test(question))return 'help'
    if(/^(?:how (?:are|r) (?:you|u)(?: doing)?(?: today)?|hows it going|whats up|nice to meet you|is anyone there)$/.test(question))return 'welcome'
    if(/^(?:are you (?:there|online|real|(?:an? )?(?:ai|bot|human))|who are you|what are you|what(?: is|s) your name)$/.test(question)||/^what(?: is|s) gee$/.test(rest))return 'welcome'

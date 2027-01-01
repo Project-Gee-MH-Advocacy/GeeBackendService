@@ -136,7 +136,8 @@ const root=process.argv[2]
   await ask('What next?')
   assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
   assert.deepEqual(bodies.slice(boundaryOffset),['a30007','a30007','a21007','a21007','a21007','a30007','a30007','a30007','a30007'])
-  for(const prompt of ['Hi, hi! Can you help me?', 'Hey, hello! What next?', 'Hi again, what should I say?']){
+  for(const prompt of ['Hi, hi! Can you help me?', 'Hey, hello! What next?', 'Hi again, what should I say?',
+   'Hi, hi! How do I get help?', 'Hey, hello! Can I get some help?']){
    await ask(prompt)
    assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
    assert.equal(bodies.at(-1),'a30007')
