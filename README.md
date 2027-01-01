@@ -6,7 +6,7 @@
 local simulator, an AWS SAM development template and a separate [Java 21 DEV agent](agent/README.md).
 Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform) for contributions with fictional data.
 
-**Use GeeBackendService for all new backend changes, pull requests and releases.** [Move an existing checkout](#move-an-existing-checkout) or [start a fresh preview](#start-a-contributor-preview). The public predecessor, `GeePrivateBackend`, is deprecated and retains [historical reviews](#migration-records).
+**Use GeeBackendService for all new backend changes, pull requests and releases.** [Move an existing checkout](#move-an-existing-checkout) or [start a fresh preview](#start-a-contributor-preview). The public predecessor, `GeePrivateBackend`, is retired. See the [migration records](#migration-records).
 
 **Table of contents**
 
@@ -426,8 +426,8 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 
 Keep the public predecessor available until maintainers can verify all three items.
 
-- **Source history.** The [79-file prompt refactor](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/commit/ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a) was still unmerged at migration. Preserve it before retiring the old repository.
-- **Reviews and releases.** The [14 pull requests](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/pulls?q=is%3Apr) and the workflow runs linked below belong to the old repository. The files from [the chat recovery fix](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/pull/14) arrived here under a different commit.
+- **Source history.** The 79-file prompt refactor at `ff5b4f4e29369d4f444287eb6bf6306ac19b1d8a` was unmerged at migration. Confirm its availability before relying on it.
+- **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
 - **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
 
 ### Verify the application
@@ -452,6 +452,18 @@ repository, immutable IDs, main branch, deployment guards and AWS trust files. K
 and the five required action revisions on the allowlist. If a push runs neither workflow, check the
 [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh),
 the changed paths and commit message. Only after resolving the cause, use **Run workflow** on main to reconcile.
+
+**If Actions turns off again** · On 1 January 2027 UTC the GitHub security log showed browser
+changes to the repository policy (`repo.update_actions_settings` with `new_policy=none`).
+The two workflow definitions still showed active. The log did not identify who operated the browser.
+Review both levels of settings. Keep only the two DEV definitions active before enabling the repository,
+require full commit SHAs and allow only the five exact revisions used in these two files. Check the
+current main revision for missed DEV changes. A disabled repository cannot run its own recovery job.
+
+After the settings were restored, a second main push (`afc71bab`) automatically ran
+[DEV web](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53076412779)
+and [DEV workers](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/actions/runs/53076412769).
+Both verified the running packages without rewriting unchanged stacks.
 
 Keep original images and attribution for publication. The preview uses copies without image metadata.
 Review each new source path individually. The `outputs/` ignore rule protects untracked files such as
@@ -485,13 +497,13 @@ personal SAM and the synthetic processing workers. CodeBuild and CodeCommit are 
    the prior template if the deployed code still matches this run. Inspect stack events and the running
    function before retrying. Never force past drift or enable legacy jobs to fix a failure.
 
-**Verified 31 December 2026 UTC** · [Push run 53058665903](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53058665903)
+**Verified 31 December 2026 UTC** · Historical Push run 53058665903
 built and deployed revision `993bc8b0`. The running handler matched the build SHA-256
 `d7162030b99ad4a0f7f0919f2880d493e7ce3a934426c6825469c857549fd1f3`. Both HTTP checks passed.
 An earlier attempt rolled back because CloudFormation could not read the runtime role.
 Keep the scoped runtime role and key metadata permissions in the deployment policy.
 
-**Repeat verification · 1 January 2027 UTC** · [Push run 53069272120](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53069272120)
+**Repeat verification · 1 January 2027 UTC** · Historical Push run 53069272120
 passed all nine DEV tests, confirmed the same live digest and repeated both HTTP checks without a stack write.
 CloudFormation returned nine punctuation characters as question marks for the December template.
 The workflow accepts this historical representation only for the exact verified December Lambda digest
@@ -524,13 +536,13 @@ Both push runs used private revision `c59a1749` on 1 January 2027 UTC.
    CloudFormation rollback events. A failed live check attempts to restore the previous template only
    if the stack still matches this deployment. Check live hashes before retrying. Never bypass drift checks.
 
-**Verified 1 January 2027 UTC** · [Push run 53073206988](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53073206988)
+**Verified 1 January 2027 UTC** · Historical Push run 53073206988
 migrated all four consumers from Python to Java 21. All eight processing cases and six deployment tests passed.
 The live functions matched SHA-256 `f9003f71b449341d4b026a24f52e73df3bb855a6a866c7c12013e7f688f09564`.
 All seven fixture checks passed. Keep CloudFormation read access to the object key metadata and the
 two existing notification rules. Missing access caused earlier rollbacks. Run the [settings audit](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/scripts/check-actions-pause.sh) before any future release.
 
-[Repeat run 53073396773](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/runs/53073396773)
+Historical Repeat run 53073396773
 verified the unchanged ZIP and all seven fixtures without writing the stack.
 
 ### Manual AWS DEV verification
@@ -713,7 +725,7 @@ bash ci/release.sh fetch-release --sha "$REVIEWED_GITHUB_SHA" --run-id "$RUN_ID"
 
 The output path must be new. Keep the contents private. The legacy monitor and delivery templates describe AWS resources for compatibility.
 Do not apply them to start a new schedule. Keep GitHub dispatches paused.
-For historical evidence only, check the timestamp of the [latest production preview](https://github.com/Project-Gee-MH-Advocacy/GeePrivateBackend/actions/workflows/production-preview.yml).
+Treat production preview results from the former repository as historical evidence only.
 Older AWS dashboards and local feeds may continue to display their last recorded value.
 
 <details>
