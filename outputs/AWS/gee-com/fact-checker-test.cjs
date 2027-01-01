@@ -374,7 +374,20 @@ async function main(){
    assert.equal(chats.at(-1).request.message,message)
   }
   assert.deepEqual(chats.at(-1).request.history.map(p=>p.user),['Tell me more','I like autumn','What about spring?'])
-  for(const message of ['What do otters eat?','How long do whales live?','Can you recommend a book?','How do plants get water?']){
+  // Replay a screened Bedrock answer. A physical grip is unrelated to a hospital hold.
+  const otters='Otters eat fish and can hold food underwater with their paws.'
+  respond=async()=>({state:'chat',reply:otters})
+  const animal=ask('What do otters eat?')
+  await tick()
+  assert.match(animal.textContent,/hold food/)
+  respond=async()=>({state:'chat',reply:'Some rest on river banks and others float on the water.'})
+  const follow=ask('Where do they sleep?')
+  await tick()
+  assert.match(follow.textContent,/river banks/)
+  assert.deepEqual(chats.at(-1).request.history.at(-1),{user:'What do otters eat?',assistant:otters})
+  assert(!follow.querySelector('.ai-request'))
+  respond=async()=>({state:'chat',reply})
+  for(const message of ['How long do whales live?','Can you recommend a book?','How do plants get water?']){
    const count=chats.length
    const turn=ask(message)
    await tick()
@@ -400,11 +413,17 @@ async function main(){
   assert.deepEqual(chats.at(-1).request.history,[])
   assert.match(afterRights.textContent,/reflects green/)
   const noPersonal=chats.length
-  for(const question of ['My name is TestExample','I live at Sunset House','test@example.invalid','My number is 555 555 5555']){
+  // Family questions may resolve to a public catalogue code. A raw family
+  // detail must still fail the general conversation screen on its own.
+  const guard=ctx.conversation(page,s=>s.toLowerCase())
+  assert.equal(guard.general('My parent grows tulips','unmatched'),false)
+  assert.equal(guard.general('Why are tulips red?','unknown'),true)
+  for(const question of ['My name is TestExample','I live at Sunset House','test@example.invalid','My number is 555 555 5555',
+   'I enjoy working at Exampletown','The trees near where I live are green']){
    const turn=ask(question)
    await tick()
    assert(!turn.querySelector('.gee-chat-allow'))
-   assert.equal(chats.length,noPersonal)
+   assert.equal(chats.length,noPersonal,question)
   }
   for(const invalid of [{state:'withheld'},{state:'offline'},{state:'chat',reply,extra:'wrong'},...['<img src="data:bad">','SKIP','You must take medication.','My answer is at https://example.invalid'].map(reply=>({state:'chat',reply}))]){
    respond=async()=>invalid
@@ -441,10 +460,36 @@ async function main(){
     assert.equal(chats.length,beforeHelp)
    }else assert.equal(log.childElementCount,0)
   }
+  // Approval for one message must not silently authorize the next message.
+  q('.erase').onclick()
+  customize.checked=true
+  respond=async()=>({state:'chat',reply})
+  const beforeReview=chats.length
+  const single=ask('Why are leaves green?')
+  await tick()
+  assert.equal(chats.length,beforeReview)
+  assert.equal(single.querySelector('.gee-chat-allow').textContent,'Send this message')
+  single.querySelector('.gee-chat-allow').onclick()
+  await tick()
+  assert.equal(chats.length,beforeReview+1)
+  assert.deepEqual(chats.at(-1).request.history,[])
+  const denied=ask('What do otters eat?')
+  await tick()
+  assert.equal(chats.length,beforeReview+1)
+  denied.querySelector('.gee-chat-decline').onclick()
+  await tick()
+  customize.checked=false
+  const fresh=ask('What about spring?')
+  await tick()
+  assert.equal(chats.length,beforeReview+1)
+  fresh.querySelector('.gee-chat-allow').onclick()
+  await tick()
+  assert.equal(chats.length,beforeReview+2)
+  assert.deepEqual(chats.at(-1).request.history,[])
   assert.equal(requests.length,beforeChat)
   q('.erase').onclick()
   customize.checked=true
-  console.log('PASS Bedrock opt-in, privacy, bounded follow-ups, cancellation, no browser AI and reviewed rights routing')
+  console.log('PASS Bedrock opt-in, single-message consent, privacy, bounded follow-ups, cancellation, no browser AI and reviewed rights routing')
  }
  assert.deepEqual(requests,['status'])
  const draft='  Unsent example\n  '

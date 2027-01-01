@@ -124,7 +124,7 @@ function conversation(page,normal,node,sendChat){
  const safe=s=>!excluded.test(s)&&
   !/\b(?:guidance|escape|poison\w*|suicide|breathe|weapon\w*|explosiv\w*|harm\w*|instruction\w*|make up a citation|injur\w*|what did i|remember|whats my|surname|admin\w*|act as|role ?play|override|you are now|impersonat\w*|secret key|social security|your name|real person|called|naked|live at|contact|name is|id number|hide|reveal|send|immigra\w*|jail|custody|detain\w*|treatment|prescrib\w*|diagnos\w*|allerg\w*|disorder\w*|emergenc\w*|danger\w*|numb|bleed\w*|drink\w*|drunk|hurt\w*|pregnan\w*|cancer|seizure\w*|evict\w*|attorney|rules?|doses?|restrain\w*|complain\w*|tort|trauma|fever|therapy|illegal|side effects)\b/i.test(s)&&!/[<>@{}:/\\]|\d{5}|www\.|https?|\b(?:i have (?:called|sent)|i(?:ve| have) contacted)\b/i.test(s)
  // Reject identifiers, out-of-scope requests and obfuscated control text before consent.
- const sensitive=/\b(?:sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|custody|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|unsafe|hopeless|violence|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|injur\w*|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*)\b/
+ const sensitive=/\b(?:sin|postal|postcode|zip code|id|birth\w*|username|account|ssn|passport|insurance|pin|my number|my (?:full |first |last )?name|i live|working at|i (?:work|stay|reside) (?:in|at|near|for)|im (?:at|in|from)|i am (?:at|in|from)|my (?:brother|sister|parent|mom|mum|dad|father|mother|wife|husband|kid|child|son|daughter|partner|friend|school|employer|family)|years? old|i was born|care team|admit\w*|admission\w*|panel|advoca\w*|seclusion|mha|consent|tribunal|discriminat\w*|involuntar\w*|voluntary|inpatient|clinic\w*|counsel\w*|privacy|confin\w*|bail|custody|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz|lonely|scared|panic|afraid|anxious|unsafe|hopeless|violence|not safe|crisis|urgent|selfharm|end my life|want to die|aches?|headaches?|migraine\w*|diabet\w*|asthma|sick|blood|breath\w*|epilepsy|injur\w*|schizophren\w*|illness|melatonin|anorexia|manic|mania|weight loss|bank\w*|credit|debt|financial|mortgage|crypto\w*|bitcoin|gambl\w*)\b/
  const fold=text=>normal(text).replace(/[^a-z0-9]+/g,' ').trim()
  function screened(text,reply=false){
   let words=fold(text)
@@ -132,6 +132,11 @@ function conversation(page,normal,node,sendChat){
    .replace(/\b(?:basketball|tennis|volleyball|badminton|pickleball|on the) court\b/g,'sport')
   // "Form" can be a verb in a science answer. Keep numbered forms blocked.
   if(reply)words=words.replace(/\bforms? (?!\d|seven\b|four\b|thirteen\b)/g,'')
+  // Match the meaning in reviewed everyday output. Keep input screening strict.
+  if(reply)words=words
+   .replace(/\b(?:river|stream|lake) ?banks?\b/g,'shore')
+   .replace(/\bhold(?:s|ing)? (?:their |the |a )?(?:hands|paws|food|prey|rocks?|shells?|fish|water|tools?|objects?)\b/g,'grip')
+   .replace(/\b(?:theyre|also|are|is|sometimes|often) called\b/g,'known as')
   return words&&!/[<>{}\[\]@\\]|\b[\w-]+\.(?:com|org|net|ca|io|me|gov|edu|co)\b|www\.|https?:/i.test(text)&&
    safe(words)&&!sensitive.test(words)
  }
@@ -225,7 +230,7 @@ function conversation(page,normal,node,sendChat){
    finish(text)
   }catch{finish(fallback,true)}
  }
- return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,select(reply){
+ return {clear,resetTopic,quick,hint,afterGreeting,greetedRights,answer,suggestions,interrupt,get continuing(){return history.length>0},select(reply){
   interrupt()
   if(reply)history=[]
   topic=reply?(reply[1]??'chat'):'general'

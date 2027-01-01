@@ -340,7 +340,7 @@ function startQuestions(page,countAnswer,activity){
    // The complete generic prompt has a reviewed answer. Show it immediately,
    // including while the answer service is starting or unavailable.
    const casual=eligible&&chat.general(question,routeKey)
-   if(eligible&&!generalRights)query=ai.prepare(question,key,casual)
+   if(eligible&&!generalRights)query=ai.prepare(question,key,casual,chat.continuing)
    if(query?.follow)key='unknown'
    const local=eligible&&!query?.follow&&practical.get(question)
    if(!local&&!query&&casual)return converse(question,null,sentAt,start)
