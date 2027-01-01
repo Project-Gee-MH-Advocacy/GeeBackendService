@@ -68,12 +68,21 @@ public final class TestSlots {
         return both;
     }
 
-    private static void migrate(String live) {
-        var deployed = new Slots(Slots.map(Json.parse(Json.stringify(cycle().template))));
+    private static Slots copy(Slots stack) {
+        return new Slots(Slots.map(Json.parse(Json.stringify(stack.template))));
+    }
+
+    private static Slots inline(Slots both) {
+        var deployed = copy(both);
         var router = props(deployed, "Router");
         router.put("Runtime", "legacy");
         router.put("Handler", "index.handler");
         router.put("Code", Map.of("ZipFile", "previous"));
+        return deployed;
+    }
+
+    private static void migrate(Slots both, String live) {
+        var deployed = inline(both);
         reject(() -> deployed.stage(live, build(C), NEXT));
         var color = live.equals(A) ? BLUE : GREEN;
         String gate = color + "_CHAT";
@@ -88,9 +97,88 @@ public final class TestSlots {
         var staged = direct.stage(live, build(C), NEXT);
         check(staged.active(live) == color && "java21".equals(props(staged, "Router").get("Runtime")));
         check(!Json.stringify(staged.template).contains("ZipFile"));
-        var both = staged.enable(live, C);
-        check(both.active(live) == color && both.active(C) == color.other());
-        check(!Slots.map(both.drain(C).template, "Resources").containsKey("GreenInvoke"));
+        var enabled = staged.enable(live, C);
+        check(enabled.active(live) == color && enabled.active(C) == color.other());
+        check(!Slots.map(enabled.drain(C).template, "Resources").containsKey("GreenInvoke"));
+    }
+
+    private static final Map<String,Object> PIN = Map.of("CodeKey",
+            "releases/answer/" + C + "/" + "d".repeat(64) + "/gee-answer.jar", "CodeVersion", "v3");
+
+    private static void routerOnly(Slots both, String live, boolean blueChat, boolean greenChat) {
+        var baseline = inline(both);
+        var routes = baseline.vars("Router");
+        if (blueChat) routes.put("BLUE_CHAT", A); else routes.remove("BLUE_CHAT");
+        if (greenChat) routes.put("GREEN_CHAT", B); else routes.remove("GREEN_CHAT");
+        var original = copy(baseline);
+        var expected = copy(baseline);
+        var resources = Slots.map(expected.template, "Resources");
+        var current = copy(baseline);
+        for (String phase : List.of("prepare", "transfer", "convert", "return", "finish")) {
+            var before = current;
+            var stale = copy(before);
+            props(stale, "Answer").put("Timeout", 19);
+            reject(() -> RouterMigration.plan(phase, baseline, stale, live, PIN));
+            if (!phase.equals("finish")) reject(() -> RouterMigration.plan("finish", baseline, before, live, PIN));
+            current = RouterMigration.plan(phase, baseline, before, live, PIN);
+            check(before.template.equals(expected.template) && baseline.template.equals(original.template));
+            if (!phase.equals("finish")) {
+                var pending = current;
+                reject(() -> pending.drain(live));
+                reject(() -> pending.stage(live, build(C), NEXT));
+                reject(() -> pending.enable(live, C));
+            }
+
+            // Compare entire templates so neither slot, either chat gate nor any role can drift.
+            switch (phase) {
+                case "prepare" -> {
+                    var temporary = copy(baseline);
+                    props(temporary, "Router").putAll(Map.of("Runtime", "java21", "Handler", "Router::handleRequest",
+                            "Code", Map.of("S3Bucket", Map.of("Ref", "CodeBucket"),
+                                    "S3Key", PIN.get("CodeKey"), "S3ObjectVersion", PIN.get("CodeVersion"))));
+                    props(temporary, "RouterInvoke").put("FunctionName", Map.of("Ref", "TemporaryRouter"));
+                    resources.put("TemporaryRouter", Slots.map(temporary.template, "Resources", "Router"));
+                    resources.put("TemporaryInvoke", Slots.map(temporary.template, "Resources", "RouterInvoke"));
+                }
+                case "transfer" -> {
+                    Slots.map(resources, "Target").put("DependsOn", "TemporaryInvoke");
+                    props(expected, "Target").put("IntegrationUri", Map.of("Fn::GetAtt", List.of("TemporaryRouter", "Arn")));
+                }
+                case "convert" -> resources.put("Router", resources.get("TemporaryRouter"));
+                case "return" -> resources.put("Target", Slots.map(original.template, "Resources", "Target"));
+                case "finish" -> {
+                    resources.remove("TemporaryRouter");
+                    resources.remove("TemporaryInvoke");
+                }
+                default -> throw new AssertionError(phase);
+            }
+            if (!current.template.equals(expected.template)) throw new AssertionError("Unexpected change in " + phase);
+        }
+        check(current.active(A) == BLUE && current.active(B) == GREEN);
+    }
+
+    private static void routerGuards(Slots both) {
+        var base = inline(both);
+        reject(() -> RouterMigration.plan("unknown", base, base, A, PIN));
+        reject(() -> RouterMigration.plan("transfer", base, base, A, PIN));
+        reject(() -> RouterMigration.plan("prepare", base, base, C, PIN));
+        reject(() -> RouterMigration.plan("prepare", base, base, A, Map.of("CodeKey", "unverified", "CodeVersion", "v3")));
+        reject(() -> RouterMigration.plan("prepare", base, base, A, Map.of("CodeKey", PIN.get("CodeKey"), "CodeVersion", "null")));
+        var pending = RouterMigration.plan("prepare", base, base, A, PIN);
+        reject(() -> RouterMigration.plan("transfer", base, pending, A,
+                Map.of("CodeKey", PIN.get("CodeKey"), "CodeVersion", "changed")));
+        var badGate = inline(both);
+        badGate.vars("Router").put("GREEN_CHAT", A);
+        reject(() -> RouterMigration.plan("prepare", badGate, badGate, A, PIN));
+        var wrong = inline(both);
+        wrong.vars("Router").put("GREEN", C);
+        reject(() -> RouterMigration.plan("prepare", wrong, wrong, A, PIN));
+        var swapped = inline(both);
+        swapped.vars("Router").put("BLUE_FN", Map.of("Ref", "GreenAnswer"));
+        reject(() -> RouterMigration.plan("prepare", swapped, swapped, B, PIN));
+        var broad = inline(both);
+        props(broad, "RouterInvoke").put("SourceArn", "*");
+        reject(() -> RouterMigration.plan("prepare", broad, broad, A, PIN));
     }
 
     private static void negative() {
@@ -135,6 +223,36 @@ public final class TestSlots {
                 && site.split("s3:GetObject", -1).length == 2);
     }
 
+    private static void routerCli(Slots both, Path root) throws IOException {
+        Files.createDirectory(root);
+        var baseline = Files.writeString(root.resolve("base.json"), Json.stringify(inline(both).template));
+        var pin = Files.writeString(root.resolve("pin.json"), Json.stringify(PIN));
+        var original = Files.writeString(root.resolve("base.html"), page(A));
+        var html = Files.writeString(root.resolve("served.html"), page(A) + "updated");
+        var current = baseline;
+        for (String phase : List.of("prepare", "transfer", "convert", "return", "finish")) {
+            var output = root.resolve(phase);
+            String[] arguments = {"router", current.toString(), html.toString(), output.toString(),
+                    "--phase", phase, "--baseline", baseline.toString(), "--artifacts", pin.toString(),
+                    "--baseline-page", original.toString()};
+            if (phase.equals("prepare")) {
+                try {
+                    Plan.main(arguments);
+                    throw new AssertionError("Accepted a changed page with the same revision");
+                } catch (IllegalArgumentException expected) { check(!Files.exists(output)); }
+                Files.writeString(html, page(A));
+            }
+            Plan.main(arguments);
+            var params = (List<?>)Json.parse(Files.readString(output.resolve("parameters.json")));
+            check(params.size() == 8);
+            for (var item : params) check(Boolean.TRUE.equals(Slots.map(item).get("UsePreviousValue")));
+            current = output.resolve("template.json");
+        }
+        var migrated = new Slots(Slots.map(Json.parse(Files.readString(current))));
+        check(migrated.active(A) == BLUE && migrated.active(B) == GREEN);
+        check("java21".equals(props(migrated, "Router").get("Runtime")));
+    }
+
     private static void cli(Path root) throws IOException {
         Files.createDirectory(root);
         String live = root.resolve("live.json").toString(), html = root.resolve("live.html").toString();
@@ -173,11 +291,17 @@ public final class TestSlots {
         var generated = Files.readString(Path.of(args[0]));
         String revision = new Slots(Slots.map(Json.parse(generated))).revision(BLUE);
         source = generated.replace(revision, "@REVISION@");
-        guards(cycle());
-        migrate(A);
-        migrate(B);
+        var both = cycle();
+        guards(both);
+        for (String live : List.of(A, B)) {
+            migrate(both, live);
+            for (int mask = 0; mask < 4; mask++)
+                routerOnly(both, live, (mask & 1) != 0, (mask & 2) != 0);
+        }
+        routerGuards(both);
+        routerCli(both, Path.of(args[1], "router-checks"));
         negative();
         cli(Path.of(args[1], "slot-checks"));
-        System.out.println("PASS two-slot planner, legacy migration, rollback, artifact pins, guards and offline CLI");
+        System.out.println("PASS two-slot planner, five-phase router migration, rollback, artifact pins, guards and offline CLI");
     }
 }

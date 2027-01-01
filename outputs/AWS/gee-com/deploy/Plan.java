@@ -35,11 +35,14 @@ public final class Plan {
             case "drain" -> 4;
             case "stage" -> 8;
             case "enable" -> 6;
+            case "router" -> 12;
             default -> 0;
-        }, "Expected drain|stage|enable DEPLOYED_JSON PAGE_HTML NEW_DIRECTORY [--build FILE --artifacts FILE | --verified REVISION]");
+        }, "Expected drain|stage|enable|router DEPLOYED_JSON PAGE_HTML NEW_DIRECTORY and phase options");
         var deployed = new Slots(read(args[1]));
-        String observed = observed(Files.readString(Path.of(args[2])));
-        var live = deployed.active(observed);
+        String page = Files.readString(Path.of(args[2]));
+        String observed = observed(page);
+        boolean router = args[0].equals("router");
+        var live = router ? deployed.serving(observed) : deployed.active(observed);
         var dest = live.other();
         Map<String,Object> overrides = Map.of();
         Slots result;
@@ -51,9 +54,15 @@ public final class Plan {
                 if (dest == Slots.Color.BLUE) overrides = artifacts;
             }
             case "enable" -> result = deployed.enable(observed, option(args, "--verified"));
+            case "router" -> {
+                Slots.require(page.equals(Files.readString(Path.of(option(args, "--baseline-page")))),
+                        "Served page changed during migration");
+                result = RouterMigration.plan(option(args, "--phase"), new Slots(read(option(args, "--baseline"))),
+                        deployed, observed, read(option(args, "--artifacts")));
+            }
             default -> throw new IllegalArgumentException("Unknown phase");
         }
-        Slots.require(result.active(observed) == live, "Plan would disconnect the live page");
+        Slots.require(result.serving(observed) == live, "Plan would disconnect the live page");
         var parameters = new ArrayList<Map<String,Object>>();
         for (String key : Slots.map(deployed.template, "Parameters").keySet()) {
             parameters.add(overrides.containsKey(key)
@@ -64,7 +73,8 @@ public final class Plan {
         var output = Files.createDirectory(Path.of(args[3]));
         Files.writeString(output.resolve("template.json"), template, StandardOpenOption.CREATE_NEW);
         Files.writeString(output.resolve("parameters.json"), Json.stringifySorted(parameters), StandardOpenOption.CREATE_NEW);
-        System.out.println("Candidate logical ID: " + dest.answer() + "   Template changed: "
+        System.out.println((router ? "Router phase: " + option(args, "--phase") : "Candidate logical ID: " + dest.answer())
+                + "   Template changed: "
                 + !deployed.template.equals(result.template));
     }
 }

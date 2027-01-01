@@ -90,6 +90,8 @@ For a release that includes the [V22 local rights guide](outputs/AWS/gee-com/rig
 | `gee-workers.jar` | Both private [Bedrock handlers](outputs/AWS/gee-com/ai/README.md) share this artifact. Set `WorkerBucket`, `WorkerKey` and `WorkerVersion` to its versioned object. Check the worker digest and gateway revision together. |
 | `gee-com.html` and `public.zip` | Match the page catalogue to `version.txt` and the deployed answer revision. Retain the previous page, template and exact JAR versions together for rollback. |
 
+If the inline router still serves two revisions, use the [router-only migration](outputs/AWS/gee-com/deploy/README.md#keep-both-revisions-during-router-migration) to plan a Java 21 upgrade while preserving both answer versions, chat settings and the served page. The planner runs offline. Applying its plans requires separate routing review.
+
 Keep the two answer JARs separate from the ten-file release archive. The archive includes `runtime.jar` for the page, counter, dashboard and identity handlers. Website promotion cannot install a runtime. Before a separately approved infrastructure change, stage the exact JAR in a versioned, private S3 bucket in the stack region. Supply `RuntimeBucket`, `RuntimeKey` and `RuntimeVersion` to the patient, regional and identity templates. The page switch has its own artifact and parameters `SwitchBucket`, `SwitchKey` and `SwitchVersion`. Keep the previous templates and object versions together for rollback.
 
 `build.sh test` exercises the packaged router and the offline planner, including inline router migration,

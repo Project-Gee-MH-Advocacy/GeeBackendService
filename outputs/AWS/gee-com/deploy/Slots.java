@@ -16,9 +16,9 @@ final class Slots {
 
     static final List<String> PARTS = List.of("FindAnswerRole", "FindAnswer", "FactCheckRole", "FactCheck", "Role", "Answer");
     private static final Set<String> ARTIFACTS = Set.of("CodeKey", "WorkerKey", "CodeVersion", "WorkerVersion");
-    private static final String HANDLER = "Router::handleRequest";
+    static final String HANDLER = "Router::handleRequest";
     final Map<String,Object> template;
-    private final Map<String,Object> resources;
+    final Map<String,Object> resources;
 
     Slots(Map<String,Object> template) {
         this.template = template;
@@ -39,11 +39,11 @@ final class Slots {
         return (Map<String,Object>) value;
     }
 
-    private static Map<String,Object> copy(Object value) { return map(Json.parse(Json.stringify(value))); }
-    private static Map<String,String> ref(String id) { return Map.of("Ref", id); }
-    private static Map<String,List<String>> arn(String id) { return Map.of("Fn::GetAtt", List.of(id, "Arn")); }
+    static Map<String,Object> copy(Object value) { return map(Json.parse(Json.stringify(value))); }
+    static Map<String,String> ref(String id) { return Map.of("Ref", id); }
+    static Map<String,List<String>> arn(String id) { return Map.of("Fn::GetAtt", List.of(id, "Arn")); }
 
-    private Map<String,Object> props(String id) { return map(resources, id, "Properties"); }
+    Map<String,Object> props(String id) { return map(resources, id, "Properties"); }
     Map<String,Object> vars(String id) { return map(props(id), "Environment", "Variables"); }
 
     String revision(Color color) {
@@ -56,8 +56,15 @@ final class Slots {
     private boolean routed() { return arn("Router").equals(props("Target").get("IntegrationUri")); }
 
     Color active(String observed) {
+        require(!resources.containsKey("TemporaryRouter") && !resources.containsKey("TemporaryInvoke"),
+                "Finish the router migration before a slot release");
+        return serving(observed);
+    }
+
+    Color serving(String observed) {
         require("DISABLED".equals(props("Probe").get("State")), "Unexpected probe");
-        if (!routed()) {
+        boolean temporary = arn("TemporaryRouter").equals(props("Target").get("IntegrationUri"));
+        if (!routed() && !temporary) {
             for (Color c : Color.values()) {
                 if (arn(c.answer()).equals(props("Target").get("IntegrationUri"))) {
                     require(observed.equals(revision(c)) && ref(c.answer()).equals(props(c.id("Invoke")).get("FunctionName")),
@@ -67,7 +74,7 @@ final class Slots {
             }
             throw new IllegalArgumentException("Unknown target");
         }
-        var routes = vars("Router");
+        var routes = vars(temporary ? "TemporaryRouter" : "Router");
         Color live = observed.equals(routes.get("BLUE")) ? Color.BLUE : Color.GREEN;
         require(observed.equals(routes.get(live.name())) && !observed.equals(routes.get(live.other().name()))
                 && ref(live.answer()).equals(routes.get(live + "_FN")) && observed.equals(revision(live)),
@@ -81,7 +88,7 @@ final class Slots {
         outputs.put("Function", Map.of("Value", ref(color.answer())));
     }
 
-    private void pointTo(String function, String permission) {
+    void pointTo(String function, String permission) {
         map(resources, "Target").put("DependsOn", permission);
         props("Target").put("IntegrationUri", arn(function));
     }
@@ -133,11 +140,11 @@ final class Slots {
         return value instanceof String name && PARTS.contains(name) ? dest.id(name) : value;
     }
 
-    private static boolean immutable(Object value) {
+    static boolean immutable(Object value) {
         return value instanceof String text && !text.isBlank() && !"null".equals(text) && text.equals(text.strip());
     }
 
-    private static Map<String,Object> code(String prefix, Map<String,Object> artifacts) {
+    static Map<String,Object> code(String prefix, Map<String,Object> artifacts) {
         return Map.of("S3Bucket", ref(prefix + "Bucket"), "S3Key", artifacts.get(prefix + "Key"),
                 "S3ObjectVersion", artifacts.get(prefix + "Version"));
     }
