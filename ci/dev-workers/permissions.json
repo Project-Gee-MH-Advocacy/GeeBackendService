@@ -115,6 +115,16 @@
         "arn:aws:sqs:ca-central-1:436001847949:project-g-synthetic-dev-AudioQueue-Xmk8M0IJx8YK",
         "arn:aws:sqs:ca-central-1:436001847949:project-g-synthetic-dev-VideoQueue-s1Eio21u1uRO"
       ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "kms:DescribeKey",
+      "Resource": "arn:aws:kms:ca-central-1:436001847949:key/a15ca334-2832-415a-86e3-51d7b0038ee2",
+      "Condition": {
+        "StringEquals": {
+          "aws:CalledViaLast": "cloudformation.amazonaws.com"
+        }
+      }
     }
   ]
 }

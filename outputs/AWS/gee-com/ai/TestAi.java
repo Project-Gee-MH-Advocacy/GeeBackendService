@@ -444,6 +444,13 @@ public final class TestAi {
         eq(aws.routes, List.of());
         check(Answer.draftQuality("Could you let me know about arranging an interpreter?", "w", "interpreter")
                 > Answer.draftQuality("I need an interpreter. Please tell me how to ask for one.", "w", "interpreter"), "direct written request");
+        for (var pair : List.of(List.of("s", "rights advisor"), List.of("w", "second opinion"), List.of("d", "second opinion"))) {
+            var choices = new java.util.HashSet<String>();
+            for (int n = 0; n < 8; n++) choices.add(Answer.focus(pair.get(0), pair.get(1), n));
+            check(!choices.contains("") && choices.size() == 8, "distinct follow-up goals");
+        }
+        eq(Answer.focus("p", "rights advisor", 0), "");
+        eq(Answer.focus("d", "", 0), "");
         String plain = "Could someone arrange an interpreter for my review hearing?";
         String generic = "Can I have an interpreter at my review hearing?";
         for (boolean reversed : List.of(false, true)) {
