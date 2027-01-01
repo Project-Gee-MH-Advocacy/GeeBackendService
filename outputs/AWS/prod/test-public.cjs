@@ -93,7 +93,7 @@ const root=process.argv[2]
   assert.deepEqual(bodies,['b2'])
   const lastTurn=demo.locator('.gp-log>div').last()
   const greetings=[
-   'hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','Hi again','👋🏾 👋','“Hello!”',
+   'hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','Hi again','👋🏾 👋','“Hello!”','Hi, hi!','Hey! Hello, Gee 👋','hi hi hi',
    'hi','  HELLO, Gee Agent!  ','Hey there','Hi 👋🏽','👋','hi -','hi how are you?',
    'who are you?','Hello,are you there?','Hi Gee, are you online?','Hiya','Good morning',
    'Hii','How’s it going?','What’s your name?','How r u doing today?','Can I ask you something?'
@@ -110,10 +110,12 @@ const root=process.argv[2]
    assert.equal(await field.inputValue(),'')
   }
   assert.deepEqual(bodies.slice(1),socialTurns.map(()=>'a30007'))
-  await ask('Hi, what are my rights?')
-  assert.match(await lastTurn.innerText(),/in writing and aloud/)
-  assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
-  assert.match(bodies.at(-1),/^a400171+$/)
+  for(const prompt of ['Hi, what are my rights?','Hey, hello! What are my rights?']){
+   await ask(prompt)
+   assert.match(await lastTurn.innerText(),/in writing and aloud/)
+   assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
+   assert.match(bodies.at(-1),/^a400171+$/)
+  }
   const boundaryOffset=bodies.length
   await ask('Hi, can you help me?')
   assert.match(await lastTurn.innerText(),/stay with me while I work out what to ask/)
@@ -134,6 +136,15 @@ const root=process.argv[2]
   await ask('What next?')
   assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
   assert.deepEqual(bodies.slice(boundaryOffset),['a30007','a30007','a21007','a21007','a21007','a30007','a30007','a30007','a30007'])
+  for(const prompt of ['Hi, hi! Can you help me?', 'Hey, hello! What next?', 'Hi again, what should I say?']){
+   await ask(prompt)
+   assert.match(await lastTurn.locator('[role=alert]').innerText(),/call button/)
+   assert.equal(bodies.at(-1),'a30007')
+  }
+  await demo.click('.gp-clear')
+  await ask('Hi, hi! Can you help me?')
+  assert.match(await lastTurn.innerText(),/stay with me while I work out what to ask/)
+  assert.equal(await lastTurn.locator('[role=alert]').count(),0)
   const checkedOffset=bodies.length
   await demo.click('.gp-clear')
   await ask('   ')

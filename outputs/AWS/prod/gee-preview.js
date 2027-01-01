@@ -147,14 +147,16 @@ function installGeePreview(){
   // urgent requests, private content and exact matches to the practical guide.
   const rightsPrompt=/^(?:what (?:are|r) )?(?:(?:my|me|our|the) )?(?:basic )?(?:patient )?(?:rights|rigths|righst|rigts|rghts|rihgts|rigjts|rigjte|rigite|righrs|rightz)(?: (?:in bc|as a patient))?(?: please)? *[?!.]*$/
   const social=new Set(['welcome','thanks','bye'])
-  function geeConversation(s,rightsPrompt){
+  function geeConversation(s,rightsPrompt,previous){
    const plain=s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
    if(/[^a-z !?,.:;()“”"\-–—]/.test(plain))return
    const words=plain.replace(/[^a-z]+/g,' ').trim()
    if(!words)return s.includes('👋')?'welcome':null
-   const rest=words.replace(/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|afternoon|evening))(?: there| again)?(?: gee(?: agent)?)?(?: |$)/,'')
+   const rest=words.replace(/^(?:(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|afternoon|evening))(?: there| again)?(?: gee(?: agent)?)?(?: |$))+/,'')
    if(!rest)return 'welcome'
    const question=rest.replace(/ gee(?: agent)?$/,'')
+   // Keep a greeting from obscuring a complete follow-up to an urgent turn.
+   if(previous==='help'&&/^(?:whats next|what next|and then|what now|then what|what (?:should|can|do) i (?:say|do)(?: now| next)?|still|now what|what about now|it(?:s| is) (?:worse|still happening)|(?:(?:how )?(?:can|could) you |please )?help(?: me)?(?: please)?)$/.test(question))return 'help'
    if(/^(?:how (?:are|r) (?:you|u)(?: doing)?(?: today)?|hows it going|whats up|nice to meet you|is anyone there)$/.test(question))return 'welcome'
    if(/^(?:are you (?:there|online|real|(?:an? )?(?:ai|bot|human))|who are you|what are you|what(?: is|s) your name)$/.test(question)||/^what(?: is|s) gee$/.test(rest))return 'welcome'
    if(/^(?:how can you help(?: me)?|what (?:can you do(?: for me)?|can i ask(?: you)?|should i ask)|can i ask (?:you )?(?:a question|something))$/.test(question))return 'welcome'
@@ -166,7 +168,7 @@ function installGeePreview(){
   }
   function conversation(raw,previous){
    const s=clean(raw).replace(/\s+/g,' ').trim()
-   const chat=geeConversation(s,rightsPrompt)
+   const chat=geeConversation(s,rightsPrompt,previous)
    if(previous==='help'&&chat==='support')return 'help'
    return chat
   }

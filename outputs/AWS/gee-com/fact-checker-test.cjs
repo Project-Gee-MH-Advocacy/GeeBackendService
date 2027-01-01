@@ -167,7 +167,7 @@ async function main(){
   const wholeGreetings=[
    'hi','hi;',';Hi','Hi-Gee','(Hi!)','hi: Gee Agent','Ｈｉ；','hi\u200b!','hi -','Hi –',
    'Hi 👋🏽','hey there 😊','hello','  Hi!  ','HELLO\nGee','helo','hello 👋','👋🏽','hellooo','“Hello!”',
-   'Hi again','👋🏾 👋','hello there, Gee!'
+   'Hi again','👋🏾 👋','hello there, Gee!','Hi, hi!','Hey! Hello, Gee 👋','hi hi hi'
   ]
   for(const greeting of wholeGreetings){
    q('.erase').onclick()
@@ -186,7 +186,7 @@ async function main(){
   const endings=['',';',':','()','!!!!','…','–','—','--','👋🏽','😊','👋','“”']
   const suffixes=['my address','my name','my phn','test@example.invalid','0123456789',
    'i feel unsafe','what are my rights','i cant breathe','i need urgent help']
-  for(const phrase of ['hi','hey','hello','hi there','hi gee','hi again','hey gee agent','hiya','good morning','good evening','hello there gee']){
+  for(const phrase of ['hi','hey','hello','hi there','hi gee','hi again','hey gee agent','hiya','good morning','good evening','hello there gee','hi hi','hey hello gee']){
    for(const ending of endings){
     const message=(phrase+ending).normalize('NFKC')
     assert.equal(quick(message)?.[1],'hello',message)
@@ -263,7 +263,7 @@ async function main(){
    ['what time is it in Toronto?',/Toronto/],['what’s 11 times 4?',/^44$/],['32 F to C',/^0 °C$/],
    ['What is the capital of Peru?',/^Lima$/],['And Japan?',/^Tokyo$/],['bye',/Take care/]
   ])say(question,expected)
-  for(const input of ['Hi, my name is TestExample','Hello 👋 what are my rights? PHN 0000000000','Hi, how are you? test@example.invalid','hi; my name is TestExample','hi: test@example.invalid']){
+  for(const input of ['Hi, my name is TestExample','Hello 👋 what are my rights? PHN 0000000000','Hi, how are you? test@example.invalid','hi; my name is TestExample','Hi, hi! My name is TestExample','hi: test@example.invalid']){
    const turn=ask(input)
    assert.match(turn.textContent,/personal details private/)
    assert(!turn.querySelector('.ai-request'))
@@ -290,7 +290,7 @@ async function main(){
   q('.erase').onclick()
   // Start each pair from a clean chat. A prior alert in the loop must not
   // mask a lost safety confirmation or turn a neutral greeting into an alert.
-  const greetings=['','Hi; ','Hi again: ','Hi-Gee! ','Hi, ','Hi Gee, ','Hey there, ','Good morning, ','Hello, ','Howdy, ','👋 ','Hiya Gee, ','Gee, ']
+  const greetings=['','Hi; ','Hi again: ','Hi, hi! ','Hey! Hello Gee, ','Hi-Gee! ','Hi, ','Hi Gee, ','Hey there, ','Good morning, ','Hello, ','Howdy, ','👋 ','Hiya Gee, ','Gee, ']
   const urgentReplies=['What next?','How do I get help?','Can I get some help?','Can you help me?',
    'Help me please','What should I say?','What should I do?','Could you help me?','How can you help me?',
    'Can you help me, Gee?','Please help','Help','I can’t breathe','I am in danger']
@@ -309,6 +309,7 @@ async function main(){
   assert.equal(requests.length,beforeChat)
   assert.equal(chats.length,0)
   say('Hi, how can you help me?',/We can talk/)
+  say('Hi, hi! Can you help me?',/We can talk/)
   q('.erase').onclick()
   const joke=say('tell me a joke',/Purr-ple/)
   assert.notEqual(say('another one please',/two-tired/).textContent,joke.textContent)
@@ -400,6 +401,8 @@ async function main(){
   const localHello=say('hi; 👋',/I’m Gee/)
   await tick()
   assert(!localHello.querySelector('.gee-chat-allow'))
+  say('Hi, hi!',/^Hi again/)
+  await tick()
   assert.equal(chats.length,beforeHello)
   ask('Tell me about whales')
   await tick()
@@ -512,7 +515,7 @@ async function main(){
  const rights='What are my rights?'
  const typo='what are me basic rigjte ?'
  const beforeRights=requests.length
- for(const text of [typo,rights,'Hi, what are my rights?','hi; what are my rights?','Hello 👋 what are my rights?','👋 What are my rights?','👋🏽 What are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
+ for(const text of [typo,rights,'Hi, what are my rights?','hi; what are my rights?','Hey, hello! What are my rights?','Hello 👋 what are my rights?','👋 What are my rights?','👋🏽 What are my rights?','What are my basic rights?', 'What r my rigths?', '  MY  BASIC RIGHTS  ??', 'what are me basic rigite?']){
   const turn=ask(text)
   assert.equal(matched,text)
   assert(!turn.closest('.chat-exchange').textContent.includes(rights))

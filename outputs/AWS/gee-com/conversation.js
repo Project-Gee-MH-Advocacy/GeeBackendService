@@ -3,7 +3,7 @@ function conversation(page,normal,node,sendChat){
  let topic='',joke=0,fact=0,enabled=false
  const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
  const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
- const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there| again)?(?: gee(?: agent)?)?(?: |$)/
+ const greet=/^(?:(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there| again)?(?: gee(?: agent)?)?(?: |$))+/
  // Accept greeting punctuation without dropping identifiers or changing arithmetic.
  const conversationalWords=s=>s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
   .replace(/[,.?!:;()—–“”"-]+/g,' ').replace(/\s+/g,' ').trim()

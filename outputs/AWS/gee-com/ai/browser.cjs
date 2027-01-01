@@ -355,11 +355,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await ask(text);assert.equal(await offer.count(),0)
    }
    assert.deepEqual(requests,['status'])
-   for(const prompt of ['I have trouble breathing','What next?','What should I say?','I can barely breathe']){
+   for(const prompt of ['I have trouble breathing','What next?','What should I say?','I can barely breathe','Hi again, can you help me?','Hi, hi! Can you help me?','Hi there, Gee! What next?']){
     await ask(prompt)
     assert.match(await p.locator('.gee-turn').last().innerText(),/call button now/)
     assert.equal(await offer.count(),0)
    }
+   await clearChat()
+   await ask('Hi, hi! Can you help me?')
+   assert.match(await p.locator('.gee-turn').last().innerText(),/We can talk/)
+   assert.equal(await p.locator('dialog [role=alert],dialog .gee-chat-allow,dialog .fact-checker-confidence').count(),0)
+   await clearChat()
    assert.deepEqual(requests,['status'])
    assert.equal(await p.locator('dialog .customize-gee').isChecked(),false)
    const language=sample('an interpreter at a review hearing')
