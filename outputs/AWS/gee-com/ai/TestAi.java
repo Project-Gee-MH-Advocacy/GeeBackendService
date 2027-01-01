@@ -152,6 +152,12 @@ public final class TestAi {
             String name = string(config, "toolChoice", "tool", "name");
             eq(list(config.get("tools")).size(), 1);
             eq(at(config, "tools", 0, "toolSpec", "name"), name);
+            String instruction = string(request, "system", 0, "text");
+            eq(instruction.contains("Write for a Grade 5 reader."), DRAFT.equals(name));
+            if (DRAFT.equals(name)) {
+                check(instruction.contains("Never drop a condition"), "preserve legal limits");
+                check(instruction.contains("can, may and must"), "preserve legal force");
+            }
             eq(target, Map.of(DRAFT, FIND, "submit_body", FIND, AUDIT, CHECK).get(name));
             String problem = target.equals(faultTarget) ? fault : "";
             if (problem.equals("timeout")) throw new IllegalStateException("worker timed out");
