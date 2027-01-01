@@ -7,7 +7,7 @@ lock=$1
 destination=$2
 while read -r name revision extra; do
   case "$name" in
-    GeeAgentOrchestrator|GeeAgentTelemetry|GeeFactCheckerOracle|GeeLargeLanguageModelPrompts|GeeTestingPlatform) ;;
+    GeeAgentOrchestrator|GeeAgentTelemetry|GeeAgentFactChecker|GeeLargeLanguageModelPrompts|GeeTestingPlatform) ;;
     *) echo 'Unexpected dependency' >&2; exit 1 ;;
   esac
   [[ -z "$extra" && $revision =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid dependency pin' >&2; exit 1; }

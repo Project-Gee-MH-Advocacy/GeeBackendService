@@ -92,10 +92,10 @@ const root=process.argv[2]
   await ask('   ')
   await ask('rights advisor')
   const details=demo.locator('.gp-sources').first()
-  assert(await details.locator('.oracle-confidence').isHidden())
+  assert(await details.locator('.fact-checker-confidence').isHidden())
   assert(await details.locator('.gp-confidence').isHidden())
   await details.locator(':scope > summary').press('Enter')
-  assert(await details.locator('.oracle-confidence').isVisible())
+  assert(await details.locator('.fact-checker-confidence').isVisible())
   assert(await details.locator('.gp-confidence').isVisible())
   await details.locator(':scope > summary').press('Enter')
   await ask('FictionalMarker42')
@@ -108,7 +108,7 @@ const root=process.argv[2]
   down=true
   await ask('FictionalMarker42')
   assert.equal(await demo.locator('.gp-log .gp-confidence').count(),2)
-  assert.deepEqual(await demo.locator('.gp-log .oracle-grade').allTextContents(),['High','Not scored'])
+  assert.deepEqual(await demo.locator('.gp-log .fact-checker-grade').allTextContents(),['High','Not scored'])
   assert(await demo.locator('.gp-sources').last().locator(':scope > summary').isVisible())
   down=false
   await demo.click('.gp-clear')

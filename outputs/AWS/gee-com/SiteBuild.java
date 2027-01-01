@@ -26,6 +26,7 @@ public final class SiteBuild {
     private static final String TITLE = "Project Gee | Help for involuntary patients in B.C.";
     private static final String STATS = "/* INSERT_STATS */";
     private static final String HOW = "<!--GEE_HOW_IT_WORKS-->";
+    private static final String PUBLIC_STYLES = "/* INSERT_PUBLIC_STYLES */";
     private static final String STORY_STYLES = "/* INSERT_STORY_STYLES */";
     private static final String LOAD_CATALOGUE = """
         if($('.knowledge')){
@@ -136,7 +137,7 @@ public final class SiteBuild {
         after = replace(after, section(after, "/* Shared source browser */", LOAD_CATALOGUE), "");
         after = replace(after, "</script>", "\n;" + reading + "\n</script>");
         exclude(css.toLowerCase(Locale.ROOT), "</style");
-        String result = replace(before, STORY_STYLES, css) + article + after;
+        String result = replace(before, STORY_STYLES, compactCss(css)) + article + after;
         checkFrame(result);
         unique(result, "<h1");
         exclude(result, "<form", "auth/", "href=\"/login", "href=\"/admin", "localStorage",
@@ -150,21 +151,23 @@ public final class SiteBuild {
         return Stack.deflate((css + "\0" + entries).getBytes(UTF_8));
     }
 
+    // Both frames carry chat styles. Preserve whitespace between selector and property
+    // tokens, dropping indentation, standalone comments and breaks after delimiters.
+    private static String compactCss(String css) {
+        return css.lines().map(String::stripLeading)
+            .filter(line -> line.equals(PUBLIC_STYLES) || !line.matches("/\\* [^*]+ \\*/\\s*"))
+            .collect(joining("\n")).replaceAll("(?<=[{};,])\\n+", "");
+    }
+
     private static String style(boolean offline) throws IOException {
-        String shared = PublicSite.PRACTICAL_CSS + PublicSite.ORACLE_CSS;
+        String shared = PublicSite.PRACTICAL_CSS + PublicSite.FACT_CHECKER_CSS;
         if (!offline) {
             String admin = PublicSite.ADMIN_CSS;
             if (admin.startsWith(PublicSite.PRACTICAL_CSS)) admin = admin.substring(PublicSite.PRACTICAL_CSS.length());
             shared += admin;
         }
-        // The frame ships twice. Skip standalone CSS notes and indentation in both copies.
-        String slot = "/* INSERT_PUBLIC_STYLES */";
-        String styles = read("style.css").lines().map(String::stripLeading)
-            .filter(line -> line.equals(slot) || !line.matches("/\\* [^*]+ \\*/\\s*"))
-            // Both frames carry the chat. Drop line breaks after CSS delimiters,
-            // retaining whitespace between selector and property value tokens.
-            .collect(joining("\n")).replaceAll("(?<=[{};,])\\n+", "");
-        return replace(styles, slot, shared + STORY_STYLES);
+        String styles = compactCss(read("style.css"));
+        return replace(styles, PUBLIC_STYLES, compactCss(shared) + STORY_STYLES);
     }
 
     private static String compact(String script, String preserve) {
@@ -191,7 +194,7 @@ public final class SiteBuild {
         check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
         exclude(catalogue, "<");
         String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
-        exclude(browser + ask + practical + bridge + site + PublicSite.ORACLE_JS, String.valueOf((char) 96));
+        exclude(browser + ask + practical + bridge + site + PublicSite.FACT_CHECKER_JS, String.valueOf((char) 96));
         exclude(practical + site, "\\\n");
         String compactEvidence = Json.stringify(Json.parse(evidence));
         exclude(compactEvidence, "<");
@@ -203,7 +206,7 @@ public final class SiteBuild {
         String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
-        String result = String.join("\n;", checker, compact(PublicSite.ORACLE_JS, null), compact(bridge, "// Only a code"),
+        String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null), compact(bridge, "// Only a code"),
             compact(practical, null),
             replace(compact(ask, "// Raw questions are never") + "\n", "__REVIEWED_SURFACES__", questions), script);
         exclude(result.toLowerCase(Locale.ROOT), "</script");

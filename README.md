@@ -72,7 +72,7 @@ and simulated AWS responses. The builders work offline and never upload the resu
 bash outputs/AWS/gee-com/build.sh test
 bash outputs/AWS/gee-com/build.sh answer ../gee-answer
 bash outputs/AWS/gee-com/build.sh sites ../gee-sites
-node outputs/AWS/gee-com/oracle-test.cjs ../gee-sites/gee-com.html
+node outputs/AWS/gee-com/fact-checker-test.cjs ../gee-sites/gee-com.html
 bash ci/check-release.sh
 ```
 
@@ -153,7 +153,7 @@ this project. The revision is the public version used in the development workflo
 
 ```bash
 git clone https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform.git
-git -C GeeTestingPlatform switch --detach 7cb6620ab933be94545059c107e6af91d40cd349
+git -C GeeTestingPlatform switch --detach ded99b721e5ae5454efcc6d34b0dbd4743d4619a
 cd GeeBackendService
 ./gee local --smoke
 ```
@@ -346,7 +346,7 @@ offline, use `bash outputs/AWS/prod/publish.sh --offline`. This makes no deploym
 The bundled snapshot is sufficient for `check` and all three runtime modes.
 
 The paused [GitHub Actions workflow](.github/workflows/local-development.yml)
-checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/7cb6620ab933be94545059c107e6af91d40cd349)
+checks the backend simulator, browser preview and local SAM. In parallel, it calls the [complete contributor suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestingPlatform/tree/ded99b721e5ae5454efcc6d34b0dbd4743d4619a)
 and the source finder integration checks using the same pinned revision as the preview. The shared jobs run on fictional fixtures. The local job exercises this checkout.
 The release job runs the pinned private checkout checks against the same backend revision.
 All four jobs have read-only repository access and use no deployment secrets.
@@ -665,12 +665,12 @@ This procedure is inactive. Resume only after explicit owner approval and valida
 It checks the original run, attempt, commit, archive digest and ten filenames. Every stage downloads that same verified package.
 Only the four website assets reach the stage buckets. The worker bundle, reports and infrastructure templates stay private.
 Alpha runs the gateway unit tests and replays the Java answer fixtures on the selected source revision.
-It tests the returned patient page with Oracle and resource checks. Gamma runs the Java monitor and browser
+It tests the returned patient page with Fact Checker and resource checks. Gamma runs the Java monitor and browser
 harness against its own readback. The public preview has a separate schedule and retrieves only three assets.
 
 | Order | Destination in ca-central-1 | Gate |
 | --- | --- | --- |
-| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Oracle, route and browser integration checks. |
+| 1 | `project-gee-web-alpha` | Write four immutable objects, read them back, then run unit, Fact Checker, route and browser integration checks. |
 | 2 | `project-gee-web-gamma` | Run a browser harness on the staged pages and 24 paced reads against private storage. Require zero errors, p95 at most 5 seconds and every read at most 10 seconds. |
 | 3 | `prod` | Only a separately confirmed manual run can update the selected sites. Require the same digest, current main, matching production templates and answer gateway, encrypted versioned storage, conditional writes and public checks. |
 

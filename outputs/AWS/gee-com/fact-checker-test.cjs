@@ -84,16 +84,17 @@ async function main(){
   assert.equal(exchange.className,'chat-exchange')
   return exchange.querySelector('.gee-turn')
  }
- const rating=n=>n.querySelector('.oracle-grade').textContent
+ const rating=n=>n.querySelector('.fact-checker-grade').textContent
  function singleReply(turn){
-  for(const cls of ['.oracle-confidence','.answer-head','.answer-sources','.answer-label'])
+  for(const cls of ['.fact-checker-confidence','.answer-head','.answer-sources','.answer-label'])
    assert.equal(turn.querySelectorAll(cls).length,1,cls)
   const head=turn.querySelector('.answer-head')
-  assert(head.contains(turn.querySelector('.oracle-confidence')))
-  assert.equal(head.querySelectorAll('.oracle-step').length,3)
+  assert(head.contains(turn.querySelector('.fact-checker-confidence')))
+  assert.equal(head.querySelector('.fact-checker-label').textContent,'Fact Checker confidence')
+  assert.equal(head.querySelectorAll('.fact-checker-step').length,3)
   assert(!turn.querySelector('.answer-sources').contains(head))
  }
- const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.oracle-confidence')).onclick()
+ const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.fact-checker-confidence')).onclick()
  assert.equal(rating(ask('I feel alone.')),'Not scored')
  assert.equal(rating(ask('My name is TestExample.')),'Not scored')
  // A privacy warning must not trap the next general question. The reviewed
@@ -177,30 +178,31 @@ async function main(){
  for(const invalid of [{...sealed,confidence:'moderate'},{...sealed,ask:sealed.ask+'?'},{...sealed,binding:undefined}]){
   payload=invalid;turn=ask(hearing);await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
-  assert(!turn.querySelector('.ai-request').querySelector('.oracle-grade'))
+  assert(!turn.querySelector('.ai-request').querySelector('.fact-checker-grade'))
   singleReply(turn)
  }
  payload=pass
  turn=ask()
  assert.equal(rating(turn),'High')
- assert.equal(turn.querySelector('.oracle-track').getAttribute('aria-valuenow'),'3')
+ assert.equal(turn.querySelector('.fact-checker-track').getAttribute('aria-label'),'Fact Checker confidence in source support')
+ assert.equal(turn.querySelector('.fact-checker-track').getAttribute('aria-valuenow'),'3')
  await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'High')
- assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'3')
- assert.match(turn.querySelector('.ai-answer').querySelector('.oracle-reason').textContent,/checked every claim/)
+ assert.equal(turn.querySelector('.ai-answer').querySelector('.fact-checker-track')['aria-valuenow'],'3')
+ assert.match(turn.querySelector('.ai-answer').querySelector('.fact-checker-reason').textContent,/checked every claim/)
  singleReply(turn)
  const answer=turn.querySelector('.ai-answer')
  assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
  assert.equal(answer.children[1].className,'ai-explanation')
  assert(!answer.querySelector('.answer-sources').open)
- answer.querySelector('.oracle-confidence').querySelector('button').onclick()
+ answer.querySelector('.fact-checker-confidence').querySelector('button').onclick()
  assert(answer.querySelector('.answer-sources').open)
  assert.equal(answer.querySelector('.answer-sources').querySelectorAll('.direct-source').length,pass.cite.length)
  assert.match(answer.querySelector('.claim-proof').querySelector('summary').textContent,/Evidence for 1 claim/)
  for(const bad of [{...pass,confidence:'moderate'},{...pass,confidence:0},{...pass,confidence:null},{...pass,proof:[]},{...pass,extra:1},{state:'withheld',findings:'3'},{state:'incomplete'}]){
   payload=bad;turn=ask();await turn.querySelector('.ask-ai').onclick()
   assert(!turn.querySelector('.ai-answer'))
-  assert(!turn.querySelector('.ai-request').querySelector('.oracle-grade'))
+  assert(!turn.querySelector('.ai-request').querySelector('.fact-checker-grade'))
   singleReply(turn)
   assert.equal(rating(turn.querySelector('.local-reference')),'High')
  }
@@ -208,7 +210,7 @@ async function main(){
  payload=suggestion
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
- assert.equal(turn.querySelector('.ai-answer').querySelector('.oracle-track')['aria-valuenow'],'2')
+ assert.equal(turn.querySelector('.ai-answer').querySelector('.fact-checker-track')['aria-valuenow'],'2')
  swap(turn)
  singleReply(turn)
  assert.equal(rating(turn),'High')
@@ -224,8 +226,8 @@ async function main(){
  delete payload.confidence
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Not scored')
- assert.equal(turn.querySelector('.oracle-track')['aria-hidden'],'true')
- assert.equal(turn.querySelector('.oracle-track')['aria-valuenow'],undefined)
+ assert.equal(turn.querySelector('.fact-checker-track')['aria-hidden'],'true')
+ assert.equal(turn.querySelector('.fact-checker-track')['aria-valuenow'],undefined)
  turn=ask();turn.querySelector('.direct-source').href='changed'
  const beforeMismatch=requests.length
  await turn.querySelector('.ask-ai').onclick()
@@ -237,6 +239,6 @@ async function main(){
  const pending=turn.querySelector('.ask-ai').onclick()
  q('.erase').onclick();release();await pending
  assert.equal(log.childElementCount,0)
- console.log('PASS Oracle prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
+ console.log('PASS Fact Checker prepared, practice, private, paraphrase, exact, invalid, withheld, legacy, recheck and clear')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

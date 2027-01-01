@@ -1046,12 +1046,12 @@ public final class TestAi {
         }
         eq(generate(n, draft, audit), obj("blocked", "12" + "1".repeat(plan.size()-2)));
         var writer = map(aws.message(0).get("sources"));
-        var oracle = map(aws.message(1).get("claims"));
-        eq(oracle.values().stream().map(row -> at(row, "passage")).toList(), plan.stream().map(row -> at(row, 1)).toList());
+        var auditClaims = map(aws.message(1).get("claims"));
+        eq(auditClaims.values().stream().map(row -> at(row, "passage")).toList(), plan.stream().map(row -> at(row, 1)).toList());
         String passage = string(writer, "claim1", "passage");
         if (keys[0].equals("R11")) {
             check(!passage.contains("under section"), "writer instructions");
-            check(string(oracle, "claim1", "passage").contains("section 25"), "oracle evidence");
+            check(string(auditClaims, "claim1", "passage").contains("section 25"), "fact checker evidence");
         }
         if (keys[0].equals("P5")) {
             check(passage.contains("enough detail") && !passage.contains("ask for a copy"), "request details");
@@ -1078,7 +1078,7 @@ public final class TestAi {
                 eq(aws.calls.size(), 2);
                 var audit = aws.message(1);
                 eq(audit.get("follow_up"), "Can you explain what happens next?");
-                check(!audit.toString().contains(ask), "discarded prompt sent to Oracle");
+                check(!audit.toString().contains(ask), "discarded prompt sent to the Fact Checker");
                 map(audit.get("claims")).forEach((name, row) -> eq(at(row, "claim"), first.get(name)));
                 switch (judgment) {
                     case "S" -> {

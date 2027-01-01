@@ -321,7 +321,7 @@ function startQuestions(page,countAnswer,activity){
     const audit=[],ok=practical.reply(local,question,item,audit)
     field.value='';delete field.dataset.suggested;updateButton()
     q('.draft-status').textContent=''
-    const confidence=geeOracle.meter(geeOracle.prepared(ok?1:4,audit))
+    const confidence=geeFactChecker.meter(geeFactChecker.prepared(ok?1:4,audit))
     const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
     appendReply(item,selected?item.querySelector('h3')?.textContent:'',ok?item.querySelector('h3')?.textContent:'')
     if(ok&&query){
@@ -331,7 +331,7 @@ function startQuestions(page,countAnswer,activity){
      const expectedCard=fingerprint()
      ai.attach(item,query,style,()=>{
       if(item.contains(card)&&item.contains(sources)&&fingerprint()===expectedCard)return true
-      confidence.replaceWith(geeOracle.meter('unavailable'))
+      confidence.replaceWith(geeFactChecker.meter('unavailable'))
       return false
      },false)
     }
@@ -405,7 +405,7 @@ function startQuestions(page,countAnswer,activity){
     'Checked against the B.C. reference edition.'+(refs.some(id=>id==='meeting'||id==='lawyer')?' Service instructions checked separately on 31 December 2026.':''),'reference-edition'))
   }
   if(result===1)geeExplain(turn.querySelector('.source-details'),audit.proof)
-  const confidence=geeOracle.meter(geeOracle.prepared(result,audit))
+  const confidence=geeFactChecker.meter(geeFactChecker.prepared(result,audit))
   const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
   organizeReply(turn,confidence,label)
@@ -414,7 +414,7 @@ function startQuestions(page,countAnswer,activity){
    !blocked&&caption.parentNode&&!query?.follow?title:'')
   function recheck(){
    if(checkTurn(key,known,turn,refs)===result)return true
-   confidence.replaceWith(geeOracle.meter('unavailable'))
+   confidence.replaceWith(geeFactChecker.meter('unavailable'))
    return false
   }
   if(!blocked&&query)ai.attach(turn,query,style,recheck,['private','unknown'].includes(key))

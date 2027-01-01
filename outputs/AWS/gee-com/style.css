@@ -944,7 +944,7 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 .patient-bubble .speaker{color:#dcf6f8;justify-content:flex-end}
 .gee-bubble .speaker{color:#154b59}
 .gee-turn .answer-label .speaker{margin:0;letter-spacing:normal}
-.gee-bubble .answer-head .oracle-confidence{background:transparent}
+.gee-bubble .answer-head .fact-checker-confidence{background:transparent}
 .turn-cue{grid-column:1/-1;width:100%;color:#124e60;line-height:1.35;font-weight:600;font-size:.95em}
 .gee-busy .turn-cue{color:#405f6b}
 [data-panel=gee].has-replies.gee-busy :is(.follow-label,.chat-prompts){display:none}
@@ -959,24 +959,24 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 }
 .patient-bubble:has(.chat-question,.patient-summary)+.gee-bubble h3:not(.answer-label),.ask-area label>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .gee-turn h3{margin:0 0 .4em;color:#466368;font:500 .94em/1.4 system-ui;letter-spacing:0}
-.answer-head{display:grid;grid-template-columns:1fr min(54%,9rem);margin-bottom:.65em}
+.answer-head{display:grid;grid-template-columns:1fr min(54%,10.5rem);margin-bottom:.65em}
 .gee-turn .answer-label{
  grid-area:1/1;z-index:1;align-self:start;display:flex;align-items:center;
  min-height:44px;margin:0 6px 0 0;font:700 1em/1.3 system-ui;color:#00665d;letter-spacing:-.02em
 }
-.answer-head .oracle-confidence{
+.answer-head .fact-checker-confidence{
  grid-area:1/1/2/3;width:100%;margin:0;padding:0;border:0;box-shadow:none;container-type:normal
 }
-[data-panel=gee] .answer-head summary.oracle-heading{
- width:min(54%,9rem);margin-left:auto;padding:3px 0;gap:3px .55em;
+[data-panel=gee] .answer-head summary.fact-checker-heading{
+ width:min(54%,10.5rem);margin-left:auto;padding:3px 0;gap:3px .55em;
  grid-template-columns:minmax(0,1fr) auto;align-items:center;color:#48636b;font-size:.9em
 }
-.answer-head .oracle-line{display:contents}
-.answer-head .oracle-label{grid-column:1/-1;text-align:right;font-weight:500}
-.answer-head .oracle-label:before,.answer-head .oracle-track[aria-hidden]{display:none}
-.answer-head .oracle-grade{grid-area:2/2;background:none;padding:0;font-size:1em}
-.answer-head .oracle-track{height:6px;gap:3px}
-.answer-head .oracle-reason{margin:.45em 0 0;padding:.85em 1em 0;background:#f2f8f6;border:0;border-radius:12px 12px 0 0}
+.answer-head .fact-checker-line{display:contents}
+.answer-head .fact-checker-label{grid-column:1/-1;text-align:right;text-wrap:balance;font-weight:500}
+.answer-head .fact-checker-label:before,.answer-head .fact-checker-track[aria-hidden]{display:none}
+.answer-head .fact-checker-grade{grid-area:2/2;background:none;padding:0;font-size:1em}
+.answer-head .fact-checker-track{height:6px;gap:3px}
+.answer-head .fact-checker-reason{margin:.45em 0 0;padding:.85em 1em 0;background:#f2f8f6;border:0;border-radius:12px 12px 0 0}
 .gee-turn button.answer-link{float:right;margin:0;padding:0;border:0;font-size:.875em;color:#07655c;text-align:right;max-width:100%}
 .answer-head button.answer-link{float:none;width:100%;background:#f2f8f6;padding:0 1em;border-radius:0 0 12px 12px;font-size:1em;text-align:left}
 .gee-turn button.answer-link:hover{text-decoration:underline}
@@ -985,8 +985,8 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 }
 @container(max-width:16em){
  .answer-head .answer-label{grid-column:1/-1}
- .answer-head .oracle-confidence{grid-row:2}
- [data-panel=gee] .answer-head summary.oracle-heading{width:min(100%,9rem)}
+ .answer-head .fact-checker-confidence{grid-row:2}
+ [data-panel=gee] .answer-head summary.fact-checker-heading{width:min(100%,10.5rem)}
 }
 .gee-bubble:has(.gee-turn[role=alert]){border-left:4px solid #ae4c17}
 .gee-turn[role=alert] .answer-label{color:#8a370c}
@@ -1012,13 +1012,13 @@ body>dialog[open]:has([data-panel=gee]) #close:is(:hover,:focus-visible),
 .answer-sources>a{clear:both;padding:.6em 0;text-decoration-color:#81bcb0}
 .answer-sources .claim-proof p{color:#445f69;margin:.3em 0 1em}
 .chat-log .answer-sources[open]{padding-bottom:.6em}
-.chat-log summary:not(.oracle-heading){display:flex;align-items:center;gap:.65em;list-style:none}
+.chat-log summary:not(.fact-checker-heading){display:flex;align-items:center;gap:.65em;list-style:none}
 .chat-log summary::-webkit-details-marker{display:none}
-.chat-log summary:not(.oracle-heading)::before{
+.chat-log summary:not(.fact-checker-heading)::before{
  content:"";flex:none;width:.45em;height:.45em;border:solid currentColor;border-width:0 1.6px 1.6px 0;
  transform:rotate(-45deg)
 }
-.chat-log details[open]>summary:not(.oracle-heading)::before{transform:rotate(45deg)}
+.chat-log details[open]>summary:not(.fact-checker-heading)::before{transform:rotate(45deg)}
 .chat-log .ai-request:has(.direct-source) .ai-status,.chat-log .ai-waiting{color:#183846;font-size:1.06em}
 .follow-label{display:none}
 .has-replies .follow-label{display:block;margin:0;color:#476265;font-size:.875em;font-weight:600}

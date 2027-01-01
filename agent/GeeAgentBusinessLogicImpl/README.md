@@ -19,8 +19,8 @@ bash agent/build.sh --logic-only
 ```
 
 Expect `GeeAgentBusinessLogicImpl checks passed` and a digest for `agent/build/GeeAgentBusinessLogicImpl.jar`.
-The JAR includes [GeeRpcFormat](../GeeRpcFormat/README.md), the pinned orchestrator, Oracle, rendered prompts and three public source revisions.
-The RPC schemas check the generation request, review request and returned audit before Oracle checks the evidence.
+The JAR includes [GeeRpcFormat](../GeeRpcFormat/README.md), the pinned orchestrator, Fact Checker, rendered prompts and three public source revisions.
+The RPC schemas check the generation request, review request and returned audit before the Fact Checker verifies the evidence.
 It runs without backend or telemetry classes. The build reads those three public dependencies from GitHub
 or from the local clones under `GEE_SOURCES`. Tests use fictional passages and a simulated model.
 
@@ -29,7 +29,7 @@ or from the local clones under `GEE_SOURCES`. Tests use fictional passages and a
 ```mermaid
 flowchart TD
     accTitle: Verify a selected answer
-    accDescr: The private backend passes a selection. Current evidence, review and Oracle must all agree before text can return.
+    accDescr: The private backend passes a selection. Current evidence, review and the Fact Checker must all agree before text can return.
     A["Backend selection"] --> B{"Current evidence?"}
     B -->|Yes| P["Select pinned prompts"]
     P --> R{"Generation request passes v1?"}
@@ -39,7 +39,7 @@ flowchart TD
     D -->|Yes| E["Review cited originals"]
     E --> V{"Review and audit pass v1?"}
     V -->|No| H
-    V -->|Yes| F{"Oracle accepts and time remains?"}
+    V -->|Yes| F{"Fact Checker accepts and time remains?"}
     F -->|Yes| G["Return READY with evidence"]
     B -->|No| H["Return outcome only"]
     D -->|No| H
@@ -51,7 +51,7 @@ Call `run(selection, sources, cancelled, observer)` with a confirmed selection, 
 catalogue, separate [draft and review callbacks](src/main/java/com/projectgee/businesslogic/AnswerModel.java),
 a cancellation signal and an event observer. Keep both signals nonblocking. Only the caller closes the executor.
 
-The model callbacks receive the remaining budget. A review sees only cited originals. Oracle checks
+The model callbacks receive the remaining budget. A review sees only cited originals. The Fact Checker verifies
 the draft against the full evidence for the selected edition. For example, a passage about maps at the
 welcome desk cannot support a promise of postal delivery, even when the reviewer approves it.
 The result is `UNAVAILABLE` with no draft or verdict. Keep prompts, passages and drafts out of logs.

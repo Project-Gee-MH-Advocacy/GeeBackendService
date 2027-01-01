@@ -6,7 +6,7 @@
 
 Use this package to check a decoded message before handing it to another component. It owns the
 wire format. The backend authenticates the caller and selects the expected contract. The business
-package and Oracle still decide whether evidence supports an answer.
+package and the Fact Checker still decide whether evidence supports an answer.
 
 ## From input to decision
 

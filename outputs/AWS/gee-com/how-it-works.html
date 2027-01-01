@@ -66,7 +66,7 @@
 <p>Imagine following that answer with “Simpler, please” and then “Can you put that in writing?” The word “that” refers to the answer you just read. For a supported follow-up on the same topic, the browser can add <code>pw</code>. The <code>p</code> represents the request for plain language and the <code>w</code> asks for written wording.</p>
 <p>The browser can include up to ten recent choices this way. The service works from the selected subject, those choices and the public passages. It doesn’t receive a transcript to read back. That’s also why a small detail from your earlier message may disappear. Check that the new wording still fits before using it.</p>
 <h3>How a topic becomes an answer</h3>
-<p>The answer service picks passages about the topic. It asks an AI model on Amazon Bedrock to draft a reply from those passages. In a second call, the same model checks each claim against the evidence. Gee calls that review Oracle. Your browser checks the response again before displaying it. If a draft fails, you can still use the rights guide.</p>
+<p>The answer service picks passages about the topic. It asks an AI model on Amazon Bedrock to draft a reply from those passages. Gee’s Fact Checker then asks the same model to compare each claim with the evidence. Your browser checks the response again before displaying it. If a draft fails, you can still use the rights guide.</p>
 <h3>What you share and what you can clear</h3>
 <p>Amazon Bedrock can process the general question, answer style, public sources and draft in Canada or the United States. The topic itself can reveal a sensitive interest. The optional count in the example controls a separate tally of question types and styles. Gee also collects operating totals, such as how often it returns a reply.</p>
 <p><strong>Clear chat</strong> removes the conversation and draft from the page. It can’t recall a request that has already left the device. On a shared phone, close any documents you opened separately and check <a href="/rights/privacy">what Gee counts and keeps</a>.</p>
@@ -88,8 +88,8 @@
 <p>For an AI answer, look for an expandable line such as <strong>Evidence for 2 claims</strong>. Expand it to see a sentence alongside the material Gee used. On a follow-up, look for <strong>How this reply was checked</strong>. You can also review the original answer to see what changed.</p>
 <p>Some entries quote a passage. Others say <strong>Source summary</strong>. A summary condenses information from the original page, so you may never find that exact sentence there. Use the link to find the original wording and check nearby headings, exceptions and dates. A page can discuss several services with different instructions.</p>
 <p>For instance, the Board puts interpreter requests and other accommodations under separate questions. A search for the word “request” can land you in either paragraph. Read the heading before you use a number from the paragraph underneath it.</p>
-<h2>What Oracle confidence means</h2>
-<p>Oracle is the name Gee gives its evidence check. Open <strong>Oracle confidence</strong> to read why the reply received its rating. To see what the ratings mean, imagine a notice on a door that says the room opens at ten and entry requires an appointment.</p>
+<h2>What Fact Checker confidence means</h2>
+<p>Open <strong>Fact Checker confidence</strong> to read why the reply received its rating. To see what the ratings mean, imagine a notice on a door that says the room opens at ten and entry requires an appointment.</p>
 <dl class="how-list">
 <dt>High</dt><dd>“The room opens at ten. You need an appointment.” The wording changed, but the check found support for each claim and kept the condition.</dd>
 <dt>Moderate</dt><dd>“The room opens at ten by appointment. You could ask for directions.” The facts have support. The last sentence is a suggestion without a passage of its own.</dd>
@@ -128,7 +128,7 @@
 <div><dt>Partly answered</dt><dd>15</dd></div>
 <div><dt>Missed the question</dt><dd>1</dd></div>
 </dl>
-<p>On the fourth run, Oracle accepted all 242 sentences it reviewed. A separate review found that two answers went beyond what their sources supported. Those two answers passed on the fifth run. Counting sentences and counting useful answers gave us different views of the same problem.</p>
+<p>On the fourth run, the Fact Checker accepted all 242 sentences it reviewed. A separate review found that two answers went beyond what their sources supported. Those two answers passed on the fifth run. Counting sentences and counting useful answers gave us different views of the same problem.</p>
 <p>Repeating questions helps show whether a fix worked. It also means we already know which questions gave Gee trouble. A perfect result on that familiar set can’t predict how Gee will handle a question nobody has tried before. You can <a href="/rights/how-it-works?view=stats#original">compare the five runs in Our Stats</a>.</p>
 <h2>How we test a failure</h2>
 <p>We start with a request that works. We keep the question the same, change one thing and check what the reader would see. Sometimes the most important result is what remains available after an answer disappears.</p>

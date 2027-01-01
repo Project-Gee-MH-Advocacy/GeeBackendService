@@ -36,13 +36,13 @@ fi
 logic=GeeAgentBusinessLogicImpl
 sources="$work/inputs"
 mkdir "$work/logic" "$work/logic-tests" "$sources"
-grep -E '^(GeeAgentOrchestrator|GeeFactCheckerOracle|GeeLargeLanguageModelPrompts)[[:space:]]' \
+grep -E '^(GeeAgentOrchestrator|GeeAgentFactChecker|GeeLargeLanguageModelPrompts)[[:space:]]' \
   sources.lock > "$work/logic/sources.lock"
 bash scripts/resolve.sh "$work/logic/sources.lock" "$sources"
 bash scripts/prompts.sh "$sources/GeeLargeLanguageModelPrompts" "$work/logic/prompts"
 compile=(javac --source "$release" --target "$release" -encoding UTF-8 -Xlint:all -Werror -proc:none -sourcepath '')
 (cd "$work/logic" && jar --extract --file "$work/GeeRpcFormat.jar" com rpc)
-for name in GeeAgentOrchestrator GeeFactCheckerOracle; do
+for name in GeeAgentOrchestrator GeeAgentFactChecker; do
   "${compile[@]}" -cp "$work/logic" -d "$work/logic" "$sources/$name"/src/main/java/com/projectgee/*/*.java
 done
 "${compile[@]}" -cp "$work/logic" -d "$work/logic" "$logic"/src/main/java/com/projectgee/businesslogic/*.java

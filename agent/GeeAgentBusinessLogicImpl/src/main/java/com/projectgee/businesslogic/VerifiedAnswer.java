@@ -1,6 +1,6 @@
 package com.projectgee.businesslogic;
 
-import com.projectgee.oracle.FactCheckerOracle;
+import com.projectgee.factchecker.FactChecker;
 import com.projectgee.orchestration.AgentOrchestrator;
 import com.projectgee.orchestration.AgentOrchestrator.Draft;
 import com.projectgee.orchestration.AgentOrchestrator.Passage;
@@ -10,7 +10,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-/** A positive model review alone cannot release a draft. Oracle also checks the original edition. */
+/** A positive model review alone cannot release a draft. The Fact Checker also verifies the original edition. */
 record VerifiedAnswer(PromptLibrary prompts, AnswerModel.Reviewer reviewer, Map<Integer, String> labels)
         implements AgentOrchestrator.Checker {
     VerifiedAnswer {
@@ -25,9 +25,9 @@ record VerifiedAnswer(PromptLibrary prompts, AnswerModel.Reviewer reviewer, Map<
                 prompts.question(choice, labels), draft, original);
         var audit = AnswerModel.checked(reviewer.review(request, remaining));
         var passages = evidence.stream()
-                .map(p -> new FactCheckerOracle.Passage(p.id(), p.edition(), p.text())).toList();
-        var candidate = new FactCheckerOracle.Draft(draft.segments(), draft.ask(), draft.citations());
-        var decision = FactCheckerOracle.verify(choice.edition(), passages, candidate, audit);
+                .map(p -> new FactChecker.Passage(p.id(), p.edition(), p.text())).toList();
+        var candidate = new FactChecker.Draft(draft.segments(), draft.ask(), draft.citations());
+        var decision = FactChecker.verify(choice.edition(), passages, candidate, audit);
         return new Verdict(decision.accepted(), decision.supportedClaims(),
                 decision.totalClaims(), decision.passageIds());
     }

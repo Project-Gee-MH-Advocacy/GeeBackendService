@@ -202,7 +202,7 @@ function installGeePreview(){
    sources.className='gp-sources'
    summary.textContent=reply.querySelector('a')?'Sources and checks':'Answer checks'
    const checked=reply.querySelectorAll(':scope > details,.gee-practical > .direct-source,.gee-practical > .practical-proof')
-   sources.append(summary,...checked,geeOracle.meter(level))
+   sources.append(summary,...checked,geeFactChecker.meter(level))
    reply.append(sources)
   }
   function greet(){
@@ -263,7 +263,7 @@ function installGeePreview(){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
     const audit=[],ok=practical.reply(local,t,content,audit)
-    groupSources(content,geeOracle.prepared(ok?1:4,audit))
+    groupSources(content,geeFactChecker.prepared(ok?1:4,audit))
     card.append(content);log.append(card)
     input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
@@ -316,7 +316,7 @@ function installGeePreview(){
     reply.textContent=k==='help'?'Tell someone nearby you need urgent help now. I can’t call for you.':'I couldn’t check that source. I can help you write a question to ask.'
     topic=''
    }else if(k!=='practice')topic=k||''
-   groupSources(reply,geeOracle.prepared(result,audit))
+   groupSources(reply,geeFactChecker.prepared(result,audit))
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])

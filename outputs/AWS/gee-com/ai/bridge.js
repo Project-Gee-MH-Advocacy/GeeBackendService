@@ -275,7 +275,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  // This gateway rated only literal excerpts high. Keep its stricter rule
  // isolated to that revision, after the normal proof and source checks.
  function expectedConfidence(version,segments,proof){
-  if(version!=='833a78a399523243')return geeOracle.generated(segments,proof)
+  if(version!=='833a78a399523243')return geeFactChecker.generated(segments,proof)
   const clean=s=>s.trim().replace(/\s+/g,' ')
   return segments.every((s,i)=>proof.some(([n,,q])=>n===i+1&&clean(s)===clean(q)))?'high':'moderate'
  }
@@ -490,7 +490,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     guide?.remove()
     status.textContent='I couldn’t check the sources. Please ask again.'
     setTurn(turn)
-    area.replaceChildren(status,geeOracle.meter('unavailable'))
+    area.replaceChildren(status,geeFactChecker.meter('unavailable'))
     return
    }
    if(guide&&!customize&&guide.querySelector('summary').hidden)prepared(guide,false)
@@ -607,7 +607,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       proof.append(node('p',(k==='P5'?'Section 5 extract':'Section 75(3) summary')+' · '+date+' · Asset 31727E94 · SEQ 0 · Part '+ref[1],'record-reference'))
     }
     const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
-    if(turns&&reply.grades.includes('X'))proof.append(node('p','Oracle also checked the suggested wording. Suggestions are not statements of law.'))
+    if(turns&&reply.grades.includes('X'))proof.append(node('p','The Fact Checker also reviewed the suggested wording. Suggestions are not statements of law.'))
     const shown=new Set()
     for(const [n,k,q] of reply.proof){
      const verbatim=/^(?:[ARPHQ]\d|reason$|form$)/.test(k)
@@ -625,7 +625,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     sources.append(proof)
-    result.prepend(answerHead(heading,geeOracle.meter(reply.confidence??'missing','generated'),sources))
+    result.prepend(answerHead(heading,geeFactChecker.meter(reply.confidence??'missing','generated'),sources))
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
@@ -663,7 +663,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       area=record.area=message
      }
      area.replaceChildren(status,link);area.open=true
-     if(standalone)area.append(geeOracle.meter('unavailable'))
+     if(standalone)area.append(geeFactChecker.meter('unavailable'))
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&attempts<2){
       const again=node('button','Try this question again','ask-ai gee-again')
