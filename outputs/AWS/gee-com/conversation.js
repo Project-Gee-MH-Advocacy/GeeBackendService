@@ -3,10 +3,10 @@ function conversation(page,normal){
  let topic='',joke=0,fact=0,enabled=false
  const intro=['I’m Gee, an AI from Project Gee. We can just chat, or I can help you understand your rights in a B.C. hospital. What’s on your mind?','intro']
  const abilities=['We can talk, work out a calculation or try a riddle. I can also explain B.C. patient rights and help you find the words to ask for something.']
- const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there)?(?: gee(?: agent)?)?(?: |$)/
+ const greet=/^(?:hi+|hey+|hel+o+|hallo|hiya|howdy|yo|good (?:morning|evening|afternoon))(?: there| again)?(?: gee(?: agent)?)?(?: |$)/
  // Accept greeting punctuation without dropping identifiers or changing arithmetic.
  const conversationalWords=s=>s.replace(/👋\uFE0F?[🏻-🏿]?\uFE0F?|[🙂😊😀]/gu,' ')
-  .replace(/[,.?!—–“”"]+/g,' ').replace(/\s+-+\s*$/,'').replace(/\s+/g,' ').trim()
+  .replace(/[,.?!:;()—–“”"-]+/g,' ').replace(/\s+/g,' ').trim()
  function greetedRights(s,pattern){
   const words=conversationalWords(s)
   return greet.test(words)&&pattern.test(words.replace(greet,''))
@@ -29,8 +29,8 @@ function conversation(page,normal){
   if(/^(?:who (?:made|created|built|designed) (?:you|gee|project gee)|where (?:did you come from|are you from))$/.test(t))
    return ['Gabriel Henderson started Project Gee to help people understand their rights in B.C. hospitals.']
   if(/^(?:what (?:else )?(?:can (?:you|u) (?:do(?: for me)?|help (?:me )?with)|do you do|can i ask(?: you)?)|how (?:can|do) you help(?: me)?|can you help me|can i ask (?:you )?(?:a question|something)|what should i ask)$/.test(t)||topic==='intro'&&more)return abilities
-  if((!t&&greet.test(words))||words==='gee'||/^👋[\u{1F3FB}-\u{1F3FF}]?\uFE0F?[!.?]*$/u.test(s))
-   return [topic==='hello'?'I’m here. What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
+  if((!t&&greet.test(words))||words==='gee'||(!words&&s.includes('👋')))
+   return [topic==='hello'?'Hi again 👋 What would you like to talk about?':'Hey, I’m Gee 👋 How’s your day going?','hello']
   if(/^(?:how (?:are|r|ar) (?:you|u|yu|yiou)(?: doing| feeling)?(?: today)?|how(?:s| is) (?:it going|your day(?: going)?|everything)|whats up|what is up|sup|and you|what about you|how about you|hru|how do you feel)$/.test(t))
    return ['I’m here and ready to chat. How are things going for you?','hello']
   // Match both parts of a reciprocal greeting. Never drop an unknown suffix.

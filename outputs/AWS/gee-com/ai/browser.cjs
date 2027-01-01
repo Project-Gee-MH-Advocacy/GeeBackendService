@@ -94,10 +94,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await input.fill(early);await send.click()
     await p.locator('dialog .chat-more summary').click()
     await p.locator('dialog .erase').click()
-    await input.fill('hello 👋');await send.click()
+    await input.fill('hi; 👋');await send.click()
     const greeting=p.locator('dialog .gee-turn')
     assert.match(await greeting.innerText(),/I’m Gee/)
-    assert.equal(await greeting.locator('.fact-checker-confidence').count(),0)
+    assert.equal(await greeting.locator('.fact-checker-confidence,.answer-sources,.chat-checks').count(),0)
+    assert.equal(await p.locator('dialog .practical-picker').count(),0)
     assert.deepEqual(requests,[])
     await p.locator('dialog .chat-more summary').click()
     await p.locator('dialog .erase').click()
@@ -196,12 +197,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    console.log('PASS numeric reports for greetings, checked help, a genuine miss and privacy',width)
    const beforeChat=metrics.length
    const chatTurns=[
-    ['hi',/I’m Gee/],['Pretty good, thanks! How about you?',/Glad.*ready to chat/],
+    ['hi',/^(Hey|Hi), I’m Gee/],['Pretty good, thanks! How about you?',/Glad.*ready to chat/],
     ['I’m doing well. How are you?',/Glad.*ready to chat/],['Can we just talk?',/riddle/],
     ['Sure, let’s try a riddle.',/keys/],['Can I have a hint?',/type/],
     ['Is it a keyboard?',/got it/],
-    ['hi -',/I’m Gee|I’m here/],['Hi, how are you?',/I’m Gee|I’m here/],
-    ['Hello Gee 👋🏽',/I’m Gee|I’m here/],['👋',/I’m Gee|I’m here/],
+    ['hi -',/I’m Gee/],['hi;',/^Hi again/],['Hi, how are you?',/ready to chat/],
+    ['Hello Gee 👋🏽',/^Hi again/],['👋',/^Hi again/],
     ['Thanks!',/^You’re welcome/],['Bye',/^Take care/]
    ]
    for(const [text,pattern] of chatTurns){
@@ -209,18 +210,24 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const bubble=p.locator('dialog .chat-exchange').last()
     assert.match(await bubble.locator('.answer-text').innerText(),pattern)
     assert.equal(await bubble.locator('.ai-request,.answer-sources,.chat-checks,.fact-checker-confidence').count(),0)
+    assert.equal(await p.locator('dialog .practical-picker,dialog select[aria-label="Browse questions by topic"]').count(),0)
     assert.equal(await bubble.locator('.gee-bubble .speaker strong').innerText(),'Gee Agent')
     await fit()
    }
    await p.waitForLoadState('networkidle')
    assert.deepEqual(metrics.slice(beforeChat),Array(chatTurns.length).fill('a00007'))
    // A salutation must not turn a prepared rights answer into a model call.
-   await ask('Hi, what are my rights?')
+   await ask('Hi; what are my rights?')
    await p.waitForLoadState('networkidle')
    const rightsReply=p.locator('dialog .gee-turn').last()
    assert.match(await rightsReply.locator('.direct-source').first().getAttribute('href'),/#section34$/)
    assert.equal(await rightsReply.locator('.ai-request,.local-reference').count(),0)
+   assert.equal(await rightsReply.getByRole('meter').getAttribute('aria-valuetext'),'High')
+   assert.equal(await p.locator('dialog .practical-picker').count(),0)
    assert.equal(metrics.length,beforeChat+chatTurns.length+1)
+   await ask('Hi-Gee!')
+   assert.match(await p.locator('dialog .gee-turn').last().innerText(),/I’m Gee/)
+   assert.equal(await p.locator('dialog .gee-turn .fact-checker-confidence').count(),1)
    assert.deepEqual(requests,['status'])
    await clearChat()
    console.log('PASS local greetings, thanks and goodbyes without a score, echo or AI request',width)
