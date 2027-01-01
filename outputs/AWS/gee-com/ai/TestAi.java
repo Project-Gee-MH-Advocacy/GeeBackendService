@@ -931,6 +931,16 @@ public final class TestAi {
             check(!draft.containsKey("answer"), "writer received answer");
             for (Object row : map(draft.get("sources")).values()) check(!map(row).containsKey("claim"), "writer received claim");
             var rows = map(aws.message(1).get("claims"));
+            for (int i = 0; i < plan.size(); i++) {
+                String original = string(plan, i, 1);
+                String field = "claim" + (i + 1);
+                eq(string(rows, field, "passage"), original);
+                if (original.contains("written reasons for involuntary detention")
+                        || original.contains("service intake coordinator for help at")
+                        || original.startsWith("(7) An application for a hearing under section 25")) {
+                    check(!original.equals(string(draft, "sources", field, "passage")), "simplify welcome wording");
+                }
+            }
             eq(rows.values().stream().map(row -> at(row, "claim")).toList(), claims);
             eq(out.get("ask"), answers.get("ask"));
             eq(out.get("answer"), String.join(" ", claims));

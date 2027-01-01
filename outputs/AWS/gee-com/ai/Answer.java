@@ -778,6 +778,29 @@ final class Answer {
         }
     }
 
+    // Give the writer short reading notes instead of legal prose for the welcome topics.
+    // Match the exact reviewed excerpt so a source edit cannot silently reuse old notes.
+    // facts() and verifyGuided() still use the untouched plan and original passages.
+    private static String welcomeNote(String key, String excerpt) {
+        return switch (key + "|" + excerpt) {
+            case "viewCertificate|A patient may ask to see the certificate showing the written reasons for involuntary detention." ->
+                "you can ask to see the certificate; it says in writing why you have to stay";
+            case "R11|(7) An application for a hearing under section 25 of the Act must be in Form 7." ->
+                "to ask for a review hearing: must use Form 7";
+            case "R6|(2) A hearing may be requested only after a second medical certificate respecting the patient is received by the director under section 22 (2) of the Act." ->
+                "you can ask for the hearing only after the director gets your second medical certificate";
+            case "R6|(3) A request for a hearing must be delivered to the director. (4) On receiving a request for a hearing, the director must deliver it to the review panel office" ->
+                "the request must go to the director first; the director must then send it to the review panel office";
+            case "contact|In current service areas, the hospital treatment team can complete and submit a Request for Rights Advice with you." ->
+                "where this service is offered: your hospital care team can fill out and send the Request for Rights Advice form with you";
+            case "contact|If they do not help with the form, contact the service intake coordinator for help at 604-681-4070." ->
+                "if the team does not help with the form: call 604-681-4070 for help";
+            case "contact|That number does not take individual bookings." ->
+                "you cannot book an appointment at that number";
+            default -> null;
+        };
+    }
+
     private Map<String, Object> grounded(String profile, String question, String style, List<?> plan, Object points) {
         List<?> steps = null;
         for (var entry : obj(config.get("reader_topics")).entrySet()) {
@@ -823,6 +846,12 @@ final class Answer {
                 if (procedure.get(n) instanceof String note && !note.isEmpty()) source.put("passage", note);
                 source.remove("reference");
                 source.put("focus", list(points).get(n));
+            }
+            String note = welcomeNote(key, excerpt);
+            if (note != null) {
+                source.remove("reference");
+                source.put("passage", note);
+                description = "Speak directly to the reader. Use you, short words and active verbs. Keep every condition in the note.";
             }
             props.put(field, map("type", "string", "description", description));
             sources.put(field, source);
