@@ -1216,6 +1216,8 @@ public final class TestAi {
         eq(Answer.everyday("Only after Form 7 arrives, you may ask for help within 48 hours."),
                 "Only after Form 7 arrives, you may ask for help within 48 hours.");
         eq(Answer.everyday("You are not required to apply."), "You are not required to apply.");
+        eq(Answer.everyday("An interpreter is available at no cost to you."), "An interpreter is available for free.");
+        eq(Answer.everyday("At no cost to the patient."), "At no cost to the patient.");
         requestGates();
         completion();
         workerFaults();
