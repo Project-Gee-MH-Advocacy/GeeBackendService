@@ -81,6 +81,7 @@ function installGeePreview(){
     <div class="gp-log" role="log" aria-label="Gee’s replies" aria-live="polite"></div>
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
+   <button type="button" class="gp-jump" hidden>See questions</button>
    <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask about rights or Form 7"></textarea>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small>Keep names and medical details out of chat. I’m not a doctor or lawyer. My answers never replace your care team’s instructions.</small></div>`
@@ -251,6 +252,28 @@ function installGeePreview(){
    q('.gp-forget').hidden=!name
   }
   const sendButton=q('.gp-send')
+  const jump=q('.gp-jump'),composer=q('.gp-compose')
+  function updateJump(){
+   const last=options.lastElementChild
+   // Measure against the composer so the shortcut cannot keep itself visible.
+   jump.hidden=!log.childElementCount||!last||last.getBoundingClientRect().bottom<=composer.getBoundingClientRect().top+1||
+    options.offsetTop<=scroll.scrollTop+1
+  }
+  scroll.addEventListener('scroll',updateJump,{passive:true})
+  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>requestAnimationFrame(updateJump))
+  for(const part of [scroll,log,options,q('.gp-intro')])resize?.observe(part)
+  jump.onclick=()=>{
+   scroll.scrollTop=options.offsetTop
+   options.querySelector('button')?.focus({preventScroll:true})
+  }
+  function reveal(turn){
+   jump.hidden=true
+   input.focus({preventScroll:true})
+   // A tall draft can scroll the whole welcome page behind the fixed header.
+   if(window.scrollY&&root.getBoundingClientRect().bottom+window.scrollY<=innerHeight)window.scrollTo(0,0)
+   scroll.scrollTop=Math.max(0,turn.offsetTop-8)
+   updateJump()
+  }
   function updateSend(){
    sendButton.disabled=!input.value.trim()
    if(!('fieldSizing' in input.style)){
@@ -279,12 +302,14 @@ function installGeePreview(){
   const practical=geePractical.chat(options,choose)
   function restart(){
    practical.clear()
+   jump.hidden=true
    log.replaceChildren();setDraft('');topic=''
    greet();suggest(['rights','advisor','complaint'])
    scroll.scrollTop=0
   }
   function close(restore=true){
    clearTimeout(timeout)
+   resize?.disconnect()
    root.remove();log.replaceChildren();input.value='';topic=''
    main.removeAttribute('inert')
    document.body.classList.remove('gee-open')
@@ -326,7 +351,7 @@ function installGeePreview(){
     const audit=[],ok=practical.reply(local,t,content,audit)
     groupSources(content,geeFactChecker.prepared(ok?1:4,audit))
     card.append(content);log.append(card)
-    input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,card.offsetTop-12)
+    reveal(card)
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
     return
    }
@@ -381,7 +406,7 @@ function installGeePreview(){
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])
-   input.focus({preventScroll:true});scroll.scrollTop=Math.max(0,turn.offsetTop-12)
+   reveal(turn)
    void countAnswer(reply,passed,!a,performance.now()-start>=2000,result,audit)
   }
   q('.gp-forget').onclick=()=>{

@@ -1136,7 +1136,9 @@ body.gee-open>.gee-preview{display:flex;flex-direction:column;width:min(96%,860p
 .gp-intro h1{overflow-wrap:anywhere;font:600 clamp(34px,4vw,50px)/1.15 Georgia,serif;color:#064f4e;letter-spacing:-.04em;margin:12px auto}
 .gp-intro p{margin:6px auto;max-width:54ch;text-wrap:balance}
 .gp-options,.gp-log,.gp-compose{padding:16px clamp(12px,3vw,32px)}
+.gp-log{padding-bottom:0}
 .gp-log:empty{display:none}
+.gp-log>div:last-child>div{margin-bottom:0}
 .gp-log>div>p,.gp-log>div>div{width:fit-content;max-width:94%;border-radius:22px;padding:14px 19px;margin:12px 0;background:#edf5f3;white-space:pre-line}
 .gp-log>div>p{margin-left:auto;background:#d8eee7;color:#194e4c;font-size:.96em}
 .gp-log>div>div{background:#e1f6e8;border:1px solid #b9e3c9;border-radius:5px 18px 18px;max-width:min(100%,42rem);padding-bottom:5px;color:#10372f;font-size:clamp(1.0625rem,1rem + .3vw,1.1875rem);line-height:1.5;overflow-wrap:anywhere}
@@ -1146,7 +1148,7 @@ body.gee-open>.gee-preview{display:flex;flex-direction:column;width:min(96%,860p
 .gp-log .gee-practical .review-note{font-size:.875rem}
 .gp-log details{margin:10px 0 0;font-size:.92em}
 .gp-log summary{color:#00675c;cursor:pointer;font-weight:600;padding:10px 0}
-.gp-log .gp-sources{font-size:1rem;border-top:1px solid #bedfca}
+.gp-log .gp-sources{padding:0;font-size:1rem;border-top:1px solid #bedfca}
 .gp-log .gp-sources>summary{display:flex;align-items:center;gap:.65em;list-style:none;min-height:44px;color:#46636a;font-size:.875rem;font-weight:500}
 .gp-log .gp-sources>summary::-webkit-details-marker{display:none}
 .gp-log .gp-sources>summary::before{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg)}
@@ -1154,6 +1156,7 @@ body.gee-open>.gee-preview{display:flex;flex-direction:column;width:min(96%,860p
 .gp-log .gp-sources>a{display:block;padding:10px 0;min-height:44px}
 .gp-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .gp-options button{text-align:left;white-space:normal;font-size:.97em}
+.gee-preview .gp-jump{align-self:center;border:0;font-size:.9em;min-height:44px}
 .gp-compose{border-top:1px solid #e2ebea}
 .gp-compose>div{align-items:flex-end}
 .gp-compose textarea{flex:1;min-width:0;box-sizing:border-box;field-sizing:content;line-height:1.5;min-height:min(2lh + 28px,30dvh);max-height:min(5lh + 28px,30dvh);padding:13px 15px;resize:none;overflow-y:auto;color:#113949;border:1px solid #789aa3;border-radius:16px;background:white}
@@ -1387,6 +1390,14 @@ dialog.gp-issue :focus-visible,button.gp-report:focus-visible{outline:3px solid 
  .gee-preview .gp-options button{padding-block:4px;font-size:15px}
 }
 @media(max-width:495px){.gee-preview .gp-bar:has(.gp-report)>b{display:none}.gee-preview .gp-bar:has(.gp-report){justify-content:space-between;flex-wrap:wrap}.gee-preview .gp-bar .gp-report{padding:6px 8px}}
+/* Keep starter questions full width. Short phones need room for the reply too. */
+@media(max-width:680px) and (max-height:650px){
+ .gp-log>div>div{padding:10px 12px;line-height:1.4}
+ .gp-log>div>div:has(>.gp-sources){padding-bottom:3px}
+ .gp-log .gp-sources{margin-top:6px}
+ .gp-log:not(:empty)+.gp-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));padding-block:8px;gap:4px}
+ .gp-log:not(:empty)+.gp-options button{font-size:.875rem;line-height:1.25;padding:5px 3px}
+}
 /* Keep the two lines of the name together without squeezing the separators. */
 .masthead .lockup .brandText{gap:3px}
 .masthead .lockup .wordmark{text-align:center;letter-spacing:.026em}

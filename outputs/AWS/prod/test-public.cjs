@@ -171,6 +171,38 @@ const root=process.argv[2]
   await ask('Hi, hi! Can you help me?')
   assert.match(await lastTurn.innerText(),/stay with me while I work out what to ask/)
   assert.equal(await lastTurn.locator('[role=alert]').count(),0)
+  const jump=demo.getByRole('button',{name:'See questions',exact:true})
+  const choices=demo.locator('.gp-options button')
+  const inView=el=>{
+   const view=el.closest('.gp-scroll').getBoundingClientRect(),box=el.getBoundingClientRect()
+   return box.top>=view.top-1 && box.bottom<=view.bottom+1
+  }
+  for(const [width,height] of [[1280,720],[375,667],[320,568]]){
+   await demo.setViewportSize({width,height})
+   await demo.click('.gp-clear')
+   assert(await jump.isHidden())
+   for(const question of ['What are my rights?','How do I request a review hearing?','What can I say?']){
+    await ask(question)
+    assert(await lastTurn.evaluate(inView),width+'px reply')
+    assert.equal(await choices.count(),3)
+    for(const choice of await choices.all())assert(await choice.evaluate(inView),width+'px follow-up')
+    assert(await jump.isHidden())
+   }
+  }
+  // Opening the checks pushes the questions down. Jump without picking one or losing a draft.
+  await field.fill('Keep this draft')
+  const more=lastTurn.locator('.gp-sources > summary')
+  await more.press('Enter')
+  await jump.waitFor()
+  await more.press('Enter')
+  await jump.waitFor({state:'hidden'})
+  await more.press('Enter')
+  await jump.press('Enter')
+  assert(await choices.first().evaluate(el=>el===document.activeElement))
+  assert(await choices.first().evaluate(inView))
+  assert.equal(await field.inputValue(),'Keep this draft')
+  assert.equal(await demo.locator('.gp-log>div').count(),3)
+  await demo.setViewportSize(previousSize)
   const checkedOffset=bodies.length
   await demo.click('.gp-clear')
   await ask('   ')
