@@ -39,7 +39,33 @@ sh deploy/plan.sh enable live.json live.html enable-plan --verified "$(cat build
 
 6. Publish the paired page using the website process above. Test an existing tab and a fresh tab, including a sourced answer and follow-up, on both domains. Keep both slots available. A rollback switches PageKey back to the previous immutable page while both revisions are still routed. Verify it before withdrawing a faulty mapping. PageKey is authoritative if a page switch fails after enabling a candidate. A later drain reconciles outputs with the served revision.
 
-### First migration of an inline router
+### Keep both revisions during router migration
+
+Use this route when the old and new catalogues both need to work. Skip the slot drain and page switch. The [offline planner](RouterMigration.java) preserves both gateways, all workers, chat settings, roles and stack parameters. Each step compares the current template with the expected result of all preceding steps and checks that the full page still matches the original. Ordinary slot release commands stop while the temporary router exists.
+
+Build and verify the JAR as above. Obtain a separate routing review covering the temporary function and its invocation permission. The function reuses `RouterRole`. Its permission must match the existing API Gateway grant for the default stage and `POST /gee-answer`. The planner rejects a wider grant.
+
+1. Save the original unmodified answer template as `base.json` and the complete PageKey object as `base.html`. Retain both for the whole migration. Record the parameters and stack update times separately. Confirm readiness through both domains for both revisions.
+2. Pin the verified gateway JAR in the existing versioned private bucket. Provide exactly `CodeKey` and `CodeVersion` in `router.json`. Use the key `releases/answer/<16-digit hex revision>/<64-digit SHA-256>/gee-answer.jar` and the immutable object version. Verify the digest of that version independently. The JAR supplies only the router handler for this operation.
+3. Before **each** step, refresh `live.json` and `live.html` from AWS. Compare parameters and update times with the last completed operation. Stop if anyone else changed either stack. Run one command for the selected phase and review its change set before applying it through the approved infrastructure path.
+
+```sh
+phase=prepare
+sh deploy/plan.sh router live.json live.html "plan-$phase" \
+    --phase "$phase" --baseline base.json --baseline-page base.html --artifacts router.json
+```
+
+| Phase | Expected change | Verify before proceeding |
+| --- | --- | --- |
+| `prepare` | Add `TemporaryRouter` and `TemporaryInvoke` | Confirm the Java 21 handler, role, hash and exact invocation scope. Invoke the disconnected function with synthetic events for both revisions. |
+| `transfer` | Point `Target` at the temporary router | Confirm both domains and both revisions, then wait at least the gateway timeout for in-flight calls. |
+| `convert` | Update only the disconnected `Router` | Check its Java 21 handler and hash against the temporary function and repeat the private tests. |
+| `return` | Point `Target` back at `Router` | Repeat the public checks and wait for in-flight calls to finish. |
+| `finish` | Remove only the two temporary resources | Confirm both revisions remain available and the page, roles and answer packages are unchanged. |
+
+Use synthetic status, a sourced question and fictional consented chat where enabled. A disabled chat gate must still reject chat. Confirm no request reaches both slots. Keep each verified template for rollback. To reverse the switch, retrace the completed steps one at a time, checking the target before changing a disconnected function. Never restore the inline runtime on a function receiving traffic.
+
+### First migration of an inline router with a slot release
 
 The planner can send requests directly to the live answer function only when its chat setting already matches the served revision. A direct route cannot enforce a disabled chat revision. If chat is disabled, keep the current router in place. Never enable chat just to pass the migration check.
 
