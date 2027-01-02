@@ -1145,6 +1145,7 @@ textarea:not([aria-keyshortcuts]:placeholder-shown)+#send-keys{display:none}
 @media(max-width:679px){
  .chat-hello{--pad:14px;background-position:center,69% calc(100% - 42px)}
  .chat-hello .about-chat{margin-top:12px;padding-top:10px}
+ .chat-prompts{padding-inline:0}
  .chat-prompts button{font-size:.94rem}
  .gee-turn :is(.ai-explanation,.answer-text){line-height:1.43}
  .turn-cue{margin-top:5px}
