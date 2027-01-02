@@ -80,6 +80,15 @@ async function visit(ctx, origin, routes, url, fault='', privateMode=false) {
           return await route.fulfill({status:204})
         }
         if(key==='/visitor-count') return await route.fulfill({status:200,body:'0'})
+        // Home and My Story load public counts when the share panel nears the viewport.
+        if(key==='/statistics/summary') {
+          const h=await request.allHeaders()
+          if(!['projectgee.com','www.projectgee.com'].includes(u.host)||!['/','/my-story'].includes(url)||
+             u.href!==origin+key||request.method()!=='GET'||request.resourceType()!=='fetch'||
+             request.postData()!==null||h.cookie||h.authorization||h.referer)
+            throw Error('unexpected statistics request')
+          return await route.fulfill({json:{version:1,pageViews3d:null}})
+        }
         if(key==='/answer-metrics') return await route.fulfill({status:204})
         if(key==='/gee-answer') return await route.fulfill({json:{state:'offline'}})
         const document = request.isNavigationRequest() && key===url && !u.search
