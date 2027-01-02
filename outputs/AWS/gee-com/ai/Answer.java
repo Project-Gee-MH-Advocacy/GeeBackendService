@@ -327,7 +327,7 @@ final class Answer {
         }
         if (words.isEmpty() || CONTACT.matcher(plain).find() || PRIVATE_TOPIC.matcher(words).find()) return false;
         if (has("[*#\\x60]|\\b(?:user|assistant|system|tool|admin)\\s*:", plain)) return false;
-        if (assistant) return EMOJI.matcher(text).results().count() <= 10 && !UNSAFE_REPLY.matcher(words).find()
+        if (assistant) return EMOJI.matcher(text).results().count() <= 3 && !UNSAFE_REPLY.matcher(words).find()
                 && !Pattern.compile("(?i:\\b(?:i am|i['’]?m)) (?!Gee\\b)[A-Z][a-z]+\\b").matcher(plain).find();
         return !has("[\\p{N}_:]|[^\\x20-\\x7E’‘“”–—…]", plain)
                 && !Pattern.compile("[a-z][A-Z][a-z]|\\b[A-Z][a-z]+ [A-Z][a-z]+\\b").matcher(plain).find()

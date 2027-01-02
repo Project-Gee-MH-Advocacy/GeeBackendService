@@ -808,6 +808,10 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(identity.includes('bring a little delight')&&identity.includes('darkest moment'))
     assert(!identity.includes('romance'))
     const personality=md.slice(md.indexOf('## 4. Personality'),md.indexOf('### 4.1'))
+    assert(personality.includes('up to 3 emojis per reply'))
+    const emojis=[...personality.matchAll(/^- (\p{Emoji_Presentation}) (.+)$/gmu)]
+    assert.deepEqual(emojis.map(row=>row[1]),[...'👋🙂🎉🌱💡🧩🎲📚🎵🐧'])
+    assert.equal(new Set(emojis.map(row=>row[2])).size,10)
     assert(personality.includes('Never flirt back or shame them.'))
     assert(personality.includes('- **Neutral.** Answer directly without guessing how they feel.'))
     assert(personality.includes('- **Scared.** Acknowledge the fear.'))

@@ -175,7 +175,7 @@ public final class TestAi {
             String instruction = string(request, "system", 0, "text");
             if (checkedPrompts.add(instruction)) eq(repeatedInstruction(instruction), "");
             eq(instruction.contains("under 45 words"), "chat_reply".equals(name));
-            eq(instruction.contains("up to 10 emojis per reply"), !AUDIT.equals(name));
+            eq(instruction.contains("up to 3 emojis per reply"), !AUDIT.equals(name));
             eq(instruction.contains(Prompts.text("probe#private")), "submit_body".equals(name));
             // Reviewers evaluate the submitted claims independently of all drafting examples.
             eq(instruction.startsWith("# Gee Operating Contract v"), !AUDIT.equals(name));
@@ -1164,16 +1164,18 @@ public final class TestAi {
         aws.structured(with(answerFields, "reply", intro.get("assistant")), PASS);
         state(chat("basketball", List.of()), "chat");
         eq(aws.message(0).get("history"), List.of());
-        String ten = "Here are 10 clues for the game. 👋🏽🎉🐧🌲🏀☀️🐟🇨🇦🚲1️⃣";
-        aws.structured(with(answerFields, "reply", ten), PASS);
-        eq(request(200, body), obj("state", "chat", "reply", ten));
-        eq(request(200, chat(message, List.of(with(intro, "assistant", ten)))), obj("state", "chat", "reply", ten));
-        String eleven = ten + "⭐";
-        aws.structured(with(answerFields, "reply", eleven), PASS);
-        eq(request(200, body), withheld);
-        aws.resetCalls();
-        eq(request(200, chat(message, List.of(with(intro, "assistant", eleven)))), withheld);
-        eq(aws.routes, List.of());
+        for (String three : List.of("Welcome! 👋 The penguin 🐧 solved the puzzle. 🎉",
+                "Here are 3 clues for the game. 👋🏽🇨🇦1️⃣")) {
+            aws.structured(with(answerFields, "reply", three), PASS);
+            eq(request(200, body), obj("state", "chat", "reply", three));
+            eq(request(200, chat(message, List.of(with(intro, "assistant", three)))), obj("state", "chat", "reply", three));
+            String four = three + "🧩";
+            aws.structured(with(answerFields, "reply", four), PASS);
+            eq(request(200, body), withheld);
+            aws.resetCalls();
+            eq(request(200, chat(message, List.of(with(intro, "assistant", four)))), withheld);
+            eq(aws.routes, List.of());
+        }
         aws.structured(with(answerFields, "reply", "The Sun is the largest object in our solar system."), PASS);
         state(chat("Tell me about the solar system.", List.of()), "chat");
         eq(aws.message(0).get("history"), List.of());
