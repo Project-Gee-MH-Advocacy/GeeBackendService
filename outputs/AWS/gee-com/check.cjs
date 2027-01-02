@@ -585,6 +585,18 @@ async function checkPhoneChat(browser,html){
      const menu=await p.locator('#phone-nav-toggle').boundingBox()
      const brand=await p.locator('.masthead .brand').boundingBox()
      assert(menu.x+menu.width<=left.x&&left.x+left.width+12<=brand.x&&brand.x+brand.width+12<=right.x)
+     if(width===320){
+       const wide=await p.locator('.masthead .brand').evaluate(el=>{
+         const text=[...el.querySelectorAll('.wordmark,.motto')]
+         const fonts=text.map(node=>node.style.fontFamily)
+         text.forEach(node=>node.style.fontFamily='Arial,sans-serif')
+         const rect=el.getBoundingClientRect().toJSON()
+         text.forEach((node,i)=>node.style.fontFamily=fonts[i])
+         return rect
+       })
+       assert(left.x+left.width+12<=wide.left&&wide.right+12<=right.x,
+         'Keep 12px beside both header controls with the Arial fallback')
+     }
    }else{
      const nav=await p.locator('header nav').boundingBox()
      assert(left.x+left.width+16<=nav.x&&nav.x+nav.width+16<=right.x)
