@@ -23,6 +23,7 @@ import static java.util.stream.Collectors.joining;
 public final class SiteBuild {
     private static final String PAGE = "<!--GEE_PAGE-->";
     private static final String ESSAY = "<!--GEE_ESSAY-->";
+    private static final Pattern REVISION = Pattern.compile("\\{\"version\":\"([0-9a-f]{16})\",");
     private static final String TITLE = "Project Gee | Help for involuntary patients in B.C.";
     private static final String STATS = "/* INSERT_STATS */";
     private static final String HOW = "<!--GEE_HOW_IT_WORKS-->";
@@ -213,7 +214,7 @@ public final class SiteBuild {
         return replace(script, items, "const _g=Object.freeze(" + Json.stringify(phrases) + ")\n" + items);
     }
 
-    private static String scripts(String browser, Path bridgePath) throws IOException {
+    private static String scripts(String browser, String catalogue) throws IOException {
         String evidence = pinned("../evidence.json", "47511d4cd214074bb587df211ff209a628e4991ca0a8ff491502a2e7203f534c");
         String policy = pinned("../check-evidence.js", "7dc70e1c661ea968c0bc7a254e27ce2f5c25ce71f3d888e654c9a35c43bda8b9");
         String reviewed = pinned("reviewed.json", "d690dd8a9785044fdfa7490977fcb8255e13b2e666e2ab6bc16a57b724da5b13");
@@ -228,7 +229,6 @@ public final class SiteBuild {
             check(Json.parse(packed).equals(Json.parse(literal)), "Changed guide data");
             practical = replace(practical, literal, packed);
         }
-        String catalogue = Files.readString(bridgePath);
         check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
         exclude(catalogue, "<");
         String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
@@ -409,7 +409,34 @@ public final class SiteBuild {
         return output;
     }
 
-    static String build(Path bridge, boolean offline) throws IOException {
+    // A page-only build can keep the deployed gateway only for an identical public catalogue.
+    // Accept a rendered page for local checks or the complete page and story from PageKey.
+    static String matchingCatalogue(String snapshot, String generated) {
+        String[] docs = snapshot.split(ESSAY, 3);
+        check(docs.length <= 2 && count(docs[0], PAGE) == (docs.length == 2 ? 4 : 0), "Incomplete page or story");
+        var expected = object(Json.parse(generated));
+        String marker = "\nconst catalog=";
+        String selected = null;
+        for (String doc : docs) {
+            check(doc.startsWith("<!doctype html>") && doc.stripTrailing().endsWith("</html>"),
+                    "Expected a complete Gee page");
+            int start = unique(doc, marker + "{") + marker.length();
+            int end = doc.indexOf('\n', start);
+            check(end > start, "Missing end of catalogue");
+            String line = doc.substring(start, end);
+            var revision = REVISION.matcher(line);
+            check(revision.lookingAt(), "Invalid page revision");
+            // Only the revision can differ. Never incorporate markup or other fields from a snapshot.
+            expected.put("version", revision.group(1));
+            String candidate = Json.stringify(expected);
+            check(line.equals(candidate), "Public catalogue changed. Build the gateway and page together.");
+            check(selected == null || selected.equals(line), "Page and story revisions differ");
+            selected = candidate;
+        }
+        return selected;
+    }
+
+    static String build(String bridge, boolean offline) throws IOException {
         String app = read("../../app.js"), styles = read("../../style.css");
         String js = section(app, " /* Shared source browser */", " /* End shared source browser */");
         String css = section(styles, "/* Project Gee public catalogue */", "/* End Project Gee public catalogue */");
@@ -515,9 +542,17 @@ public final class SiteBuild {
 
     public static void main(String[] args) throws IOException {
         boolean offline = args.length == 3 && args[2].equals("--offline");
-        check(args.length == 2 || offline, "Usage: SiteBuild PAGE BRIDGE_JSON [--offline]");
+        boolean match = args.length == 4 && args[2].equals("--match-page");
+        check(args.length == 2 || offline || match, "Usage: SiteBuild PAGE BRIDGE_JSON [--offline | --match-page SNAPSHOT]");
         Path destination = Path.of(args[0]);
-        String output = build(Path.of(args[1]), offline);
+        String bridge = Files.readString(Path.of(args[1]));
+        if (match) {
+            Path snapshot = Path.of(args[3]);
+            check(Files.size(snapshot) <= 8_388_608, "Oversize page snapshot");
+            bridge = matchingCatalogue(Files.readString(snapshot), bridge);
+            System.out.println("Page uses existing gateway revision " + object(Json.parse(bridge)).get("version"));
+        }
+        String output = build(bridge, offline);
         if (offline) offline(destination, output);
         else Files.writeString(destination, output, StandardOpenOption.CREATE_NEW);
     }

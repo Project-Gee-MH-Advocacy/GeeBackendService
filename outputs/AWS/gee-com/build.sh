@@ -3,14 +3,18 @@
 set -euo pipefail
 umask 077
 usage() {
-  echo 'Usage: bash build.sh test | answer NEW_DIRECTORY | patient FILE [--offline] | founder ZIP | sites NEW_DIRECTORY' >&2
+  echo 'Usage: bash build.sh test | answer NEW_DIRECTORY | patient FILE [--offline | --match-page SNAPSHOT] | founder ZIP | sites NEW_DIRECTORY' >&2
   exit 2
 }
 mode=${1:-}
 case "$mode" in
   test) [[ $# == 1 ]] || usage ;;
   answer|founder|sites) [[ $# == 2 && -n $2 ]] || usage ;;
-  patient) [[ ( $# == 2 || ( $# == 3 && $3 == --offline ) ) && -n $2 ]] || usage ;;
+  patient)
+    [[ $# -ge 2 && -n $2 && ( $# == 2 || ( $# == 3 && $3 == --offline ) ||
+        ( $# == 4 && $3 == --match-page && -n $4 ) ) ]] || usage
+    if [[ $# == 4 && $4 != /* ]]; then set -- "$1" "$2" "$3" "$PWD/$4"; fi
+    ;;
   *) usage ;;
 esac
 dest=${2:-}

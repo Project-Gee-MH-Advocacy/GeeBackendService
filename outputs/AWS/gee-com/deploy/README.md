@@ -12,6 +12,20 @@ See [AWS role path update behavior](https://docs.aws.amazon.com/AWSCloudFormatio
 The production stack uses the existing inline handler. Preserve it for page-only changes. The repository template also supports a separately packaged handler.
 The retired deployment role restricted to editing a fixed reader cannot perform this replacement. Use the approved production deployment identity. Do not expand the DEV roles.
 
+### Build a page for the existing gateway
+
+For a website-only change, save the current PageKey object as `live.html` outside the checkout. Check its digest against the deployed key. From the gee-com directory, run the offline build with a new destination.
+
+```sh
+bash build.sh patient ../candidate.html --match-page ../live.html
+node fact-checker-test.cjs ../candidate.html
+node ai/browser.cjs ../candidate.html
+```
+
+The builder compares the full packed public catalogue with the one generated from this checkout. It requires the same revision in the page and story. Only the revision may differ from the local build. The last revision printed is the one used by both documents. A saved homepage alone is enough for a local preview. Use the full PageKey object for release checks.
+
+Matching catalogue bytes establish that topic codes and evidence match. They cannot establish that the gateway supports a changed request format or policy. Confirm the existing contract, chat permissions, request format and both routed revisions independently. Test a fresh tab and an open tab on both hosts. Keep the previous PageKey for rollback. If the catalogue or gateway behaviour must change, follow the paired release below. Never edit a revision by hand.
+
 ## Gee Agent
 
 The standalone gee-answer.json is input to the planner. Applying it directly would remove the router.
