@@ -402,7 +402,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   summary.hidden=true
   anchor.textContent='Prepared guide'
   turn.id='gee-answer-'+(++answerNumber)
-  for(const [view,other,label] of [[result,guide,'Prepared guide'],[guide,result,'Back to Gee’s answer']]){
+  for(const [view,other,label] of [[result,guide,'Read the guide for this question'],[guide,result,'Back to Gee’s answer']]){
    const change=node('a',label,'guide-link')
    change.href='#'+turn.id
    change.onclick=event=>{
@@ -641,7 +641,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     result.append(quote)
     }
     const sources=node('details','','answer-sources')
-    sources.append(node('summary','Sources and checks'))
+    sources.append(node('summary','See sources for this answer'))
     const links=new Set(reply.cite)
     for(const [key] of conditions)links.add(key)
     if(links.has('Q7'))links.add('Q4')
@@ -675,13 +675,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
     if(turns){
      const more=node('details','','claim-proof')
-     more.append(node('summary','Original AI answer'),node('p',past.opening,'checked-answer'))
+     more.append(node('summary','See Gee’s first answer on this topic'),node('p',past.opening,'checked-answer'))
      result.append(more)
     }
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     sources.append(proof)
-    result.prepend(answerHead(heading,geeFactChecker.meter(reply.confidence??'missing','generated'),sources))
+    const rating=geeFactChecker.meter(reply.confidence??'missing','generated',reply.proof,spans.slice(0,-1))
+    result.prepend(answerHead(heading,rating,sources))
     if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
      const help=node('a','Hospital, doctor and nurse complaint routes','direct-source')
      help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'

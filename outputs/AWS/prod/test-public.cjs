@@ -31,6 +31,7 @@ const root=process.argv[2]
   assert.equal(await sendButton.innerText(),'Send')
   const hint=demo.locator('.gp-compose small')
   const field=demo.locator('.gp-compose textarea')
+  const keys=demo.locator('#gp-keys')
   assert.equal(await hint.innerText(),'AI can make mistakes.')
   assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
   const previousSize=demo.viewportSize()
@@ -38,6 +39,9 @@ const root=process.argv[2]
    await demo.setViewportSize({width,height})
    await demo.waitForFunction(desktop=>document.querySelector('.gp-compose textarea').hasAttribute('aria-keyshortcuts')===desktop,width>900)
    assert.equal(await field.getAttribute('title'),width>900?'Enter for a new line · Ctrl+Enter to send':null)
+   assert.equal(await keys.isVisible(),width<=900)
+   assert.equal(await field.getAttribute('aria-describedby'),width<=900?'gp-keys gp-hint':'gp-hint')
+   if(width<=900)assert.equal(await keys.innerText(),'Enter adds a line.')
    assert(await hint.evaluate(el=>{
     const text=document.createRange()
     text.selectNodeContents(el)
@@ -104,6 +108,7 @@ const root=process.argv[2]
    const empty=await field.boundingBox()
    assert.equal(await field.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
    await field.fill('one\ntwo\nthree\nfour')
+   assert(await keys.isHidden())
    assert(await field.evaluate(el=>getComputedStyle(el).outlineStyle==='none' &&
     parseFloat(getComputedStyle(el.parentElement).outlineWidth)>=2),'One focus ring around the composer')
    assert(Math.abs((await field.boundingBox()).height-empty.height)<1)
@@ -249,6 +254,7 @@ const root=process.argv[2]
   await ask('   ')
   await ask('rights advisor')
   const details=demo.locator('.gp-sources').first()
+  assert.equal(await details.locator(':scope > summary').innerText(),'See sources for this answer')
   assert(await details.locator('.fact-checker-confidence').isHidden())
   assert(await details.locator('.gp-confidence').isHidden())
   await details.locator(':scope > summary').press('Enter')

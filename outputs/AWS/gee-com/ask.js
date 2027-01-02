@@ -307,7 +307,7 @@ function startQuestions(page,countAnswer,activity){
   // Reuse the checked nodes so the source links can still be verified at send time.
   const links=Array.from(turn.querySelectorAll('.direct-source'))
   const sources=node('details','','answer-sources')
-  sources.append(node('summary',links.length?'Sources and checks':'Answer checks'),...links)
+  sources.append(node('summary',links.length?'See sources for this answer':'See how Gee checked this reply'),...links)
   for(const selector of ['.claim-proof','.source-details','.practical-proof','.chat-checks']){
    const detail=turn.querySelector(selector)
    if(detail)sources.append(detail)
@@ -592,15 +592,14 @@ function startQuestions(page,countAnswer,activity){
  }
  const mobile=globalThis.matchMedia?.('(max-width:900px),(pointer:coarse)')
  if(mobile){
+  const keys=field.nextElementSibling
+  keys.id='send-keys'
+  field.setAttribute('aria-describedby','send-keys ask-hint')
   function syncShortcut(){
    field.onkeydown=mobile.matches?null:sendShortcut
-   if(mobile.matches){
-    field.removeAttribute('aria-keyshortcuts')
-    field.removeAttribute('aria-describedby')
-   }else{
-    field.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
-    field.setAttribute('aria-describedby','send-keys')
-   }
+   keys.textContent=mobile.matches?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.'
+   if(mobile.matches)field.removeAttribute('aria-keyshortcuts')
+   else field.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
   }
   syncShortcut()
   mobile.addEventListener('change',syncShortcut)

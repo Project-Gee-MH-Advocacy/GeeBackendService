@@ -1004,9 +1004,6 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .turn-bar .draft-status{font-variant-numeric:tabular-nums}
 .gee-busy .turn-cue{color:#405f6b}
 .gee-busy .chat-prompts,.chat-prompts:empty{display:none}
-.privacy-note{display:flex;gap:.4em;align-items:center}
-.privacy-note:before{content:"";flex:none;width:1em;height:1em;background:currentColor;
- clip-path:polygon(15% 41%,25% 41%,25% 26%,30% 14%,40% 6%,50% 4%,60% 6%,70% 14%,75% 26%,75% 41%,64% 41%,64% 26%,60% 19%,50% 15%,40% 19%,36% 26%,36% 41%,85% 41%,85% 94%,15% 94%)}
 .chat-exchange .gee-bubble{
  container-type:inline-size;
  background:#e1f6e8;border-radius:8px;overflow-wrap:anywhere;
@@ -1016,6 +1013,9 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .gee-turn h3{margin:0 0 .4em;color:#466368;font:500 .94em/1.4 system-ui;letter-spacing:0}
 /* Answer quality */
 /* Pack message details with the answer controls. Keep the composer in the base styles. */
+.privacy-note{display:flex;gap:.4em;align-items:center}
+.privacy-note:before{content:"";flex:none;width:1em;height:1em;background:currentColor;
+ clip-path:polygon(15% 41%,25% 41%,25% 26%,30% 14%,40% 6%,50% 4%,60% 6%,70% 14%,75% 26%,75% 41%,64% 41%,64% 26%,60% 19%,50% 15%,40% 19%,36% 26%,36% 41%,85% 41%,85% 94%,15% 94%)}
 .speaker{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .8em;font-size:.88em;line-height:1.5;margin-bottom:.3em}
 .speaker time{font-variant-numeric:tabular-nums;font-size:.94em;font-weight:450}
 .patient-bubble .speaker{margin:0 .5em 0 0;font-size:inherit}
@@ -1116,12 +1116,11 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 }
 .composer:has(textarea:focus){outline:2px solid var(--teal);outline-offset:-2px}
 .ask-area label{flex:1;min-width:0;position:relative;container-type:inline-size}
-#send-keys{position:absolute;bottom:10px;left:18px;display:flex;align-items:center;gap:5px;
+#send-keys{position:absolute;bottom:10px;left:18px;
  pointer-events:none;color:#506975;font:.8125rem/1.4 system-ui}
-#send-keys kbd{font:inherit}
-textarea:not([aria-keyshortcuts]:placeholder-shown)+#send-keys{display:none}
-@container (width < 12rem){#send-keys{display:none}}
-@media(max-height:420px),(pointer:coarse){#send-keys{display:none}}
+textarea:not(:placeholder-shown)+#send-keys{display:none}
+@container (width < 10rem){#send-keys{display:none}}
+@media(max-height:420px){#send-keys{display:none}}
 .gee .ask-area textarea{
  field-sizing:content;margin:0;min-height:clamp(76px,var(--visible-height,100dvh) * .19,4lh + 28px);max-height:min(5lh + 28px,var(--visible-height,100dvh) * .3);
  padding:13px 16px;background:white;border:1px solid transparent;border-radius:5px;outline:none;
