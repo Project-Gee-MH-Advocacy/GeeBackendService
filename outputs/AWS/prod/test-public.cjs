@@ -377,9 +377,10 @@ const root=process.argv[2]
   await reflectionPage.route('**/*',r=>r.abort())
   const reflection='<article class="reflection"'
   await reflectionPage.setContent(packed.slice(0,packed.indexOf('<!--entry-->'))+packed.slice(packed.indexOf(reflection)))
-  for(const selector of ['header a.hosting','footer a.mac-admin']){
-   assert.equal(await reflectionPage.locator(selector+' > svg.gee-external[aria-label="Opens in a new tab"]').count(),1)
-  }
+  const hosting=reflectionPage.locator('header a.hosting')
+  assert.equal(await hosting.getAttribute('aria-label'),'Explore Amazon Bedrock (opens in a new tab)')
+  assert.equal(await hosting.locator('svg.gee-external').count(),0)
+  assert.equal(await reflectionPage.locator('footer a.mac-admin > svg.gee-external[aria-label="Opens in a new tab"]').count(),1)
   await reflectionPage.close()
   const cardStart='<div class="advocacy" id="advocacy">'
   const directPage=packed.split('<!--entry-->')[0]+'<h1>Patient sign-in</h1><form id="auth" method="post" action="/rights" autocomplete="off"><input type="hidden" name="role" value="3">'+packed.slice(packed.indexOf(cardStart))

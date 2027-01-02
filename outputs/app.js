@@ -17,7 +17,7 @@
  function sync(label){
   const icon=label.querySelector(':scope > svg.gee-external')
   // The reader's two lists of resources are separate from the navigation bar.
-  if(!opensTab(label)||label.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')){
+  if(!opensTab(label)||label.matches('.masthead a.hosting')||label.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')){
    icon?.remove()
    return
   }
