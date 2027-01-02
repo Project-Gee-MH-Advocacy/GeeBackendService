@@ -553,7 +553,7 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.getAttribute('href'),'/my-story')
    assert.equal(await personal.getAttribute('target'),null)
    assert(await personal.isVisible())
-   assert.equal(await personal.textContent(),"Gabriel's Journey →")
+   assert.equal(await personal.textContent(),'My Personal Story →')
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))

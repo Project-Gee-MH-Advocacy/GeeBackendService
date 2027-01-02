@@ -135,7 +135,7 @@ final class PublicTests extends Web {
             var home=c.get(host,"/",200);
             String page=str(home,"body");
             present(page,"id=\"visitorCount\">1,000<","href=\"/rights\">Explore Your Rights","mailto:"+contact,
-                "apple-mobile-web-app-capable","href=\"/manifest.webmanifest\"","class=\"story-action\" href=\"/my-story\">Gabriel's Journey");
+                "apple-mobile-web-app-capable","href=\"/manifest.webmanifest\"","class=\"story-action\" href=\"/my-story\">My Personal Story");
             eq(c.updates.size(),2);check(c.fields().contains("gee_entry"));
             check(!home.containsKey("cookies")&&page.indexOf("let failure='resource'")<page.indexOf("<link rel=\"icon\""));
             var tokens=Pattern.compile("nonce=\"([^\"]+)\"").matcher(page).results().map(r->r.group(1)).toList();
