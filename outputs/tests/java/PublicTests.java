@@ -166,10 +166,13 @@ final class PublicTests extends Web {
             absent(story,"localStorage","<form","essay-water","/story-cover.jpg");
             eq(matches(story,"src=\"data:image/jpeg;base64,"),7L);
             String[] text=story.split("<section class=\"story-source\"",2);
-            absent(text[0].toLowerCase(Locale.ROOT),"least of your concerns","least of her concerns","<span>lol</span>","my answer was three letters long.");
+            absent(story.toLowerCase(Locale.ROOT),"least of your concerns","least of her concerns","16 messages");
+            absent(text[0].toLowerCase(Locale.ROOT),"<span>lol</span>","my answer was three letters long.");
             eq(matches(story,"class=\"story-source\""),2L);eq(matches(text[1],"class=\"source-back\""),4L);
             String[] records=text[1].split("<section class=\"story-source\" id=\"original-email\"",2);
-            present(records[0],"id=\"original-messages\" data-nosnippet","File [number withheld]");
+            present(text[0],"Read 15 messages");
+            present(records[0],"id=\"original-messages\" data-nosnippet","File [number withheld]","15 messages between Gabriel and Grace");
+            eq(matches(records[0],"<span>"),15L);
             eq(matches(records[0],"[\\w.+-]+@[\\w.-]+|\\b[0-9]{6,}\\b"),0L);
             String email=records[1].split("</section>",2)[0];
             present(email,"data-nosnippet","class=\"mail-fields\"","2026-12-24T19:27","Regards,<br>Gabriel");

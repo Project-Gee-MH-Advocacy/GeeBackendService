@@ -22,14 +22,16 @@ main article.gee-story .source-intro h3{font:400 clamp(33px,7.7cqi,55px)/1.09 Ge
 main article.gee-story .source-intro h3 em{color:#08655e}
 main article.gee-story .source-intro time{font:500 1rem/1.5 system-ui;color:#465e66}
 main article.gee-story .source-intro p{margin:.85em auto 0;max-width:39ch;text-align:center;font:italic clamp(17px,3cqi,21px)/1.5 Georgia,serif;color:#3d585e;text-wrap:pretty}
-main article.gee-story .story-source .dec22{border:0;max-width:38rem;padding:0;margin:0 auto 2em;break-inside:auto}
-main article.gee-story .story-source .dec22 p{margin:1em 0 0;line-height:1.45;break-inside:avoid}
-main article.gee-story .dec22 .reply-link{display:block;color:#4f6369;font:italic .86em/1.45 Georgia,serif;padding:3px .6em 6px;max-width:34ch}
+main article.gee-story .story-source .dec22{margin:0 auto 2em}
+main article.gee-story .dec22 .reply-link{
+ display:block;font:400 .86em/1.4 system-ui;color:#595c65;border-inline-start:2px solid #c8ccd5;
+ margin:3px .7em 5px;padding-inline-start:.6em
+}
 main article.gee-story .source-end{border-top:1px solid #cbdfd9;padding-top:1.15em}
 main article.gee-story .source-end p{font:normal .9rem/1.65 system-ui;color:#4b626b;margin:0 0 .65em;text-wrap:pretty}
-@media print{main article.gee-story :is(.source-link,.source-back){display:none}main article.gee-story .story-source .dec22 p span{border:1px solid #bccfc9}}
+@media print{main article.gee-story :is(.source-link,.source-back){display:none}}
 main article.gee-story>.essay-tools:has(~.story-source:target){margin-bottom:0}
-main article.gee-story .story-source .dec22 .reply-run{margin-top:.21em}
+main article.gee-story .story-source .dec22 .reply-run{margin-top:2px}
 main article.gee-story .story-source .dec22 .mine.reply-run span{border-top-right-radius:5px}
 main article.gee-story .story-source .dec22 .mine:has(+ .reply-run) span{border-bottom-right-radius:5px}
 @media(max-width:520px){
@@ -92,10 +94,8 @@ main article.gee-story .source-origin .letter-bridge{margin-block:.75em}
 main article.gee-story .source-intro h3 em{font-weight:400}
 main article.gee-story .story-source .source-end p{font-size:1rem}
 main article.gee-story .source-end{max-width:39rem;margin:auto}
-main article.gee-story .story-source .reply-link{border-inline-start:2px solid #90bcb4;margin:.6em .3em .15em;padding:.1em .75em}
 @media print{
  body.reading:has(.story-source:target) :is(header,footer,.essay-tools,.source-back){display:none!important}
- body.reading main article.gee-story .story-source .dec22 p span{color:#111}
 }
 
 /* Keep the chapter sequence stable across the reader's container boundaries. */
@@ -104,8 +104,6 @@ body main article.gee-story:has(.essay-cover)>.chapter-return+h2[data-chapter-nu
 }
 body main article.gee-story.reading-source>.story-source:target>.source-back:first-child{display:none}
 body main article.gee-story.reading-source>.essay-tools{max-width:100%;margin-inline:0}
-main article.gee-story .dec22 p>b{font-weight:700;font-size:.95em}
-main article.gee-story .dec22 p+p:has(>b){margin-top:1.4em}
 body main article.gee-story .letter-excerpt blockquote{background:none;border-radius:0;box-shadow:none;margin:1.25em auto}
 body main article.gee-story .letter-excerpt blockquote p{line-height:1.5;text-wrap:balance}
 body main article.gee-story .letter-excerpt .letter-bridge{color:#476567;letter-spacing:.005em}
