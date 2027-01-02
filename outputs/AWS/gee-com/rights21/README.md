@@ -2,7 +2,9 @@
 
 [Website build](../../../../README.md#build-and-test-offline) · [Release planner](../deploy/README.md) · [Java tests](TestAssemble.java)
 
-The [guide](guide.html) is the exact [V22 release asset](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/046581d56b412e737573b2be2f996b26c3b0b925/outputs/AWS/gee-com/rights21/guide.html). Keep the `rights21` directory, browser storage key and template ID stable across releases. The regular site build produces a base page. Use this additional step only for releases that include the local guide.
+The [guide](guide.html) differs from the [original V22 release](https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/046581d56b412e737573b2be2f996b26c3b0b925/outputs/AWS/gee-com/rights21/guide.html) only in the English landing link’s label. “Know Your Rights” still opens `#home`.
+
+Keep the `rights21` directory, browser storage key and template ID stable across releases. The regular site build produces a base page. Use this additional step only for releases that include the local guide.
 
 ## Build offline
 

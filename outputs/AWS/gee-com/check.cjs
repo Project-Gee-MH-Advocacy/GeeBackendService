@@ -299,6 +299,14 @@ async function checkPhoneChat(browser,html){
 (async()=>{
  const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
  try {
+ const v22=await browser.newPage({offline:true,viewport:{width:390,height:844}})
+ await v22.goto(require('node:url').pathToFileURL(__dirname+'/rights21/guide.html').href)
+ const browse=v22.getByRole('link',{name:'Know Your Rights',exact:true})
+ assert.equal(await browse.innerText(),'Know Your Rights')
+ assert.equal(await browse.getAttribute('href'),'#home')
+ await browse.press('Enter')
+ assert(await v22.locator('#home').isVisible())
+ await v22.close()
  const [static,essay]=fs.readFileSync(process.argv[2],'utf8').replaceAll('GEE_NONCE','ZmFrZV90ZXN0').replaceAll('VISITORS','1,234').split('<!--GEE_ESSAY-->')
  await checkPhoneChat(browser,static)
  assert.doesNotMatch(essay, /<article id="how-it-works">|function mountKnowledgeBase\(/)
@@ -582,7 +590,8 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
-   assert.equal(await p.locator('.actions .primary').innerText(),'Explore Your Rights')
+   assert.equal(await p.locator('.actions .primary').innerText(),'Know Your Rights')
+   assert.equal(await p.getByRole('link',{name:'Know Your Rights',exact:true}).getAttribute('href'),'/rights')
    assert.equal(await p.locator('.actions .primary svg').count(),0)
    const landingButtons=await p.locator('.hero .actions a').evaluateAll(links=>links.map(link=>{
      const {backgroundImage,color,borderColor,borderRadius}=getComputedStyle(link)
