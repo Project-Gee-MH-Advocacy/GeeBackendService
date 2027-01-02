@@ -675,6 +675,16 @@ async function checkPhoneChat(browser,html){
    assert.equal(await contact.getAttribute('target'),null)
    const linkBox=await contact.boundingBox()
    assert(linkBox.height>=44 && linkBox.y+linkBox.height<=(await p.locator('.eyebrow').boundingBox()).y)
+   const message=recruit.locator('p')
+   assert.equal(await message.evaluate(el=>getComputedStyle(el).textAlign),'center')
+   const messageBox=await message.boundingBox()
+   const centred=(left,right)=>Math.abs((left+right-width)/2)<1
+   if(linkBox.y>=messageBox.y+messageBox.height-1){
+     assert(centred(messageBox.x,messageBox.x+messageBox.width),'Centre the recruitment message at '+width)
+     assert(centred(linkBox.x,linkBox.x+linkBox.width),'Centre the contact link at '+width)
+   }else{
+     assert(centred(messageBox.x,linkBox.x+linkBox.width),'Centre the recruitment row at '+width)
+   }
    assert.match(await p.locator('.hero .offer').innerText(),/under the authority of the B\.C\. Mental Health Act/)
    assert.equal(await p.locator('.hero .offer i').innerText(),'Mental Health Act')
    assert.equal(await p.locator('.actions .secondary').getAttribute('aria-label'),'Chat with Gee AI')
