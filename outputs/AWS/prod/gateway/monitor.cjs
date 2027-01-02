@@ -35,6 +35,11 @@ async function run(){
     return route.abort()
    })
    await pg.goto('https://public.invalid/landing')
+   // Chromium can request the favicon again after each hash change. Reuse
+   // the local icon so every request after opening chat still fails the test.
+   await pg.waitForLoadState('networkidle')
+   await pg.evaluate(icon=>{document.querySelector('link[rel=icon]').href='data:image/svg+xml;base64,'+icon},
+    fs.readFileSync(path.join(dir,'Project-G.svg'),'base64'))
    // Check the public handoff without opening a real tab, then run the isolated scenarios.
    await pg.evaluate(()=>{window.open=(...args)=>{window.chatTarget=args}})
    await pg.locator('.gee-launch').first().click()
@@ -47,14 +52,17 @@ async function run(){
    for(const [text,pattern,asset,fragment,kind] of scenarios){
     await input.fill(text)
     const begin=performance.now()
-    await input.press('Control+Enter')
+    if(width===390)await pg.locator('.gp-send').click()
+    else await input.press('Control+Enter')
     const turn=pg.locator('.gp-log>div>div').last()
     await turn.waitFor()
     await turn.locator('.gp-confidence').waitFor({state:'attached'})
     const ms=Math.round(performance.now()-begin)
     const data=await turn.evaluate(el=>{
      const link=el.querySelector('a'),detail=link?.closest('details')
-     return {answer:el.firstChild?.textContent,confidence:el.querySelector('.gp-confidence summary')?.textContent,
+     // The optional opening paragraph precedes the checked answer text node.
+     const answer=[...el.childNodes].find(node=>node.nodeType===Node.TEXT_NODE)?.textContent
+     return {answer,confidence:el.querySelector('.gp-confidence summary')?.textContent,
       source:detail?.textContent,href:link?.href,count:el.closest('.gp-log').childElementCount,
       clear:!el.closest('.gp-log').textContent.includes('FictionalMarker42')}
     })

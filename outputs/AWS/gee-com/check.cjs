@@ -81,6 +81,18 @@ async function checkPhoneChat(browser,html){
  await p.goto('https://projectgee.com/#gee')
  const panel=p.locator('dialog [data-panel=gee]'),field=panel.locator('textarea')
  const stream=panel.locator('.chat-stream'),latest=panel.locator('.latest')
+ // A touch tablet stays button-only even above the phone breakpoint.
+ await field.waitFor()
+ await p.setViewportSize({width:1024,height:768})
+ assert(await panel.locator('#send-keys').isHidden())
+ assert.equal(await field.getAttribute('aria-keyshortcuts'),null)
+ await field.fill('Unsent draft')
+ await field.press('Control+Enter')
+ await field.press('Meta+Enter')
+ assert.equal(await field.inputValue(),'Unsent draft')
+ assert.equal(await panel.locator('.chat-exchange').count(),0)
+ await field.fill('')
+ await p.setViewportSize(viewport)
  const ask=async text=>{
    const replies=panel.locator('.chat-exchange'),count=await replies.count()
    await field.fill(text)
@@ -553,8 +565,10 @@ async function checkPhoneChat(browser,html){
        }),'Small notice below the right edge of the composer at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
        assert.equal(await keys.textContent(),'Ctrl+Enter to send')
-       assert(await keys.isVisible())
-       assert(await keys.evaluate(el=>{
+       const mobile=width<=900
+       assert.equal(await keys.isVisible(),!mobile)
+       assert.equal(await input.getAttribute('aria-describedby'),mobile?null:'send-keys')
+       if(!mobile)assert(await keys.evaluate(el=>{
          const hint=el.getBoundingClientRect(),box=el.previousElementSibling.getBoundingClientRect()
          return hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
        }))
@@ -697,7 +711,7 @@ async function checkPhoneChat(browser,html){
        const patient=chatPanel.locator('.chat-exchange > .patient-bubble')
        assert(await patient.isVisible())
        assert(await patient.locator('.privacy-note').isVisible())
-       assert(await keys.isVisible())
+       assert.equal(await keys.isVisible(),!mobile)
        const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (click to show)'
        assert.equal(await patient.textContent(),hiddenPatient)
        const toggle=patient.getByRole('button')
@@ -740,7 +754,7 @@ async function checkPhoneChat(browser,html){
        await clearChat()
        counts.length=0
        await input.fill('Can I ask for a review hearing?')
-       assert.equal(await input.getAttribute('aria-keyshortcuts'),'Control+Enter Meta+Enter')
+       assert.equal(await input.getAttribute('aria-keyshortcuts'),mobile?null:'Control+Enter Meta+Enter')
        assert.equal(await input.getAttribute('enterkeyhint'),'enter')
        await input.press('End');await input.press('Enter');await input.press('Shift+Enter')
        assert((await input.inputValue()).endsWith('\n\n'))
@@ -749,7 +763,13 @@ async function checkPhoneChat(browser,html){
        }
        assert(await hello.isVisible())
        assert.equal(counts.length,0)
-       await showReply(()=>input.press(width===1440?'Meta+Enter':'Control+Enter'))
+       if(mobile){
+         await input.press('Control+Enter')
+         await input.press('Meta+Enter')
+         assert.equal(await input.inputValue(),'Can I ask for a review hearing?\n\n')
+         assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
+       }
+       await showReply(()=>mobile?send.click():input.press(width===1440?'Meta+Enter':'Control+Enter'))
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await input.inputValue(),'')
        assert.match(await last.innerText(),/section 22/)

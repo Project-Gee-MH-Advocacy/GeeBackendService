@@ -84,7 +84,7 @@ function installGeePreview(){
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
    <button type="button" class="gp-jump" hidden>See questions</button>
-   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-describedby="gp-hint" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea>
+   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-describedby="gp-hint" enterkeyhint="enter" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small id="gp-hint">AI can make mistakes.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
@@ -325,6 +325,7 @@ function installGeePreview(){
   }
   function close(restore=true){
    clearTimeout(timeout)
+   mobile.removeEventListener('change',syncShortcut)
    resize?.disconnect()
    root.remove();log.replaceChildren();input.value='';topic=''
    main.removeAttribute('inert')
@@ -435,13 +436,26 @@ function installGeePreview(){
   q('.gp-close').onclick=()=>close()
   input.oninput=updateSend
   sendButton.onclick=send
-  root.onkeydown=e=>{
-   if(e.key==='Escape'){e.preventDefault();close()}
-   if(e.target===input&&e.key==='Enter'&&e.ctrlKey&&!e.shiftKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
+  root.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();close()}}
+  function sendShortcut(e){
+   if(e.key==='Enter'&&e.ctrlKey&&!e.shiftKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
     e.preventDefault()
     if(!e.repeat)send()
    }
   }
+  const mobile=matchMedia('(max-width:900px),(pointer:coarse)')
+  function syncShortcut(){
+   input.onkeydown=mobile.matches?null:sendShortcut
+   if(mobile.matches){
+    input.removeAttribute('aria-keyshortcuts')
+    input.removeAttribute('title')
+   }else{
+    input.setAttribute('aria-keyshortcuts','Control+Enter')
+    input.title='Enter for a new line · Ctrl+Enter to send'
+   }
+  }
+  syncShortcut()
+  mobile.addEventListener('change',syncShortcut)
   for(const event of ['keydown','pointerdown','input'])root.addEventListener(event,activity)
   closePreview=close
   main.setAttribute('inert','')
