@@ -719,7 +719,7 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
 #phone-nav-toggle,.menu-help{display:none}
 @media(min-width:681px) and (max-width:960px){
  header .nav #phone-nav-toggle[aria-expanded=false]+nav{grid-template-columns:repeat(2,minmax(0,1fr))}
- header .nav #phone-nav-toggle[aria-expanded=false]+nav a:not([href="/rights"],[href="/get-help"]){display:none}
+ header .nav #phone-nav-toggle[aria-expanded=false]+nav a:not([href='/rights'],[href='/get-help']){display:none}
  header .nav #phone-nav-toggle[aria-expanded=false]+nav a{flex-direction:row;gap:8px}
 }
 @media(max-width:680px){

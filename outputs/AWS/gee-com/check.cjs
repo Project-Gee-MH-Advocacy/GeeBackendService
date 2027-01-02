@@ -1289,6 +1289,12 @@ async function checkPhoneChat(browser,html){
    await p.click('.actions .primary')
    await p.waitForURL('https://projectgee.com/rights')
    assert.equal(await p.locator('main h1').innerText(),'Know your rights')
+   // PatientHandler adds aria-current to double-quoted rights links in the whole header, including styles.
+   if(width>680&&width<=960){
+     assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+     assert.deepEqual(await p.locator('header nav > a:visible').evaluateAll(links=>links.map(a=>a.pathname)),
+       ['/rights','/get-help'],'The collapsed guide menu must show just the two tablet shortcuts')
+   }
    // The icon masks unpack with the guide styles. The links themselves are present immediately.
    await p.waitForFunction(()=>getComputedStyle(document.querySelector('header nav > a'),'::before').maskImage.includes('data:image/svg+xml'))
    const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
