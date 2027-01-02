@@ -652,20 +652,38 @@ async function checkPhoneChat(browser,html){
      assert.equal(await p.locator('.menu-help .support-title').innerText(),await footer.locator('.support-title').innerText())
    }
    assert.equal(await p.locator('#moreToggle,#otherPages,#menu').count(),0)
-   assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G?','How it Works','Our Stats'])
+   assert.deepEqual(await inline.allTextContents(),['My Story','Your Rights','Find an Advocate','Review Hearings','Complaints','Knowledge Base','Why G?','How it Works','Our Stats','Dev Platform'])
+   assert.equal(await inline.last().getAttribute('href'),'https://developer-platform.projectgee.com/')
+   assert.equal(await inline.last().getAttribute('rel'),'noreferrer')
    assert.equal(await p.locator('header a[href^="/#"],header nav [data-open],header nav a[href*="#"]').count(),0)
-   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,9)
+   assert.equal(new Set(await inline.evaluateAll(links=>links.map(a=>a.href))).size,10)
    assert(await inline.evaluateAll((links,w)=>{
      const nav=links[0].parentElement
      const rows=new Set(links.map(a=>a.offsetTop)).size
-     return rows===(w<=680?5:w<=960?3:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
+     const last=links.at(-1).getBoundingClientRect()
+     const stats=links.at(-2).getBoundingClientRect()
+     return last.top===stats.top&&last.left>=stats.right-1&&
+       rows===(w<=680?5:w<=960?2:1)&&nav.scrollWidth<=nav.clientWidth+1&&links.every(a=>{
        const r=a.getBoundingClientRect()
        const label=document.createRange()
        label.selectNodeContents(a)
        const fits=r.height>=44 && (w>680 || label.getClientRects().length===1)
        return r.left>=-0.5&&r.right<=w+0.5&&fits&&a.scrollWidth<=a.clientWidth+1&&a.scrollHeight<=a.clientHeight+1
      })
-   },width),'All nine navigation links must fit without swiping at '+width)
+   },width),'All ten links must fit with Dev Platform to the right of Our Stats at '+width)
+   if(width===1024){
+     await p.setViewportSize({width:961,height:880})
+     assert(await inline.evaluateAll(links=>links.every(a=>{
+       const range=document.createRange()
+       for(const word of a.textContent.matchAll(/[a-z]+/gi)){
+         range.setStart(a.firstChild,word.index)
+         range.setEnd(a.firstChild,word.index+word[0].length)
+         if(range.getClientRects().length>1)return false
+       }
+       return true
+     })),'Keep each word intact at the narrowest desktop width')
+     await p.setViewportSize({width,height:880})
+   }
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
    assert(await p.locator('header nav a[href="/rights/how-it-works?view=stats"]').isVisible())
    await checkLinkHover(p,'header a:visible')
@@ -1372,7 +1390,7 @@ async function checkPhoneChat(browser,html){
          assert.deepEqual(await guideBar.locator('a').allTextContents(),['Overview','Answer checks','Testing','Privacy','Knowledge Base'])
          assert.equal(await guideBar.locator('[aria-current=page]').innerText(),label)
          assert.equal(await p.locator('main h1').innerText(),title)
-         assert.equal(await inline.count(),9)
+         assert.equal(await inline.count(),10)
          assert.equal(await p.title(),title+' | Project Gee')
          assert.equal(await p.locator('header nav [aria-current]').textContent(),label==='Knowledge Base'?'Knowledge Base':'How it Works')
          assert.equal(await p.locator('dialog[open]').count(),0)
@@ -1474,7 +1492,7 @@ async function checkPhoneChat(browser,html){
    // The icon masks unpack with the guide styles. The links themselves are present immediately.
    await p.waitForFunction(()=>getComputedStyle(document.querySelector('header nav > a'),'::before').maskImage.includes('data:image/svg+xml'))
    const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
-   assert.equal(icons.length,9)
+   assert.equal(icons.length,10)
    assert(icons.every(icon=>icon.includes('data:image/svg+xml')),'Each navigation link needs its SVG mask on the active rights page')
    assert.equal(await p.locator('dialog[open],.hero,.recruit').count(),0)
    assert.equal(await p.locator('.qa>details').count(),6)
