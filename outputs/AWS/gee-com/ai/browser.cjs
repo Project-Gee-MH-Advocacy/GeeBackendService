@@ -148,7 +148,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
    assert.equal(await p.locator('dialog .about-chat').textContent(),'No one monitors this chat. I can’t contact anyone for you. Rules I follow.')
-   assert.equal(await p.locator('dialog .ask-hint').textContent(),'AI can make mistakes.')
+   assert.equal(await p.locator('dialog #heading + .ask-hint').textContent(),'AI can make mistakes, check all facts.')
    assert(await p.locator('dialog .about-chat a').isVisible())
    const options=p.locator('dialog .chat-more')
    async function clearChat(){
@@ -525,7 +525,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/Why can’t I leave\?/)
    assert.match(await checked.locator('.answer-opening').innerText(),/unsettling.*want to know why/)
    assert.equal(await checked.locator('.ai-explanation strong').innerText(),payload.answer)
-   assert.deepEqual((await p.locator('dialog').innerText()).match(/AI can (?:make mistakes|miss important details)\./g),['AI can make mistakes.'])
+   assert.deepEqual((await p.locator('dialog').innerText()).match(/AI can (?:make mistakes|miss important details)/g),['AI can make mistakes'])
    assert(await checked.evaluate(el=>{
     const parts=['.answer-opening','.ai-explanation','.ai-scope','blockquote','.ai-note','.guide-link','.answer-sources']
     const boxes=parts.map(s=>el.querySelector(s).getBoundingClientRect())

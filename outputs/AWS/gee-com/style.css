@@ -489,7 +489,7 @@ body>dialog:has(.gee) #panel{flex:1;min-height:0}
 .source-details summary{padding:6px 0}
 .ask-area{display:grid}
 .ask-area textarea{font:inherit;display:block;color:#123e4b;width:100%;min-width:0;resize:none}
-.ask-area small,.draft-status{color:#43616a;grid-column:1/-1;font-size:.83em;line-height:1.36}
+.draft-status{grid-column:1/-1;font-size:.83em;line-height:1.36}
 .ask-area .send-question{color:white}
 .ask-area .send-question:disabled{cursor:default}
 .gee-turn p{margin:.6em 0}
@@ -956,13 +956,14 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 }
 .chat-identity{display:flex;align-items:center;flex:1;min-width:0;padding:0;gap:10px;white-space:normal}
 .chat-identity svg{width:36px;height:36px;padding:6px;border-radius:50%;color:white;background:#145793}
-.chat-identity .close-note{display:block;color:#526976;font-size:.8125rem;line-height:1.3}
+.chat-identity :is(.ask-hint,.close-note){display:block;color:#526976;font-size:.8125rem;line-height:1.3;text-wrap:balance}
+.chat-identity .ask-hint{color:var(--teal);font-weight:600}
 .gee .chat-identity h2{
  display:flex;align-items:center;color:inherit;margin:0;padding:0;border:0;gap:8px;
  font:650 clamp(16px,1.08rem,22px)/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-.025em
 }
 .chat-identity small{color:#115a99;background:#e5f2ff;border-radius:5px;padding:.2em .48em;font-size:.68em;letter-spacing:.04em}
-.chat-more{position:relative;margin:0;padding:0;border:0;background:none;color:white}
+.chat-more{align-self:flex-start;position:relative;margin:0;padding:0;border:0;background:none;color:white}
 .chat-more summary{letter-spacing:2px;font-size:17px}
 .chat-more summary::-webkit-details-marker,.chat-more summary:after{display:none}
 .chat-more>div{position:absolute;right:-44px;top:calc(100% + 4px);padding:5px;width:min(252px,calc(100vw - var(--left) - var(--right)));border-radius:6px;background:#103b49;box-shadow:0 10px 32px #0c304533;max-height:calc(var(--visible-height,100dvh) - var(--top) - 64px);overflow:auto}
@@ -1138,7 +1139,7 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
  font-size:max(16px,1rem);line-height:1.5;overflow-y:auto
 }
 .ask-area .send-question{
- display:grid;place-content:center;justify-items:center;gap:3px;min-width:76px;min-height:76px;
+ display:grid;place-content:center;justify-items:center;gap:4px;min-width:76px;min-height:76px;
  padding:6px;margin-inline:6px;border-radius:8px;background:var(--teal);color:white;font:650 .9rem/1.15 system-ui
 }
 .send-question svg{width:32px;height:32px;fill:currentColor;stroke:none}
@@ -1149,7 +1150,6 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
 }
 .send-question:enabled:active{box-shadow:inset 0 2px 5px #002b3659}
 @media(forced-colors:active){.send-question{border:1px solid}}
-.gee .ask-area small{text-align:right;font:400 .75rem/1.4 Arial,sans-serif}
 @media(max-width:679px){
  .chat-hello{--pad:14px}
  .chat-hello .about-chat{padding-block:10px}
@@ -1189,8 +1189,13 @@ body>dialog[data-short]:has(.gee){--top:env(safe-area-inset-top,0px);--bottom:ma
 }
 @container chat (max-height:540px){
  #send-keys{display:none}
+ .chat-identity :is(.ask-hint,.close-note){font-size:min(.8125rem,17px)}
  .gee .ask-area{padding-top:5px;row-gap:3px;padding-bottom:max(4px,env(safe-area-inset-bottom,0px))}
  .gee .ask-area textarea{min-height:48px;max-height:clamp(48px,26cqh,3lh + 24px);padding:11px}
+ /* WebKit can grow a zoomed placeholder beyond the field's max-height. */
+ html.enlarged .gee .ask-area textarea{field-sizing:fixed}
+ html.enlarged .ask-area textarea::placeholder{font-size:min(1rem,18px)}
+ html.enlarged .ask-area .send-question{font-size:min(.9rem,18px)}
  .ask-area .send-question{display:flex;align-items:center;min-height:48px;gap:5px;padding-inline:10px;margin:0}
  .send-question svg{width:21px;height:21px}
  .turn-bar button{margin:0}

@@ -286,6 +286,10 @@ async function checkPhoneChat(browser,html){
  await last.scrollIntoViewIfNeeded()
  assert(await last.evaluate(visible),'The final question stays reachable at 200%')
  assert(await stream.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+ await resize({width:320,height:310})
+ const compact=await send.boundingBox()
+ assert(compact.y+compact.height<=310&&(await stream.boundingBox()).height>=60,
+   'Zoomed chat keeps Send and a line of conversation visible above the keyboard')
  assert.deepEqual(errors,[])
  await p.close()
 }
@@ -761,15 +765,14 @@ async function checkPhoneChat(browser,html){
        assert.equal(await chatPanel.getByRole('textbox',{name:'Ask Gee',exact:true}).count(),1)
        assert.equal(await input.getAttribute('placeholder'),'Ask a question\u00a0…')
        const hint=chatPanel.locator('.ask-hint')
-       assert.equal(await hint.innerText(),'AI can make mistakes.')
+       assert.equal(await hint.innerText(),'AI can make mistakes, check all facts.')
+       assert.equal(await chatPanel.locator('.ask-area .ask-hint').count(),0)
        assert(await hint.evaluate(el=>{
-         const text=document.createRange()
-         text.selectNodeContents(el)
-         const box=el.previousElementSibling.getBoundingClientRect()
-         return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1&&
-           Math.abs(text.getBoundingClientRect().right-box.right)<=1&&el.getBoundingClientRect().top>=box.bottom&&
-           parseFloat(getComputedStyle(el).fontSize)<=13
-       }),'Small notice below the right edge of the composer at '+width)
+         const title=el.closest('.chat-tools').querySelector('#heading').getBoundingClientRect()
+         const box=el.getBoundingClientRect()
+         return box.height>0&&box.top>=title.bottom-1&&Math.abs(box.left-title.left)<1&&
+           box.bottom<=el.nextElementSibling.getBoundingClientRect().top+1&&el.scrollWidth<=el.clientWidth+1
+       }),'Show the AI notice directly below the chat title at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
        const mobile=width<=900
        assert.equal(await keys.textContent(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
@@ -853,6 +856,13 @@ async function checkPhoneChat(browser,html){
            button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight&&
            getComputedStyle(icon).fill===getComputedStyle(button).color
        }),'Send has a centered plane above its label beside the draft at '+width)
+       assert(await send.locator('svg path').evaluate(path=>{
+         const inside=(x,y)=>path.isPointInFill(new DOMPoint(x,y))
+         for(let y=0.5;y<24;y++)for(let x=0.5;x<12;x++){
+           if(inside(x,y)!==inside(24-x,y))return false
+         }
+         return inside(12,3)&&inside(4,19)&&!inside(12,21)
+       }),'The Send plane points up with matching wings')
        await input.fill('   ')
        assert(await send.isDisabled())
        await input.fill('')
