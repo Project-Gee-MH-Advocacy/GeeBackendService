@@ -752,7 +752,7 @@ header .nav nav[aria-label=Main] a[aria-current]{background:linear-gradient(#f4f
  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 1.2em;
  text-align:center;font-size:.94rem;line-height:1.4
 }
-.recruit strong{color:var(--teal)}
+.recruit strong{color:var(--teal);font-style:italic}
 .recruit p{text-wrap:balance}
 .recruit a{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;max-width:100%;flex:none}
 .recruit svg{width:1.2em;height:1.2em}
