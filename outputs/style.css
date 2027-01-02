@@ -1364,8 +1364,7 @@ main article.gee-story .essay-title .byline{
 }
 .gee-story .essay-title .byline time{color:inherit;display:inline;margin:0}
 .gee-story .essay-title .byline time::before{content:"";border-left:1px solid #47756d;margin:0 1em 0 .8em}
-/* Keep the full illustration and title together in the 724px reading column. */
-@container story-cover (max-width:45rem){
+@container story-cover (max-width:46rem){
  .gee-story .essay-title{grid-area:auto;margin:0;padding:1.4rem 3% 1rem;text-align:center;background:linear-gradient(145deg,#dceee9,transparent 70%)}
  main article.gee-story .essay-title h1{font-size:min(13cqi,3.5rem)}
  main article.gee-story .essay-title .byline{margin-top:.85rem;font-size:.9375rem}
