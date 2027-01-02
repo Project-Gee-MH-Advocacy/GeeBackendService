@@ -47,12 +47,13 @@ reject_change() {
   cp "$service/$file" "$tmp/service/$file"
 }
 
-for file in audit answer plain-language channel answer-parts grounded verify-grounded follow-up verify-follow-up variants-parts welcome-parts; do
+for file in audit answer plain-language channel chat answer-parts grounded verify-grounded follow-up verify-follow-up variants-parts welcome-parts; do
   reject_change "prompts/runtime/$file.md" '$s/$/ unreviewed/'
 done
 reject_change prompts/catalogue/public.md '3s/$/ unreviewed/'
 reject_change focus.json 's/representation and legal help/Changed topic/'
 reject_change focus.json 's/involuntary admission criteria/Changed topic/'
 reject_change Answer.java 's/ + FOLLOW_AUDIT,/ + FOLLOW_SCRIPT,/'
+reject_change Answer.java 's/Prompts\.text("chat")/Prompts.text("answer")/'
 reject_change Stack.java 's/Prompts.text("channel")/Prompts.text("answer")/'
 echo 'Rejected unreviewed Markdown, topic and prompt wiring changes.'
