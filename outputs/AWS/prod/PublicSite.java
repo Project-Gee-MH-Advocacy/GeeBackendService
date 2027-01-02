@@ -22,7 +22,7 @@ public final class PublicSite {
     private static final String LAUNCH = "<button class=\"gee-launch\" type=\"button\" disabled>";
     private static final String STORY = "<template id=\"myStory\">";
     private static final List<String> PHOTOS = List.of("story-cover.jpg", "story-home.jpg", "story-wedding.jpg", "story-first-night.jpg",
-        "story-harbour.jpg", "story-flight.jpg", "story-mug.jpg", "form-signed.png", "form-admission.png");
+        "story-harbour.jpg", "story-flight.jpg", "story-mug.jpg", "story-care-team.jpg", "form-signed.png", "form-admission.png");
 
     private static void require(boolean ok, String description) {
         if (!ok) throw new IllegalArgumentException(description);

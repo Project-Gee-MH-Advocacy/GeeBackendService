@@ -1317,6 +1317,8 @@ main article.gee-story:has(.essay-cover) h2:focus-visible{outline-offset:5px;out
 main article.gee-story:has(.essay-cover) h2::before{background:#288578;border-radius:2px;width:44px;height:3px}
 main article.gee-story:has(.essay-cover) .story-photo img{border-radius:6px;box-shadow:0 2px 4px #092a400a,0 10px 24px #092a400c}
 main article.gee-story:has(.essay-cover) .story-photo figcaption{margin-top:14px;line-height:1.5;text-wrap:pretty}
+main article.gee-story .story-photo.care-team{width:min(100%,34rem)}
+body main article.gee-story:has(.essay-cover) .story-photo.care-team figcaption{margin-inline:0;text-wrap:balance}
 main article.gee-story:has(.essay-cover) .story-timing{border-radius:6px;border-color:#d2e3e2}
 main article.gee-story:has(.essay-cover) .pledge{background:#eaf5f1;border-radius:6px;border:0;padding:1em .6em}
 main article.gee-story:has(.essay-cover) .support-note{background:#eff6f5;border:none;border-radius:6px;padding:clamp(16px,3cqi,24px)}
