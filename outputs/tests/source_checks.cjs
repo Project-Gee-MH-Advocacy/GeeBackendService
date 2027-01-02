@@ -81,7 +81,8 @@ async function exercise(browser,original,list,corrupt){
   assert.doesNotMatch(await reply.textContent(),/Rate (this )?answer/i)
   const bubble=first?reply:reply.locator('..')
   const fill=el=>getComputedStyle(el).backgroundColor
-  assert.equal(await bubble.evaluate(fill),'rgb(225, 246, 232)')
+  assert.equal(await bubble.evaluate(fill),'rgb(229, 242, 255)')
+  if(!first)assert.equal(await p.locator('.chat-exchange:last-child .patient-bubble').evaluate(fill),'rgb(216, 246, 228)')
   assert.equal(await field.evaluate(fill),'rgb(255, 255, 255)')
   // A local conversation reply has no source score or disclosure.
   if(quickReply){
