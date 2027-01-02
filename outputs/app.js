@@ -16,7 +16,8 @@
  }
  function sync(label){
   const icon=label.querySelector(':scope > svg.gee-external')
-  if(!opensTab(label)||label.closest('header,footer,[role="banner"],[role="contentinfo"]')){
+  // The reader's two lists of resources are separate from the navigation bar.
+  if(!opensTab(label)||label.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')){
    icon?.remove()
    return
   }

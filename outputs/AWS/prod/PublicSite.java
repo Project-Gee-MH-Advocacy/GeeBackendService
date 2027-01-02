@@ -373,7 +373,7 @@ public final class PublicSite {
         checkEntryStyles(css);
 
         // Keep scripts within the articles extracted by the route handler.
-        String essay = checked(read(PROD.resolve("reflection.js")), "</script");
+        String essay = checked(read(PROD.resolve("reflection.js")), "</script") + newTabIcons(app);
         String reading = checked(read(PROD.resolve("reading.js")), "</script") + newTabIcons(app);
         html = replaceOne(html, reflection, replaceOne(reflection, "</article>", "<script nonce=\"ENTRY_NONCE\">" + essay + "</script></article>"));
         html = replaceOne(html, "</article></template>", "</article><script nonce=\"ENTRY_NONCE\">" + reading + "</script></template>");

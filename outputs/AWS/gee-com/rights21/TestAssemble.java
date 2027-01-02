@@ -13,9 +13,10 @@ public final class TestAssemble {
     private static final String PAGE = "<!--GEE_PAGE-->";
     private static final String ESSAY = "<!--GEE_ESSAY-->";
     private static final String CATALOGUE = "\nconst catalog={\"version\":\"1234567890abcdef\"}\n";
+    private static final String ICONS = "/* Shared new-tab icons */";
     private static final String STORY = "GEE_NONCE story GEE_NONCE" + CATALOGUE;
     private static final String BASE = String.join(PAGE, "GEE_NONCE", "home", "<div class=\"reader guide\">classic</div>",
-            "sources", "<script nonce=\"GEE_NONCE\">" + CATALOGUE + "</script>") + ESSAY + STORY;
+            "sources", "<script nonce=\"GEE_NONCE\">" + CATALOGUE + ICONS + "</script>") + ESSAY + STORY;
 
     private static void check(boolean valid) {
         if (!valid) throw new AssertionError("V22 assembly check failed");
@@ -54,6 +55,10 @@ public final class TestAssemble {
         check(panels[4].contains("hash!=='" + digest + "'") && panels[4].contains("/rights?view=classic")
                 && panels[4].contains("!location.search&&!location.hash") && panels[4].contains(CATALOGUE));
         reject(result, guide);
+        check(panels[4].contains(CATALOGUE + "\n}\n" + ICONS));
+        String legacy = Assemble.assemble(BASE.replace(ICONS, ""), guide);
+        check(legacy.contains(CATALOGUE + "\n}\n</script>"));
+        reject(BASE.replace(ICONS + "</script>", "</script>" + ICONS), guide);
         reject(BASE.replace(PAGE, ""), guide);
         reject(BASE.replace(ESSAY, ""), guide);
         reject(BASE.replace("GEE_NONCE", ""), guide);

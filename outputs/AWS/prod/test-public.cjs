@@ -371,6 +371,15 @@ const root=process.argv[2]
   await page.evaluate(()=>{localStorage.removeItem('projectG.textPercent');window.scrollTo(0,0)})
   // Check the dedicated patient form with the same entry boundary as Regional.yml.
   const packed=fs.readFileSync(path.join(root,'index.html'),'utf8')
+  // The reflection route omits the sign-in script that normally decorates links.
+  const reflectionPage=await browser.newPage()
+  await reflectionPage.route('**/*',r=>r.abort())
+  const reflection='<article class="reflection"'
+  await reflectionPage.setContent(packed.slice(0,packed.indexOf('<!--entry-->'))+packed.slice(packed.indexOf(reflection)))
+  for(const selector of ['header a.hosting','footer a.mac-admin']){
+   assert.equal(await reflectionPage.locator(selector+' > svg.gee-external[aria-label="Opens in a new tab"]').count(),1)
+  }
+  await reflectionPage.close()
   const cardStart='<div class="advocacy" id="advocacy">'
   const directPage=packed.split('<!--entry-->')[0]+'<h1>Patient sign-in</h1><form id="auth" method="post" action="/rights" autocomplete="off"><input type="hidden" name="role" value="3">'+packed.slice(packed.indexOf(cardStart))
   const patient=await browser.newPage({viewport:{width:390,height:844}})
@@ -426,7 +435,8 @@ const root=process.argv[2]
   assert.equal(await entryLaunch.locator('.gee-badge').innerText(),'Gee AI')
   const icon='svg.gee-external[role="img"][aria-label="Opens in a new tab"]'
   assert.equal(await entryLaunch.locator('.gee-badge > '+icon).count(),1)
-  assert.equal(await page.locator('header .gee-external,footer .gee-external').count(),0)
+  assert.equal(await page.locator('nav .gee-external,[role="navigation"] .gee-external').count(),0)
+  assert.equal(await page.locator('footer a.mac-admin > '+icon).count(),1)
   assert.equal(await page.locator('.guide-strip > '+icon).count(),1)
   assert.equal(await page.locator('.open-pdf > '+icon).count(),1)
   await page.evaluate(()=>{window.open=(...args)=>{window.liveTarget=args}})
@@ -564,7 +574,9 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
       return Math.abs(block.getBoundingClientRect().right-a.getBoundingClientRect().right)<=1
     }),'Admin Login must align with the footer edge at '+width)
    }
-   assert(await owner.evaluate(el=>getComputedStyle(el).boxShadow==='none' && !el.querySelector('svg') && el.parentElement.querySelector('code').textContent.match(/^v[a-f0-9]{7}$/)!==null))
+   assert.equal(await owner.locator('svg').count(),1)
+   assert.equal(await owner.locator('svg.gee-external[aria-label="Opens in a new tab"]').count(),1)
+   assert(await owner.evaluate(el=>getComputedStyle(el).boxShadow==='none' && el.parentElement.querySelector('code').textContent.match(/^v[a-f0-9]{7}$/)!==null))
    assert(await page.locator('main .guide-strip').isVisible())
    const positions=await roles.evaluateAll(labels=>labels.map(x=>x.getBoundingClientRect().toJSON()))
    assert(positions.every(r=>r.height>=44&&r.left>=0&&r.right<=width+1))
@@ -750,6 +762,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
   })
   // Signed-in guide opening and reading controls.
   await guide.goto('https://public.invalid/rights')
+  await guide.addStyleTag({path:path.join(root,'style.css')})
   const letterButton=guide.getByRole('button',{name:'A note from Gabriel'})
   const letter=guide.locator('#guide-letter')
   assert.equal(await letterButton.getAttribute('aria-expanded'),'false')
@@ -764,6 +777,8 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
   assert.equal(await guide.locator('.gee-note [role=img][aria-label=Gabriel]').count(),1)
   assert.equal(await guide.locator('.book-intro .gee-links a').count(),4)
   assert.equal(await guide.locator('.book-intro .gee-links a > '+icon).count(),4)
+  assert(await guide.locator('.book-intro .gee-links a').evaluateAll(links=>links.every(a=>
+   getComputedStyle(a.querySelector('.gee-external')).stroke===getComputedStyle(a).color)))
   assert.equal(await guide.locator('.book-pages>details').count(),9)
   assert.equal(await guide.locator('.practical-group > details').count(),18)
   assert.equal(await guide.locator('.practical-group .practical-proof').count(),18)
@@ -777,6 +792,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    assert(await guide.locator('.gee-page h1').isVisible(),slug)
    assert.equal(await guide.locator('.book-line a').getAttribute('href'),'/get-help')
    assert.equal(await guide.locator('nav.info-menu a[target="_blank"]').count(),4)
+   assert.equal(await guide.locator('nav.info-menu a[target="_blank"] > '+icon).count(),4)
    if(slug==='why-gee')assert.match(await guide.locator('.gee-origin').innerText(),/Jeff Bezos/)
    if(slug==='operating-contract'){
     const expected=fs.readFileSync(path.resolve(__dirname,'../../Gee-Operating-Contract.md'),'utf8')

@@ -26,6 +26,7 @@ async function view(b,js=script){
  p.on('pageerror',e=>errors.push(e.name))
  await p.route('**/*',r=>{errors.push('unexpected-network');return r.abort()})
  await p.setContent('<!doctype html><style>svg{width:18px;height:18px}</style><button class="gee-launch"><span class="gee-badge"></span></button>')
+ await p.addStyleTag({path:__dirname+'/../../AWS/dev/chat/features.css'})
  await p.addScriptTag({content:js})
  return p
 }
@@ -47,6 +48,13 @@ async function exercise(b,key){
    if(!card||document.querySelectorAll('.gc-gee').length!==n+1)throw Error('Missing reply '+key)
    const ms=Math.round(performance.now()-started)
    const links=[...card.querySelectorAll('.dev-cite a')]
+   for(const link of links){
+    const icon=link.querySelector('svg.gee-external[role="img"][aria-label="Opens in a new tab"]')
+    if(link.target!=='_blank'||!link.relList.contains('noopener')||link.textContent.includes('↗')||
+       !icon||link.querySelectorAll('svg').length!==1||icon!==link.lastElementChild||
+       getComputedStyle(icon).stroke!==getComputedStyle(link).color||
+       !getComputedStyle(link).textDecorationLine.includes('underline'))throw Error('Wrong new-tab link')
+   }
    const score=card.querySelector('.dev-confidence summary')?.textContent.match(/([0-4])\/4 checks$/)
    if(!score||card.querySelectorAll('.dev-confidence').length!==1)throw Error('Missing confidence')
    const confidence=Number(score[1])

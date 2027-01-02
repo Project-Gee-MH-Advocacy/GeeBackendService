@@ -43,7 +43,9 @@ async function checkButtonIcons(page){
      <button form="test-new-tab">Outside form</button>
      <a role="button" href="/rights" target="_blank">Guide</a>
      <header><button data-new-tab>Header</button></header>
-     <footer><button data-new-tab>Footer</button></footer>`
+     <footer><button data-new-tab>Footer</button></footer>
+     <nav><a href="/" target="_blank">Menu</a></nav>
+     <div role="navigation"><button data-new-tab>Navigation</button></div>`
    document.body.append(fixture)
    const buttons=[...fixture.querySelectorAll('button,a')]
    const icons=async()=>{
@@ -56,11 +58,13 @@ async function checkButtonIcons(page){
    buttons[2].removeAttribute('data-new-tab')
    buttons[4].type='button'
    buttons[6].target='_self'
+   fixture.querySelector('nav').append(buttons[7])
+   fixture.append(buttons[9])
    const second=await icons()
    fixture.remove()
    return [first,second]
  })
- assert.deepEqual(counts,[[1,0,1,0,1,1,1,0,0],[0,1,0,0,0,0,0,0,0]])
+ assert.deepEqual(counts,[[1,0,1,0,1,1,1,1,1,0,0],[0,1,0,0,0,0,0,0,1,1,0]])
 }
 async function checkVisibleButton(page,selector){
  const icon=page.locator(selector+' > svg.gee-external[aria-label="Opens in a new tab"]')
@@ -69,11 +73,14 @@ async function checkVisibleButton(page,selector){
 }
 async function checkNewTabIcons(page){
  const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
-   const external=link.target.toLowerCase()==='_blank'&&!link.closest('header,footer,[role="banner"],[role="contentinfo"]')
+   const external=link.hasAttribute('href')&&link.target.toLowerCase()==='_blank'&&!link.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')
    const icons=link.querySelectorAll('svg.gee-external')
    return icons.length!==Number(external)||link.textContent.includes('↗')||
      getComputedStyle(link,'::after').content.includes('↗')||
-     (external&&!icons[0].matches('[role="img"][aria-label="Opens in a new tab"][viewBox="0 0 16 16"]'))
+     (external&&(!icons[0].matches('[role="img"][aria-label="Opens in a new tab"][viewBox="0 0 16 16"]')||
+       getComputedStyle(icons[0]).stroke!==getComputedStyle(link).color||
+       (!link.closest('header,[role="banner"]')&&!getComputedStyle(link).textDecorationLine.includes('underline'))||
+       (link.getClientRects().length&&!icons[0].getBoundingClientRect().width)))
  }).map(link=>link.textContent.trim()))
  assert.deepEqual(mismatches,[])
 }
@@ -471,6 +478,7 @@ async function checkPhoneChat(browser,html){
    }
    for(const path of ['/','/get-help','/my-story','/rights','/rights/data-sources']){
      await p.goto('https://projectgee.com'+path+'#practice')
+     await checkNewTabIcons(p)
      const practice=p.locator('dialog[open] [data-panel=practice]')
      await practice.waitFor()
      assert.equal(await practice.locator('[data-topic]').count(),4)
@@ -558,7 +566,9 @@ async function checkPhoneChat(browser,html){
       return Math.abs(block.getBoundingClientRect().right-a.getBoundingClientRect().right)<=1
     }),'Admin Login must align with the footer edge at '+width)
    }
-   assert(await owner.evaluate(el=>getComputedStyle(el).boxShadow==='none' && !el.querySelector('svg') && el.parentElement.querySelector('code').textContent.match(/^v[a-f0-9]{7}$/)!==null))
+   assert.equal(await owner.locator('svg').count(),1)
+   assert.equal(await owner.locator('svg.gee-external[aria-label="Opens in a new tab"]').count(),1)
+   assert(await owner.evaluate(el=>getComputedStyle(el).boxShadow==='none' && el.parentElement.querySelector('code').textContent.match(/^v[a-f0-9]{7}$/)!==null))
    assert.equal(await footer.locator('.crisis-help a').count(),2)
    assert.equal(await footer.locator('a').count(),3)
    assert.equal(await footer.evaluate(el=>getComputedStyle(el).paddingBottom),width<=960?'18px':'5px')
@@ -983,7 +993,7 @@ async function checkPhoneChat(browser,html){
        await checkNewTabIcons(p)
        assert(await last.locator('.direct-source').first().isVisible())
        assert(await last.locator('.direct-source').evaluateAll(links=>links.every(a=>
-         a.lastElementChild?.matches('svg.gee-external')&&getComputedStyle(a,'::before').content.includes('🔗'))))
+         a.lastElementChild?.matches('svg.gee-external')&&!getComputedStyle(a,'::before').content.includes('🔗'))))
        assert(await last.locator('.fact-checker-confidence').isVisible())
        assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
        await sources.click()

@@ -18,6 +18,11 @@ main button,.dev-main{background:#056859;color:white;padding:12px 20px;border:0;
 .gee-chat .dev-letter,.gee-chat .dev-next{background:#ecf6f2;border-radius:10px;padding:14px;line-height:1.45}
 .gee-chat .dev-cite{margin:2px 0 12px;color:#215968;max-width:100%;overflow-wrap:anywhere}
 .gee-chat .dev-cite summary{font-size:.92em;min-height:44px;cursor:pointer;color:#006458}
+.gee-chat .dev-cite a[target="_blank"]{color:#00655f;font-weight:700;text-decoration:underline;text-underline-offset:.12em}
+.gee-chat .dev-cite svg.gee-external{
+ display:inline-block;width:1em;height:1em;margin-inline-start:.18em;vertical-align:-.14em;
+ fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none
+}
 .dev-cite blockquote{margin:10px 0;border-left:3px solid #69b7a7;padding:0 12px;white-space:pre-line;font-size:.93em}
 .dev-cite[open]{background:#f5faf9;padding:6px 12px;border-radius:12px}
 .dev-body footer{flex-wrap:wrap}
