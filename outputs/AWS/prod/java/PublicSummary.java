@@ -72,7 +72,10 @@ public final class PublicSummary extends Web {
             var replies=chatTotals(chat,days);
             periods.add(map("days",days,"chat",replies,"web",totals(web,days,WEB)));
         }
-        cached=Json.stringify(map("version",1,"at",now,"periods",periods));
+        // The portal needs only page loads for today (UTC) and the two preceding days.
+        var views=totals(web,3,WEB);
+        if(views!=null) views.keySet().retainAll(List.of("entry","help","guide","story","about","sources","privacy","how"));
+        cached=Json.stringify(map("version",1,"at",now,"periods",periods,"pageViews3d",views));
         generated=now;
         return cached;
     }

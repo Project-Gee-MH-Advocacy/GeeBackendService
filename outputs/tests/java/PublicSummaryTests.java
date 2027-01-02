@@ -76,6 +76,12 @@ final class PublicSummaryTests extends Web {
                     "browser_edge",map("N","123456"),"events",List.of("private"));
                 items.add(item);
             }
+            // Include the first UTC day in the portal window and exclude the one just before it.
+            for(int age:List.of(2,3)) {
+                long day=number(keys.get(age),"day","N");
+                items.add(map("day",map("N",""+day),"expires",map("N",""+((day+30)*DAY)),
+                    "gee_help",map("N",""+age)));
+            }
             return map("Responses",map("daily",items),"UnprocessedKeys",unprocessed?map("daily",request):map());
         }
     }
@@ -114,7 +120,10 @@ final class PublicSummaryTests extends Web {
         check(str(reply,"headers","content-type").startsWith("application/json"));
         check(str(reply,"headers","cache-control").equals("no-store"));
         var payload=obj(Json.parse(body));
-        check(payload.keySet().equals(Set.of("version","at","periods"))&&number(payload,"version")==1);
+        check(payload.keySet().equals(Set.of("version","at","periods","pageViews3d"))&&number(payload,"version")==1);
+        check(obj(payload.get("pageViews3d")).equals(map("entry",11,"help",2,"guide",0,"story",0,
+            "about",0,"sources",0,"privacy",0,"how",0)));
+        check(period(body,0,"web","help").equals(0)&&period(body,1,"web","help").equals(5));
         check(list(payload.get("periods")).size()==3&&number(payload,"at")>0);
         check(c.metrics==1&&c.reads==1);
         PublicTests.absent(body,"private","secret","logs","events","987654","123456","Timestamps","gee_","com_","browser","streams");
@@ -163,9 +172,11 @@ final class PublicSummaryTests extends Web {
         c.small=false;c.partial=true;
         json=summary.snapshot(now+600);
         check(period(json,2,"chat")==null&&period(json,2,"web")!=null);
+        check(at(Json.parse(json),"pageViews3d","entry").equals(11));
         c.partial=false;c.unprocessed=true;
         json=summary.snapshot(now+721);
         check(period(json,2,"web")==null&&period(json,2,"chat")!=null&&c.metrics==5);
+        check(at(Json.parse(json),"pageViews3d")==null);
 
         String template=Files.readString(Path.of("outputs/AWS/gee-com/PublicStats.yml"));
         PublicTests.absent(template,"logs:","s3:","lambda:InvokeFunctionUrl","dynamodb:Update","cloudwatch:Put","AWS::ApiGatewayV2::Stage");
