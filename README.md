@@ -459,10 +459,17 @@ only the `project-gee-com-health` stack in `ca-central-1`. AWS usage charges app
 1. Run `bash monitoring/health.sh deploy` to deploy and run one live smoke check.
    On first deployment the alarm has no recipients. To route alarm and recovery events, set
    `GEE_HEALTH_TOPIC` to an approved, existing SNS topic ARN in the same account and region before deployment.
-2. After two scheduled runs, use `bash monitoring/health.sh verify`. It checks the enabled schedule,
-   two recent successful ticks five minutes apart from the current deployment and an OK CloudWatch alarm.
-   A manual smoke check cannot satisfy this verification.
-3. Check the `project-gee-com-health` alarm for two consecutive five-minute periods with a failed or
+2. After two scheduled runs, use `bash monitoring/health.sh verify` for health only. It requires the enabled
+   schedule and the named CloudWatch alarm in `OK`. The latest two scheduled ticks since deployment must be
+   300,000 ms apart, with the newest less than 390,000 ms old. Every attempt at either tick must report
+   `ok: true` and `result: "ok"` with a nonnegative whole number of milliseconds (`ms`) for each of
+   `home`, `rights`, `answer`, `badge`, `visitors` and `visitorsWWW`. A manual check cannot count.
+   Missing or disabled direct notifications produce a warning without failing this health check.
+3. Before launch, run `bash monitoring/health.sh verify-launch`. It also requires enabled actions with
+   configured SNS topics in the same account and region for both alarm and recovery. Both commands hide
+   destinations. If the check fails, review the alarm configuration privately. Confirm delivery and
+   acknowledgement separately with an approved alarm and recovery drill. Neither command sends an alert.
+4. Check the `project-gee-com-health` alarm for two consecutive five-minute periods with a failed or
    missing probe or a counter error. If reads pass but the count looks frozen, check
    `ProjectGee/PublicWeb` → `CounterFailures` for site `ProjectGee`. This metric also
    covers failed increments. A successful read alone cannot prove that writes are working.

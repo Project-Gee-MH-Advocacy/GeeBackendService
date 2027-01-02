@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 stack=project-gee-com-health
 region=ca-central-1
 fail() { printf '%s\n' "$1" >&2; exit 1; }
-[[ $# == 1 && ( $1 == deploy || $1 == verify ) ]] || fail 'Usage: bash monitoring/health.sh deploy|verify'
+[[ $# == 1 && ( $1 == deploy || $1 == verify || $1 == verify-launch ) ]] ||
+  fail 'Usage: bash monitoring/health.sh deploy|verify|verify-launch'
 command -v aws >/dev/null || fail 'AWS CLI v2 required.'
 command -v jq >/dev/null || fail 'jq required.'
 export AWS_PAGER='' AWS_IGNORE_CONFIGURED_ENDPOINT_URLS=true
@@ -54,15 +55,37 @@ else
       console.log(Math.max(ms, Date.now() - 900000))')
   cloud logs filter-log-events --log-group-name "/aws/lambda/$stack" \
     --start-time "$since" --filter-pattern '"gee-health"' > "$tmp/logs.json"
-  jq -e --argjson since "$since" '
-    [.events[].message | split("gee-health ")[1] | fromjson? | select((.tick|type)=="number" and .tick>=$since)]
-    | group_by(.tick) | map({tick: .[0].tick, ok: all(.[];
-        .ok == true and .checks.visitors.result == "ok" and .checks.visitorsWWW.result == "ok")}) | .[-2:]
-    | if length==2 and .[1].tick-.[0].tick==300000 and (.[1].tick/1000 | now - . >= 0 and now - . < 390)
-         and all(.[]; .ok)
-      then . else error("Need two recent, healthy scheduled checks five minutes apart") end
-  ' "$tmp/logs.json"
+  jq -es --argjson since "$since" '
+    def milliseconds: type=="number" and isfinite and .>=0 and .==floor;
+    def healthy:
+      .ok==true and (.checks as $checks |
+        all("home","rights","answer","badge","visitors","visitorsWWW";
+          $checks[.] | .result=="ok" and (.ms | milliseconds)));
+    select(length==1) | .[0].events | select(type=="array")
+    | [.[].message | select(contains("gee-health ")) | split("gee-health ")[1] | fromjson
+      | if has("tick") and .tick==null then empty
+        elif (.tick | milliseconds) then select(.tick>=$since)
+        else error("Invalid scheduled time") end]
+    | group_by(.tick) | .[-2:] | map({tick: .[0].tick, ok: all(.[]; healthy)})
+    | select(length==2 and .[1].tick-.[0].tick==300000
+        and (now*1000 - .[1].tick | .>=0 and .<390000) and all(.[]; .ok))
+  ' "$tmp/logs.json" 2>/dev/null || fail 'Need two recent, healthy scheduled checks five minutes apart.'
+
+  # Match the stack topic format without printing destinations.
   cloud cloudwatch describe-alarms --alarm-names "$stack" |
-    jq -e '.MetricAlarms[0] | {AlarmName,StateValue,AlarmActions} | select(.StateValue=="OK")' ||
+    jq -es --arg name "$stack" --arg topic "^arn:aws:sns:$region:$account:[a-zA-Z0-9_-]{1,256}\\z" '
+      def configured: type=="array" and length>0 and all(.[]; type=="string" and test($topic));
+      select(length==1) | .[0].MetricAlarms | select(type=="array" and length==1) | .[0]
+      | select(.AlarmName==$name and .StateValue=="OK")
+      | {AlarmName, StateValue, actionsEnabled: (.ActionsEnabled==true),
+         alarmConfigured: (.AlarmActions | configured), recoveryConfigured: (.OKActions | configured)}
+    ' > "$tmp/alarm.json" 2>/dev/null ||
     fail 'CloudWatch has not confirmed a healthy alarm state.'
+  cat "$tmp/alarm.json"
+  if jq -e '.actionsEnabled and .alarmConfigured and .recoveryConfigured' "$tmp/alarm.json" >/dev/null; then
+    echo 'Direct alarm and recovery notifications configured. Delivery unverified.' >&2
+  else
+    echo 'Direct notifications disabled or incomplete. Delivery unverified.' >&2
+    [[ $1 == verify ]] || fail 'Launch verification requires enabled alarm and recovery actions.'
+  fi
 fi
