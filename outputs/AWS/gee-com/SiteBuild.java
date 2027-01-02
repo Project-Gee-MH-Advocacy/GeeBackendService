@@ -96,6 +96,16 @@ public final class SiteBuild {
         check(count(page, "GEE_NONCE") == 2 && count(page, "VISITORS") == 1, "Invalid page placeholders");
     }
 
+    // Only the landing banner may read or write this fixed, non-identifying preference.
+    static void checkStorage(String page) {
+        String banner = section(page, "/* Recruitment banner */", "/* End recruitment banner */");
+        String read = "document.cookie.split(';').some(part=>part.trim()==='geeBannerClosed=1')";
+        String write = "document.cookie='geeBannerClosed=1; Domain=projectgee.com; Path=/; Max-Age=34560000; Secure; SameSite=Lax'";
+        exclude(replace(replace(banner, read, ""), write, ""), "document.cookie");
+        exclude(replace(page, banner, ""), "document.cookie");
+        exclude(page, "localStorage", "sessionStorage");
+    }
+
     static void checkRecord(String record, String origin, String target) {
         PublicSite.checkMarkup(record, false, "#" + origin);
         unique(record, "id=\"" + target + "\"");
@@ -142,6 +152,7 @@ public final class SiteBuild {
         // The standalone story links to the guide and catalogue on their own routes.
         // Avoid shipping the guide and the unused search code twice in the package.
         String after = replace(parts[4], HOW, "");
+        after = replace(after, section(after, "/* Recruitment banner */", "/* End recruitment banner */"), "");
         after = replace(after, section(after, "/* Shared source browser */", LOAD_CATALOGUE), "");
         after = replace(after, "</script>", "\n;" + reading + "\n</script>");
         exclude(css.toLowerCase(Locale.ROOT), "</style");
@@ -462,7 +473,8 @@ public final class SiteBuild {
         check(PublicSite.ADMIN_CSS.startsWith(PublicSite.PRACTICAL_CSS), "Expected shared styles first");
         String admin = offline ? "" : PublicSite.ADMIN_CSS.substring(PublicSite.PRACTICAL_CSS.length());
         String share = section(base, "/* Share panel */", "/* End share panel */");
-        var secondary = List.of(footer, status, refinements, origin, help, how, quality, sources, welcome, share);
+        String details = section(base, "/* Home details */", "/* End home details */");
+        var secondary = List.of(footer, status, refinements, origin, help, how, quality, sources, welcome, share, details);
         for (String block : secondary) base = replace(base, block, "");
         String extra = String.join("\n", PublicSite.PRACTICAL_CSS, PublicSite.FACT_CHECKER_CSS,
             admin, String.join("\n", secondary));
@@ -482,8 +494,8 @@ public final class SiteBuild {
         // Measure each route separately. The final byte caps below still cover the entire package.
         checkPanels(page);
         checkFrame(page);
-        exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin", "localStorage", "sessionStorage",
-            "document.cookie");
+        exclude(page, "PAINTING", "<form", "auth/", "/login", "/admin");
+        checkStorage(page);
         if (!offline) page = PublicSite.adminFooter(page);
         // Build the standalone story before adding the patient-only guide and statistics.
         // The story never displays the landing illustration. Use the same soft

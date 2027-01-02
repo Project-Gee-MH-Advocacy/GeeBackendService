@@ -319,6 +319,7 @@ async function checkPhoneChat(browser,html){
    await p.route('**/*',async r=>{
      const u=new URL(r.request().url())
      if(u.href==='https://projectgee.com/gee-answer'){
+       assert.equal((await r.request().allHeaders()).cookie,undefined)
        assert.equal(r.request().postData(),'status')
        return r.fulfill({json:{state:'offline'}})
      }
@@ -329,7 +330,7 @@ async function checkPhoneChat(browser,html){
        return r.fulfill({status:204})
      }
      const [before,home,guide,kb,after]=static.split('<!--GEE_PAGE-->')
-     const page={'/my-story':essay,'/':home,'/get-help':home,'/rights/how-it-works':home,'/rights/privacy':home,'/rights/why-gee':home,'/rights':guide,'/rights/data-sources':kb}[u.pathname]
+     const page={'/my-story':essay,'/':home,'/landing':home,'/get-help':home,'/rights/how-it-works':home,'/rights/privacy':home,'/rights/why-gee':home,'/rights':guide,'/rights/data-sources':kb}[u.pathname]
      // Mirror the document titles and active-page markers set by Site.yml.
      const title={'/rights':'Know your rights','/rights/data-sources':'Data Sources (KB)'}[u.pathname]
      let header=title?before.replaceAll('Project Gee | Help for involuntary patients in B.C.',title+' | Project Gee'):before
@@ -696,6 +697,7 @@ async function checkPhoneChat(browser,html){
    if(process.env.SNAPS)await p.screenshot({path:'work/landing-'+width+'.png',fullPage:true})
    assert.equal(await p.locator('.eyebrow').textContent(),'Involuntary patient advocacy')
    const recruit=p.locator('main .recruit')
+   const dismiss=recruit.getByRole('button',{name:'Close recruitment banner',exact:true})
    const contact=recruit.getByRole('link',{name:'Reach out now',exact:true})
    assert.equal(await recruit.locator('p').innerText(),'We’re recruiting passionate software engineers and registered nurses to contribute to our platform.')
    assert.equal(await contact.getAttribute('href'),'mailto:admin@projectgee.com')
@@ -705,6 +707,11 @@ async function checkPhoneChat(browser,html){
    const message=recruit.locator('p')
    assert.equal(await message.evaluate(el=>getComputedStyle(el).textAlign),'center')
    const messageBox=await message.boundingBox()
+   const closeBox=await dismiss.boundingBox()
+   assert(closeBox.width>=44&&closeBox.height>=44&&closeBox.x+closeBox.width<=width)
+   for(const item of [messageBox,linkBox]){
+     assert(item.x+item.width<=closeBox.x+1||item.y>=closeBox.y+closeBox.height,'Keep the close button clear at '+width)
+   }
    const centred=(left,right)=>Math.abs((left+right-width)/2)<1
    if(linkBox.y>=messageBox.y+messageBox.height-1){
      assert(centred(messageBox.x,messageBox.x+messageBox.width),'Centre the recruitment message at '+width)
@@ -1711,6 +1718,38 @@ async function checkPhoneChat(browser,html){
       return [...range.getClientRects()].every(r=>r.top>=box.top-1&&r.bottom<=box.bottom+1)
      })), 'Navigation text clipped at 200% after resizing to '+resized)
     }
+   }
+   assert(await dismiss.isVisible())
+   assert.deepEqual(await p.context().cookies(),[])
+   await contact.focus()
+   await p.keyboard.press('Tab')
+   assert(await dismiss.evaluate(el=>el===document.activeElement&&getComputedStyle(el).outlineStyle!=='none'))
+   await p.keyboard.press('Enter')
+   assert(await recruit.isHidden()&&await personal.isVisible())
+   assert(await p.locator('#intro:focus').isVisible())
+   const cookies=await p.context().cookies()
+   assert.equal(cookies.length,1)
+   const {name,value,secure,sameSite,domain,path,expires}=cookies[0]
+   assert.deepEqual([name,value,secure,sameSite,domain,path],['geeBannerClosed','1',true,'Lax','.projectgee.com','/'])
+   assert(expires>Date.now()/1000)
+   await p.reload()
+   assert(await recruit.isHidden())
+   await p.goto('https://projectgee.com/landing')
+   assert(await recruit.isHidden())
+   await p.context().clearCookies()
+   await p.reload()
+   assert(await dismiss.isVisible())
+   if(width===390){
+     for(const route of ['/my-story','/get-help','/rights','/rights/data-sources','/rights/privacy','/rights/how-it-works','/rights/why-gee']){
+       await p.goto('https://projectgee.com'+route)
+       assert(await recruit.isHidden(),route)
+     }
+     await p.addInitScript(()=>Object.defineProperty(document,'cookie',{
+       get(){throw Error('Cookies blocked')},set(){throw Error('Cookies blocked')}
+     }))
+     await p.goto('https://projectgee.com/')
+     await dismiss.click()
+     assert(await recruit.isHidden()&&await personal.isVisible())
    }
    assert.deepEqual(errors,[]);console.log('PASS',width,mast.height)
    await p.close()
