@@ -13,7 +13,7 @@ final class PublicSummaryTests extends Web {
     }
     static final class Fixture extends Aws {
         int metrics,reads;
-        boolean partial,unprocessed,small;
+        boolean partial,unprocessed,small,gaps,auditOnly,ratingsOnly;
         @Override public Map<String,Object> call(String service,String operation,Map<String,?> args) {
             if(service.equals("cloudwatch")) {
                 metrics++;
@@ -35,6 +35,11 @@ final class PublicSummaryTests extends Web {
                     for(int day:List.of(0,6,7,29)) {
                         long time=(now/DAY-day)*DAY;
                         if(time>=now||name.startsWith("Bug")) continue;
+                        if(gaps && day==6 && Set.of("AutoWrongAnswer","ClaimsContradicted","CorrectAnswer").contains(name)) continue;
+                        if(day==7 && (name.startsWith("Claim")||name.equals("NoFactualClaim"))) continue;
+                        if(gaps && day==29 && name.equals("Answers")) continue;
+                        if(auditOnly && day==6 && !name.equals("ClaimAudits")) continue;
+                        if(ratingsOnly && day==6 && !Set.of("RatedAnswer","CorrectAnswer","WrongAnswer").contains(name)) continue;
                         times.add(stamp(time));
                         long n=switch(name) {
                             case "Answers" -> small?1:8;
@@ -130,6 +135,28 @@ final class PublicSummaryTests extends Web {
             check(period(json,i,"chat","BugReports")==null&&period(json,i,"chat","AutoCheckError").equals(0));
         }
         check(summary.snapshot(now+299).equals(json)&&c.reads==2&&c.metrics==2);
+        // Missing samples on a single day must not turn into a full-window zero.
+        var sparse=new Fixture();
+        sparse.gaps=true;
+        String windows=new PublicSummary(sparse,"daily","api").snapshot(now);
+        for(String key:List.of("AutoWrongAnswer","ClaimsContradicted","CorrectAnswer")) {
+            check(period(windows,0,"chat",key).equals(0));
+            check(period(windows,1,"chat",key)==null);
+        }
+        check(period(windows,1,"chat","Answers").equals(16));
+        check(period(windows,1,"chat","AutoPass").equals(0));
+        check(period(windows,2,"chat")==null && period(windows,2,"web","entry").equals(44));
+        // Whole days with no claim audits must not invalidate unrelated readings.
+        sparse.gaps=false;
+        String complete=new PublicSummary(sparse,"daily","api").snapshot(now);
+        check(period(complete,2,"chat","ClaimsContradicted").equals(0));
+        sparse.auditOnly=true;
+        String orphan=new PublicSummary(sparse,"daily","api").snapshot(now);
+        check(period(orphan,0,"chat","Answers").equals(8)&&period(orphan,1,"chat")==null);
+        sparse.auditOnly=false;
+        sparse.ratingsOnly=true;
+        String feedback=new PublicSummary(sparse,"daily","api").snapshot(now);
+        check(period(feedback,1,"chat","Answers").equals(8)&&period(feedback,1,"chat","AutoPass").equals(0));
         c.small=true;
         json=summary.snapshot(now+300);
         check(period(json,2,"chat")==null&&period(json,2,"web")!=null&&c.metrics==3);

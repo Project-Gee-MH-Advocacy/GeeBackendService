@@ -338,10 +338,35 @@ public final class SiteBuild {
         return library;
     }
 
+    // Share repeated field names only in the embedded snapshot. The public API
+    // and the reviewed file keep named fields. Missing values stay unknown.
+    static Map<String, Object> columns(List<?> records) {
+        var keys = records.stream().filter(row -> row != null)
+            .flatMap(row -> object(row).keySet().stream()).distinct().toList();
+        var rows = records.stream().map(row -> row == null ? null
+            : keys.stream().map(object(row)::get).toList()).toList();
+        var table = new LinkedHashMap<String, Object>();
+        table.put("keys", keys);
+        table.put("rows", rows);
+        return table;
+    }
+
+    static void packStatistics(Map<String, Object> stats) {
+        for (String key : List.of("review", "load")) stats.put(key, columns(array(stats.get(key))));
+        if (stats.get("report") != null) {
+            var report = object(stats.get("report"));
+            var periods = array(report.remove("periods")).stream().map(SiteBuild::object).toList();
+            report.put("days", periods.stream().map(p -> p.get("days")).toList());
+            for (String key : List.of("chat", "web"))
+                report.put(key, columns(periods.stream().map(p -> p.get(key)).toList()));
+        }
+    }
+
     private static String statistics(String frame, List<?> entries) throws IOException {
         var stats = object(Json.parse(read("stats.json")));
         stats.put("library", library(entries));
         validateStatistics(stats);
+        packStatistics(stats);
         String payload = Json.stringify(stats);
         exclude(payload, "<", "&");
         String script = replace(compact(read("stats.js"), null), "__GEE_STATS__", payload);

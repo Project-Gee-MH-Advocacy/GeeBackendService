@@ -7,14 +7,19 @@ public final class PublicSummary extends Web {
     private static final int DAY=86400;
     private static final int MIN_REPLIES=5;
     private static final List<Integer> WINDOWS=List.of(1,7,30);
-    static final List<String> CHAT=List.of(
-        "Answers","Confidence","LowConfidence","NoMatch","SlowAnswer","Friction",
-        "RatedAnswer","CorrectAnswer","WrongAnswer","AutoPass","AutoWrongAnswer","AutoUngraded",
-        "AutoCheckError","HighConfidenceMismatch","IntentMismatch","WordingMismatch","SourceMismatch",
-        "BugReports","BugAnswer","BugSource","BugInterface","BugOther","ClaimAudits","ClaimsSupported",
-        "ClaimsContradicted","ClaimsUnsubstantiated","ClaimsMissingCondition","ClaimsWrongNumber",
-        "ClaimsInvalidEvidence","ClaimAuditIncomplete","NoFactualClaim","ClaimRepliesPassed",
-        "ClaimRepliesBlocked","ClaimsPresented","ClaimRouteBlocked");
+    // Each event in AnswerMetrics emits a full group, including measured zeroes.
+    // Ratings, reports and optional claim audits need not occur on every reply day.
+    private static final List<String> AUDIT=List.of("ClaimAudits","ClaimsSupported","ClaimsContradicted",
+        "ClaimsUnsubstantiated","ClaimsMissingCondition","ClaimsWrongNumber","ClaimsInvalidEvidence",
+        "ClaimAuditIncomplete","NoFactualClaim","ClaimRepliesPassed","ClaimRepliesBlocked","ClaimsPresented","ClaimRouteBlocked");
+    private static final List<List<String>> GROUPS=List.of(
+        List.of("Answers","Confidence","LowConfidence","NoMatch","SlowAnswer","Friction",
+            "AutoPass","AutoWrongAnswer","AutoUngraded","AutoCheckError","HighConfidenceMismatch",
+            "IntentMismatch","WordingMismatch","SourceMismatch"),
+        List.of("RatedAnswer","CorrectAnswer","WrongAnswer"),
+        List.of("BugReports","BugAnswer","BugSource","BugInterface","BugOther"),
+        AUDIT);
+    static final List<String> CHAT=GROUPS.stream().flatMap(List::stream).toList();
     static final List<String> WEB=List.of(
         "entry","help","guide","story","about","sources","privacy","how","restores",
         "traffic_src0","traffic_src1","traffic_src2","traffic_src3","traffic_src4","traffic_src5",
@@ -64,13 +69,28 @@ public final class PublicSummary extends Web {
         try {web=webDays(aws,table,now);} catch(RuntimeException unavailable) {web=Map.of();}
         var periods=new ArrayList<Object>();
         for(int days:WINDOWS) {
-            var replies=totals(chat,days,CHAT);
-            if(replies!=null&&number(replies,"Answers")<MIN_REPLIES) replies=null;
+            var replies=chatTotals(chat,days);
             periods.add(map("days",days,"chat",replies,"web",totals(web,days,WEB)));
         }
         cached=Json.stringify(map("version",1,"at",now,"periods",periods));
         generated=now;
         return cached;
+    }
+
+    private static Map<String,Long> chatTotals(Map<Integer,Map<String,Long>> rows,int days) {
+        var result=totals(rows,days,CHAT);
+        if(result==null) return null;
+        for(var day:rows.entrySet()) {
+            if(day.getKey()>=days) continue;
+            var samples=day.getValue();
+            // An audit always accompanies a reply. Feedback can arrive on its own.
+            if(!samples.containsKey("Answers") && AUDIT.stream().anyMatch(samples::containsKey)) return null;
+            for(var group:GROUPS) {
+                if(group.stream().noneMatch(samples::containsKey)) continue;
+                for(String key:group) if(!samples.containsKey(key)) result.put(key,null);
+            }
+        }
+        return number(result,"Answers")>=MIN_REPLIES?result:null;
     }
 
     private static Map<String,Long> totals(Map<Integer,Map<String,Long>> rows,int days,List<String> keys) {
