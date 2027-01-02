@@ -3,6 +3,7 @@ public final class OutputsAwsGeeComBuildShTest {
         try (var f = new ScriptFixture("outputs/AWS/gee-com/build.sh")) {
             f.copy("outputs/AWS/gee-com/ai/Json.java", "outputs/AWS/prod", "outputs/AWS/practical.js",
                     "outputs/AWS/practical.css", "outputs/AWS/fact-checker.js", "outputs/AWS/fact-checker.css",
+                    "outputs/AWS/chat-opening.js",
                     "outputs/AWS/evidence.json", "outputs/AWS/check-evidence.js", "outputs/index.html",
                     "outputs/Gee-Operating-Contract.md", "outputs/app.js", "outputs/Project-G.svg", "outputs/style.css",
                     "outputs/story-home.jpg", "outputs/story-wedding.jpg", "outputs/story-first-night.jpg",

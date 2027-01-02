@@ -178,12 +178,6 @@ public final class SiteBuild {
             """.formatted(Stack.deflate(css.getBytes(UTF_8)));
     }
 
-    private static String style(String styles) throws IOException {
-        String shared = PublicSite.PRACTICAL_CSS + PublicSite.FACT_CHECKER_CSS;
-        styles = compactCss(styles);
-        return replace(styles, PUBLIC_STYLES, compactCss(shared) + STORY_STYLES);
-    }
-
     static String compact(String script, String preserve) {
         return script.lines().filter(line -> !line.stripLeading().startsWith("//")
             || (preserve != null && line.startsWith(preserve))).map(String::stripLeading).collect(joining("\n"));
@@ -232,7 +226,7 @@ public final class SiteBuild {
         check(catalogue.equals(Json.stringify(Json.parse(catalogue))), "Expected a compact answer catalogue");
         exclude(catalogue, "<");
         String bridge = replace(read("ai/bridge.js"), "GEE_PUBLIC_AI", catalogue);
-        exclude(browser + ask + practical + bridge + site + PublicSite.FACT_CHECKER_JS, String.valueOf((char) 96));
+        exclude(browser + ask + practical + bridge + site + PublicSite.FACT_CHECKER_JS + PublicSite.CHAT_OPENING_JS, String.valueOf((char) 96));
         exclude(practical + site, "\\\n");
         String compactEvidence = Json.stringify(Json.parse(evidence));
         exclude(compactEvidence, "<");
@@ -244,7 +238,8 @@ public final class SiteBuild {
         String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
-        String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null), compact(bridge, null),
+        String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null),
+            compact(PublicSite.CHAT_OPENING_JS, null), compact(bridge, null),
             compactGuide(compact(practical, null)),
             replace(compact(ask, null) + "\n", "__REVIEWED_SURFACES__", questions), script);
         exclude(result.toLowerCase(Locale.ROOT), "</script");
@@ -456,16 +451,21 @@ public final class SiteBuild {
         String help = section(base, "/* Direct help and situation-based reading */",
             "/* A fixed writing area leaves the conversation independently scrollable. */");
         // Compress secondary styles together, keeping footer rules in cascade order.
-        // Leave the navigation, primary reading layout, direct links and chat in the initial CSS.
+        // Keep the composer, answer text and direct links usable before optional styles load.
+        String editing = section(base, "/* AI question editor */", "/* End AI question editor */");
+        String quality = section(base, "/* Answer quality */", "/* End answer quality */");
+        String sources = section(base, "/* Answer sources */", "/* End answer sources */");
         String footer = section(base, "/* Same footer as the founder site. */", "/* End shared footer */");
         String refinements = section(base, "/* Quiet mobile footer.", "/* End footer refinements */");
         check(PublicSite.ADMIN_CSS.startsWith(PublicSite.PRACTICAL_CSS), "Expected shared styles first");
         String admin = offline ? "" : PublicSite.ADMIN_CSS.substring(PublicSite.PRACTICAL_CSS.length());
-        for (String block : List.of(origin, how, help, footer, refinements)) base = replace(base, block, "");
-        String secondary = String.join("\n", footer, refinements, admin, origin, help, how);
-        page = replace(page, "STYLES", style(base) + icons);
+        var secondary = List.of(footer, editing, refinements, origin, help, how, quality, sources);
+        for (String block : secondary) base = replace(base, block, "");
+        String extra = String.join("\n", PublicSite.PRACTICAL_CSS, PublicSite.FACT_CHECKER_CSS,
+            admin, String.join("\n", secondary));
+        page = replace(page, "STYLES", replace(compactCss(base), PUBLIC_STYLES, STORY_STYLES) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(secondary)));
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(extra)));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");

@@ -1145,6 +1145,7 @@ body.gee-open>.gee-preview{--inset:clamp(12px,3vw,28px);display:flex;flex-direct
 }
 .gp-log>div>div:has(>.gp-sources){padding-bottom:2px}
 .gp-log>div+div{margin-top:22px}
+.gp-log .answer-opening{margin:0 0 .55em;color:#294b43;font-size:1rem;line-height:1.4;text-wrap:pretty}
 .gp-log h3{margin:0 0 .4em;color:#466368;font:500 .9rem/1.4 system-ui}
 .gp-log .gee-practical .practical-next{font-size:1rem}
 .gp-log .gee-practical .review-note{font-size:.875rem}
@@ -1190,7 +1191,7 @@ body.gee-open>.gee-preview{--inset:clamp(12px,3vw,28px);display:flex;flex-direct
 .gp-compose .gp-send:disabled{opacity:1;cursor:default;background:#edf3f4;color:#486471}
 .gp-compose .gp-send:enabled:hover{filter:brightness(.9)}
 @media(forced-colors:active){.gp-compose .gp-send{border:1px solid}}
-.gp-compose small{display:block;color:#42606d;line-height:1.38;margin-top:8px;text-wrap:balance;text-align:center}
+.gp-compose small{display:block;color:#42606d;line-height:1.38;margin-top:8px;text-align:right}
 @media(max-width:680px){
  /* Leave the text-size control available while the conversation uses the screen. */
  body.gee-open>.entry-info>a{display:none}
@@ -1209,7 +1210,7 @@ body :is(.book .guide-about,.login) button.gee-launch[type=button]:hover{filter:
 .gee-launch .gee-mode{display:block;font-size:max(13px,.94em);margin-top:3px;color:#bdeee0}
 
 body.gee-open>footer{position:static!important}
-.gee-preview .gp-compose small{font:400 clamp(.625rem,3.5cqi,.8125rem)/1.4 Arial,sans-serif;letter-spacing:-.01em;text-transform:none}
+.gee-preview .gp-compose small{font:400 .75rem/1.4 Arial,sans-serif;text-transform:none}
 @media(max-width:720px){
  body :is(.login,.book:not(.large-type) .guide-about) button.gee-launch[type=button]{grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:13px;max-width:100%}
  body :is(.login,.book:not(.large-type) .guide-about) button.gee-launch>span:not(.gee-badge){display:contents}
@@ -1250,16 +1251,22 @@ body.gee-open>.gee-preview:has(.gp-log:empty){height:auto;min-height:0}
  .gp-bar button,.gp-bar button.gp-report{padding-inline:4px;font-size:13px}
  .gp-intro .gp-stats:not([open]) summary{font-size:13px;line-height:1.3}
 }
+@media(max-height:740px){
+ .gp-log>div>div{padding-top:8px}
+ .gp-log .answer-opening{margin-bottom:4px;line-height:1.3}
+ .gp-log .gp-sources{margin-top:3px}
+}
 @media(max-width:680px) and (max-height:650px){
  .gp-bar{padding-block:0}
  .gp-intro{padding-block:6px 0}
  .gp-intro h1{margin-block:2px;font-size:26px}
  .gp-intro p{margin-block:3px;line-height:1.3}
- .gp-cue:not(:empty){margin:5px 8px 0;letter-spacing:-.02em}
+ .gp-cue:not(:empty){margin:2px 8px 0;letter-spacing:-.02em}
  .gp-compose{padding-block:4px max(4px,env(safe-area-inset-bottom,0px))}
  .gp-compose>div{padding:3px}
  .gp-compose small{margin-top:4px}
- .gp-log>div>div{padding:8px 12px;font-size:1rem;line-height:1.32}
+ .gp-log>div>div{padding:8px 10px;font-size:1rem;line-height:1.32}
+ .gp-log .answer-opening{font-size:.9375rem}
  .gp-log .gp-sources{margin-top:2px}
 }
 /* Shared story begins */

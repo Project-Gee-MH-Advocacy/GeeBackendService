@@ -86,7 +86,7 @@ function installGeePreview(){
    <button type="button" class="gp-jump" hidden>See questions</button>
    <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" aria-describedby="gp-hint" aria-keyshortcuts="Control+Enter" title="Enter for a new line · Ctrl+Enter to send" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
-    <small id="gp-hint">Leave out personal details. Gee cannot provide medical advice.</small></div>`
+    <small id="gp-hint">AI can make mistakes.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
   const badge=document.querySelector('.masthead .securityText span')
   const previousBadge=badge?.textContent
@@ -240,7 +240,13 @@ function installGeePreview(){
    return report('a'+passed+Number(miss)+Number(slow)+result+geeCounts(result,audit))
   }
   // Keep the verified answer intact and move only the supporting nodes.
-  function groupSources(reply,level){
+  function groupSources(reply,level,opening){
+   if(opening){
+    const intro=document.createElement('p')
+    intro.className='answer-opening'
+    intro.textContent=opening
+    reply.prepend(intro)
+   }
    const sources=document.createElement('details'),summary=document.createElement('summary')
    sources.className='gp-sources'
    summary.textContent=reply.querySelector('a')?'Sources and checks':'Answer checks'
@@ -359,7 +365,7 @@ function installGeePreview(){
     topic=''
     const card=document.createElement('div'),content=document.createElement('div')
     const audit=[],ok=practical.reply(local,t,content,audit)
-    groupSources(content,geeFactChecker.prepared(ok?1:4,audit))
+    groupSources(content,geeFactChecker.prepared(ok?1:4,audit),ok&&geeOpening.practical[local])
     card.append(content);log.append(card)
     reveal(card)
     void countAnswer(content,ok?4:0,!ok,performance.now()-start>=2000,ok?1:4,audit)
@@ -412,7 +418,7 @@ function installGeePreview(){
    }else if(k!=='practice'&&!social.has(k))topic=k||''
    // Still check and count the reply, but keep grades off conversational turns.
    if(!blocked&&social.has(k))confidence.remove()
-   else groupSources(reply,geeFactChecker.prepared(result,audit))
+   else groupSources(reply,geeFactChecker.prepared(result,audit),!blocked&&a&&geeOpening.rights[k])
    if(k==='help'){topic='help';reply.setAttribute('role','alert')}
    turn.append(reply);log.append(turn)
    suggest(k==='help'?['help']:!blocked&&a?a[2]:['rights','hearing','advisor'])

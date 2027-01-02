@@ -28,11 +28,11 @@ const geeFactChecker=(()=>{
   info.dataset.level=level
   const header=el('summary','fact-checker-heading')
   const line=el('span','fact-checker-line')
-  line.append(el('span','fact-checker-label','Fact Checker confidence'),el('span','fact-checker-grade',rating))
+  line.append(el('span','fact-checker-label','Answer Quality'),el('span','fact-checker-grade',rating))
   const track=el('span','fact-checker-track')
   if(high||moderate){
    track.setAttribute('role','meter')
-   track.setAttribute('aria-label','Fact Checker confidence in source support')
+   track.setAttribute('aria-label','Answer Quality')
    track.setAttribute('aria-valuemin','0')
    track.setAttribute('aria-valuemax','3')
    track.setAttribute('aria-valuenow',high?'3':'2')
