@@ -607,7 +607,10 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(box[0]<box[1],JSON.stringify(box))
     assert.deepEqual(await page.locator('.securityText > *').allTextContents(),['AI functionality powered by','Amazon Bedrock'])
     assert(await page.locator('.securityText strong').evaluate(el=>el.childElementCount===0&&el.scrollWidth<=el.clientWidth+1))
-    assert(await page.locator('.motto i').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)<.7*parseFloat(getComputedStyle(el.parentElement).fontSize)))
+    assert.equal(await page.locator('.motto').textContent(),'Involuntary Patient Advocacy Organization')
+    assert.equal(await page.locator('.wordmark em').evaluate(el=>getComputedStyle(el).fontStyle),'italic')
+    assert(await page.locator('.motto').evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
+      el.getBoundingClientRect().bottom<=el.closest('.masthead').getBoundingClientRect().bottom))
    }
    if(!process.env.CI&&width===1280)await page.screenshot({path:'work/public-preview.png',fullPage:true})
   }
@@ -747,6 +750,10 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    await page.setViewportSize({width:w,height:844})
    assert.equal(await page.locator('header').evaluate(el=>el.offsetHeight),w>960?61:46)
    assert(await page.locator('header #logout').evaluate(el=>el.offsetHeight>=44&&el.form.getAttribute('action')==='/rights'&&el.form.method==='post'))
+   assert(await page.locator('header #logout').evaluate(el=>{
+    const neighbour=document.querySelector(innerWidth>960?'.masthead .hosting':'.masthead .brand')
+    return neighbour.getBoundingClientRect().right<=el.getBoundingClientRect().left
+   }),'Header links must clear sign out at '+w)
    assert.equal(await page.locator('.essay-tools a[href="/rights"], .story-exit a[href="/rights"]').count(),2)
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
   }
