@@ -7,6 +7,7 @@ public final class PublicSummary extends Web {
     private static final int DAY=86400;
     private static final int MIN_REPLIES=5;
     private static final List<Integer> WINDOWS=List.of(1,7,30);
+    private static final List<String> PAGES=List.of("entry","help","guide","story","about","sources","privacy","how");
     // Each event in AnswerMetrics emits a full group, including measured zeroes.
     // Ratings, reports and optional claim audits need not occur on every reply day.
     private static final List<String> AUDIT=List.of("ClaimAudits","ClaimsSupported","ClaimsContradicted",
@@ -66,13 +67,24 @@ public final class PublicSummary extends Web {
         if(cached!=null&&now>=generated&&now-generated<300&&generated/DAY==now/DAY) return cached;
         Map<Integer,Map<String,Long>> chat,web;
         try {chat=chatDays(aws,now);} catch(RuntimeException unavailable) {chat=Map.of();}
-        try {web=webDays(aws,table,now);} catch(RuntimeException unavailable) {web=Map.of();}
+        Map<String,Long> views=null;
+        try {
+            web=webDays(aws,table,now);
+            // Match the portal's three UTC dates. Only a complete read can establish zero.
+            var counts=new LinkedHashMap<String,Long>();
+            for(String page:PAGES) {
+                long n=0;
+                for(int age=0;age<3;age++) n+=web.getOrDefault(age,Map.of()).getOrDefault(page,0L);
+                counts.put(page,n);
+            }
+            views=counts;
+        } catch(RuntimeException unavailable) {web=Map.of();}
         var periods=new ArrayList<Object>();
         for(int days:WINDOWS) {
             var replies=chatTotals(chat,days);
             periods.add(map("days",days,"chat",replies,"web",totals(web,days,WEB)));
         }
-        cached=Json.stringify(map("version",1,"at",now,"periods",periods));
+        cached=Json.stringify(map("version",1,"at",now,"periods",periods,"pageViews3d",views));
         generated=now;
         return cached;
     }

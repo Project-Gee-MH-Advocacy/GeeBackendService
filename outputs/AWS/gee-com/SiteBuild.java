@@ -104,11 +104,12 @@ public final class SiteBuild {
 
     static String readingControls(String reading) {
         int toolbar = unique(reading, " if($('logout'))signedStoryNavigation");
-        int share = unique(reading, "function prepareStoryShare(");
-        check(share > toolbar, "Unexpected reading controls");
-        return (reading.substring(0, toolbar)
+        // Home and My Story share the patient site's counter and clipboard handler.
+        int story = unique(reading, "function prepareStory(article)");
+        check(story > toolbar, "Unexpected reading controls");
+        return (replace(reading.substring(0, toolbar), "prepareStoryShare(article)", "")
             + " if($('logout'))article.querySelectorAll('a[href=\"/\"]').forEach(a=>a.textContent='← Back to my guide')\n"
-            + reading.substring(share)).replace("href=\"/landing\"", "href=\"/\"");
+            + reading.substring(story)).replace("href=\"/landing\"", "href=\"/\"");
     }
 
     static String storyStyles(String shared) throws IOException {
@@ -460,7 +461,8 @@ public final class SiteBuild {
         String refinements = section(base, "/* Quiet mobile footer.", "/* End footer refinements */");
         check(PublicSite.ADMIN_CSS.startsWith(PublicSite.PRACTICAL_CSS), "Expected shared styles first");
         String admin = offline ? "" : PublicSite.ADMIN_CSS.substring(PublicSite.PRACTICAL_CSS.length());
-        var secondary = List.of(footer, status, refinements, origin, help, how, quality, sources, welcome);
+        String share = section(base, "/* Share panel */", "/* End share panel */");
+        var secondary = List.of(footer, status, refinements, origin, help, how, quality, sources, welcome, share);
         for (String block : secondary) base = replace(base, block, "");
         String extra = String.join("\n", PublicSite.PRACTICAL_CSS, PublicSite.FACT_CHECKER_CSS,
             admin, String.join("\n", secondary));

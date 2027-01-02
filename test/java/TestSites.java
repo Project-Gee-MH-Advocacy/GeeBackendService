@@ -60,7 +60,7 @@ final class TestSites {
         reject(() -> SiteBuild.checkFrame(CONTRACT + "GEE_NONCE".repeat(2)));
         reject(() -> SiteBuild.checkFrame(CONTRACT + "https://gabrielisntcrazy.com"));
         reject(() -> SiteBuild.checkRecord("<section id=\"target\">", "source", "target"));
-        reject(() -> SiteBuild.readingControls("function prepareStoryShare( if($('logout'))signedStoryNavigation"));
+        reject(() -> SiteBuild.readingControls("function prepareStory(article) if($('logout'))signedStoryNavigation"));
         reject(() -> SiteBuild.storyStyles(""));
         String js = "// keep\n// remove\n  run()";
         check(SiteBuild.compact(js, "// keep").equals("// keep\nrun()"));

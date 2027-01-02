@@ -734,6 +734,16 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
  #phone-nav-toggle[aria-expanded=false] .cross,#phone-nav-toggle[aria-expanded=true] .lines{display:none}
 }
 /* End Project Gee direct navigation */
+/* Share panel */
+.home-share:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px 36px;margin-top:2.5rem;padding:24px 12px;border-radius:6px;text-align:center;color:var(--ink);background:#edf6f2}
+.help .home-share h2{font:normal 1.57rem/1.15 var(--serif);color:#104c48;text-wrap:balance;text-align:center;margin-inline:auto}
+.home-share p{margin-top:8px;font-variant-numeric:tabular-nums;text-wrap:balance}
+.home-share button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;min-height:44px;font:600 .94rem system-ui;border-radius:6px;color:var(--teal);background:white;border:1px solid #8dbeb5;cursor:pointer}
+.home-share button:hover{background:#d9ede6}
+.home-share button:focus-visible{outline:3px solid var(--teal);outline-offset:4px}
+.home-share .share-result{flex-basis:100%;user-select:all}
+.home-share .share-result:empty{display:none}
+/* End share panel */
 /* Homepage reading rhythm and paths to support */
 .recruit{background:linear-gradient(110deg,#e0f1ef,#f5fbf6 55%,#e8f6ed);color:var(--ink);border-bottom:1px solid var(--border)}
 .recruit .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 1.2em;text-align:center;font-size:.94rem;line-height:1.4;padding-block:4px}

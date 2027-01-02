@@ -6,6 +6,12 @@ Both the chat and website selectors change the same period locally. Keep the sel
 
 ## Public totals
 
+Home and My Story show the same three-day page views as the Developer Platform.
+The `pageViews3d` field sums each of eight page counters for today and the previous
+two UTC dates. The pages add these eight values. Repeat loads count. No unique
+visitor ID is collected. A failed read returns `null` and hides the number.
+The public summary and portal refresh separately, so their snapshots can differ.
+
 The dated `report` in `stats.json` is a snapshot of production counters for 1, 7 and 30 UTC calendar days including the partial final day. Always show the measurement time. Use only the fixed numeric projection. Never include identifiers, requests, conversations, log entries or event series. An absent counter is unknown. A recorded zero is a result.
 
 * Chat uses sums from `ProjectGee/PROD`, service `GeeGateway`, suite `LiveAnswers` across both sites. Keep `LiveValidation` separate. Automated visits and repeated browser reports can contribute. Suppress chat periods with fewer than five replies.
