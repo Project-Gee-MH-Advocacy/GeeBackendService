@@ -830,11 +830,15 @@ async function checkPhoneChat(browser,html){
        ClaimsSupported:27,ClaimsContradicted:1,ClaimsUnsubstantiated:2,
        ClaimsMissingCondition:0,ClaimsWrongNumber:0,ClaimsInvalidEvidence:0}
      const web={entry:15,help:2,guide:1,story:0,about:0,sources:0,privacy:1,how:1,
+       traffic_tool0:8,traffic_tool1:1,traffic_tool2:2,traffic_tool3:0,traffic_tool4:1,traffic_tool5:3,
+       speed_reports:12,speed_compact:5,speed_wide:7,speed_first:8,speed_firstslow:1,
+       speed_paint:10,speed_paintslow:0,speed_dom:12,speed_domslow:3,
        speed_load:10,speed_loadslow:2,speed_compactknown:4,speed_compactslow:2,speed_wideknown:6,speed_wideslow:0}
      return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,
        chat:days===1?{...chat,ClaimsSupported:null,ClaimsWrongNumber:null,AutoPass:null,ClaimAudits:null}:
          days===30?{...chat,Friction:1,AutoUngraded:6,ClaimAudits:21,ClaimsPresented:28}:chat,
-       web:days===30?null:days===1?{...web,speed_compactknown:1,speed_wideknown:0}:web}))}})
+       web:days===30?null:days===1?{...web,guide:null,traffic_tool1:null,speed_compactknown:1,speed_wideknown:0,
+         speed_first:13,speed_paintslow:null,speed_dom:0,speed_domslow:0}:web}))}})
    })
    if(width<=960&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
@@ -869,8 +873,21 @@ async function checkPhoneChat(browser,html){
    assert.match(await speed.innerText(),/8 of 10 timed loads under 3,000 ms/)
    assert.match(await speed.innerText(),/10 full load times.*20 page loads/)
    if(width<=850)assert((await speed.boundingBox()).y<(await p.locator('.gs-pages').boundingBox()).y)
-   assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['50%','100%'])
-   assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),['2 of 4','6 of 6'])
+   // 20 page loads, 15 classified requests and 12 browser reports have distinct denominators.
+   const traffic=p.locator('.gs-pages')
+   assert.equal(await traffic.locator('h4').innerText(),'Traffic signals · 15 requests')
+   assert.deepEqual(await traffic.locator('h4 ~ .gs-line b').allTextContents(),['8','7'])
+   assert.deepEqual(await traffic.locator('h4 ~ .gs-line progress').evaluateAll(bars=>bars.map(b=>b.max)),[15,15])
+   assert.equal(await speed.locator('h4').innerText(),'Load stages · 12 browser reports')
+   assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['50%','100%','87.5%','100%','75%','80%'])
+   assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),[
+     '2 of 4 · 2 slow · 1 untimed','6 of 6 · 0 slow · 1 untimed',
+     '7 of 8 · 1 slow · 4 untimed','10 of 10 · 0 slow · 2 untimed',
+     '9 of 12 · 3 slow · 0 untimed','8 of 10 · 2 slow · 2 untimed'])
+   assert.deepEqual(await speed.locator('progress').evaluateAll(bars=>bars.map(b=>[b.value,b.max])),
+     [[2,4],[6,6],[7,8],[10,10],[9,12],[8,10]])
+   assert.deepEqual(await speed.locator('h4 ~ .gs-line span').evaluateAll(rows=>rows.map(r=>r.firstChild.data.replace(/\s/g,' '))),
+     ['First response under 800 ms','First content under 1,800 ms','Page ready under 2,000 ms','Full load under 3,000 ms'])
    const evidence=p.locator('.gs-checks details').filter({hasText:'Claims and evidence'})
    const proof=evidence.locator('.gs-proof')
    await evidence.locator('summary').press('Enter')
@@ -898,8 +915,16 @@ async function checkPhoneChat(browser,html){
      assert.equal(await grades.count(),label==='7 days'?1:0)
      if(label!=='7 days')assert.match(await live.innerText(),/Check totals are incomplete/)
      if(label==='1 day'){
-       assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['—','—'])
-       assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),['Unavailable','No timings'])
+       assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['—','—','—','—','—','80%'])
+       assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),[
+         'Counts conflict · 1 timed · 2 slow · 4 untimed','No timings · 0 slow · 7 untimed',
+         'Counts conflict · 13 timed · 1 slow · — untimed','Incomplete · 10 timed · — slow · 2 untimed',
+         'No timings · 0 slow · 12 untimed','8 of 10 · 2 slow · 2 untimed'])
+       assert.equal(await speed.locator('progress').count(),1)
+       assert.equal(await traffic.locator('h3').innerText(),'— page loads')
+       assert.equal(await traffic.locator('progress').count(),0)
+       assert.deepEqual(await traffic.locator('h4 ~ .gs-line b').allTextContents(),['8','—'])
+       assert.equal(await traffic.locator('.gs-line').filter({hasText:'Home'}).locator('b').innerText(),'15')
      }
      if(label==='30 days')assert.equal(await speed.count(),0)
      assert(await proof.isVisible())

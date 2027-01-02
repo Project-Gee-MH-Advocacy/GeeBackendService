@@ -141,7 +141,7 @@
  }
  const measures=(data,start,end,test=false)=>Object.keys(labels).slice(start,end).map(key=>
   [labels[key],key==='Confidence'?pct(data.Confidence,100*data.Answers):fmt(data[key]),test?key:''])
- const bar=(label,n,total)=>`<div class="gs-line"><span>${label}</span><b>${fmt(n)}</b>${meter(n,total)}</div>`
+ const bar=(label,n,total,value=fmt(n))=>`<div class="gs-line"><span>${label}</span><b>${value}</b>${meter(n,total)}</div>`
  const empty=message=>`<p class="gs-empty">${message}</p>`
  const replies=x=>valid(x)?fmt(x)+(x===1?' reply':' replies'):'—'
  function evidence(c,gaps,missed){
@@ -226,43 +226,51 @@
  function website(w){
   const box=find('.gs-traffic'),folds=find('.gs-browser')
   const pages={entry:'Home',help:'Find an Advocate',guide:'Your Rights',story:'My Story',about:'Why G',sources:'Knowledge Base',privacy:'Privacy',how:'How Gee Works & Stats'}
-  const values=Object.keys(pages).map(k=>[pages[k],w?.[k]]).sort((a,b)=>b[1]-a[1])
-  const total=sum(values.map(v=>v[1]))
-  if(total===null){
+  if(!w){
    box.innerHTML=empty('No website totals available for this period.')
    folds.replaceChildren()
    return
   }
+  const values=Object.keys(pages).map(k=>[pages[k],valid(w[k])?w[k]:null]).sort((a,b)=>(b[1]??-1)-(a[1]??-1))
+  const total=sum(values.map(v=>v[1]))
   const by=(key,names)=>names.map((label,i)=>[label,fmt(w['traffic_'+key+i])])
-  const times=key=>{
-   const slow=w['speed_'+key+'slow'],n=w['speed_'+key+(['compact','wide'].includes(key)?'known':'')]
-   return {slow,n,fast:valid(slow)&&valid(n)&&slow<=n?n-slow:null}
+  // Each classified request has one browser signal. These are not visitor counts.
+  const signals=Array.from({length:6},(_,i)=>w['traffic_tool'+i])
+  const marked=sum(signals.slice(1)),sample=sum(signals)
+  const speed=k=>w['speed_'+k],reports=w.speed_reports
+  const times=(key,screen)=>{
+   const slow=speed(key+'slow'),n=speed(screen?key+'known':key),base=screen?speed(key):reports
+   const fast=valid(slow)&&valid(n)&&slow<=n&&(!valid(base)||n<=base)?n-slow:null
+   return {slow,n,fast,base}
   }
-  const timing=(label,key)=>{
-   const {slow,n,fast}=times(key)
-   return [label,fast===null?'—':fmt(slow)+' / '+fmt(n)]
-  }
-  const screen=(label,key)=>{
-   const {fast,n}=times(key)
-   return `<div class="gs-line"><span>${label}<small>${fast===null?'Unavailable':n?fmt(fast)+' of '+fmt(n):'No timings'}</small></span><b>${pct(fast,n)}</b>${meter(fast,n)}</div>`
+  const row=(key,label,limit)=>{
+   const {slow,n,fast,base}=times(key,!limit)
+   const note=fast===null?(valid(n)&&valid(slow)?'Counts conflict':'Incomplete')+' · '+fmt(n)+' timed':n?fmt(fast)+' of '+fmt(n):'No timings'
+   const missing=valid(base)&&valid(n)?base-n:null
+   return bar(label+(limit?' under '+fmt(limit)+'&nbsp;ms':'')+`<small>${note} · ${fmt(slow)} slow · ${fmt(missing)} untimed</small>`,fast,n,pct(fast,n))
   }
   const {fast,n}=times('load')
   box.innerHTML=`<div class="gs-pair">
    <div class="gs-pages"><h3>${fmt(total)} page loads</h3>
-    ${values.map(([name,value])=>bar(name,value,total)).join('')}</div>
+    ${values.map(([name,value])=>bar(name,value,total)).join('')}
+    <h4>Traffic signals · ${fmt(sample)} requests</h4>
+    ${bar('No automation detected',signals[0],sample)}${bar('Likely automated',marked,sample)}
+    <small>Only requests with browser signals count here. We can’t tell how many people visited.</small></div>
    <div class="gs-speed"><h3>Page speed</h3>
     <strong>${pct(fast,n)}</strong>
     <small>${fast===null?'Full load times unavailable':n?fmt(fast)+' of '+fmt(n)+' timed loads under 3,000 ms':'No full load times reported'}</small>
-    ${screen('Compact screens','compact')}${screen('Wide screens','wide')}
-    ${table([timing('First response ≥ 800 ms','first'),timing('First content ≥ 1,800 ms','paint'),timing('Page ready ≥ 2,000 ms','dom'),timing('Full load ≥ 3,000 ms','load')])}
-    <small>${valid(n)?fmt(n)+' full load times. ':''}We count ${fmt(total)} page loads separately. Some browsers skip timing reports for privacy.</small></div>
+    ${row('compact','Compact screens')}${row('wide','Wide screens')}
+    <h4>Load stages · ${fmt(reports)} browser reports</h4>
+    ${row('first','First response',800)}${row('paint','First content',1800)}
+    ${row('dom','Page ready',2000)}${row('load','Full load',3000)}
+    <small>${valid(n)?fmt(n)+' full load times. ':''}We count ${fmt(total)} page loads separately. Some browsers skip timings for privacy. Untimed loads may be faster or slower.</small></div>
   </div>`
   fillGroups(folds,
    group('Traffic sources',table([...by('src',['Unknown','Direct','Same origin','Same site','External','Founder’s site']),
     ['User action reported',fmt(w.traffic_activation)],['Entry requests',fmt(w.traffic_entrances)],['Marked automated',fmt(w.traffic_marked_entrances)]]))+
    group('Traffic by browser signal',table(by('tool',['No automation detected','Browser automation','Search crawlers','Link previews','Uptime checks','Request tools'])))+
-   group('Devices and browser errors',table([['Browser reports',fmt(w.speed_reports)],['Compact',fmt(w.speed_compact)],timing('Compact ≥ 3,000 ms','compact'),
-    ['Wide',fmt(w.speed_wide)],timing('Wide ≥ 3,000 ms','wide'),['Reloads',fmt(w.speed_reload)],['History navigations',fmt(w.speed_history)],['Restores',fmt(w.restores)],
+   group('Devices and browser errors',table([['Browser reports',fmt(reports)],['Compact',fmt(w.speed_compact)],
+    ['Wide',fmt(w.speed_wide)],['Reloads',fmt(w.speed_reload)],['History navigations',fmt(w.speed_history)],['Restores',fmt(w.restores)],
     ['Script errors',fmt(w.speed_script)],['Resource errors',fmt(w.speed_resource)],['Promise errors',fmt(w.speed_promise)]])))
  }
  let snapshot=report,period=1,pending

@@ -82,8 +82,7 @@
 .gs-grades :is(rect,span):nth-child(4){--mark:#544c86}
 .gs-grades span:before{content:"";display:inline-block;width:.65em;height:.65em;border-radius:2px;margin-right:.4em;background:var(--mark)}
 .gs .gs-speed,.gs .gs-load{background:linear-gradient(120deg,#ebf7f3,white)}
-.gs-speed .gs-list{grid-template-columns:minmax(0,1fr)}
-.gs-speed .gs-list>div{padding-inline:0;border-top:1px solid var(--edge)}
+.gs h4{border-top:1px solid var(--edge);padding-top:1em;margin:1em 0 .4em}
 .gs .gs-proof{margin:.6em 0}
 .gs-proof .gs-list{display:block}
 .gs-proof .gs-list>div{padding:.46em 0}
@@ -93,10 +92,9 @@
 .gs-proof small{margin-top:1em}
 .gs-speed strong{font-size:clamp(2.8rem,5vw,4rem);margin:.38em 0 .05em}
 .gs-speed small,.gs-pages h3,.gs-proof h3{margin-bottom:1.1rem}
-.gs-speed .gs-line{grid-template-columns:1fr 1fr 4.1em}
-.gs-speed .gs-line b{grid-column:-2}
-.gs-speed small:last-child{margin-bottom:0}
-.gs-speed .gs-line span{display:grid}
+.gs-speed .gs-line{grid-template-columns:2.5fr 1fr 4.1em}
+.gs-line b{grid-column:-2}
+.gs-speed>small:last-child{margin:1em 0 0}
 .gs-speed .gs-line small{margin:0;font-size:.85em}
 .gs-library{font-size:.92rem;color:var(--muted);gap:.5em 1.6em}
 .gs-rings{text-align:center;align-content:center}
@@ -156,6 +154,8 @@
  .gs-stamp{margin:.35rem 0 .7rem}
  .gs-hero{padding:12px 0 4px}
  .gs-line,.gs-bin{grid-template-columns:1.6fr 1fr 3.2em;font-size:.85rem;gap:.48em}
+ .gs-speed .gs-line{grid-template-columns:1fr auto}
+ .gs-speed progress{grid-area:2/1/3/3}
  .gs-result{grid-template-columns:1fr 31%;gap:.55em}
  .gs-score .gs-number{font-size:clamp(2.3rem,11vw,3rem)}
  .gs-score h3{font-size:1rem}
