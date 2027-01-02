@@ -150,8 +150,8 @@ public final class TestStack {
         reject("Missing or duplicate", () -> Stack.resolve("a.md#key", "a.md#", parts));
         reject("Incomplete contract", () -> Stack.rules("", List.of()));
         String reviewed = Stack.reviewedContract(Files.readString(Path.of("../../../Gee-Operating-Contract.md")));
-        String pending = reviewed.replace("# Gee Operating Contract v1.36\n", "# Gee Operating Contract v1.35\n")
-            .replace("**End of Gee operating contract · v 1.36**", "**End of Gee operating contract · v 1.35**");
+        String pending = reviewed.replace("# Gee Operating Contract v1.37\n", "# Gee Operating Contract v1.36\n")
+            .replace("**End of Gee operating contract · v 1.37**", "**End of Gee operating contract · v 1.36**");
         Stack.require(reviewed.equals(Stack.reviewedContract(pending)), "Unnumbered contract changed the rules");
         Stack.require(reviewed.equals(Stack.reviewedContract(reviewed)), "Published contract changed the rules");
         reject("Changed pending operating contract", () -> Stack.reviewedContract(pending + " "));
@@ -283,7 +283,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "8c64f3ed167af40a45ee92f5c66c9283509357dbe5f30bbec22eadd886959270", "answer edition");
+            "feb11a6a3e9d9c645ae9f6755733d9f348300950954371c15169cc765b8c630e", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),
