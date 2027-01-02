@@ -230,7 +230,7 @@ function conversation(page,normal,node,sendChat){
     return finish('I didn’t send that message. We can still do quick things here. Want to try a riddle?')
    }
    enabled=true
-   body.textContent='Thinking…'
+   body.textContent='Thinking\u00a0…'
    state('waiting')
   }
   try{

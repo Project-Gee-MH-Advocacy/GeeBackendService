@@ -497,7 +497,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     // A previously ready tab can outlive its gateway. Recheck only public
     // data until the service accepts the catalogue. No automatic replay.
     if(rejectedVersion){
-     status.textContent='Reconnecting…'
+     status.textContent='Reconnecting\u00a0…'
      const {signal}=controller
      await reconnect(signal)
      if(signal.aborted||current!==record||!area.isConnected)return
@@ -508,7 +508,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     if(ids.includes(-1)){state='changed';throw Error()}
     // The last field keeps optional question and style counts off, including retries.
     const code=['ask',query.intent,ids.join('.'),style,0].join('/')+(turns?'/'+turns:'')
-    status.textContent='Writing your answer and checking sources…'
+    status.textContent='Writing your answer and checking sources\u00a0…'
     attempts++;sent=true
     const reply=await post(code,controller.signal)
     if(controller.signal.aborted||current!==record)throw Error()
@@ -689,7 +689,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   if(active)offer()
   else{
    setTurn(turn,'waiting')
-   const note=node('p','Checking whether Gee is available…','ai-status ai-waiting')
+   const note=node('p','Checking whether Gee is available\u00a0…','ai-status ai-waiting')
    const saved=Array.from(turn.children)
    const reference=node('details','','local-reference')
    reference.append(node('summary','Read the prepared guide'),...saved)
@@ -697,7 +697,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    if(standalone)reference.hidden=true
    current.checking=()=>{
     setTurn(turn,'waiting')
-    note.textContent='Checking the connection…'
+    note.textContent='Checking the connection\u00a0…'
     if(reference.querySelector('summary').hidden)prepared(reference,false)
    }
    note.setAttribute('role','status')

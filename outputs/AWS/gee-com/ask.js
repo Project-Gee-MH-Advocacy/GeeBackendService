@@ -218,7 +218,7 @@ function startQuestions(page,countAnswer,activity){
    placeSpeaker(turn)
    if(state==='ready'||state==='chat')stamp(speakers.get(turn).querySelector('time'))
   }
-  const message=state==='waiting'?'Gee is replying…':
+  const message=state==='waiting'?'Gee is replying\u00a0…':
    state==='consent'?'Choose whether to send.':
    log.childElementCount?'Your turn. Choose a suggestion or type a message.':'Ask Gee'
   if(cue.textContent!==message)cue.textContent=message
@@ -347,7 +347,7 @@ function startQuestions(page,countAnswer,activity){
   page.classList.add('has-replies')
   field.blur()
   const turn=node('section','','gee-turn')
-  const body=node('p',reply?reply[0]:'Thinking…','answer-text')
+  const body=node('p',reply?reply[0]:'Thinking\u00a0…','answer-text')
   turn.append(body)
   appendReply(turn,sentAt,message)
   suggest([])
@@ -437,7 +437,7 @@ function startQuestions(page,countAnswer,activity){
    // Clear the sent text immediately, even when the local catalogue is loading.
    // A new edit, clear or close cancels the lookup without touching the new draft.
    if(ai.loading&&['unknown','private'].includes(key)){
-    q('.draft-status').textContent='Checking available topics…'
+    q('.draft-status').textContent='Checking available topics\u00a0…'
     try{await ai.loading}catch{}
     if(token!==edit||!page.isConnected)return
     q('.draft-status').textContent=''

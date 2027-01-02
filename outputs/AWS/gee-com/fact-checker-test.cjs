@@ -111,7 +111,7 @@ async function main(){
  const topic='What is an approved home under the Mental Health Act?'
  field.value=topic;field.oninput()
  const queued=q('.send-question').onclick()
- assert.equal(q('.draft-status').textContent,'Checking available topics…')
+ assert.equal(q('.draft-status').textContent,'Checking available topics\u00a0…')
  const hello=ask('Hello 👋')
  assert.match(hello.querySelector('.answer-text').textContent,/I’m Gee/)
  assert.equal(q('.draft-status').textContent,'')
@@ -123,7 +123,7 @@ async function main(){
  field.oninput()
  const early=q('.send-question').onclick()
  assert.equal(field.value,'')
- assert.equal(q('.draft-status').textContent,'Checking available topics…')
+ assert.equal(q('.draft-status').textContent,'Checking available topics\u00a0…')
  field.value='  A second draft  ';field.oninput()
  await Promise.all([queued,early])
  assert.equal(field.value,'  A second draft  ')
@@ -579,7 +579,7 @@ async function main(){
    const {signal,request}=chats.at(-1)
    assert.equal(request.history.length,0)
    assert.equal(signal.aborted,false)
-   assert.equal(q('.turn-cue').textContent,'Gee is replying…')
+   assert.equal(q('.turn-cue').textContent,'Gee is replying\u00a0…')
    if(urgent)assert.equal(ask('I can’t breathe').getAttribute('role'),'alert')
    else q('.erase').onclick()
    assert.equal(signal.aborted,true)
@@ -708,9 +708,9 @@ async function main(){
  payload=guidedReply('written reasons for detention')
  async function settled(){
   const until=performance.now()+2000
-  while(q('.turn-cue').textContent==='Gee is replying…'&&performance.now()<until)
+  while(q('.turn-cue').textContent==='Gee is replying\u00a0…'&&performance.now()<until)
    await new Promise(resolve=>setTimeout(resolve,5))
-  assert.notEqual(q('.turn-cue').textContent,'Gee is replying…')
+  assert.notEqual(q('.turn-cue').textContent,'Gee is replying\u00a0…')
  }
  const reasons=ask('Why can’t I leave?')
  assert(!reasons.querySelector('.ai-topics'))

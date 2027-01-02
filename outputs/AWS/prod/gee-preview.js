@@ -84,7 +84,7 @@ function installGeePreview(){
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
    <button type="button" class="gp-jump" hidden>See questions</button>
-   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" enterkeyhint="enter" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea><span id="gp-keys">Enter adds a line.<span> <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send.</span></span>
+   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" enterkeyhint="enter" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question&nbsp;…"></textarea><span id="gp-keys">Enter adds a line.<span> <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send.</span></span>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small id="gp-hint">AI can make mistakes.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
