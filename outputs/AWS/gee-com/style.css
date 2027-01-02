@@ -1,7 +1,7 @@
 :root{--landscape:url("PAINTING");--ink:#0c3046;--deep:#0c3046;--teal:#00675f;--border:#c3d8d3;--paper:#fffaf0;--body:#263f4b;--serif:Georgia,"Times New Roman",serif}
-*{box-sizing:border-box}html{scroll-padding:1.25rem}body{margin:0;font:1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--body);background:#fffefa;overflow-wrap:anywhere}a,button{color:var(--teal);font:inherit;font-weight:600;text-underline-offset:.22em;cursor:pointer}button{border:0;padding:0;background:transparent;min-height:44px}a:hover{text-decoration-thickness:2px}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ce7820;outline-offset:3px}svg{width:1.3em;height:1.3em;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}.symbols{width:0;height:0;position:absolute}.skip{position:fixed;top:-8em;left:1em;padding:.8em;z-index:20;background:white}.skip:focus{top:1rem}
+*{box-sizing:border-box}html{scroll-padding:1.25rem}body{margin:0;font:1rem/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--body);background:#fffefa;overflow-wrap:anywhere}a,button{color:var(--teal);font:inherit;font-weight:600;text-underline-offset:.22em;cursor:pointer}button{border:0;padding:0;background:transparent;min-height:44px}a:where(:not(header *,nav *)):hover{text-decoration-thickness:2px}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ce7820;outline-offset:3px}svg{width:1.3em;height:1.3em;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}.symbols{width:0;height:0;position:absolute}.skip{position:fixed;top:-8em;left:1em;padding:.8em;z-index:20;background:white}.skip:focus{top:1rem}
 h1,h2,h3,p{margin:0}h1,h2,h3{color:var(--ink);font-family:var(--serif);font-weight:normal;line-height:1.09;letter-spacing:-.032em}h2{font-size:clamp(2rem,3.1vw,3rem)}.wrap{width:min(86%,1220px);margin:auto}
-header{background:var(--deep);color:white;position:relative;z-index:4}.nav,nav,.brand,.primary,.choices b,.signed,.heart,aside div,.top,.bar{display:flex;align-items:center}.brand{font:600 27px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-1.1px;gap:13px;margin-right:auto;white-space:nowrap}.brand img{height:47px;width:auto}.brand span{color:#84dcc9;margin-left:-6px}header a,header button{color:white;text-decoration:none}nav{gap:2.1rem;font-size:.96rem}nav a{display:flex;align-items:center;min-height:44px}nav a:hover{color:#9af1db;text-decoration:underline}#zoom span span{font-size:19px}
+header{background:var(--deep);color:white;position:relative;z-index:4}.nav,nav,.brand,.primary,.choices b,.signed,.heart,aside div,.top,.bar{display:flex;align-items:center}.brand{font:600 27px/1.1 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;letter-spacing:-1.1px;gap:13px;margin-right:auto;white-space:nowrap}.brand img{height:47px;width:auto}.brand span{color:#84dcc9;margin-left:-6px}header a,header button{color:white;text-decoration:none}nav{gap:2.1rem;font-size:.96rem}nav a{display:flex;align-items:center;min-height:44px}#zoom span span{font-size:19px}
 #sizes{background:white;border:1px solid var(--border);color:var(--ink)}
 #sizes strong{padding-left:10px}
 #sizes button{padding:6px 10px;color:var(--teal);border-radius:6px}
@@ -34,7 +34,6 @@ body>header .masthead .lockup .brand{justify-content:center;min-height:44px}
 .masthead .lockup::before{display:none}
 .masthead a{color:white;text-decoration:none;border-radius:5px}
 .masthead :is(a,button):focus-visible{outline:2px solid #79e3c9;outline-offset:-2px}
-.masthead a:hover{filter:brightness(1.13)}
 .masthead .lockup .brand{
  grid-area:1/1;justify-self:center;display:flex;align-items:center;gap:18px
 }
@@ -125,7 +124,6 @@ header .masthead>p span.mission-link{display:grid;align-content:center;min-heigh
 header .nav,html.enlarged header .nav{width:100%;max-width:100%;min-height:46px;justify-content:center;gap:0;padding:0 1.2%;flex-wrap:nowrap;color:var(--ink)}
 header .nav :is(button,a){color:var(--ink)}
 header .nav nav a{flex:none;white-space:nowrap;text-decoration:none;outline-offset:-3px}
-header .nav nav a:is(:hover,:focus-visible){color:var(--teal);text-decoration:underline;text-underline-offset:.32em}
 header .nav :is(.language,#zoom){
  display:flex;align-items:center;justify-content:center;gap:5px;
  width:64px;height:44px;padding:0;border-radius:8px;
@@ -205,7 +203,7 @@ header nav a[aria-current]{text-decoration:underline;text-underline-offset:.42em
 @media (max-width:540px){.eyebrow{letter-spacing:.07em}}
 .reader{width:min(88%,1100px);margin:0 auto;padding:clamp(20px,3vw,44px) 0 clamp(36px,6vw,78px)}
 .back{font-size:.95rem;display:inline-flex;align-items:center;min-height:44px;text-decoration:none;margin-bottom:clamp(14px,2vw,24px)}
-.back:hover{text-decoration:underline}
+.back:where(:not(.guide-tools *)):hover{text-decoration:underline}
 .reader h1{font-size:clamp(2.5rem,5vw,4.4rem);margin:.18em 0 .26em;line-height:1.08;letter-spacing:-.043em}
 .reading-intro{font-size:clamp(1.06rem,1.3vw,1.2rem);line-height:1.58;max-width:61ch;text-wrap:pretty}
 .guide{width:min(92%,1100px);padding-top:clamp(10px,1.4vw,22px)}
@@ -214,7 +212,6 @@ header nav a[aria-current]{text-decoration:underline;text-underline-offset:.42em
 .guide-tools a,.companion a,.choose-path>a,.guide .more a,.qa .cite,.guide-sources{display:inline-flex;min-height:44px;align-items:center;gap:.5em}
 .guide .guide-tools .back{margin:0}
 .guide-tools a{font-size:.94rem;text-decoration:none}
-.guide-tools a:hover{text-decoration:underline}
 .guide-grid{display:grid;gap:clamp(20px,3vw,40px);align-items:start;margin:clamp(18px,2.4vw,32px) 0}
 .guide-grid:has(.choose-path:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.85fr)}
 .guide-cover{background:var(--paper);padding:clamp(16px,2.5vw,32px);border-radius:6px}
@@ -655,7 +652,7 @@ header .nav nav[aria-label=Main] a::before{
  mask:var(--nav-symbol,linear-gradient(transparent,transparent)) center/contain no-repeat
 }
 header .nav nav[aria-label=Main] a:not(:first-child)::after{content:"";position:absolute;left:0;top:18%;height:64%;width:1px;background:linear-gradient(transparent,#bddad6,transparent)}
-header .nav nav[aria-label=Main] a:is(:hover,:focus-visible,[aria-current]){color:#00564e;background:#eaf7f3;box-shadow:inset 0 -2px #388d82}
+header .nav nav[aria-label=Main] a:is(:focus-visible,[aria-current]){color:#00564e;background:#eaf7f3;box-shadow:inset 0 -2px #388d82}
 header .nav nav[aria-label=Main] a:focus-visible{outline:2px solid #096a62;outline-offset:-2px}
 @media(min-width:681px){
  header .nav nav[aria-label=Main] a{display:grid;grid-template-rows:20px 1fr;grid-template-columns:minmax(0,1fr);justify-items:center}
@@ -664,7 +661,7 @@ header .nav nav[aria-label=Main] a:focus-visible{outline:2px solid #096a62;outli
 header .nav nav[aria-label=Main] a[aria-current]{background:linear-gradient(#f4fbf9,#dff3ee);color:#004e48}
 @media(prefers-reduced-motion:no-preference){
  header .nav nav[aria-label=Main] a::before{transition:transform .16s ease}
- header .nav nav[aria-label=Main] a:is(:hover,:focus-visible)::before{transform:translateY(-2px)}
+ header .nav nav[aria-label=Main] a:focus-visible::before{transform:translateY(-2px)}
 }
 @media(min-width:961px){
  header .nav,html.enlarged header .nav{
@@ -805,7 +802,7 @@ html:has(.gee){scroll-padding:0}
 /* How Gee works */
 main .how-nav{display:flex;justify-content:center;flex-wrap:wrap;width:min(94%,70rem);margin:12px auto 0;padding:0;gap:0 1.4em;border-bottom:1px solid var(--border);font:600 .96rem/1.35 system-ui,sans-serif}
 main .how-nav a{display:flex;align-items:center;min-height:46px;border-bottom:3px solid transparent;color:#335467;white-space:normal;text-decoration:none;padding:.5em .1em}
-main .how-nav a[aria-current],main .how-nav a:hover{color:var(--teal);border-color:currentColor}
+main .how-nav a[aria-current]{color:var(--teal);border-color:currentColor}
 main .how-nav a:focus-visible,.how-guide :is(a,summary):focus-visible{outline:3px solid #146793;outline-offset:2px}
 .reader.how-guide{width:min(90%,54rem);max-width:none;padding-top:clamp(16px,2.2vw,32px);font-size:1.08rem}
 .how-guide h1{margin:0 0 .5em;border-radius:6px;padding:.74em .54em;font-size:clamp(2.15rem,4.7vw,3.8rem);background:linear-gradient(95deg,#e1f2ed 18%,#e1f2ede8 45%,#e1f2ed14 90%),var(--landscape) center 59%/cover}
