@@ -3,7 +3,9 @@ body.reading{--ui:system-ui,sans-serif;background:#f5f7f9}
 body.reading header .type{display:none}
 body.reading main#main{max-width:940px}
 body.reading .gee-story{container-type:inline-size}
+body.reading .gee-story :is(.essay-tools,.essay-cover){margin-inline:0}
 body.reading .gee-story .essay-tools{display:flex;position:static;background:none;padding:0;flex-direction:row;flex-wrap:nowrap;width:auto}
+body.reading .gee-story .essay-tools label:last-child{padding-inline-end:2px}
 body.reading .gee-story .story-contact a{border:0}
 body.reading .gee-story h1 em{color:#00675f}
 body.reading .gee-story a{cursor:pointer}
