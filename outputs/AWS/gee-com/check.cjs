@@ -384,13 +384,28 @@ async function checkPhoneChat(browser,html){
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
    // Exercise the reader's internal links without sending a message or contacting a service.
    const reader=p.locator('main .gee-story')
-   assert.doesNotMatch(await reader.innerText(),/least of your concerns/i)
+   assert.doesNotMatch(await reader.textContent(),/least of your concerns|16 messages/i)
+   const checkThread=async(thread,count)=>{
+     assert.equal(await thread.locator('p').count(),count)
+     assert(await thread.evaluate(el=>{
+       const first=el.querySelector('.mine span'),other=el.querySelector('p:not(.mine) span')
+       const sent=getComputedStyle(first),received=getComputedStyle(other)
+       const parent=getComputedStyle(el.parentElement)
+       const available=el.parentElement.clientWidth-parseFloat(parent.paddingLeft)-parseFloat(parent.paddingRight)
+       return Math.abs(el.offsetWidth-available)<=1 &&
+         sent.backgroundColor==='rgb(43, 96, 234)' && sent.color==='rgb(255, 255, 255)' &&
+         received.backgroundColor==='rgb(239, 240, 243)' && received.color==='rgb(16, 17, 20)' &&
+         getComputedStyle(first.parentElement).textAlign==='right' && getComputedStyle(other.parentElement).textAlign==='left'
+     }),'Messages use the reader width, with blue replies on the right and gray on the left')
+   }
+   await checkThread(reader.locator('#december-22-messages'),2)
    for(const [origin,record] of [['december-22-messages','original-messages'],['christmas-eve','original-email']]){
     const link=reader.locator('#'+origin+' .source-link')
     assert(await link.evaluate(el=>{
      const box=el.getBoundingClientRect(),style=getComputedStyle(el,'::after')
      return parseFloat(style.top)===5 && parseFloat(style.bottom)===5 && box.height>=48 && box.left>=0 && box.right<=innerWidth+1 && el.scrollWidth<=el.clientWidth+1
-      && style.backgroundImage.includes('linear-gradient') && parseFloat(style.borderRadius)===5
+      && (el.closest('.dec22') ? style.backgroundColor==='rgb(237, 242, 255)' && parseFloat(style.borderRadius)>=18
+        : style.backgroundImage.includes('linear-gradient') && parseFloat(style.borderRadius)===5)
     }),'Keep the full story link visible inside its button at '+width+'px')
     const section=reader.locator('#'+record)
     await link.click()
@@ -399,7 +414,14 @@ async function checkPhoneChat(browser,html){
     assert.equal(await reader.locator('h1').isVisible(),false)
     assert.equal(await reader.locator('.story-source:visible').count(),1)
     if(record==='original-messages'){
-     assert.equal(await section.locator('.dec22 p').count(),16)
+     const thread=section.getByRole('group',{name:'15 messages between Gabriel and Grace'})
+     await checkThread(thread,15)
+     assert.equal(await link.textContent(),'Read 15 messages')
+     const preview=reader.locator('#december-22-messages')
+     const messages=await thread.locator('p span').allTextContents()
+     assert.deepEqual(await preview.locator('p span').allTextContents(),[messages[0],messages[4]])
+     assert.equal(await preview.locator('.message-gap').textContent(),'3 messages in between')
+     assert.equal(await thread.locator('p span').last().textContent(),'Ok ill call then')
      assert.match(await section.innerText(),/File \[number withheld\]/)
     }else{
      assert.match(await section.innerText(),/RE: Seperation and next steps/)
