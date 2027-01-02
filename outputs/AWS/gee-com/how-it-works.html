@@ -23,15 +23,12 @@
 <li><strong>Gee looks for the topic on your device</strong>
 <p>“Interpreter” tells Gee what help you want. “Review hearing” tells it where you need that help. You can ask this without explaining why you’re in hospital.</p></li>
 <li><strong>Gee can ask AI for a reply</strong>
-<p>Pressing <strong>Send</strong> or tapping a suggested question can send the topic right away. For rights questions, your exact words stay in the tab. Even a general topic can be personal, so you can review it first.</p>
-<details><summary>How can I check what Gee will send?</summary>
-<p>Your Patient bubble shows the time you sent a message. Your words and summaries stay out of the chat log. To check which public topics Gee matched, open <strong>Chat options (•••)</strong> and select <strong>Review before sending</strong> before you press Send.</p>
-<p>Open <strong>Change what Gee understood</strong> to adjust the selection. If Gee picked two subjects, you can remove the one you don’t want. For some questions you can change the focus. Choose <strong>Send this question to AI</strong> only when the preview looks right.</p></details></li>
+<p>Pressing <strong>Send</strong> or tapping a suggested question can send the topic right away. For rights questions, your exact words stay in the tab. Even a general topic can be personal.</p></li>
 <li><strong>You can check the answer before using it</strong>
 <p>Select 📖 at the end of the reply to see its sources. Look for the sentence you plan to rely on and compare it with the original page. For our example, “business days” matters if there’s a weekend between today and your hearing.</p></li>
 </ol>
 <h2>What would help right now?</h2>
-<p>Knowing the answer and knowing how to bring it up can feel like two different problems. In the preview, <strong>What would help?</strong> lets you choose how Gee responds. Here’s how those choices could sound for the same question.</p>
+<p>You can ask a follow-up like “Can you say that more simply?” or “What could I write?” Here are four ways Gee could answer the same question.</p>
 <dl class="how-list">
 <dt>Answer and next step</dt><dd>“The Board office can arrange an interpreter. Ask when you apply or at least three business days before the hearing.”</dd>
 <dt>Simple words</dt><dd>“You can get an interpreter for free. Ask the Board when you apply or at least three business days before your hearing.”</dd>
@@ -48,7 +45,7 @@
 <p class="how-lead">How does Gee ask about your rights without sending the sentence you typed? The browser and the answer service share a catalogue. They can refer to the same topics by number.</p>
 <h3>How the browser finds the right subject</h3>
 <p>Consider “Can someone stay with me?” and “Why do I have to stay?” A search for <em>stay</em> would find both. The first person wants company. The second wants to understand why they’re being held. Gee looks at the surrounding words and the current conversation to choose a subject and a purpose.</p>
-<p>That choice can lose detail. “I need an interpreter” could mean help speaking to a doctor or help at a hearing. The answer to one question may be accurate and still be useless for the other. If the preview misses a key detail, put the setting in the question and leave out personal identifiers.</p>
+<p>That choice can lose detail. “I need an interpreter” could mean help speaking to a doctor or help at a hearing. If Gee misses the point, try naming the setting without giving personal details.</p>
 <h3>What actually travels to the service</h3>
 <p>When you open chat, the browser can send <code>status</code> to <code>POST /gee-answer</code>. It’s asking whether the service is ready. That request carries no question. A request for an answer uses the same address with a different message.</p>
 <p>Take a second example from the GitHub README. Someone asks how to request a review hearing. In the project’s offline test, the entire answer request fits on one line.</p>
@@ -70,7 +67,7 @@
 <h3>How a topic becomes an answer</h3>
 <p>The answer service picks passages about the topic. It asks an AI model on Amazon Bedrock to draft a reply from those passages. Gee’s Fact Checker then asks the same model to compare each claim with the evidence. Your browser checks the response again before displaying it. If a draft fails, you can still use the rights guide.</p>
 <h3>What you share and what you can clear</h3>
-<p>Amazon Bedrock can process the general question, answer style, public sources and draft in Canada or the United States. The topic itself can reveal a sensitive interest. The optional count in the example controls a separate tally of question types and styles. Gee also collects operating totals, such as how often it returns a reply.</p>
+<p>Amazon Bedrock can process the general question, answer style, public sources and draft in Canada or the United States. The topic itself can reveal a sensitive interest. Chat leaves the optional count of question types and styles off. Gee still collects operating totals, such as how often it returns a reply.</p>
 <p><strong>Clear chat</strong> removes the conversation and draft from the page. It can’t recall a request that has already left the device. On a shared phone, close any documents you opened separately and check <a href="/rights/privacy">what Gee counts and keeps</a>.</p>
 </details>
 <a class="how-next" href="/rights/how-it-works#checks">Follow the request through the answer checks →</a>

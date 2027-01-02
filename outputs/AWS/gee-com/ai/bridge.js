@@ -59,7 +59,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   notice.after(retry)
   pending?.abort();pending=null
   if(current?.standalone&&current?.area?.isConnected){
-   current.area.replaceWith(node('p','This question is closed. Ask again to review it.','ai-note'))
+   current.area.replaceWith(node('p','This question is closed. Please ask again.','ai-note'))
   }else current?.area?.remove()
   current=null
  }
@@ -204,7 +204,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   // separate questions and mixed requests rather than silently dropping one.
   const procedure=rules.findIndex((conditions,i)=>i>=catalog.procedure&&match(conditions))
   if(procedure>=0&&!/\?.+\?/.test(raw)&&(!mixed||/\b(?:and (?:who|does|what) (?:must|does|can|has|is|are|it|could)|and what could|and when|and how)\b/.test(s))){
-   return {intent:6,ids:[catalog.start+procedure],broad:false}
+   return {intent:6,ids:[catalog.start+procedure]}
   }
   const other=/\b(?:rights advi\w*|court|tribunal|criminal|lawyer|discharge|medication|records?|complaint\w*|witness\w*|withdraw\w*|appeal\w*|hearing loss)\b/.test(s)
   const goal=mixed?-1:language>=0&&!other&&match(rules[language])?language:
@@ -213,7 +213,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    const id=catalog.start+goal,label=catalog.terms[id][0]
    const law=catalog.terms.slice(0,catalog.start).some(([t])=>t===label)
    const intent=law?6:/\bask for\b/.test(s)?7:0
-   return {intent,ids:[id],broad:false}
+   return {intent,ids:[id]}
   }
   const chunks=' '+s.replace(/\bcorrected\b/g,'correct').replace(/\bmistake\b/g,'mistakes')+' '
   const matches=[]
@@ -239,7 +239,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    chosen=chosen.filter(m=>m.label!=='correcting personal information'||!['change','wrong'].includes(m.phrase))
   }
   if(chosen.some(m=>m.label==='a second opinion'))chosen=chosen.filter(m=>m.label!=='medication and treatment')
-  // Preserve the requested actor, consequence or condition in the editable
+  // Preserve the requested actor, consequence or condition in the
   // public topic. Do not send any of the visitor's words.
   function refine(replace,label){
    const id=indices.get(label)
@@ -252,49 +252,49 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   if(chosen.some(m=>m.label==='rights advice')&&chosen.some(m=>m.label==='Form 13.1')&&/\b(without signing|not (?:to )?sign|dont sign|didnt sign|refuse to sign|wont sign|decline to sign)\b/.test(s))
    refine(['rights advice','signing forms','Form 13.1'],'rights advice without signing Form 13.1')
   if(chosen.some(m=>m.label==='complaints about care'))chosen=chosen.filter(m=>m.label!=='submitting an application')
-  // Retain the specific request in the editable preview. Never collapse
+  // Retain the specific request. Never collapse
   // unrelated subjects, a time question, or a privacy or emergency block.
   if(!/\b(how long|how soon|deadline|time limit)\b/.test(s)){
    const narrow=(first,second,allowed)=>first.test(s)&&second.test(s)&&chosen.length&&
     chosen.every(m=>allowed.split('|').includes(m.label))
    if(narrow(/\b(?:involuntar\w*)\b/,/\b(?:admission|criteria|admit\w*)\b/,'involuntary admission|reasons and criteria'))
-    return {intent:6,ids:[indices.get('involuntary admission criteria')],broad:false}
+    return {intent:6,ids:[indices.get('involuntary admission criteria')]}
    if(narrow(/\b(?:section 22)\b/,/\b(?:cover|rules|about|explain|mean\w*)\b/,'Mental Health Act section 22'))
-    return {intent:6,ids:[indices.get('medical certificates under section 22')],broad:false}
+    return {intent:6,ids:[indices.get('medical certificates under section 22')]}
    if(narrow(/\b(?:form 13[.]1|form 13 1)\b/,/\b(?:sign\w*)\b/,'signing forms|Form 13.1'))
-    return {intent:6,ids:[indices.get('whether signing Form 13.1 is optional')],broad:false}
+    return {intent:6,ids:[indices.get('whether signing Form 13.1 is optional')]}
    if(narrow(/\b(?:extended leave)\b/,/\b(?:rights advi\w*)\b/,'rights advice|booking a rights meeting|extended leave'))
-    return {intent:6,ids:[indices.get('booking rights advice on extended leave')],broad:false}
+    return {intent:6,ids:[indices.get('booking rights advice on extended leave')]}
    if(narrow(/\b(?:(?:review|panel) hearing|form 7)\b/,/\b(?:where (?:do|to|should|must)|receiv\w*|submit\w*|deliver\w*|start|file|filing|(?:send(?:ing)?|get(?:ting)?) (?:my |the )?form 7 to (?:the )?(?:mental health )?review board)\b/,'Form 7|review hearings|submitting an application'))
-    return {intent:6,ids:[indices.get('delivering a review hearing request')],broad:false}
+    return {intent:6,ids:[indices.get('delivering a review hearing request')]}
    if(narrow(/\b(?:(?:review|panel) hearing)\b/,/\b(?:documents?|records?|files?)\b/,'documents and access to evidence|review hearings|access to medical records'))
-    return {intent:6,ids:[indices.get('access to documents for a review hearing')],broad:false}
+    return {intent:6,ids:[indices.get('access to documents for a review hearing')]}
    if(narrow(/\b(?:(?:review|panel) hearing)\b/,/\b(?:evidence|witness\w*|testif\w*)\b/,'family and near relatives|documents and access to evidence|review hearings'))
-    return {intent:6,ids:[indices.get('giving evidence at a review hearing')],broad:false}
+    return {intent:6,ids:[indices.get('giving evidence at a review hearing')]}
    if(narrow(/\b(?:form 7|review hearing)\b/,/\b(?:help|assist\w*)\b/,'Form 7|review hearings|submitting an application|representation and legal help'))
-    return {intent:6,ids:[indices.get('help with a review hearing application')],broad:false}
+    return {intent:6,ids:[indices.get('help with a review hearing application')]}
    if(narrow(/\b(?:court)\b/,/\b(?:detention|detained|certificate\w*)\b/,'court review|detention|medical certificates'))
-    return {intent:6,ids:[indices.get('court review of detention')],broad:false}
+    return {intent:6,ids:[indices.get('court review of detention')]}
    if(narrow(/\b(?:recall\w*)\b/,/\b(?:who)\b/,'recall from leave|extended leave'))
-    return {intent:6,ids:[indices.get('authorization for recall from leave')],broad:false}
+    return {intent:6,ids:[indices.get('authorization for recall from leave')]}
    if(narrow(/\b(?:approved home\w*)\b/,/\b(?:what|define|definition|mean\w*)\b/,'approved homes|definition'))
-    return {intent:6,ids:[indices.get('the definition of an approved home')],broad:false}
+    return {intent:6,ids:[indices.get('the definition of an approved home')]}
    if(narrow(/\b(?:another province|other province|out of province)\b/,/\b(?:detain\w*|detention|transfer\w*|brought)\b/,'other provinces|detention|transfer between hospitals|police and emergency admission'))
-    return {intent:6,ids:[indices.get('a transfer involving someone detained in another province')],broad:false}
+    return {intent:6,ids:[indices.get('a transfer involving someone detained in another province')]}
    if(narrow(/\b(?:discharg\w*)\b/,/\b(?:notif\w*|notice|inform\w*)\b/,'discharge|family and near relatives|rights notice|notification or contacting someone'))
-    return {intent:6,ids:[indices.get('notice to a near relative after discharge')],broad:false}
+    return {intent:6,ids:[indices.get('notice to a near relative after discharge')]}
    if(narrow(/\b(?:voluntar\w*)\b/,/\b(?:minors?|youth|child\w*|under 16)\b/,'voluntary admission|youth or minors'))
-    return {intent:6,ids:[indices.get('voluntary admission of minors')],broad:false}
+    return {intent:6,ids:[indices.get('voluntary admission of minors')]}
    if(narrow(/\b(?:minors?|youth|young|child\w*|under 16)\b/,/\b(?:review)\b/,'youth or minors|review hearings|involuntary admission|voluntary admission'))
-    return {intent:6,ids:[indices.get('review of admission for a young patient')],broad:false}
+    return {intent:6,ids:[indices.get('review of admission for a young patient')]}
    if(narrow(/\b(?:records?|chart|file)\b/,/\b(?:withhold\w*|part of|rest|partial\w*|redact\w*)\b/,'access to medical records|discharge|privacy'))
-    return {intent:6,ids:[indices.get('access to part of a record')],broad:false}
+    return {intent:6,ids:[indices.get('access to part of a record')]}
    if(narrow(/\b(?:correct\w*|amend\w*|annotat\w*)\b/,/\b(?:notif\w*|notice|inform\w*|told)\b/,'access to medical records|correcting personal information|rights notice|notification or contacting someone|correction'))
-    return {intent:6,ids:[indices.get('notice after a record correction')],broad:false}
+    return {intent:6,ids:[indices.get('notice after a record correction')]}
    if(narrow(/\b(?:discriminat\w*)\b/,/\b(?:complain\w*|fil\w*)\b/,'discrimination|complaints about care|submitting an application'))
-    return {intent:6,ids:[indices.get('filing a discrimination complaint')],broad:false}
+    return {intent:6,ids:[indices.get('filing a discrimination complaint')]}
    if(narrow(/\b(?:seclusion|isolation)\b/,/\b(?:rules?|guidance|standards?|policy|policies)\b/,'seclusion or isolation'))
-    return {intent:6,ids:[indices.get('secure room seclusion standards')],broad:false}
+    return {intent:6,ids:[indices.get('secure room seclusion standards')]}
   }
   if(!chosen.length&&/\b(hospital|patient|staff|ward|doctor|nurse|admission|advocacy|lawyer|psychiatry|guide|policy|inpatient|admitted)\b/.test(s)){
    chosen=[{id:indices.get('general patient rights'),label:'general patient rights'}]
@@ -315,7 +315,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   if(!/\b(ward|hospital|hospitalized|admitted|mental|review|hearing|rights?|detained|patient|staff|help|care|health|law|nurse|doctor|facility|privacy|family|record|records|chart|legal|advocate|treatment|police|consent|form|complaint|discharge|leave|admission|held|section|detention|seclusion|visitors?|medicine|medication|voluntary|involuntary|tribunal|meds|phone|lawyer|complain|advisor|certificate|certified|discrimination|appeal|second opinion|restraints?)\b/.test(s)&&!chosen.some(m=>m.id<catalog.core&&!low.includes(m.label)))return null
   const intent=/\b(how long|how soon|when|deadline|waiting|time limit)\b/.test(s)?2:/\b(who|whose)\b/.test(s)?3:/\b(disagree|challenge|appeal|fight|oppose|refuse)\b/.test(s)?4:/\b(ask for|request|apply|get a copy)\b/.test(s)?7:/\b(how|where)\b/.test(s)?1:/\b(what if|what can|what do|what should)\b/.test(s)?8:0
   const focused=chosen.length===1&&['a review hearing request on a patient’s behalf','whether a second opinion requires a treatment change','rights advice without signing Form 13.1'].includes(chosen[0].label)
-  return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id),broad:!matches.length}
+  return {intent:focused&&![2,3,4,5].includes(intent)?6:intent,ids:chosen.slice(0,8).map(m=>m.id)}
  }
  // Rolling updates can refresh the catalog before the gateway switches.
  // This gateway rated only literal excerpts high. Keep its stricter rule
@@ -447,75 +447,12 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
  }
  function offer(){
   const record=current
-  const {turn,style,query,standalone,customize}=record
+  const {turn,query,standalone}=record
   if(!turn.isConnected||record.area)return
-  let area=node(customize?'details':'div','','ai-request')
-  record.area=area
-  area.open=true
-  if(customize)area.append(node('summary','Review topics for AI'))
-  // Review public catalogue selections only on request. Never write a message on the reader's behalf.
-  const topics=node('p','','ai-topics')
-  const describe=()=>{
-   if(customize)topics.textContent=query.ids.map(id=>catalog.terms[id][0]).join(', ')
-  }
-  describe()
-  const edit=node('details','','ai-edit'),choices=node('div')
-  edit.append(node('summary','Change what Gee understood'),choices)
-  function terms(){
-   if(query.ids[0]>=catalog.start){
-    const label=node('label','Change the focus'),menu=node('select')
-    for(let n=catalog.start;n<catalog.terms.length;n++){
-     const opt=node('option',catalog.terms[n][0])
-     opt.value=n;menu.append(opt)
-    }
-    menu.value=query.ids[0]
-    menu.onchange=()=>{query.ids=[Number(menu.value)];query.intent=0;describe()}
-    label.append(menu);choices.replaceChildren(label);return
-   }
-   const label=node('label','Question type')
-   const kind=node('select')
-   catalog.intents.forEach((s,i)=>{const o=node('option',s+'…');o.value=i;kind.append(o)})
-   kind.value=query.intent
-   kind.onchange=()=>{query.intent=Number(kind.value);describe()}
-   label.append(kind)
-   choices.replaceChildren(label)
-   for(const id of query.ids){
-    const remove=node('button','Remove “'+catalog.terms[id][0]+'”')
-    remove.type='button';remove.disabled=query.ids.length===1
-    remove.onclick=()=>{query.ids=query.ids.filter(i=>i!==id);describe();terms()}
-    choices.append(remove)
-   }
-   const add=node('label','Add another subject'),sel=node('select')
-   sel.append(node('option','Choose a subject'))
-   for(const [name,id] of [...indices].sort(([a],[b])=>a.localeCompare(b))){
-    if(query.ids.includes(id))continue
-    const o=node('option',name);o.value=String(id);sel.append(o)
-   }
-   sel.disabled=query.ids.length>=8
-   sel.onchange=()=>{if(sel.selectedIndex>0){query.ids.push(Number(sel.value));describe();terms()}}
-   add.append(sel);choices.append(add)
-  }
-  edit.ontoggle=()=>{if(edit.open)terms()}
-  if(query.broad){
-   edit.open=true
-   edit.querySelector('summary').textContent='Choose what you want to ask about'
-  }
-  const label=node('label','What would help?'),select=node('select')
-  const labels={next:'Answer and next step',plain:'Simple words',words:'What to say',written:'What to write'}
-  for(const code of Object.keys(catalog.styles)){
-   const opt=node('option',labels[code]);opt.value=code;select.append(opt)
-  }
-  select.value=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):style
-  label.append(select)
-  const explain=node('p','Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device.','ai-note')
-  const optin=node('label','','ai-optional'),box=node('input')
-  box.type='checkbox';box.autocomplete='off'
-  optin.append(box,node('span','Also count the type of question and answer style. Optional.'))
-  const submit=node('button','Send this question to AI','ask-ai')
-  submit.type='button'
+  const area=record.area=node('div','','ai-request')
+  const style=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):record.style
   const status=node('p','','ai-status');status.setAttribute('role','status')
-  if(customize)area.append(topics,edit,label,explain,optin,submit,status)
-  else area.append(status)
+  area.append(status)
   const waiting=turn.querySelector('.ai-waiting')
   if(standalone){
    const prepared=turn.querySelector('.answer-text')
@@ -536,15 +473,15 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   // Keep an independently checked guide separate from an unavailable draft.
   const guide=turn.querySelector('.local-reference')
   const request=async()=>{
-   if(pending||current!==record||!turn.isConnected||!area.open)return
-   if(!Object.hasOwn(catalog.styles,select.value)||!record.recheck()){
+   if(pending||current!==record||!turn.isConnected||!area.isConnected)return
+   if(!Object.hasOwn(catalog.styles,style)||!record.recheck()){
     guide?.remove()
     status.textContent='I couldn’t check the sources. Please ask again.'
     setTurn(turn)
     area.replaceChildren(status,geeFactChecker.meter('unavailable'))
     return
    }
-   if(guide&&!customize&&guide.querySelector('summary').hidden)prepared(guide,false)
+   if(guide&&guide.querySelector('summary').hidden)prepared(guide,false)
    const started=performance.now(),controller=new AbortController()
    pending=controller
    setTurn(turn,'waiting')
@@ -552,11 +489,10 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    const topicKey=JSON.stringify([query.intent,query.ids])
    const past=record.history?.topicKey===topicKey?record.history:null
    const moves={words:'s',how:'h',next:'n',written:'w',plain:'p',waiting:'d',refused:'r',other:'o',clarify:'c',more:'m'}
-   const move=select.value==='next'?query.follow:select.value
+   const move=style==='next'?query.follow:style
    const turns=past&&query.follow?(past.turns+moves[move]).slice(-10):''
    let findings=[],state='offline',sent=false,reading=false
 
-   topics.remove();edit.remove();submit.disabled=select.disabled=box.disabled=true
    try{
     // A previously ready tab can outlive its gateway. Recheck only public
     // data until the service accepts the catalogue. No automatic replay.
@@ -570,7 +506,8 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     const catalog=liveCatalog
     const ids=query.ids.map(id=>translate(id,catalog))
     if(ids.includes(-1)){state='changed';throw Error()}
-    const code=['ask',query.intent,ids.join('.'),select.value,Number(box.checked)].join('/')+(turns?'/'+turns:'')
+    // The last field keeps optional question and style counts off, including retries.
+    const code=['ask',query.intent,ids.join('.'),style,0].join('/')+(turns?'/'+turns:'')
     status.textContent='Writing your answer and checking sources…'
     attempts++;sent=true
     const reply=await post(code,controller.signal)
@@ -637,7 +574,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     }
     if(!turns){
     const quote=node('blockquote','“'+reply.ask+'”')
-    quote.prepend(node('b',select.value==='written'?'You could write':'You could ask'))
+    quote.prepend(node('b',style==='written'?'You could write':'You could ask'))
     result.append(quote)
     }
     const sources=node('details','','answer-sources')
@@ -689,7 +626,6 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
      result.append(help)
     }
     result.append(sources)
-    // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.
     reading=!guide?.open&&inView(area)
     // checked() validated the reply, citations and claimed grade. Full sentence
@@ -711,19 +647,13 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       state==='incomplete'?'The accuracy check returned an incomplete result. I held back the draft.':
       state==='insufficient'?'I couldn’t verify an answer from these sources. Try asking about one topic at a time.':
       'I couldn’t verify an answer with the available sources. You can rephrase your question or ask an independent rights advisor.'
-     if(!customize&&!standalone&&guide&&!guide.open&&record.recheck()){
+     if(!standalone&&guide&&!guide.open&&record.recheck()){
       reading=inView(turn)
       prepared(guide,true)
      }
      const link=node('a','Find an advocate','direct-source')
      link.href='#support';link.dataset.open='support'
-     // A failed customization form no longer needs a disclosure or its controls.
-     if(customize){
-      const message=node('div','','ai-request')
-      area.replaceWith(message)
-      area=record.area=message
-     }
-     area.replaceChildren(status,link);area.open=true
+     area.replaceChildren(status,link)
      if(standalone)area.append(geeFactChecker.meter('unavailable'))
      // Never replay an ask automatically or retry a rejected source check.
      if(retryable&&attempts<2){
@@ -731,7 +661,6 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
       again.type='button'
       again.onclick=()=>{
        if(pending||current!==record||!again.isConnected)return
-       box.checked=false
        area.replaceChildren(status)
        void request()
       }
@@ -749,15 +678,14 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     }
    }
   }
-  if(customize){submit.onclick=request;setTurn(turn,'review')}
-  else void request()
+  void request()
  }
  void check()
  return {prepare,chat:production?chat:null,get loading(){return !rules&&loading},stop(){prior=null;stop()},attach(turn,query,style,recheck,standalone){
   const history=prior
   stop();prior=null
   if(!production||!query)return
-  current={history,turn,query,style,recheck,standalone,customize:page.querySelector('.customize-gee')?.checked===true}
+  current={history,turn,query,style,recheck,standalone}
   if(active)offer()
   else{
    setTurn(turn,'waiting')

@@ -762,7 +762,27 @@ async function checkPhoneChat(browser,html){
        assert(!await reportButton.isVisible())
        await menu.press('Enter')
        assert(await reportButton.isVisible())
-       assert(await options.getByRole('checkbox',{name:'Review before sending'}).isVisible())
+       assert.equal(await options.locator('input,label').count(),0)
+       assert.deepEqual(await options.locator('button').allInnerTexts(),['Report a bug','Clear chat'])
+       const readable=async()=>assert(await reportButton.evaluate(button=>{
+         const rgb=color=>color.match(/[\d.]+/g).map(Number)
+         const luminance=channels=>channels.slice(0,3).reduce((sum,value,i)=>{
+           const v=value/255
+           return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4)
+         },0)
+         const style=getComputedStyle(button),bg=rgb(style.backgroundColor),alpha=bg[3]??1
+         const menu=rgb(getComputedStyle(button.parentElement).backgroundColor)
+         const back=luminance(menu.map((v,i)=>bg[i]*alpha+v*(1-alpha)))
+         const ink=luminance(rgb(style.color))
+         return (Math.max(ink,back)+.05)/(Math.min(ink,back)+.05)>=4.5
+       }),'Report a bug text contrast must reach 4.5 to 1')
+       await readable()
+       await p.keyboard.press('Tab')
+       assert(await reportButton.evaluate(b=>b===document.activeElement))
+       await readable()
+       await menu.focus()
+       await reportButton.hover()
+       await readable()
        await p.keyboard.press('Escape')
        assert(await chatPanel.isVisible())
        assert(!await options.evaluate(d=>d.open))
@@ -1234,7 +1254,8 @@ async function checkPhoneChat(browser,html){
        const reveal=how.locator('summary:visible').first()
        await reveal.focus()
        await reveal.press('Enter')
-       assert.match(await how.innerText(),/Send this question to AI/)
+       assert.match(await how.innerText(),/practice exercise uses prepared replies/)
+       assert.doesNotMatch(await how.textContent(),/Review before sending|Send this question to AI|Change what Gee understood/)
        const jump=how.locator('a[href="#deep-dive"]')
        await jump.focus()
        await jump.press('Enter')
