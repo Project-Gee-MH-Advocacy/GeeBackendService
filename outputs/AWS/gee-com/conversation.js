@@ -238,8 +238,9 @@ function conversation(page,normal,node,sendChat){
    const reply=await sendChat(message,history,request)
    if(!current()||signal.aborted)return
    const text=reply.trim(),s=fold(text)
+   // Skip only the complete mending heart when checking for hidden control characters.
    if(!text||reply.length>720||!screened(text,true)||
-      /[\p{C}*#\x60]|\b(?:user|assistant|system)\s*:|\bSKIP\b/iu.test(reply)||
+      /[\p{C}*#\x60]|\b(?:user|assistant|system)\s*:|\bSKIP\b/iu.test(reply.replaceAll('❤️‍🩹',' '))||
       /\b(?:you must|you should|i prescribe|i diagnose|i called|i sent|i contacted|i can call|i am a human|im a human)\b/.test(s)||
       echoes(s,message)||history.some(pair=>echoes(s,pair.user)))throw Error()
    history=[...history,{user:message,assistant:text}].slice(-3)

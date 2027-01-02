@@ -190,12 +190,12 @@ public final class Stack {
     // Merge tests run before the publisher updates the two version labels on main.
     // Pin both inputs and build only the reviewed, numbered edition in either case.
     static String reviewedContract(String contract) {
-        if (contract.startsWith("# Gee Operating Contract v1.37\n")) {
-            verify(contract.getBytes(UTF_8), "ff0f872bb049f0ff69edba304e10cb25fbc1c2f46d43f5f215a10ef4b168b252", "pending operating contract");
-            contract = contract.replace("# Gee Operating Contract v1.37\n", "# Gee Operating Contract v1.38\n")
-                .replace("**End of Gee operating contract · v 1.37**", "**End of Gee operating contract · v 1.38**");
+        if (contract.startsWith("# Gee Operating Contract v1.38\n")) {
+            verify(contract.getBytes(UTF_8), "8d8159939ae1dac29abe21a88b23165c9dafc819404dbe926e78b7ed31e11ff4", "pending operating contract");
+            contract = contract.replace("# Gee Operating Contract v1.38\n", "# Gee Operating Contract v1.39\n")
+                .replace("**End of Gee operating contract · v 1.38**", "**End of Gee operating contract · v 1.39**");
         }
-        verify(contract.getBytes(UTF_8), "c51eb76cb7f3d05f9d7c5fa7aa1dba4a4bba6faf83b1d234f2287d92107ecd25", "operating contract");
+        verify(contract.getBytes(UTF_8), "55e56b8d95781b4c203c64f687515efdd4d05d555cf0b157af0365b8b021cc2a", "operating contract");
         return contract;
     }
 

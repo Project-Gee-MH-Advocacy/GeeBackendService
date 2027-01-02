@@ -309,7 +309,9 @@ final class Answer {
             "(?=[\\p{IsEmoji_Presentation}\\p{IsExtended_Pictographic}]|[0-9#*]\\x{FE0F}?\\x{20E3})\\X");
 
     private static boolean everydayTopic(String text, boolean assistant) {
-        String plain = Normalizer.normalize(assistant ? text : text.replace('\n', ' '), Normalizer.Form.NFKC);
+        // Only the complete mending heart may contain a joiner. Count and return the original reply.
+        String plain = Normalizer.normalize(assistant ? text.replace("❤️‍🩹", " ") : text.replace('\n', ' '),
+                Normalizer.Form.NFKC);
         String words = folded(plain);
         // Scope ambiguous words to phrases, leaving the rest of each turn subject to all checks.
         words = words.replaceAll("\\b(?:basketball|volleyball|tennis|badminton|pickleball|on the) court\\b", "courtplay")
