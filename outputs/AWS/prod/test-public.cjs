@@ -786,14 +786,20 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     for(const type of ['strong','link','literal','marker'])assert(await editor.locator('.md-'+type).count()>0)
     assert.equal(await editor.locator('a,h1,h2,script').count(),0)
     const md=await editor.textContent()
-    const note='> This prompt follows [Anthropic’s prompting best practices for Claude][anthropic].'
+    const note='> This prompt follows [Anthropic’s prompting best practices][anthropic].'
     const guideLink='[anthropic]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices'
     assert(md.startsWith('# Gee Operating Contract '+edition+'\n\n'+note+'\n\n'+guideLink+'\n\n**Scope.**'))
+    assert(md.includes('When editing this contract, follow Anthropic’s prompting best practices.'))
+    assert(!md.includes('for Claude'))
     assert.match(md,/^## 7\. Topics$/m)
     const identity=md.slice(md.indexOf('## 1. Who you are'),md.indexOf('## 2. What you'))
     assert(identity.includes('bring a little delight')&&identity.includes('darkest moment'))
     assert(!identity.includes('romance'))
-    assert(md.slice(md.indexOf('## 4. Personality'),md.indexOf('### 4.1')).includes('Never flirt back or shame them.'))
+    const personality=md.slice(md.indexOf('## 4. Personality'),md.indexOf('### 4.1'))
+    assert(personality.includes('Never flirt back or shame them.'))
+    assert(personality.includes('- **Scared.** Acknowledge the fear.'))
+    assert(md.includes('<message>ScareD</message>'))
+    assert(md.includes('“ScareD” alone, then a direct request for urgent help'))
     const examples=await editor.evaluate(el=>[...el.textContent.matchAll(/```xml\n([\s\S]*?)\n```/g)].map(([,xml])=>{
      const doc=new DOMParser().parseFromString(xml,'application/xml')
      return [...doc.querySelectorAll('examples > example')].map(item=>[...item.children].map(tag=>tag.tagName))
@@ -815,7 +821,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
      [5,'Evidence','Response'],
      [3,'Question','Passage','Internal evidence'],
      [6,'Next message','Query','Response goal'],
-     [20,'Test','Required result']
+     [21,'Test','Required result']
     ]
     assert.equal(groups.length,layouts.length)
     for(const [i,block] of groups.entries()){
