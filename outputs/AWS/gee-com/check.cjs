@@ -428,6 +428,11 @@ async function checkPhoneChat(browser,html){
    const team=p.locator('main .gee-story .care-team')
    assert.match(await team.locator('img').getAttribute('alt'),/Brittney.*Anna.*Dr\. Cheung.*Dr\. Lam/)
    assert.equal(await team.locator('figcaption').textContent(),'You were kind to me when I was scared. If you ever end up reading this, thank you. I will never forget you.')
+   if(width>=768)assert(await team.locator('figcaption').evaluate(caption=>{
+     const text=document.createRange()
+     text.selectNodeContents(caption)
+     return text.getClientRects().length===1 && caption.scrollWidth<=caption.clientWidth+1
+   }),'Keep the thank-you on one line at '+width+'px')
    assert(await team.evaluate(async figure=>{
      const img=figure.querySelector('img')
      await img.decode()
