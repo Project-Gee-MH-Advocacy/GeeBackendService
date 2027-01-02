@@ -153,6 +153,12 @@ public final class TestAi {
             eq(list(config.get("tools")).size(), 1);
             eq(at(config, "tools", 0, "toolSpec", "name"), name);
             String instruction = string(request, "system", 0, "text");
+            // Reviewers evaluate the submitted claims independently of all drafting examples.
+            eq(instruction.startsWith("# Gee Operating Contract v"), !AUDIT.equals(name));
+            eq(instruction.contains("**Decision order for every turn**"), !AUDIT.equals(name));
+            eq(instruction.contains("**Before sending**"), !AUDIT.equals(name));
+            for (String leak : List.of("### 4.1 ", "### 7.1 ", "### 7.5 ", "## 8. ", "2022 BCSC 1830"))
+                check(!instruction.contains(leak), "Reader material reached " + name);
             String plain = Prompts.text("plain-language");
             eq(instruction.contains(plain), DRAFT.equals(name));
             if (DRAFT.equals(name)) {

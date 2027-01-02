@@ -800,14 +800,28 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(personality.includes('- **Scared.** Acknowledge the fear.'))
     assert(md.includes('<message>ScareD</message>'))
     assert(md.includes('“ScareD” alone, then a direct request for urgent help'))
+    const conversation=md.slice(md.indexOf('## 10. Sample conversation'),md.indexOf('## 11. Design notes'))
+    assert.doesNotMatch(md,/^\*\*You\*\*$/m)
+    assert.deepEqual(conversation.match(/^\*\*(?:Patient|Gee)\*\*$/gm),
+      ['**Gee**',...Array(5).fill(['**Patient**','**Gee**']).flat()])
     const examples=await editor.evaluate(el=>[...el.textContent.matchAll(/```xml\n([\s\S]*?)\n```/g)].map(([,xml])=>{
      const doc=new DOMParser().parseFromString(xml,'application/xml')
-     return [...doc.querySelectorAll('examples > example')].map(item=>[...item.children].map(tag=>tag.tagName))
+     if(doc.querySelector('parsererror'))throw new Error('Invalid contract XML')
+     return [...doc.querySelectorAll('examples > example')].map(item=>[...item.children].map(tag=>{
+      if(!tag.textContent.trim())throw new Error('Empty example field')
+      return tag.tagName
+     }))
     }))
-    assert(examples.length>=3)
+    assert(examples.length>=7)
+    assert.equal(examples.filter(group=>group.some(tags=>tags.includes('passage'))).length,1)
     for(const group of examples){
      assert(group.length>0)
-     for(const tags of group)assert.deepEqual(tags,tags.length===2?['message','decision']:['message','decision','reply'])
+     if(group[0].includes('passage')){
+      assert.equal(group.length,3)
+      for(const tags of group)assert.deepEqual(tags,['message','passage','decision','reply'])
+     }else{
+      for(const tags of group)assert.deepEqual(tags,tags.length===2?['message','decision']:['message','decision','reply'])
+     }
     }
     assert(examples[0].every(tags=>tags.includes('reply')))
     assert.equal(await editor.locator('example,decision,reply').count(),0)
@@ -821,7 +835,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
      [5,'Evidence','Response'],
      [3,'Question','Passage','Internal evidence'],
      [6,'Next message','Query','Response goal'],
-     [21,'Test','Required result']
+     [25,'Test','Required result']
     ]
     assert.equal(groups.length,layouts.length)
     for(const [i,block] of groups.entries()){
@@ -850,7 +864,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(await editor.evaluate(el=>el.scrollLeft>0&&Math.abs(el.querySelector('.md-number').getBoundingClientRect().left-el.getBoundingClientRect().left)<2))
     await field.fill('**Scope.**')
     assert(await editor.evaluate(el=>el.scrollLeft<2))
-    await field.fill('on every turn.')
+    await field.fill('or feel heard.')
     assert(await editor.evaluate(el=>{
      const hit=el.querySelector('.md-current').getBoundingClientRect()
      return el.scrollLeft>0&&hit.left>=el.querySelector('.md-number').getBoundingClientRect().right&&hit.right<=el.getBoundingClientRect().right
@@ -894,7 +908,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert.equal(await current.textContent(),total+' of '+total)
     await field.press('Enter')
     assert.equal(await current.textContent(),'1 of '+total)
-    await field.fill('**Scope.** This')
+    await field.fill('**Scope.** You')
     assert.equal(await current.textContent(),'1 of 1')
     assert.equal(await editor.textContent(),md)
     await field.fill('missing-xyz-314159')

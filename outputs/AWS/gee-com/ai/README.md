@@ -52,7 +52,12 @@ The corresponding JSON files refer to those sections by filename and heading. Th
 duplicated and unused sections. Keep evidence, source identifiers and topic metadata in the JSON files.
 
 The [operating contract](../../../Gee-Operating-Contract.md) supplies both the website and the gateway.
-The gateway receives the part before the examples. The website displays the whole file.
+The website displays the whole file. The gateway keeps the title and sections 1–7 from Scope onward,
+except for the app’s controls (4.1), source directory (7.1) and worked legal example (7.5).
+These sections explain the interface and include real citations that could be mistaken for evidence.
+Keep the numbered headings unique and in order. The build checks these boundaries.
+The gateway appends the selected task to the shared rules for ordinary chat, rights drafts and fictional
+tests. The separate reviewer receives its own instructions and the evidence for the proposed answer.
 The gateway JAR includes the Markdown instructions and resolved catalogue, so it needs no repository
 checkout or network connection to load prompts. Run the compatibility check from the repository root
 after changing a shared instruction.

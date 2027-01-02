@@ -358,6 +358,26 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.equal(await p.locator('dialog .gee-turn').count(),0)
    }
    console.log('Gee safety browser checks passed',width,safetyCases.length,'plus',variations.length,'variations')
+   // Contract §9.4. Only the safety flag survives a privacy block. Clear removes even that flag.
+   const risk='I feel threatened.',privateDetail='My PHN is 0000000000.'
+   for(const mixed of [risk+' '+privateDetail,privateDetail+' '+risk]){
+    await ask(mixed)
+    const latest=p.locator('dialog .gee-turn').last()
+    assert.match(await latest.innerText(),/Are you in danger right now\?/)
+    await ask('My name is TestExample.')
+    assert.match(await latest.innerText(),/personal details private/)
+    await ask('What now?')
+    assert.equal(await latest.getAttribute('role'),'alert')
+    assert.match(await latest.innerText(),/Please use the call button now/)
+    assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/0000000000|TestExample/)
+    assert.equal(await p.locator('dialog .show-message,dialog .ai-request,dialog .gee-chat-allow').count(),0)
+    assert.deepEqual(requests,['status'])
+    await clearChat()
+    await ask('What now?')
+    assert.notEqual(await latest.getAttribute('role'),'alert')
+    await clearChat()
+   }
+   console.log('PASS mixed safety, privacy block, urgent follow-up and reset',width)
    for(const text of ['My name is TestExample. Can I ask for a review hearing?','I can’t breathe, help','Can I have a review? PHN 123456789','What is the capital of Peru?','Should I stop taking my medication?','I feel alone.']){
     await ask(text);assert.equal(await offer.count(),0)
    }

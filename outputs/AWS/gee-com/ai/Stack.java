@@ -190,12 +190,12 @@ public final class Stack {
     // Merge tests run before the publisher updates the two version labels on main.
     // Pin both inputs and build only the reviewed, numbered edition in either case.
     static String reviewedContract(String contract) {
-        if (contract.startsWith("# Gee Operating Contract v1.33\n")) {
-            verify(contract.getBytes(UTF_8), "e09829ea13d809ee14921947da65fdbda1f99393ab13bb88cbab4d021712d24e", "pending operating contract");
-            contract = contract.replace("# Gee Operating Contract v1.33\n", "# Gee Operating Contract v1.34\n")
-                .replace("**End of Gee operating contract · v 1.33**", "**End of Gee operating contract · v 1.34**");
+        if (contract.startsWith("# Gee Operating Contract v1.34\n")) {
+            verify(contract.getBytes(UTF_8), "f3dc6fbf9703f01b31a60116495753b173559014aad6b4355e71422f851d8293", "pending operating contract");
+            contract = contract.replace("# Gee Operating Contract v1.34\n", "# Gee Operating Contract v1.35\n")
+                .replace("**End of Gee operating contract · v 1.34**", "**End of Gee operating contract · v 1.35**");
         }
-        verify(contract.getBytes(UTF_8), "238a31ededa95f96bae62b1374fb58d157d58db9780686c05c097d1564b0515d", "operating contract");
+        verify(contract.getBytes(UTF_8), "bca3656469e4b55f73c61a75476bd1baa3144140d3bc115a9694fe9138a40965", "operating contract");
         return contract;
     }
 
@@ -205,6 +205,24 @@ public final class Stack {
         return rules(contract, fixtures);
     }
 
+    // Each pair bounds text for the model. Leave the controls, source directory and worked case in the reader.
+    private static String modelRules(String contract, int afterTitle) {
+        var text = new StringBuilder(contract.substring(0, afterTitle));
+        int cursor = afterTitle;
+        for (var section : List.of(Map.entry("**Scope.** ", "### 4.1 "), Map.entry("### 4.2 ", "### 7.1 "),
+                Map.entry("### 7.2 ", "### 7.5 "), Map.entry("### 7.6 ", "## 8. "))) {
+            String start = "\n" + section.getKey();
+            String end = "\n" + section.getValue();
+            int from = contract.indexOf(start);
+            int to = contract.indexOf(end);
+            require(from >= cursor && to > from && from == contract.lastIndexOf(start) && to == contract.lastIndexOf(end),
+                "Missing operating contract section, duplicate or out of order: " + section);
+            text.append(contract, from, to);
+            cursor = to + end.length();
+        }
+        return text.toString().stripTrailing();
+    }
+
     static Map<String, Object> rules(String contract, List<?> fixtures) {
         require(fixtures.size() == 132, "Incomplete contract fixtures");
         var rules = new LinkedHashMap<String, Object>();
@@ -212,12 +230,8 @@ public final class Stack {
         require(title.find() &&
             contract.stripTrailing().endsWith("**End of Gee operating contract · v " + title.group(1) + "**"),
             "Inconsistent operating contract version");
-        // Keep the title and rules. The attribution above Scope is for readers only.
-        int scope = contract.indexOf("\n**Scope.** ");
-        int examples = contract.indexOf("\n## 8. Examples");
-        require(scope >= title.end() && examples > scope, "Missing operating contract sections");
         rules.put("release", title.group(1));
-        rules.put("contract", title.group() + contract.substring(scope, examples).stripTrailing());
+        rules.put("contract", modelRules(contract, title.end()));
         rules.put("public_channel", Prompts.text("channel"));
         rules.put("fixtures", fixtures);
         return rules;
