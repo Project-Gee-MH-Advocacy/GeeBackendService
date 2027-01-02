@@ -38,10 +38,10 @@ const root=process.argv[2]
   for(const [width,height] of [[1440,874],[1280,720],[961,768],[390,844],[320,568]]){
    await demo.setViewportSize({width,height})
    await demo.waitForFunction(desktop=>document.querySelector('.gp-compose textarea').hasAttribute('aria-keyshortcuts')===desktop,width>900)
-   assert.equal(await field.getAttribute('title'),width>900?'Enter for a new line · Ctrl+Enter to send':null)
-   assert.equal(await keys.isVisible(),width<=900)
-   assert.equal(await field.getAttribute('aria-describedby'),width<=900?'gp-keys gp-hint':'gp-hint')
-   if(width<=900)assert.equal(await keys.innerText(),'Enter adds a line.')
+   assert(await keys.isVisible())
+   assert.equal(await field.getAttribute('aria-describedby'),'gp-keys gp-hint')
+   assert.equal(await keys.innerText(),width<=900?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
+   assert.deepEqual(await keys.locator('kbd:visible').allInnerTexts(),width<=900?[]:['Ctrl','Enter'])
    assert(await hint.evaluate(el=>{
     const text=document.createRange()
     text.selectNodeContents(el)
@@ -54,7 +54,7 @@ const root=process.argv[2]
    assert(await field.evaluate((el,lines)=>{
     const style=getComputedStyle(el)
     return el.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)>=lines*parseFloat(style.lineHeight)
-   },height<650?3:4),'Draft space before typing at '+width)
+   },height<650?3:height>=820?6:4),'Draft space before typing at '+width)
    const buttons=demo.locator('.gp-options button')
    assert.equal(await buttons.count(),3)
    assert(await demo.locator('.gp-bar').evaluate(bar=>{
@@ -76,12 +76,14 @@ const root=process.argv[2]
    const label=await sendButton.locator('span').boundingBox()
    assert(plane.width>=32 && plane.height>=32 && plane.y+plane.height<label.y)
    assert(label.y+label.height<=sendBox.y+sendBox.height)
+   assert(Math.abs(plane.y+label.y+label.height-2*sendBox.y-sendBox.height)<2)
+   for(const item of [plane,label])assert(Math.abs(2*item.x+item.width-2*sendBox.x-sendBox.width)<2)
    const layout=await demo.evaluate(()=>{
     const rect=s=>document.querySelector(s).getBoundingClientRect()
     const area=document.querySelector('.gp-scroll')
     return [area.scrollHeight<=area.clientHeight+1,
      rect('.gp-options').bottom<=rect('.gp-compose').top+1,
-     Math.abs(rect('.gp-compose textarea').bottom-rect('.gp-send').bottom)<1,
+     Math.abs(rect('.gp-compose textarea').top+rect('.gp-compose textarea').bottom-rect('.gp-send').top-rect('.gp-send').bottom)<2,
      innerHeight<650 || rect('.gp-options button:last-child').bottom<=innerHeight]
    })
    assert.deepEqual(layout,[true,true,true,true],String(width)+'px '+JSON.stringify(layout))
@@ -223,8 +225,11 @@ const root=process.argv[2]
    for(const question of ['What are my rights?','How do I request a review hearing?','What can I say?']){
     await ask(question)
     assert(await lastTurn.evaluate(inView),width+'px reply')
-    assert(await lastTurn.evaluate(el=>el.getBoundingClientRect().top-
-     el.closest('.gp-scroll').getBoundingClientRect().top<=10),width+'px latest reply starts at the top')
+    assert(await lastTurn.evaluate(el=>{
+     const area=el.closest('.gp-scroll')
+     return el.getBoundingClientRect().top-area.getBoundingClientRect().top<=10||
+       area.scrollHeight-area.scrollTop<=area.clientHeight+1
+    }),width+'px stop at the bottom for short replies')
     assert.equal(await choices.count(),3)
     assert(await choices.evaluateAll(items=>items.every((el,i)=>{
      const box=el.getBoundingClientRect(),first=items[0].getBoundingClientRect()
@@ -232,6 +237,10 @@ const root=process.argv[2]
       (!i||box.top>=items[i-1].getBoundingClientRect().bottom)
     })),width+'px follow-ups stack in full-width rows')
     for(const choice of await choices.all())assert(await choice.evaluate(inView),width+'px follow-up')
+    assert(await demo.locator('.gp-scroll').evaluate(area=>{
+     area.scrollTop=area.scrollHeight
+     return area.scrollHeight<=area.clientHeight||area.getBoundingClientRect().bottom-area.querySelector('.gp-options').getBoundingClientRect().bottom<=1
+    }),'No extra scroll space below follow-ups')
     assert(await jump.isHidden())
    }
   }
@@ -254,12 +263,14 @@ const root=process.argv[2]
   await ask('   ')
   await ask('rights advisor')
   const details=demo.locator('.gp-sources').first()
-  assert.equal(await details.locator(':scope > summary').innerText(),'See sources for this answer')
+  assert.equal(await details.locator(':scope > summary').innerText(),'📖')
+  assert.equal(await details.locator(':scope > summary').getAttribute('aria-label'),'See sources for this answer')
   assert(await details.locator('.fact-checker-confidence').isHidden())
   assert(await details.locator('.gp-confidence').isHidden())
   await details.locator(':scope > summary').press('Enter')
   assert(await details.locator('.fact-checker-confidence').isVisible())
   assert(await details.locator('.gp-confidence').isVisible())
+  assert.equal(await details.locator('.fact-checker-grade').innerText(),'HIGH')
   await details.locator(':scope > summary').press('Enter')
   await ask('FictionalMarker42')
   await ask('What can I say?')

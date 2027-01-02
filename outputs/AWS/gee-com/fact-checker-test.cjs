@@ -37,7 +37,12 @@ class El {
  focus(){}
  scrollIntoView(){}
  add(e){this.append(e)}
- append(...nodes){for(const n of nodes){n.remove();n.parent=this;this.children.push(n)}}
+ append(...nodes){
+  for(const val of nodes){
+   const n=typeof val==='string'?new El('text','',val):val
+   n.remove();n.parent=this;this.children.push(n)
+  }
+ }
  prepend(...nodes){
   if(this.text){this.append(new El('text','',this.text));this.text=''}
   for(const val of nodes.reverse()){const n=typeof val==='string'?new El('text','',val):val;n.remove();n.parent=this;this.children.unshift(n)}
@@ -141,7 +146,7 @@ async function main(){
   const patient=exchange.firstElementChild,time=patient.querySelector('time')
   assert(time.textContent&&Number.isFinite(Date.parse(time.dateTime)))
   const toggle=patient.querySelector('.show-message')
-  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?' (click to show)':''))
+  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?' (show)':''))
   if(toggle)assert.equal(toggle.getAttribute('aria-expanded'),'false')
   return time.dateTime
  }
@@ -196,7 +201,7 @@ async function main(){
   const link=turn.querySelector('.guide-link')
   assert.equal(link.tag,'a')
   assert.equal(link.href,'#'+turn.id)
-  assert.equal(link.parentNode.lastElementChild,link)
+  assert.equal(link.parentNode.lastElementChild,turn.querySelector('.answer-sources'))
   let prevented=false
   link.onclick({preventDefault(){prevented=true}})
   assert(prevented)
@@ -712,7 +717,7 @@ async function main(){
  assert(reasons.querySelector('.ai-answer'))
  const explanation=reasons.querySelector('.ai-answer')
  assert.deepEqual(explanation.children.map(n=>n.className),[
-  'answer-head','answer-opening','ai-explanation','ai-scope','','ai-note','answer-sources','guide-link'
+  'answer-head','answer-opening','ai-explanation','ai-scope','','ai-note','guide-link','answer-sources'
  ])
  assert.match(explanation.querySelector('.answer-opening').textContent,/unsettling.*want to know why/)
  assert.match(explanation.querySelector('.ai-scope').textContent,/one line at a time/)
@@ -769,7 +774,9 @@ async function main(){
  assert.match(turn.querySelector('.ai-answer').querySelector('.fact-checker-reason').textContent,/checked every claim/)
  singleReply(turn)
  const answer=turn.querySelector('.ai-answer')
- assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'See sources for this answer')
+ const book=answer.querySelector('.answer-sources').querySelector('summary')
+ assert.equal(book.textContent,'📖')
+ assert.equal(book.getAttribute('aria-label'),'See sources for this answer')
  assert.equal(answer.children[1].className,'answer-opening')
  assert.equal(answer.children[2].className,'ai-explanation')
  assert(!answer.querySelector('.answer-sources').open)

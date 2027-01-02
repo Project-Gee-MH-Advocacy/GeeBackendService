@@ -27,7 +27,7 @@ details.fact-checker-confidence .fact-checker-heading{
  margin-right:.45em;vertical-align:-.17em;background:var(--ink-fc);
  clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)
 }
-.fact-checker-grade{font-size:.91em;padding:.15em .75em;background:var(--tint-fc);color:var(--ink-fc);border-radius:6px}
+.fact-checker-grade{text-transform:uppercase;font-size:.91em;padding:.15em .75em;background:var(--tint-fc);color:var(--ink-fc);border-radius:6px}
 .fact-checker-grade:after{
  content:"";display:inline-block;width:.42em;height:.42em;
  margin:0 .1em .24em .62em;border:solid;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)

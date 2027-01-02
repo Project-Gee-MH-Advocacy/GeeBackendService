@@ -57,5 +57,14 @@ const geeFactChecker=(()=>{
   info.append(header,el('span','fact-checker-reason',reason))
   return info
  }
- return {prepared,generated,meter}
+ function sourceSummary(hasLinks){
+  const summary=document.createElement('summary')
+  if(hasLinks){
+   summary.textContent='📖'
+   summary.title='See sources for this answer'
+   summary.setAttribute('aria-label',summary.title)
+  }else summary.textContent='See how Gee checked this reply'
+  return summary
+ }
+ return {prepared,generated,meter,sourceSummary}
 })()
