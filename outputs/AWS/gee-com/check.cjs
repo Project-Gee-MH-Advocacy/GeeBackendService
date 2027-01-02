@@ -1,4 +1,19 @@
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict');
+async function checkLinkHover(page,selector){
+ const appearance=link=>link.evaluate(a=>{
+   const s=getComputedStyle(a)
+   return [s.color,s.background,s.filter,s.boxShadow,s.textDecorationLine,s.borderBottomColor,
+     getComputedStyle(a,'::before').transform]
+ })
+ await page.mouse.move(0,0)
+ const links=page.locator(selector)
+ assert(await links.count()>0)
+ for(const link of await links.all()){
+   const before=await appearance(link)
+   await link.hover()
+   assert.deepEqual(await appearance(link),before,'Hover changed '+await link.getAttribute('href'))
+ }
+}
 async function checkSuggestions(panel){
  assert.equal(await panel.locator('.practical-picker,select[aria-label="Browse questions by topic"]').count(),0)
  const valid=await panel.locator('.chat-prompts button').evaluateAll(buttons=>buttons.every(button=>{
@@ -316,6 +331,7 @@ async function checkPhoneChat(browser,html){
      errors.push(u.href.slice(0,80));return r.abort()
    })
    await p.goto('https://projectgee.com/my-story')
+   await checkLinkHover(p,'nav.essay-tools a:visible')
    const cover=p.locator('main .essay-cover')
    assert.equal(await cover.locator('h1').textContent(),'My story. My mission.')
    assert.equal(await cover.locator('time').getAttribute('datetime'),'2026-12-30')
@@ -592,6 +608,7 @@ async function checkPhoneChat(browser,html){
    },width),'All nine navigation links must fit without swiping at '+width)
    assert(await p.locator('header nav a[href="/rights/how-it-works"]').isVisible())
    assert(await p.locator('header nav a[href="/rights/how-it-works?view=stats"]').isVisible())
+   await checkLinkHover(p,'header a:visible')
    if(width<=960){
      await p.keyboard.press('Escape')
      assert(!await inline.first().isVisible())
@@ -1043,6 +1060,7 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.title(),'Our Stats | Project Gee')
    assert.equal(await p.locator('main h1').innerText(),'Our Stats')
    assert.equal(await p.locator('header nav [aria-current]').textContent(),'Our Stats')
+   await checkLinkHover(p,'.gs-jump a:visible')
    assert.equal(await p.locator('main .hero,main .how-nav,dialog[open]').count(),0)
    assert.equal(await p.locator('.gs [data-measure]').count(),35)
    assert.deepEqual(await p.locator('.gs-body>section').evaluateAll(nodes=>nodes.map(n=>n.id)),
@@ -1270,6 +1288,7 @@ async function checkPhoneChat(browser,html){
          await fit()
        }
        await verifyGuide('Overview','How Gee works')
+       await checkLinkHover(p,'nav.how-nav a:visible')
        const how=p.locator('main .how-guide')
        assert.equal(await how.locator('[data-view]:visible .how-steps li').count(),3)
        assert.match(await how.innerText(),/interpreter/)
