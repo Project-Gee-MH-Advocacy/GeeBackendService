@@ -166,7 +166,14 @@ async function checkPhoneChat(browser,html){
  await checkPhoneChat(browser,static)
  assert.doesNotMatch(essay, /<article id="how-it-works">|function mountKnowledgeBase\(/)
  const errors=[]
- let desktopButtons
+ // Production colours in button order: rights, human help, chat.
+ const landingPalette=[
+   ['rgb(243, 249, 249), rgb(220, 235, 237)','rgb(18, 56, 73)','rgb(145, 175, 182)'],
+   ['rgb(38, 100, 114), rgb(25, 78, 91)','rgb(255, 255, 255)','rgb(25, 78, 91)'],
+   ['rgb(25, 61, 84), rgb(11, 38, 58)','rgb(255, 255, 255)','rgb(11, 38, 58)']
+ ].map(([tones,color,borderColor])=>({
+   backgroundImage:'linear-gradient(90deg, '+tones+')',color,borderColor,borderRadius:'5px'
+ }))
  for (const width of [1440,390,320,768,1024]){
    const p=await browser.newPage({viewport:{width,height:880},reducedMotion:'reduce'})
    p.setDefaultTimeout(5000)
@@ -355,10 +362,7 @@ async function checkPhoneChat(browser,html){
      const {backgroundImage,color,borderColor,borderRadius}=getComputedStyle(link)
      return {backgroundImage,color,borderColor,borderRadius}
    }))
-   if(width===1440)desktopButtons=landingButtons
-   assert.deepEqual(landingButtons,desktopButtons,'Match desktop button colors and corners at '+width)
-   assert(landingButtons.every(button=>button.backgroundImage.startsWith('linear-gradient(90deg,') && button.borderRadius==='4px'),
-     'Landing buttons should have horizontal gradients and 4px corners at '+width)
+   assert.deepEqual(landingButtons,landingPalette,'Match production colours and 5px corners at '+width)
    assert(rights.height>=48 && rights.bottom<=advocate.top && advocate.height>=44)
    assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
    assert(rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
