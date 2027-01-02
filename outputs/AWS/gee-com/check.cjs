@@ -286,6 +286,8 @@ async function checkPhoneChat(browser,html){
  await last.scrollIntoViewIfNeeded()
  assert(await last.evaluate(visible),'The final question stays reachable at 200%')
  assert(await stream.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+ // The tap above can enter fullscreen. Keep the enlarged chat open while Chromium resizes.
+ await p.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen()})
  await resize({width:320,height:310})
  const compact=await send.boundingBox()
  assert(compact.y+compact.height<=310&&(await stream.boundingBox()).height>=60,
