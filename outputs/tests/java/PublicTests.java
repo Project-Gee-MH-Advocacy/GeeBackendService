@@ -162,7 +162,9 @@ final class PublicTests extends Web {
                 "If I can’t trust the police, the doctors, or even the nurses, who can I turn to?",
                 "setInterval(()=>sync(),5000)","id=\"the-night-i-left-home\"","class=\"source-link\" href=\"#original-email\"",
                 "class=\"source-link\" href=\"#original-messages\"","RE: Seperation and next steps");
-            absent(story,"localStorage","<form");eq(matches(story,"src=\"data:image/jpeg;base64,"),6L);
+            present(story,"<h1>My story. <em>My mission.</em></h1>","class=\"essay-cover\"");
+            absent(story,"localStorage","<form","essay-water","/story-cover.jpg");
+            eq(matches(story,"src=\"data:image/jpeg;base64,"),7L);
             String[] text=story.split("<section class=\"story-source\"",2);
             absent(text[0].toLowerCase(Locale.ROOT),"least of your concerns","least of her concerns","<span>lol</span>","my answer was three letters long.");
             eq(matches(story,"class=\"story-source\""),2L);eq(matches(text[1],"class=\"source-back\""),4L);

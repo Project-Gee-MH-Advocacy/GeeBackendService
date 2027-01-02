@@ -5,12 +5,11 @@ body.reading main#main{max-width:940px}
 body.reading .gee-story{container-type:inline-size}
 body.reading .gee-story .essay-tools{display:flex;position:static;background:none;padding:0;flex-direction:row;flex-wrap:nowrap;width:auto}
 body.reading .gee-story .essay-tools a:hover{color:#054b45}
-body.reading .gee-story .essay-cover svg{stroke:none}
 body.reading .gee-story .story-contact a{border:0}
 body.reading .gee-story h1 em{color:#00675f}
 body.reading .gee-story a{cursor:pointer}
 body.reading .gee-story summary{cursor:pointer}
-body.reading .gee-story .essay-cover svg,body.reading .gee-story .signed-name{max-width:100%}
+body.reading .gee-story .signed-name{max-width:100%}
 body.reading .gee-story .story-timing{font-family:system-ui,sans-serif}
 
 main article.gee-story .story-source{display:none}

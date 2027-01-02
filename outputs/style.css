@@ -1284,17 +1284,6 @@ main article.gee-story:has(.essay-cover){
 }
 .gee-story .essay-tools a:hover,.gee-story>a[href="/landing"]:hover{text-decoration:underline;text-underline-offset:4px}
 .gee-story .essay-tools select{width:fit-content;field-sizing:content;max-width:48%;padding:8px 12px;margin:0;cursor:pointer;background:#edf5f3;border:0;border-radius:6px}
-.gee-story .essay-cover{
- text-align:center;background:linear-gradient(#dceff0,#f4f6e9 59%,#fff0d3);
- overflow:hidden;border-radius:6px;padding-top:clamp(28px,5cqi,42px);margin-bottom:clamp(28px,5cqi,42px)
-}
-main article.gee-story .essay-cover h1{
- font-size:min(9.1cqi,66px);line-height:1.12;text-align:center;letter-spacing:-.052em;
- margin:0;white-space:nowrap;color:#103749
-}
-main article.gee-story .essay-cover .byline{margin:clamp(12px,2cqi,18px) 0 0;line-height:1.4;color:#2c555a}
-.gee-story .essay-cover .byline:before,.gee-story .essay-cover .byline:after{background:#87b6b0}
-.gee-story .essay-cover svg{width:100%;height:auto}
 main article.gee-story .essay-opening{font:400 clamp(24px,4.35cqi,32px)/1.32 Georgia,serif;letter-spacing:-.026em;text-wrap:balance;margin:0 0 .8em;color:#12394a}
 main article.gee-story:has(.essay-cover) h2{scroll-margin-top:104px;line-height:1.16}
 main article.gee-story:has(.essay-cover) h2:focus-visible{outline-offset:5px;outline:2px solid #16776b}
@@ -1312,7 +1301,6 @@ main article.gee-story:has(.essay-cover) .founder-contact{padding-left:18px;bord
  .gee-story .essay-tools a,.gee-story .essay-tools select{font-size:14px}
  .gee-story .essay-tools select{padding-inline:6px}
  .gee-story .essay-cover{border-radius:6px}
- main article.gee-story .essay-cover .byline{font-size:14px}
  main article.gee-story:has(.essay-cover) .flight-pair img{border-radius:6px}
 }
 @media print{.gee-story .essay-tools{display:none}.essay-cover{break-inside:avoid}}
@@ -1329,10 +1317,32 @@ body main:is(.publicHome,#main) article.gee-story:has(.essay-cover){padding-top:
 .gee-story .essay-tools label:focus-within,.gee-story .essay-tools a:focus-visible,.gee-story .chapter-return:focus-visible{outline:3px solid #0b6a64;outline-offset:3px;border-radius:4px}
 .gee-story .essay-tools svg{width:17px;height:17px;min-width:0}
 .gee-story .essay-tools a:hover,.gee-story .chapter-return:hover{text-decoration:underline;text-underline-offset:4px}
-.gee-story .essay-cover{margin:0 var(--spread) clamp(28px,4.8cqi,39px);border-radius:6px;overflow:hidden;background:linear-gradient(#deeff0,#f2f6eb 65%,#fff0d3);text-align:center;padding-top:clamp(14px,3.2cqi,24px)}
-body main article.gee-story .essay-cover h1{font-size:min(9.12cqi,66px);line-height:1.13;margin:0;letter-spacing:-.052em;white-space:nowrap;color:#103749}
-body main article.gee-story .essay-cover .byline{margin:clamp(10px,1.8cqi,14px) 0 0;line-height:1.45;color:#31565a;gap:12px}
-.gee-story .essay-cover svg{display:block;width:100%;height:auto;max-height:102px;min-width:0}
+.gee-story .essay-cover{
+ container:story-cover / inline-size;display:grid;align-items:center;overflow:hidden;
+ margin:0 var(--spread) clamp(28px,4.8cqi,39px);border-radius:6px;background:#fff6e5
+}
+.gee-story .essay-cover>img{grid-area:1/1;display:block;width:100%;height:auto}
+.gee-story .essay-title{grid-area:1/1;z-index:1;margin:4% 52% 4% 6.3%;text-align:left}
+main article.gee-story .essay-title h1{
+ margin:0;text-align:inherit;font:700 7.08cqi/1.07 Georgia,serif;letter-spacing:-.045em;color:#0c3046
+}
+main article.gee-story .essay-title h1 em{display:block;font-weight:400;color:#00675f;letter-spacing:-.04em}
+main article.gee-story .essay-title .byline{
+ display:block;margin:2.1cqi 0 0;font:700 max(.8125rem,1.56cqi)/1.4 Arial,sans-serif;
+ color:#245257;letter-spacing:0;text-align:inherit
+}
+.gee-story .essay-title .byline time{color:inherit;display:inline;margin:0}
+.gee-story .essay-title .byline time::before{content:"";border-left:1px solid #47756d;margin:0 1em 0 .8em}
+@container story-cover (max-width:46rem){
+ .gee-story .essay-title{grid-area:auto;margin:0;padding:1.4rem 3% 1rem;text-align:center;background:linear-gradient(145deg,#dceee9,transparent 70%)}
+ main article.gee-story .essay-title h1{font-size:min(13cqi,3.5rem)}
+ main article.gee-story .essay-title .byline{margin-top:.85rem;font-size:.9375rem}
+ .gee-story .essay-cover>img{grid-area:auto;aspect-ratio:1.68;object-fit:cover;object-position:right}
+}
+@container story-cover (max-width:23rem){
+ .gee-story .essay-title .byline time{display:block}
+ .gee-story .essay-title .byline time::before{content:none}
+}
 body main article.gee-story .essay-opening{font:400 clamp(25px,4.55cqi,33px)/1.28 Georgia,serif;letter-spacing:-.025em;text-wrap:balance;margin:0 0 .9em;color:#12354a}
 body main article.gee-story .chapter-return{display:flex;width:fit-content;margin:24px 0 0 auto;gap:8px}
 body main article.gee-story .chapter-return+h2{margin-top:8px;scroll-margin:110px}
@@ -1348,17 +1358,14 @@ body main article.gee-story:has(.essay-cover) :is(p,figcaption,h2){overflow-wrap
  .gee-story .essay-tools{gap:14px;margin-bottom:6px;padding:0 3px}
  .gee-story .essay-tools a,.gee-story .essay-tools label,.gee-story .chapter-return{font-size:14px}
  .gee-story .essay-cover{border-radius:6px}
- body main article.gee-story .essay-cover .byline{font-size:14px}
 }
 @media(max-width:365px){
  .gee-story .essay-tools{gap:10px;padding-inline:0}
  .gee-story .essay-tools a,.gee-story .essay-tools label{font-size:13px;gap:4px}
 }
-body.signedout main:is(.publicHome,#main) article.gee-story .essay-cover > h1{text-align:center;width:100%;display:block}
 
 
 body.signedout main:is(.publicHome,#main):has(.essay-cover) .essay-tools label{margin-block:0}
-body main:is(.publicHome,#main) article.gee-story .essay-cover svg{height:auto;max-height:102px}
 body main article.gee-story .time-row{font-family:system-ui;grid-template-columns:minmax(0,1fr) minmax(0,1fr);row-gap:10px}
 body main article.gee-story .time-row>div:not(.interval)>span{display:block;font-size:clamp(13px,1.8cqi,15px);line-height:1.45;overflow-wrap:anywhere}
 body main article.gee-story .time-row>div>b{padding-inline:4px;font-size:clamp(14px,2.05cqi,16px)}

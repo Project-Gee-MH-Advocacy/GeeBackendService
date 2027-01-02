@@ -208,6 +208,17 @@ async function checkPhoneChat(browser,html){
      errors.push(u.href.slice(0,80));return r.abort()
    })
    await p.goto('https://projectgee.com/my-story')
+   const cover=p.locator('main .essay-cover')
+   assert.equal(await cover.locator('h1').textContent(),'My story. My mission.')
+   assert.equal(await cover.locator('time').getAttribute('datetime'),'2026-12-30')
+   assert(await cover.evaluate(async el=>{
+     const art=el.querySelector('img'),copy=el.querySelector('.essay-title')
+     await art.decode()
+     const image=art.getBoundingClientRect(),title=copy.getBoundingClientRect()
+     return art.src.startsWith('data:image/jpeg;base64,')&&art.alt.includes('cats')&&
+       art.naturalWidth===3*art.naturalHeight&&copy.scrollWidth<=copy.clientWidth+1&&
+       (title.bottom<=image.top+1||title.right<=image.left+image.width*.49)
+   }),'Keep the story heading clear of the illustration at '+width+'px')
    await checkNewTabIcons(p)
    await checkVisibleButton(p,'main a.story-code')
    await checkVisibleButton(p,'main .story-guide a')
