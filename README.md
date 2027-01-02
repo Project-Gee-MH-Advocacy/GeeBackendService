@@ -554,14 +554,21 @@ advanced both labels gets no extra bump. Keep the two labels consistent. A rollb
 a new number. A retry, an unrelated push or a repair to the public copy keeps the current number.
 
 The numbering job uses the built-in GitHub token to commit only the labels and
-[edition record](ci/public-contract/edition.json). It checks the latest main and retries a racing
-push without forcing. Pull the bot commit before editing again. Only a matching, numbered file reaches
+[edition record](ci/public-contract/edition.json). Only this job receives permission to write
+commit statuses. It checks the contract body and receipt, compares GitHub's tree with the
+local result and verifies the sole parent before posting `Gee / merge tests` on the generated
+commit. A failed status stops publication. If main advances, the job rebuilds from the new
+parent and checks again. Pull the bot commit before editing again. Only a matching, numbered file reaches
 [the public copy](https://github.com/Project-Gee-MH-Advocacy/GeeTechnicalDocumentation/blob/main/GEE-OPERATING-CONTRACT.md).
 The publisher checks for exactly one regular file on each try. It accepts
 `GEE-OPERATING-CONTRACT.md` at the guide root or the old `contract/Gee-Operating-Contract.md` path.
 The hourly check covers skipped or missed runs. When push boundaries are unavailable, it counts
 outstanding contract edits along the main branch’s first-parent history. Direct edits to the copy
 will be replaced. Feature branches and private source repositories cannot publish.
+
+The documentation rule exempts all write-enabled deploy keys, including future keys.
+Keep the sync key as the only write-enabled deploy key. The copy job checks that the
+contract is the sole changed file before updating the documentation repository.
 
 Run `bash ci/public-contract/test.sh` for offline checks. From an up-to-date checkout, run
 `node ci/public-contract/number.cjs --preview` to see the proposed version and SHA-256 of your edit.

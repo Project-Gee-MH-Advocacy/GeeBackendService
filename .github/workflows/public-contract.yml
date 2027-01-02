@@ -29,6 +29,7 @@ jobs:
     # Only this job can write back to main. No documentation key or AWS access.
     permissions:
       contents: write
+      statuses: write
     steps:
       - name: Read the source and its first-parent history
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -43,6 +44,8 @@ jobs:
         if: github.event_name != 'schedule'
         run: bash ci/public-contract/test.sh
       - name: Number changed text on main
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node ci/public-contract/number.cjs --publish
 
   publish:
