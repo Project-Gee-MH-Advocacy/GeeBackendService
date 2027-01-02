@@ -725,7 +725,10 @@ async function checkPhoneChat(browser,html){
    const recruit=p.locator('main .recruit')
    const dismiss=recruit.getByRole('button',{name:'Close recruitment banner',exact:true})
    const contact=recruit.getByRole('link',{name:'Reach out now',exact:true})
-   assert.equal(await recruit.locator('p').innerText(),'We’re recruiting passionate software engineers and registered nurses to contribute to our platform.')
+   const invitation='We’re recruiting passionate software engineers and registered nurses to contribute as volunteers to our platform.'
+   assert.equal(await recruit.locator('p').innerText(),'🙋 '+invitation)
+   assert.equal(await contact.getAttribute('aria-describedby'),'recruiting')
+   assert.equal(await recruit.locator('#recruiting > [aria-hidden="true"]').innerText(),'🙋')
    assert.equal(await contact.getAttribute('href'),'mailto:admin@projectgee.com')
    assert.equal(await contact.getAttribute('target'),null)
    const linkBox=await contact.boundingBox()
