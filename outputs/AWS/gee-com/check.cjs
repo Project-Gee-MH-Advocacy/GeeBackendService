@@ -82,7 +82,7 @@ async function checkPhoneChat(browser,html){
  const panel=p.locator('dialog [data-panel=gee]'),field=panel.locator('textarea')
  const stream=panel.locator('.chat-stream'),latest=panel.locator('.latest')
  await field.waitFor()
- for(const [width,height,lines] of [[320,568,3],[375,667,4],[390,844,4]]){
+ for(const [width,height,lines] of [[320,568,3],[375,667,4],[390,844,6]]){
    await p.setViewportSize({width,height})
    await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
    const empty=await field.boundingBox()
@@ -150,7 +150,9 @@ async function checkPhoneChat(browser,html){
  const empty=await send.boundingBox()
  await field.fill('one\ntwo\nthree\nfour\nfive')
  assert(await field.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.clientHeight>=5*parseFloat(getComputedStyle(el).lineHeight)))
- assert.deepEqual(await send.boundingBox(),empty,'Growing a draft keeps Send in place')
+ const grown=await send.boundingBox(),draft=await field.boundingBox()
+ assert.equal(grown.x,empty.x)
+ assert(Math.abs(grown.y+grown.height/2-draft.y-draft.height/2)<1,'Center Send as a draft grows')
  await field.fill('')
  await p.waitForFunction(()=>{
    const icons=[...document.querySelectorAll('dialog .starters button')].map(button=>
@@ -172,8 +174,8 @@ async function checkPhoneChat(browser,html){
  assert(await answer.evaluate(visible),'Keep the entire opening paragraph on screen')
  assert.equal(await panel.locator('.answer-head .fact-checker-label').last().innerText(),'Answer Quality')
  const rating=panel.locator('.answer-head .fact-checker-heading').last()
- assert.equal(await rating.locator('.fact-checker-grade').innerText(),'High')
- assert.equal(await rating.locator('.score-basis').innerText(),'source support')
+ assert.equal(await rating.locator('.fact-checker-grade').innerText(),'HIGH')
+ assert.doesNotMatch(await rating.innerText(),/source support/i)
  await stream.evaluate(el=>el.scrollTop=0)
  await latest.tap()
  assert(await latest.isHidden())
@@ -186,7 +188,7 @@ async function checkPhoneChat(browser,html){
    await resize({width,height})
    await panel.locator('.gee-bubble').last().evaluate(el=>el.scrollIntoView({block:'start'}))
    const more=panel.getByRole('button',{name:/^Read more/})
-   if(width!==507)await more.waitFor()
+   await more.waitFor()
    for(let i=0;i<5&&await more.isVisible();i++){
      const [before,room]=await stream.evaluate(el=>[el.scrollTop,el.clientHeight])
      await more.tap()
@@ -201,6 +203,11 @@ async function checkPhoneChat(browser,html){
    assert(await first.evaluate(visible))
    assert(await first.evaluate(el=>el===document.activeElement))
    assert.equal(await field.inputValue(),'Unsent draft')
+   assert(await stream.evaluate(el=>{
+     el.scrollTop=el.scrollHeight
+     const last=el.querySelector('.chat-prompts').getBoundingClientRect()
+     return el.getBoundingClientRect().bottom-last.bottom<=parseFloat(getComputedStyle(el).paddingBottom)+1
+   }),'No scrolling into empty space after the last question')
  }
  await field.fill('')
  await resize(viewport)
@@ -654,7 +661,8 @@ async function checkPhoneChat(browser,html){
        }),'Small notice below the right edge of the composer at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
        const mobile=width<=900
-       assert.equal(await keys.textContent(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.')
+       assert.equal(await keys.textContent(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
+       assert.deepEqual(await keys.locator('kbd').allInnerTexts(),mobile?[]:['Ctrl','Enter'])
        assert(await keys.isVisible())
        assert.equal(await input.getAttribute('aria-describedby'),'send-keys ask-hint')
        assert(await keys.evaluate(el=>{
@@ -666,25 +674,27 @@ async function checkPhoneChat(browser,html){
          return Math.floor((el.clientHeight-padding)/parseFloat(css.lineHeight))===n&&
            parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
        },rows),rows+' visible lines with space above the input at '+width)
-       await visibleRows(4)
-       await input.fill('one\ntwo\nthree\nfour')
-       await visibleRows(4)
+       await visibleRows(6)
+       await input.fill('one\ntwo\nthree\nfour\nfive\nsix')
+       await visibleRows(6)
        const sendBox=await send.boundingBox()
        for(const length of [359,360,400]){
          await input.fill('a'.repeat(length))
          assert.equal(await chatPanel.locator('.draft-status').isVisible(),length>=360)
-         assert.deepEqual(await send.boundingBox(),sendBox,'Send must stay put at '+length)
+         const button=await send.boundingBox(),field=await input.boundingBox()
+         assert.equal(button.x,sendBox.x)
+         assert(Math.abs(button.y+button.height/2-field.y-field.height/2)<1,'Send stays centered at '+length)
        }
-       await input.fill('one\ntwo\nthree\nfour\nfive')
-       await visibleRows(5)
+       await input.fill('one\ntwo\nthree\nfour\nfive\nsix\nseven')
+       await visibleRows(7)
        assert(await keys.isHidden())
        assert(await input.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
        await input.press('End')
        await input.press('Enter')
-       await visibleRows(5)
+       await visibleRows(7)
        assert(await input.evaluate(el=>el.scrollHeight>el.clientHeight))
        await input.fill('')
-       await visibleRows(4)
+       await visibleRows(6)
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
        const showReply=async submit=>{
@@ -714,7 +724,7 @@ async function checkPhoneChat(browser,html){
          assert(!await options.evaluate(d=>d.open))
          assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
          assert(await hello.isVisible())
-         await visibleRows(width===320?3:4)
+         await visibleRows(width===320?3:6)
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
@@ -725,7 +735,8 @@ async function checkPhoneChat(browser,html){
          const label=button.querySelector('span').getBoundingClientRect()
          const field=button.closest('.ask-area').querySelector('textarea').getBoundingClientRect()
          return box.width>=76&&box.height>=76&&mark?.width>=32&&mark.height>=32&&
-           field.right<box.left&&box.right<=innerWidth&&Math.abs(box.bottom-field.bottom)<1&&
+           field.right<box.left&&box.right<=innerWidth&&Math.abs(box.top+box.bottom-field.top-field.bottom)<2&&
+           Math.abs(mark.top+label.bottom-box.top-box.bottom)<2&&
            mark.bottom<label.top&&label.bottom<=box.bottom&&label.height>0&&
            [mark,label].every(r=>Math.abs(r.x+r.width/2-box.x-box.width/2)<=2)&&
            button.scrollWidth<=button.clientWidth&&button.scrollHeight<=button.clientHeight&&
@@ -795,7 +806,7 @@ async function checkPhoneChat(browser,html){
        assert.equal(await chatPanel.locator('.chat-exchange').count(),1)
        assert.equal(await chatPanel.locator('.chat-question,.patient-summary,.hidden-message').count(),0)
        assert.doesNotMatch(await chatPanel.locator('.chat-log').textContent(),/Why can’t I leave\?|In short,|Your topic:/)
-       assert.deepEqual(await chatPanel.locator('.speaker strong').allTextContents(),['Patient','Gee Agent'])
+       assert.deepEqual(await chatPanel.locator('.speaker strong').allInnerTexts(),['PATIENT','GEE AGENT'])
        assert(await chatPanel.locator('.speaker time').evaluateAll(ts=>ts.length===2&&ts.every(t=>t.textContent&&Number.isFinite(Date.parse(t.dateTime)))))
        const patient=chatPanel.locator('.chat-exchange > .patient-bubble')
        assert(await patient.isVisible())
@@ -803,26 +814,35 @@ async function checkPhoneChat(browser,html){
        assert.equal(await patient.evaluate(composerFill),patientGreen)
        assert(await patient.locator('.privacy-note').isVisible())
        assert(await keys.isVisible())
-       assert.equal(await keys.innerText(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.')
-       const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (click to show)'
+       assert.equal(await keys.innerText(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
+       const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (show)'
        assert.equal(await patient.textContent(),hiddenPatient)
        const toggle=patient.getByRole('button')
+       const checkAction=async words=>{
+         const action=toggle.locator('.message-action')
+         assert.equal(await action.innerText(),'('+words+')')
+         assert.equal(await action.evaluate(el=>getComputedStyle(el).textDecorationLine),'none')
+         assert.equal(await action.locator('span').innerText(),words)
+         assert.equal(await action.locator('span').evaluate(el=>getComputedStyle(el).textDecorationLine),'underline')
+       }
+       await checkAction('show')
        assert(await patient.evaluate(el=>{
          const label=el.querySelector('.privacy-note')
          const note=label.getBoundingClientRect()
          const action=el.querySelector('.message-action').getBoundingClientRect()
          const button=el.querySelector('button').getBoundingClientRect()
-         return note.height<=parseFloat(getComputedStyle(label).lineHeight)+1&&
+         return getComputedStyle(label).fontWeight==='700'&&
+           note.height<=parseFloat(getComputedStyle(label).lineHeight)+1&&
            note.right<=action.left&&Math.abs(note.top-action.top)<=1&&
            button.width>=el.clientWidth-1&&button.height>=el.clientHeight-1&&
            el.scrollWidth<=el.clientWidth+1
-       }),'Keep (click to show) beside the redaction in one button at '+width)
+       }),'Keep (show) beside the bold redaction in one button at '+width)
        assert.equal(await toggle.getAttribute('aria-expanded'),'false')
        assert((await toggle.boundingBox()).height>=44)
        await input.fill('Keep this draft')
        await patient.locator('.privacy-note').click()
        assert.equal(await toggle.getAttribute('aria-expanded'),'true')
-       assert.equal(await toggle.locator('.message-action').innerText(),'(click to hide)')
+       await checkAction('hide')
        assert.equal(await patient.locator('.sent-message').innerText(),'Why can’t I leave?')
        assert.equal(await patient.evaluate(composerFill),patientGreen)
        await patient.locator('.sent-message').click()
@@ -842,7 +862,7 @@ async function checkPhoneChat(browser,html){
        assert.equal(replyFill,agentBlue)
        assert.equal(new Set([replyFill,emptyFill,await patient.evaluate(composerFill)]).size,3)
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
-       await visibleRows(width===320?3:4)
+       await visibleRows(width===320?3:6)
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0
@@ -874,15 +894,16 @@ async function checkPhoneChat(browser,html){
            extra.every(n=>n&&n.getBoundingClientRect().top>=rect.bottom-1&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(answer).fontSize))
        }),'The reply should lead the suggested wording and checks at '+width)
        if(width===320){
-         await patient.getByRole('button',{name:/click to show/}).click()
+         await patient.getByRole('button',{name:/\(show\)/}).click()
          assert(await patient.evaluate(el=>{
            const box=s=>el.querySelector(s).getBoundingClientRect()
            return box('.sent-message').top>=box('.speaker').bottom
          }),'The revealed question must clear the timestamp at 320px')
-         await patient.getByRole('button',{name:/click to hide/}).click()
+         await patient.getByRole('button',{name:/\(hide\)/}).click()
        }
        const sources=last.locator('.answer-sources > summary')
-       assert.equal(await sources.innerText(),'See sources for this answer')
+       assert.equal(await sources.innerText(),'📖')
+       assert.equal(await sources.getAttribute('aria-label'),'See sources for this answer')
        assert(await last.locator('.direct-source').first().isHidden())
        assert(await last.locator('.answer-head .fact-checker-confidence').isVisible())
        assert(await last.locator('.fact-checker-reason').isHidden())
@@ -892,6 +913,8 @@ async function checkPhoneChat(browser,html){
        assert.equal(await last.locator('.direct-source').count(),2)
        await checkNewTabIcons(p)
        assert(await last.locator('.direct-source').first().isVisible())
+       assert(await last.locator('.direct-source').evaluateAll(links=>links.every(a=>
+         a.lastElementChild?.matches('svg.gee-external')&&getComputedStyle(a,'::before').content.includes('🔗'))))
        assert(await last.locator('.fact-checker-confidence').isVisible())
        assert.equal(await last.locator('.direct-source').first().getAttribute('href'),'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/96288_01#section25')
        await sources.click()
@@ -912,7 +935,7 @@ async function checkPhoneChat(browser,html){
        assert(!/TestExample|9230123481|Peru/.test(await p.locator('dialog').innerText()))
        assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
        assert.equal(await p.locator('.gee-turn .fact-checker-confidence').count(),7)
-       assert.deepEqual(await p.locator('.gee-turn .fact-checker-grade').allTextContents(),[...Array(5).fill('High'),...Array(2).fill('Not scored')])
+       assert.deepEqual(await p.locator('.gee-turn .fact-checker-grade').allInnerTexts(),[...Array(5).fill('HIGH'),...Array(2).fill('NOT SCORED')])
        assert.equal(counts.length,8)
        assert.deepEqual(counts.map(c=>c[4]),['1','1','1','1','1','0','0','0'])
        assert(counts.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))

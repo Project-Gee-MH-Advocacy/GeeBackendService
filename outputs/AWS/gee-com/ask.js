@@ -163,15 +163,9 @@ function startQuestions(page,countAnswer,activity){
   if(!jump.hidden&&jump.textContent!==label)jump.textContent=label
  }
  stream.addEventListener('scroll',updateLatest,{passive:true})
- // Leave just enough room to scroll the newest exchange to the top.
- function fitTurn(){
-  const last=log.lastElementChild
-  const end=prompts.offsetHeight?prompts:cue
-  if(last)stream.style?.setProperty('--turn',Math.ceil(end.getBoundingClientRect().bottom-last.getBoundingClientRect().top)+'px')
- }
  if(typeof ResizeObserver!=='undefined'){
   // Changing the button can resize the stream. Update outside the layout callback.
-  const resize=new ResizeObserver(()=>requestAnimationFrame(()=>{fitTurn();updateLatest()}))
+  const resize=new ResizeObserver(()=>requestAnimationFrame(updateLatest))
   resize.observe(stream)
   resize.observe(log)
   resize.observe(prompts)
@@ -243,11 +237,13 @@ function startQuestions(page,countAnswer,activity){
   if(message){
    const toggle=node('button','','show-message')
    const action=node('span','','message-action')
+   const words=node('span')
+   action.append(' (',words,')')
    toggle.type='button'
    patient.setAttribute('aria-live','off')
    toggle.append(speaker,note,action)
    function label(open){
-    action.textContent=open?' (click to hide)':' (click to show)'
+    words.textContent=open?'hide':'show'
     toggle.setAttribute('aria-expanded',String(open))
    }
    label(false)
@@ -275,7 +271,6 @@ function startQuestions(page,countAnswer,activity){
  }
  function reveal(turn,fitReply=false){
   placeSpeaker(turn)
-  fitTurn()
   // Reserve space for the navigation buttons before measuring the reply.
   updateLatest()
   // Keep the send time in view when the opening paragraph still fits.
@@ -291,9 +286,6 @@ function startQuestions(page,countAnswer,activity){
  function answerHead(label,confidence,sources){
   const head=node('div','','answer-head')
   head.append(label,confidence)
-  if(confidence.dataset.level==='high'||confidence.dataset.level==='moderate'){
-   confidence.querySelector('.fact-checker-heading').append(node('span','source support','score-basis'))
-  }
   const show=node('button',sources.querySelector('a')?'View sources':'View checks','answer-link')
   show.type='button'
   show.onclick=()=>{
@@ -307,7 +299,7 @@ function startQuestions(page,countAnswer,activity){
   // Reuse the checked nodes so the source links can still be verified at send time.
   const links=Array.from(turn.querySelectorAll('.direct-source'))
   const sources=node('details','','answer-sources')
-  sources.append(node('summary',links.length?'See sources for this answer':'See how Gee checked this reply'),...links)
+  sources.append(geeFactChecker.sourceSummary(links.length),...links)
   for(const selector of ['.claim-proof','.source-details','.practical-proof','.chat-checks']){
    const detail=turn.querySelector(selector)
    if(detail)sources.append(detail)
@@ -597,7 +589,8 @@ function startQuestions(page,countAnswer,activity){
   field.setAttribute('aria-describedby','send-keys ask-hint')
   function syncShortcut(){
    field.onkeydown=mobile.matches?null:sendShortcut
-   keys.textContent=mobile.matches?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.'
+   keys.textContent='Enter adds a line.'
+   if(!mobile.matches)keys.append(' ',node('kbd','Ctrl'),' + ',node('kbd','Enter'),' to send.')
    if(mobile.matches)field.removeAttribute('aria-keyshortcuts')
    else field.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
   }

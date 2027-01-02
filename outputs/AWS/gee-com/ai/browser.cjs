@@ -137,7 +137,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.equal(await p.locator('dialog .chat-log :is(.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
     const patient=p.locator('dialog .chat-exchange').last().locator('.patient-bubble')
     const toggle=patient.locator('.show-message')
-    const action=await toggle.count()?' (click to show)':''
+    const action=await toggle.count()?' (show)':''
     assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy'+action)
     if(action)assert.equal(await toggle.getAttribute('aria-expanded'),'false')
     assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
@@ -161,6 +161,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     payload={...item,confidence:'moderate'}
     await ask('Can I get an interpreter at my hearing?')
     await checked.waitFor()
+    assert.equal(await checked.locator('.fact-checker-grade').innerText(),'MODERATE')
+    assert.doesNotMatch(await checked.locator('.fact-checker-heading').innerText(),/source support/i)
     assert.match(await checked.locator('.fact-checker-reason').textContent(),/different wording from the cited sources/)
     await p.waitForLoadState('networkidle')
     assert.match(metrics.at(-1),/^a30[01]171+$/)
@@ -216,7 +218,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.match(await bubble.locator('.answer-text').innerText(),pattern)
     assert.equal(await bubble.locator('.ai-request,.answer-sources,.chat-checks,.fact-checker-confidence').count(),0)
     assert.equal(await p.locator('dialog .practical-picker,dialog select[aria-label="Browse questions by topic"]').count(),0)
-    assert.equal(await bubble.locator('.gee-bubble .speaker strong').innerText(),'Gee Agent')
+    assert.equal(await bubble.locator('.gee-bubble .speaker strong').innerText(),'GEE AGENT')
     await fit()
    }
    await p.waitForLoadState('networkidle')
@@ -523,11 +525,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await checked.locator('.ai-explanation strong').innerText(),payload.answer)
    assert.deepEqual((await p.locator('dialog').innerText()).match(/AI can (?:make mistakes|miss important details)\./g),['AI can make mistakes.'])
    assert(await checked.evaluate(el=>{
-    const parts=['.answer-opening','.ai-explanation','.ai-scope','blockquote','.ai-note','.answer-sources','.guide-link']
+    const parts=['.answer-opening','.ai-explanation','.ai-scope','blockquote','.ai-note','.guide-link','.answer-sources']
     const boxes=parts.map(s=>el.querySelector(s).getBoundingClientRect())
     return boxes.every((b,i)=>b.height>0&&(!i||b.top>=boxes[i-1].bottom-1))
    }),'Keep the request, answer, details, suggested words, notice and links in reading order')
-   assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Patient','Gee Agent'])
+   assert.deepEqual(await p.locator('dialog .speaker strong').allInnerTexts(),['PATIENT','GEE AGENT'])
    assert.match(await p.locator('dialog .turn-cue').innerText(),/^Your turn/)
    assert(await p.locator('dialog .chat-prompts').isVisible())
    assert.equal(requests.length,2)
@@ -629,7 +631,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.doesNotMatch(await checked.textContent(),/Rate (this )?answer/i)
    const sources=checked.locator('.answer-sources')
    const proofPanel=checked.locator('.claim-proof')
-   assert.equal(await sources.locator(':scope > summary').innerText(),'See sources for this answer')
+   assert.equal(await sources.locator(':scope > summary').innerText(),'📖')
+   assert.equal(await sources.locator(':scope > summary').getAttribute('aria-label'),'See sources for this answer')
    assert.equal(await sources.locator('a').count(),filing.cite.length)
    assert(!await sources.locator('a').first().isVisible())
    await checked.locator('.fact-checker-heading').press('Enter')
@@ -640,7 +643,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await checked.locator('.fact-checker-heading').press('Enter')
    assert(await sources.locator('a').first().isVisible())
    assert.equal(await checked.getByRole('meter').getAttribute('aria-valuetext'),'High')
-   assert.equal(await checked.locator('.fact-checker-grade').innerText(),'High')
+   assert.equal(await checked.locator('.fact-checker-grade').innerText(),'HIGH')
    await p.waitForLoadState('networkidle')
    assert.match(metrics.at(-1),/^a40[01]171+$/)
    assert.match(await checked.locator('.fact-checker-reason').textContent(),/checked every claim/)
@@ -657,8 +660,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const sent=requests.length
    const originalURL=p.url()
    const guideLink=active.getByRole('link',{name:'Read the guide for this question'})
-   assert(await guideLink.evaluate(el=>el===el.parentElement.lastElementChild&&
-     el.getBoundingClientRect().top>=el.parentElement.querySelector('.answer-sources').getBoundingClientRect().bottom-1&&
+   assert(await guideLink.evaluate(el=>el.nextElementSibling===el.parentElement.lastElementChild&&
+     el.getBoundingClientRect().bottom<=el.parentElement.querySelector('.answer-sources').getBoundingClientRect().top+1&&
+     !el.querySelector('.gee-external')&&getComputedStyle(el,'::before').content.includes('🔗')&&
      getComputedStyle(el).textDecorationLine.includes('underline')))
    await guideLink.press('Enter')
    assert.equal(await checked.count(),0)
@@ -714,7 +718,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await reference.locator('summary').first().click()
    assert.match(await reference.innerText(),/You can choose whether to sign it/)
    await reference.locator('.answer-sources > summary').click()
-   assert.equal(await reference.locator('.fact-checker-grade').innerText(),'High')
+   assert.equal(await reference.locator('.fact-checker-grade').innerText(),'HIGH')
    payload={state:'incomplete'}
    await submit.click()
    await offer.getByText(/accuracy check returned an incomplete result/).waitFor()
@@ -851,7 +855,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await checked.waitFor()
     assert((await checked.innerText()).includes(booking.answer))
     await checked.locator('.answer-sources > summary').click()
-    assert.equal(await checked.locator('.fact-checker-grade').innerText(),'High')
+    assert.equal(await checked.locator('.fact-checker-grade').innerText(),'HIGH')
    await p.waitForLoadState('networkidle')
    assert.match(metrics.at(-1),/^a40[01]171+$/)
     if(bookingCode)assert.equal(requests.at(-1),bookingCode)

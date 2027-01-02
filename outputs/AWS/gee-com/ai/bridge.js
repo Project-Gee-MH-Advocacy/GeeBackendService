@@ -415,7 +415,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     title.focus({preventScroll:true})
     reveal(turn)
    }
-   view.append(change)
+   view.insertBefore(change,view.querySelector('.answer-sources'))
   }
   // If someone is already reading the guide, leave their place and focus alone.
   if(guide.open){
@@ -641,7 +641,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     result.append(quote)
     }
     const sources=node('details','','answer-sources')
-    sources.append(node('summary','See sources for this answer'))
+    sources.append(geeFactChecker.sourceSummary(true))
     const links=new Set(reply.cite)
     for(const [key] of conditions)links.add(key)
     if(links.has('Q7'))links.add('Q4')

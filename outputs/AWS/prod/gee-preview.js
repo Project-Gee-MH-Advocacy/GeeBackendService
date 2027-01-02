@@ -84,7 +84,7 @@ function installGeePreview(){
     <div class="gp-options" aria-label="Suggested questions" role="group"></div>
    </div>
    <button type="button" class="gp-jump" hidden>See questions</button>
-   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" enterkeyhint="enter" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea><span id="gp-keys">Enter adds a line.</span>
+   <div class="gp-compose"><div><textarea rows="2" aria-label="Ask Gee" enterkeyhint="enter" maxlength="240" autocomplete="off" spellcheck="false" autocorrect="off" placeholder="Ask a question…"></textarea><span id="gp-keys">Enter adds a line.<span> <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send.</span></span>
     <button type="button" class="gp-send" disabled><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2 9.6 21 2Q23 1 22.5 3L17.5 21Q17 22.7 15.6 21.5L9 15.6 20 4 7 12.7 2 11.4Q0 10.6 2 9.6Z"/><path opacity=".55" d="M7 12.7 20 4 9 15.6 7 20Z"/><path opacity=".8" d="M7 20 9 15.6 11.4 17.8Z"/></svg><span>Send</span></button></div>
     <small id="gp-hint">AI can make mistakes.</small></div>`
   const q=s=>root.querySelector(s),log=q('.gp-log'),input=q('.gp-compose textarea'),options=q('.gp-options'),scroll=q('.gp-scroll')
@@ -247,9 +247,8 @@ function installGeePreview(){
     intro.textContent=opening
     reply.prepend(intro)
    }
-   const sources=document.createElement('details'),summary=document.createElement('summary')
+   const sources=document.createElement('details'),summary=geeFactChecker.sourceSummary(reply.querySelector('a'))
    sources.className='gp-sources'
-   summary.textContent=reply.querySelector('a')?'See sources for this answer':'See how Gee checked this reply'
    const checked=reply.querySelectorAll(':scope > details,.gee-practical > .direct-source,.gee-practical > .practical-proof')
    sources.append(summary,...checked,geeFactChecker.meter(level))
    reply.append(sources)
@@ -268,12 +267,7 @@ function installGeePreview(){
     options.offsetTop<=scroll.scrollTop+1
   }
   scroll.addEventListener('scroll',updateJump,{passive:true})
-  // Let even a short reply scroll to the top, leaving earlier replies within reach.
-  function fitTurn(){
-   const turn=log.lastElementChild
-   if(turn)scroll.style.setProperty('--turn',options.offsetTop+options.offsetHeight-turn.offsetTop+'px')
-  }
-  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>requestAnimationFrame(()=>{fitTurn();updateJump()}))
+  const resize=typeof ResizeObserver==='undefined'?null:new ResizeObserver(()=>requestAnimationFrame(updateJump))
   for(const part of [scroll,log,options,q('.gp-intro'),q('.gp-cue')])resize?.observe(part)
   jump.onclick=()=>{
    scroll.scrollTop=options.offsetTop
@@ -285,7 +279,6 @@ function installGeePreview(){
    input.focus({preventScroll:true})
    // A tall draft can scroll the whole welcome page behind the fixed header.
    if(window.scrollY&&root.getBoundingClientRect().bottom+window.scrollY<=innerHeight)window.scrollTo(0,0)
-   fitTurn()
    scroll.scrollTop=Math.max(0,turn.offsetTop-6)
    updateJump()
   }
@@ -446,13 +439,12 @@ function installGeePreview(){
   const mobile=matchMedia('(max-width:900px),(pointer:coarse)')
   function syncShortcut(){
    input.onkeydown=mobile.matches?null:sendShortcut
-   input.setAttribute('aria-describedby',mobile.matches?'gp-keys gp-hint':'gp-hint')
+   input.setAttribute('aria-describedby','gp-keys gp-hint')
+   q('#gp-keys span').hidden=mobile.matches
    if(mobile.matches){
     input.removeAttribute('aria-keyshortcuts')
-    input.removeAttribute('title')
    }else{
     input.setAttribute('aria-keyshortcuts','Control+Enter')
-    input.title='Enter for a new line · Ctrl+Enter to send'
    }
   }
   syncShortcut()
