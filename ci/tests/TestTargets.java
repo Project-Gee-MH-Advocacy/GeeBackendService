@@ -98,7 +98,7 @@ final class TestTargets extends TestRelease {
         ok(cloud.template(PATIENT_ID).equals(TEMPLATE) && transport.operation.equals("GetTemplate"));
         ok(transport.arguments.equals(Map.of("StackName",PATIENT_ID,"TemplateStage","Original")));
         transport.result=Map.of("StackId",PATIENT_ID);
-        cloud.updatePage(PATIENT_ID,OLD,TOKEN);
+        cloud.updatePage(PATIENT_ID,OLD,TOKEN,ReleaseCloud.PARAMETERS);
         ok(transport.operation.equals("UpdateStack") && transport.arguments.get("UsePreviousTemplate").equals(true)
                 && transport.arguments.get("ClientRequestToken").equals(TOKEN));
         var parameters=list(transport.arguments.get("Parameters"));
@@ -106,8 +106,13 @@ final class TestTargets extends TestRelease {
         for (String key : ReleaseCloud.PARAMETERS)
             ok(parameters.contains(key.equals("PageKey")?Map.of("ParameterKey",key,"ParameterValue",OLD)
                     :Map.of("ParameterKey",key,"UsePreviousValue",true)));
+        cloud.updatePage(PATIENT_ID,OLD,TOKEN,ReleaseCloud.INLINE);
+        ok(list(transport.arguments.get("Parameters")).size()==6);
+        ok(ReleaseCloud.reviewedSite(ReleaseCloud.INLINE,ReleaseCloud.INLINE_HASH,"other"));
+        ok(!ReleaseCloud.reviewedSite(ReleaseCloud.INLINE,"other","other"));
+        ok(!ReleaseCloud.reviewedSite(ReleaseCloud.PARAMETERS,ReleaseCloud.INLINE_HASH,"other"));
         transport.result=Map.of("StackId","other");
-        reject(() -> cloud.updatePage(PATIENT_ID,OLD,TOKEN),"Unexpected stack update");
+        reject(() -> cloud.updatePage(PATIENT_ID,OLD,TOKEN,ReleaseCloud.PARAMETERS),"Unexpected stack update");
         var event=Map.of("PhysicalResourceId",PATIENT_ID,"ResourceType","AWS::CloudFormation::Stack",
                 "ResourceStatus","UPDATE_COMPLETE","ClientRequestToken",TOKEN);
         var events=new ArrayList<Map<String,String>>();
@@ -238,7 +243,8 @@ final class TestTargets extends TestRelease {
             if (lost.equals(key)) { lost=""; throw new IllegalStateException("Lost response"); }
             return version;
         }
-        @Override void updatePage(String id, String key, String token) {
+        @Override void updatePage(String id, String key, String token, Set<String> fields) {
+            ok(fields.equals(params.keySet()));
             ok(id.equals(PATIENT_ID) && key.equals(pageKey(objects.get(key).body())));
             params.put("PageKey",key);
             switches++;
@@ -279,10 +285,11 @@ final class TestTargets extends TestRelease {
         String role=access.split("\n  ReleaseRole:\n")[1];
         for (String token : List.of("token.actions.githubusercontent.com:environment: prod",
                 "token.actions.githubusercontent.com:ref: refs/heads/main",
-                "token.actions.githubusercontent.com:workflow: 'Promote verified websites'",
-                "repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:environment:prod",
-                "s3:if-none-match: '*'","s3:if-match: 'false'","Resource: !Ref SwitchVersion4"))
+                "token.actions.githubusercontent.com:workflow: 'Release Project Gee website'",
+                "repo:Project-Gee-MH-Advocacy@375974457/GeeBackendService@1520090859:environment:prod",
+                "s3:if-none-match: '*'","Resource: !Ref SwitchVersion4"))
             ok(role.contains(token));
+        ok(!role.contains("Founder") && !role.contains("Action: iam:") && !role.contains("UpdateStack"));
         var actions = new TreeSet<String>();
         var match = Pattern.compile("(?m)^ +Action: (.+)$").matcher(role);
         while (match.find())
@@ -296,6 +303,11 @@ final class TestTargets extends TestRelease {
         ok(params.equals(ReleaseCloud.PARAMETERS));
     }
     private static void switchTests() throws Exception {
+        var line="const catalog={}";
+        ok(SiteTargets.catalogue(bytes(line+SitePackage.ESSAY+line)).equals(line));
+        reject(() -> SiteTargets.catalogue(bytes(line)));
+        reject(() -> SiteTargets.catalogue(bytes(line+SitePackage.ESSAY)));
+        reject(() -> SiteTargets.catalogue(bytes(line+SitePackage.ESSAY+line+" ")));
         String target=pageKey(bytes("synthetic"));
         var request=Map.<String,Object>of("stack_id",PATIENT_ID,"previous_key",OLD,"page_key",target,"token",TOKEN);
         String expected=digest(bytes(TEMPLATE));
@@ -370,15 +382,17 @@ final class TestTargets extends TestRelease {
         var folder=tmp.resolve("verified-sites");
         var source=new GitHub(folder);
         source.files.put("gee-answer.json",bytes(Json.stringify(Map.of("Outputs",Map.of("Revision",Map.of("Value",ANSWER))))));
-        source.files.put(PAGE,bytes(patient(RECORDS)));
+        source.files.put(PAGE,bytes(patient(RECORDS).replace("const data=","\nconst catalog=").replace("</script>","\n</script>")));
         source.files.put("public.zip",zip(founder()));
         source.set(zip(source.files));
         String digest="sha256:"+digest(source.blob);
         var output=tmp.resolve("digest");
         var summary=tmp.resolve("summary");
-        var env=Map.of("GITHUB_SHA",SHA,"GITHUB_REF","refs/heads/main","GITHUB_RUN_ATTEMPT","1",
-                "GITHUB_REPOSITORY",REPO,"RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch",
-                "GEE_SWITCH_FUNCTION_ARN",ARN,"GITHUB_OUTPUT",output.toString(),"GITHUB_STEP_SUMMARY",summary.toString());
+        var env=new HashMap<>(Map.of("GITHUB_SHA",SHA,"GITHUB_REF","refs/heads/main","GITHUB_RUN_ATTEMPT","1",
+                "GITHUB_REPOSITORY","Project-Gee-MH-Advocacy/GeeBackendService","RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch",
+                "GEE_SWITCH_FUNCTION_ARN",ARN,"GITHUB_OUTPUT",output.toString(),"GITHUB_STEP_SUMMARY",summary.toString()));
+        env.put("GITHUB_REPOSITORY_ID","1520090859");
+        env.put("GITHUB_REPOSITORY_OWNER_ID","375974457");
         var cloud=new Cloud();
         var log=new ByteArrayOutputStream();
         var stdout=System.out;
@@ -398,17 +412,36 @@ final class TestTargets extends TestRelease {
             Release.execute(new String[]{"rehearse","alpha","--sha",SHA,"--digest",digest,"--folder",folder.toString(),
                     "--output",rehearsal.toString()},Map.of(),null,null,synthetic,null);
             var alpha=tmp.resolve("simulated-alpha");
+            var webDigest="sha256:"+digest(bytes(digest(source.files.get(PAGE))+digest(source.files.get("public.zip"))));
+            reject(() -> SitePackage.website(folder,true,DIGEST),"package changed");
+            ok(SitePackage.website(folder,true,webDigest).files().size()==1);
             Release.execute(new String[]{"promote","alpha","--sha",SHA,"--run","18","--folder",folder.toString(),
-                    "--digest",digest,"--output",alpha.toString()},env,null,
+                    "--digest",webDigest,"--source","website","--output",alpha.toString()},env,null,
                     timeout -> { ok(timeout==8); return new Stage.Memory(); },synthetic,null);
             for (String name : MIME.keySet()) ok(Files.mismatch(alpha.resolve(name),rehearsal.resolve(name))==-1);
+            var webArgs=new String[]{"promote","inspect","--sha",SHA,"--run","18","--folder",folder.toString(),
+                    "--digest",webDigest,"--source","website","--scope","both"};
+            reject(() -> Release.execute(webArgs,env,null,timeout -> cloud,synthetic,cloud::preview),"patient page");
+            webArgs[webArgs.length-1]="patient";
+            reject(() -> Release.execute(webArgs,env,null,timeout -> cloud,synthetic,cloud::preview),"Missing page or story");
+            var readOnly = new Cloud();
+            var current = source.files.get(PAGE);
+            readOnly.params.put("PageKey",pageKey(current));
+            readOnly.objects.put(pageKey(current),readOnly.record(current,"live",Map.of("content-type","text/html")));
+            Release.execute(webArgs,changed(env,"RELEASE_APPROVAL",""),null,timeout -> readOnly,synthetic,cloud::preview);
+            ok(readOnly.changes.isEmpty() && readOnly.switches==0);
+            Release.execute(new String[]{"promote","inspect","--sha",SHA,"--run","18","--folder",folder.toString(),
+                    "--digest",digest,"--scope","patient"},changed(env,"RELEASE_APPROVAL",""),null,
+                    timeout -> cloud,synthetic,cloud::preview);
+            ok(cloud.changes.isEmpty() && cloud.switches==0);
             Release.execute(new String[]{"promote","prod","--sha",SHA,"--run","18","--folder",folder.toString(),
                     "--digest",digest,"--scope","patient"},env,null,
                     timeout -> { ok(timeout==55); return cloud; },synthetic,cloud::preview);
         } finally { System.setOut(stdout); }
         ok(cloud.switches==1 && cloud.previews==1 && cloud.changes.equals(List.of(pageKey(source.files.get(PAGE)),"switch")));
         var lines=log.toString().lines().toList();
-        ok(lines.size()==6 && lines.get(0).endsWith("artifact 87 "+digest));
+        ok(lines.size()==8 && lines.get(0).endsWith("artifact 87 "+digest));
+        ok(object(Json.parse(lines.get(5))).get("stage").equals("inspect"));
         ok(object(Json.parse(lines.get(2))).get("sha256").equals(digest));
         ok(object(Json.parse(lines.get(3))).get("aws_deployed").equals(false));
         ok(object(Json.parse(lines.get(4))).get("aws_deployed").equals(true));
@@ -436,6 +469,7 @@ final class TestTargets extends TestRelease {
             if (name.equals("Daily")) cloud.params.remove(name);
             else cloud.params.put(name,"invalid!");
             reject(() -> cloud.targets(files).inspect(),
+                    name.equals("Daily") ? "separate review" :
                     name.equals("Website") || name.equals("KeyArn") ? "Unexpected storage" : "incompatible");
             ok(cloud.changes.isEmpty());
         }
@@ -558,8 +592,8 @@ final class TestTargets extends TestRelease {
         for (String fault : List.of("configuration","stack identity","previous version")) {
             var cloud=new Cloud() {
                 int readsAtPreview;
-                @Override void updatePage(String id,String key,String token) {
-                    super.updatePage(id,key,token);
+                @Override void updatePage(String id,String key,String token,Set<String> fields) {
+                    super.updatePage(id,key,token,fields);
                     if (fault.equals("configuration")) params.put("Daily","changed");
                 }
                 @Override Stack stack(String name) {

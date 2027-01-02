@@ -84,7 +84,8 @@ final class SiteTargets extends ReleaseSupport {
             var source = read(root.resolve(TEMPLATES.get(name)), MIB);
             var deployed = bytes(cloud.template(state.id()));
             require(name.equals(FOUNDER) ? reviewedHandoff(root.resolve("../../ci/founder-handoff.json").normalize(),source,deployed)
-                    : Arrays.equals(source,deployed), "The source and deployed templates require separate review.");
+                    : ReleaseCloud.reviewedSite(state.params().keySet(),digest(deployed),digest(source)),
+                    "The source and deployed templates require separate review.");
         }
         return state;
     }
@@ -117,7 +118,7 @@ final class SiteTargets extends ReleaseSupport {
             stacks.put(PATIENT,web);
             stacks.put(ANSWERS,answers);
             var params = web.params();
-            require(params.keySet().equals(ReleaseCloud.PARAMETERS) && pageKeyValid(params.get("PageKey"))
+            require(pageKeyValid(params.get("PageKey"))
                     && answer.equals(answers.outputs().get("Revision"))
                     && string(answers.params().get("Gateway")).equals(web.outputs().get("Gateway")),
                     "Patient page and answer gateway are incompatible.");
@@ -137,6 +138,23 @@ final class SiteTargets extends ReleaseSupport {
             plan.put(item.getKey(),List.of(prior.version,prior.etag,prior.headers,digest(prior.data),digest(item.getValue())));
         }
         return digest(bytes(Json.stringifySorted(plan)));
+    }
+    // A website-only change must keep the complete live catalogue on the page and story.
+    void checkCatalogues() {
+        require(catalogue(old.get(PAGE).data).equals(catalogue(files.get(PAGE))),
+                "Catalogue changed. Use a paired gateway release.");
+    }
+    static String catalogue(byte[] page) {
+        var docs = text(page).split(SitePackage.ESSAY,-1);
+        require(docs.length==2,"Missing page or story.");
+        var rows = new HashSet<String>();
+        for (String doc : docs) {
+            var lines = doc.lines().filter(s -> s.startsWith("const catalog={")).toList();
+            require(lines.size()==1, "Expected one catalogue.");
+            rows.add(lines.getFirst());
+        }
+        require(rows.size()==1,"Page and story catalogues differ.");
+        return rows.iterator().next();
     }
     private void stable() throws Exception {
         for (var state : stacks.entrySet())

@@ -14,28 +14,15 @@ Parameters:
   PatientStackId:
     Type: String
     AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-gee-com-web/[a-f0-9-]{36}'
-  FounderStackId:
-    Type: String
-    AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-g-regional-prod/[a-f0-9-]{36}'
   AnswersStackId:
     Type: String
     AllowedPattern: 'arn:aws:cloudformation:ca-central-1:436001847949:stack/project-gee-com-answers/[a-f0-9-]{36}'
   PatientBucket:
     Type: String
     AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
-  FounderBucket:
-    Type: String
-    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
   PatientKeyArn:
     Type: String
     AllowedPattern: 'arn:aws:kms:ca-central-1:436001847949:key/[a-f0-9-]{36}'
-  FounderKeyArn:
-    Type: String
-    AllowedPattern: 'arn:aws:kms:ca-central-1:436001847949:key/[a-f0-9-]{36}'
-  ReaderRoleName:
-    Type: String
-    Description: Physical name of the existing patient stack Reader resource
-    AllowedPattern: 'project-gee-com-web-Reader-[a-zA-Z0-9]+'
   HandlerName:
     Type: String
     Description: Physical name of the existing patient stack Handler resource
@@ -124,14 +111,15 @@ Resources:
                       aws:CalledViaLast: cloudformation.amazonaws.com
                       aws:RequestedRegion: !Ref AWS::Region
                 - Effect: Allow
-                  Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags, iam:PutRolePolicy]
-                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${ReaderRoleName}'
+                  # A new PageKey replaces the Reader. Bound both readers by path and stack name.
+                  Action: [iam:CreateRole, iam:DeleteRole, iam:TagRole, iam:UntagRole, iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags, iam:PutRolePolicy, iam:DeleteRolePolicy]
+                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/project-gee/pages/gee-com/????????????????????????????????????????????????????????????????.html/project-gee-com-web-Reader-*'
                   Condition:
                     StringEquals:
                       aws:CalledViaLast: cloudformation.amazonaws.com
                 - Effect: Allow
                   Action: iam:PassRole
-                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/${ReaderRoleName}'
+                  Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:role/project-gee/pages/gee-com/????????????????????????????????????????????????????????????????.html/project-gee-com-web-Reader-*'
                   Condition:
                     StringEquals:
                       aws:CalledViaLast: cloudformation.amazonaws.com
@@ -175,6 +163,12 @@ Resources:
         S3Key: !Ref SwitchKey
         S3ObjectVersion: !Ref SwitchVersion
 
+  # Keep the old version for rollback. Only the new version is callable by GitHub.
+  SwitchVersion2:
+    Type: AWS::Lambda::Version
+    Properties:
+      FunctionName: !Ref Switch
+
   # Change the version logical ID when broker code or environment changes.
   SwitchVersion4:
     Type: AWS::Lambda::Version
@@ -197,12 +191,12 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:repository_id: '1519397221'
+                token.actions.githubusercontent.com:repository_id: '1520090859'
                 token.actions.githubusercontent.com:repository_owner_id: '375974457'
                 token.actions.githubusercontent.com:ref: refs/heads/main
-                token.actions.githubusercontent.com:workflow: 'Promote verified websites'
+                token.actions.githubusercontent.com:workflow: 'Release Project Gee website'
                 token.actions.githubusercontent.com:environment: prod
-                token.actions.githubusercontent.com:sub: 'repo:Project-Gee-MH-Advocacy@375974457/GeePrivateBackend@1519397221:environment:prod'
+                token.actions.githubusercontent.com:sub: 'repo:Project-Gee-MH-Advocacy@375974457/GeeBackendService@1520090859:environment:prod'
       Policies:
         - PolicyName: PublishVerifiedWebsites
           PolicyDocument:
@@ -210,10 +204,10 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: cloudformation:DescribeStacks
-                Resource: [!Ref PatientStackId, !Ref FounderStackId, !Ref AnswersStackId]
+                Resource: [!Ref PatientStackId, !Ref AnswersStackId]
               - Effect: Allow
                 Action: cloudformation:GetTemplate
-                Resource: [!Ref PatientStackId, !Ref FounderStackId]
+                Resource: [!Ref PatientStackId]
               - Effect: Allow
                 Action: cloudformation:DescribeStackEvents
                 Resource: !Ref PatientStackId
@@ -222,14 +216,11 @@ Resources:
                 Resource: !Ref SwitchVersion4
               - Effect: Allow
                 Action: [s3:GetBucketPublicAccessBlock, s3:GetBucketVersioning]
-                Resource: [!Sub 'arn:aws:s3:::${PatientBucket}', !Sub 'arn:aws:s3:::${FounderBucket}']
+                Resource: [!Sub 'arn:aws:s3:::${PatientBucket}']
               - Effect: Allow
                 Action: s3:GetObject
                 Resource:
                   - !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
                 Condition:
                   StringEquals:
                     s3:ResourceAccount: !Ref AWS::AccountId
@@ -243,19 +234,6 @@ Resources:
                     s3:x-amz-server-side-encryption-aws-kms-key-id: !Ref PatientKeyArn
                     s3:if-none-match: '*'
               - Effect: Allow
-                Action: s3:PutObject
-                Resource:
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
-                  - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
-                Condition:
-                  StringEquals:
-                    s3:ResourceAccount: !Ref AWS::AccountId
-                    s3:x-amz-server-side-encryption: aws:kms
-                    s3:x-amz-server-side-encryption-aws-kms-key-id: !Ref FounderKeyArn
-                  'Null':
-                    s3:if-match: 'false'
-              - Effect: Allow
                 Action: [kms:Decrypt, kms:GenerateDataKey]
                 Resource: !Ref PatientKeyArn
                 Condition:
@@ -265,17 +243,6 @@ Resources:
                     kms:EncryptionContext:aws:s3:arn:
                       - !Sub 'arn:aws:s3:::${PatientBucket}'
                       - !Sub 'arn:aws:s3:::${PatientBucket}/gee-com/????????????????????????????????????????????????????????????????.html'
-              - Effect: Allow
-                Action: [kms:Decrypt, kms:GenerateDataKey]
-                Resource: !Ref FounderKeyArn
-                Condition:
-                  StringEquals:
-                    kms:ViaService: !Sub 's3.${AWS::Region}.amazonaws.com'
-                    kms:EncryptionContext:aws:s3:arn:
-                      - !Sub 'arn:aws:s3:::${FounderBucket}'
-                      - !Sub 'arn:aws:s3:::${FounderBucket}/index.html'
-                      - !Sub 'arn:aws:s3:::${FounderBucket}/style.css'
-                      - !Sub 'arn:aws:s3:::${FounderBucket}/Project-G.svg'
 
 Outputs:
   RoleArn:

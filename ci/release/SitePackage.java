@@ -24,17 +24,31 @@ final class SitePackage extends ReleaseSupport {
         require(Set.of("both", "patient", "founder", "kb").contains(scope), "Unknown site scope.");
         var template = object(Json.parse(text(read(root.resolve("gee-answer.json"), 2*MIB))));
         String answer = string(object(object(template.get("Outputs")).get("Revision")).get("Value"));
+        return select(scope,answer,root,null,null);
+    }
+
+    // Bind the two public downloads to the original build before unpacking either.
+    static Candidate website(Path root, boolean production, String expected) throws Exception {
+        byte[] page = read(root.resolve(PAGE), 8*MIB), archive = read(root.resolve("public.zip"), 8*MIB);
+        require(expected.equals("sha256:"+digest(bytes(digest(page)+digest(archive)))), "Website package changed.");
+        var revision = REVISION.matcher(text(page));
+        require(revision.find(), "Missing website revision.");
+        var both = select("kb",revision.group(1),root,page,archive);
+        return production ? new Candidate(Map.of(PAGE,page),both.answer()) : both;
+    }
+
+    private static Candidate select(String scope, String answer, Path root, byte[] page, byte[] archive) throws Exception {
         check(answer.matches("[0-9a-f]{16}"));
         var files = new TreeMap<String,byte[]>();
         String founder = "";
         if (!scope.equals("patient")) {
-            files.putAll(ReleaseArchive.unpack(read(root.resolve("public.zip"), 8*MIB), FOUNDER, 8*MIB));
+            files.putAll(ReleaseArchive.unpack(archive==null ? read(root.resolve("public.zip"), 8*MIB) : archive, FOUNDER, 8*MIB));
             assets(files);
             founder = text(files.get("index.html"));
             page(founder, null);
         }
         if (!scope.equals("founder")) {
-            byte[] data = read(root.resolve(PAGE), 8*MIB);
+            byte[] data = page==null ? read(root.resolve(PAGE), 8*MIB) : page;
             files.put(PAGE, data);
             String[] docs = text(data).split(ESSAY, -1);
             check(docs.length == 2 && count(docs[0], ROUTE) == 4);
