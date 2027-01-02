@@ -236,8 +236,11 @@ async function checkPhoneChat(browser,html){
  await close.tap()
  await p.locator('#zoom').tap()
  await p.locator('[data-size="200"]').tap()
+ // Chromium cannot resize a fullscreen window. Rotate before the tap enters fullscreen.
+ await p.waitForFunction(()=>!document.fullscreenElement)
+ await p.setViewportSize({width:568,height:320})
  await p.locator('.actions .secondary').tap()
- await resize({width:568,height:320})
+ await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
  const title=panel.locator('.chat-hello h3')
  assert(await title.evaluate(visible),'The enlarged heading stays below the toolbar in landscape')
  const last=panel.locator('.chat-prompts button').last()
@@ -1205,7 +1208,8 @@ async function checkPhoneChat(browser,html){
        await how.locator('#deep-dive:focus').waitFor()
        await p.waitForFunction(()=>{
          const target=document.querySelector('main #deep-dive:focus')
-         if(!target)return false
+         // Check the final position after the packed guide styles have landed.
+         if(!target||!parseFloat(getComputedStyle(target).scrollMarginTop))return false
          const rect=target.getBoundingClientRect()
          return rect.top>=0&&rect.bottom<=innerHeight
        })

@@ -662,10 +662,13 @@ deepDive.parentElement.open=true
 deepDive.focus({preventScroll:true})
 const reveal=()=>deepDive.scrollIntoView({block:'start'})
 reveal()
-// On reload the browser restores the old scroll position after rendering.
-if(!event)addEventListener('pageshow',()=>requestAnimationFrame(()=>{
- if(document.activeElement===deepDive)reveal()
-}),{once:true})
+// Scroll restoration and the packed guide styles can finish in either order.
+if(!event){
+ const align=()=>{if(document.activeElement===deepDive&&deepDive.parentElement.open)reveal()}
+ addEventListener('pageshow',()=>requestAnimationFrame(align),{once:true})
+ const styles=new MutationObserver(()=>{styles.disconnect();align()})
+ styles.observe($('style'),{childList:true})
+}
 }else if(event){
 title.tabIndex=-1
 title.focus({preventScroll:true})
