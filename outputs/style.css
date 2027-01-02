@@ -701,10 +701,6 @@ a[href][target="_blank" i]:where(:not(header *,nav:not(.gee-links,.info-menu) *,
  text-decoration-line:underline!important;text-underline-offset:.12em
 }
 a[href][target="_blank" i] > svg.gee-external{color:inherit}
-/* Keep the small arrow next to the label, outside the logo's sizing rules. */
-.masthead .lockup .hosting > svg.gee-external{
- flex:none;width:14px;height:14px;margin-inline-start:-9px;align-self:center;transform:translateY(7px)
-}
 /* End new-tab icons */
 section.login a.story-link:hover{background:#d8efe9;text-decoration:none}
 section.login a.story-link:hover>span{text-decoration:underline;text-underline-offset:5px}

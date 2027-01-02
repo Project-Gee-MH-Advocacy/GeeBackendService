@@ -73,7 +73,8 @@ async function checkVisibleButton(page,selector){
 }
 async function checkNewTabIcons(page){
  const mismatches=await page.locator('a').evaluateAll(links=>links.filter(link=>{
-   const external=link.hasAttribute('href')&&link.target.toLowerCase()==='_blank'&&!link.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')
+   const external=link.hasAttribute('href')&&link.target.toLowerCase()==='_blank'&&
+     !link.matches('.masthead a.hosting')&&!link.closest('nav:not(.gee-links,.info-menu),[role="navigation"]')
    const icons=link.querySelectorAll('svg.gee-external')
    return icons.length!==Number(external)||link.textContent.includes('↗')||
      getComputedStyle(link,'::after').content.includes('↗')||
@@ -715,7 +716,12 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.locator('.masthead .mission-link b').textContent(),'Our mission')
    const logo=await p.locator('.masthead .brand img').boundingBox()
    assert(Math.abs(logo.y+logo.height/2-mast.y-(bannerHeight-1)/2)<1)
-   assert.equal(await p.locator('.masthead .hosting').isVisible(),width>960)
+   const bedrock=p.locator('.masthead a.hosting')
+   assert.equal(await bedrock.isVisible(),width>960)
+   assert.equal(await bedrock.getAttribute('href'),'https://aws.amazon.com/bedrock/')
+   assert.equal(await bedrock.getAttribute('target'),'_blank')
+   assert.equal(await bedrock.getAttribute('aria-label'),'Explore Amazon Bedrock (opens in a new tab)')
+   assert.equal(await bedrock.locator('svg.gee-external').count(),0)
    const mark=await p.locator('.masthead .wordmark').boundingBox()
    const gap=width<=960?12:width<=1140?14:18
    assert(Math.abs(mark.x-logo.x-logo.width-gap)<0.1,'Shield gap at '+width)
