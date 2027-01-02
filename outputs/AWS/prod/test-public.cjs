@@ -809,9 +809,12 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     assert(!identity.includes('romance'))
     const personality=md.slice(md.indexOf('## 4. Personality'),md.indexOf('### 4.1'))
     assert(personality.includes('Never flirt back or shame them.'))
+    assert(personality.includes('- **Neutral.** Answer directly without guessing how they feel.'))
     assert(personality.includes('- **Scared.** Acknowledge the fear.'))
-    assert(md.includes('<message>ScareD</message>'))
-    assert(md.includes('“ScareD” alone, then a direct request for urgent help'))
+    assert(md.includes('<message>Neutral</message>'))
+    assert(md.includes('<message>Scared</message>'))
+    assert(md.includes('“Neutral” alone, then “What’s a good game for two people?”'))
+    assert(md.includes('“Scared” alone, then a direct request for urgent help'))
     const conversation=md.slice(md.indexOf('## 10. Sample conversation'),md.indexOf('## 11. Design notes'))
     assert.doesNotMatch(md,/^\*\*You\*\*$/m)
     assert.deepEqual(conversation.match(/^\*\*(?:Patient|Gee)\*\*$/gm),
@@ -847,7 +850,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
      [5,'Evidence','Response'],
      [3,'Question','Passage','Internal evidence'],
      [6,'Next message','Query','Response goal'],
-     [25,'Test','Required result']
+     [26,'Test','Required result']
     ]
     assert.equal(groups.length,layouts.length)
     for(const [i,block] of groups.entries()){
