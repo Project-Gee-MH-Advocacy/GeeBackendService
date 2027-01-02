@@ -871,11 +871,24 @@ async function checkPhoneChat(browser,html){
    // The three slow replies and two unmatched replies overlap by one.
    const live=p.locator('.gs-live')
    await live.getByText('20 replies measured',{exact:true}).waitFor()
-   assert.equal(await live.locator('.gs-number').innerText(),'90%')
+   const gauges=live.locator('.gs-dial')
+   const arcs=()=>gauges.evaluateAll(nodes=>nodes.map(d=>d.querySelector('circle+circle')?.getAttribute('stroke-dasharray')??null))
+   assert.deepEqual(await gauges.locator('strong').allTextContents(),['90%','80%'])
+   assert.deepEqual(await arcs(),['90 100','80 100'])
+   assert.equal(await gauges.locator('svg[aria-hidden="true"]').count(),2)
+   const checkCircles=async()=>assert(await gauges.evaluateAll(nodes=>nodes.every(d=>{
+     const face=d.querySelector('svg').getBoundingClientRect()
+     const value=d.querySelector('strong').getBoundingClientRect()
+     return face.width>0&&Math.abs(face.width-face.height)<1&&value.width<face.width*.8&&
+       Math.abs(value.left+value.width/2-face.left-face.width/2)<1&&
+       getComputedStyle(d.querySelector('circle+circle')).strokeLinecap==='butt'
+   })),'Keep each percentage inside its circle and small gaps visible')
+   await checkCircles()
    assert.match(await live.innerText(),/27 of 30 graded claims had support\.\s*3 lacked full support/)
-   assert.deepEqual(await live.locator('.gs-split small').allTextContents(),['16 replies','4 replies'])
+   assert.deepEqual(await live.locator('.gs-replies .gs-gauge h3').allTextContents(),['Topic matched, under 2,000 ms','Slow or unmatched'])
+   const split=live.locator('.gs-replies .gs-gauge small')
+   assert.deepEqual(await split.allTextContents(),['16 replies','4 replies (20%)','1 had both. Counted once.'])
    assert.deepEqual(await live.locator('.gs-grid b').allTextContents(),['15%','10%','0%'])
-   assert.match(await live.innerText(),/Both issues affected 1 reply\./)
    const grades=live.locator('.gs-grades')
    assert.equal(await grades.locator('small').first().innerText(),'16 of 20 replies graded (80%)')
    assert.match(await grades.innerText(),/4 without a recorded grade/)
@@ -944,7 +957,7 @@ async function checkPhoneChat(browser,html){
      if(label==='30 days')assert.equal(await speed.count(),0)
      assert(await proof.isVisible())
      assert.equal(await proof.locator('progress').count(),label==='7 days'?5:0)
-     assert.equal(await live.locator('.gs-number').innerText(),label==='7 days'?'90%':'—')
+     assert.equal(await gauges.first().innerText(),label==='7 days'?'90%':'—')
      if(label!=='7 days')assert.match(await proof.innerText(),/Draft totals are incomplete/)
      if(label==='1 day'){
        assert.match(await live.innerText(),/Claim totals unavailable/)
@@ -955,8 +968,9 @@ async function checkPhoneChat(browser,html){
        assert.match(await proof.innerText(),/27 supported · 28 claims shown/)
      }
      const inconsistent=label==='30 days'
-     assert.deepEqual(await live.locator('.gs-split b').allTextContents(),inconsistent?['—','—']:['80%','20%'])
-     assert.equal(await live.locator('progress').count(),inconsistent?0:1)
+     assert.equal(await gauges.last().innerText(),inconsistent?'—':'80%')
+     assert.deepEqual(await split.allTextContents(),inconsistent?['—','—']:['16 replies','4 replies (20%)','1 had both. Counted once.'])
+     assert.deepEqual(await arcs(),[label==='7 days'?'90 100':null,inconsistent?null:'80 100'])
      assert.equal(await p.locator('.gs-checks dd').first().textContent(),inconsistent?'—':'20%')
      assert.equal(await p.locator('.gs-checks .gs-list>div').filter({hasText:'Degraded responses'}).locator('dd').textContent(),inconsistent?'1':'4')
      await fit()
@@ -1039,6 +1053,7 @@ async function checkPhoneChat(browser,html){
    await p.locator('.gs-expand').click()
    await evidence.locator('summary').press('Enter')
    assert(await proof.isVisible())
+   await checkCircles()
    await fit()
    await p.goto('https://projectgee.com/')
    for(const path of ['/rights/why-gee','/rights/how-it-works','/get-help','/rights?topic=hearing','/rights?topic=complaints']){
