@@ -67,7 +67,7 @@ async function exercise(browser,original,list,corrupt){
   const before=reports.length
   const counted=p.waitForResponse(origin+'/answer-metrics')
   await field.fill(question)
-  await field.press('Control+Enter')
+  await p.locator(first?'.gp-send':'dialog .send-question').click()
   const guide=reply.locator('details.local-reference')
   if(!first&&await guide.count()){
    // Offline mode opens a checked guide once the status request completes.

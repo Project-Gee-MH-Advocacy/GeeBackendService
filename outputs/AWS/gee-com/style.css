@@ -1121,7 +1121,7 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 #send-keys{position:absolute;bottom:10px;left:18px;display:flex;align-items:center;gap:5px;
  pointer-events:none;color:#506975;font:.8125rem/1.4 system-ui}
 #send-keys kbd{font:inherit}
-textarea:not(:placeholder-shown)+#send-keys{display:none}
+textarea:not([aria-keyshortcuts]:placeholder-shown)+#send-keys{display:none}
 @container (width < 12rem){#send-keys{display:none}}
 @media(max-height:420px),(pointer:coarse){#send-keys{display:none}}
 .gee .ask-area textarea{

@@ -566,12 +566,28 @@ function startQuestions(page,countAnswer,activity){
   const left=field.maxLength-field.value.length
   q('.draft-status').textContent=left>40?'':left?left+' left':'400 character limit'
  }
- field.onkeydown=e=>{
+ function sendShortcut(e){
   // Preserve newlines and let the input method finish composing text.
   if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&!e.isComposing&&e.keyCode!==229){
    e.preventDefault()
    if(!e.repeat)show()
   }
+ }
+ const mobile=globalThis.matchMedia?.('(max-width:900px),(pointer:coarse)')
+ if(mobile){
+  function syncShortcut(){
+   field.onkeydown=mobile.matches?null:sendShortcut
+   if(mobile.matches){
+    field.removeAttribute('aria-keyshortcuts')
+    field.removeAttribute('aria-describedby')
+   }else{
+    field.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
+    field.setAttribute('aria-describedby','send-keys')
+   }
+  }
+  syncShortcut()
+  mobile.addEventListener('change',syncShortcut)
+  page.addEventListener('gee-close',()=>mobile.removeEventListener('change',syncShortcut),{once:true})
  }
  send.onclick=()=>show()
  q('.erase').onclick=()=>{reset();q('.chat-more summary')?.focus({preventScroll:true})}

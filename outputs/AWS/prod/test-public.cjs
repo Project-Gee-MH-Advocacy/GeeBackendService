@@ -30,11 +30,14 @@ const root=process.argv[2]
   assert(await sendButton.isDisabled())
   assert.equal(await sendButton.innerText(),'Send')
   const hint=demo.locator('.gp-compose small')
+  const field=demo.locator('.gp-compose textarea')
   assert.equal(await hint.innerText(),'AI can make mistakes.')
   assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
   const previousSize=demo.viewportSize()
   for(const [width,height] of [[1440,874],[1280,720],[961,768],[390,844],[320,568]]){
    await demo.setViewportSize({width,height})
+   await demo.waitForFunction(desktop=>document.querySelector('.gp-compose textarea').hasAttribute('aria-keyshortcuts')===desktop,width>900)
+   assert.equal(await field.getAttribute('title'),width>900?'Enter for a new line · Ctrl+Enter to send':null)
    assert(await hint.evaluate(el=>{
     const text=document.createRange()
     text.selectNodeContents(el)
@@ -85,7 +88,6 @@ const root=process.argv[2]
   assert(await sendButton.isDisabled())
 
   await demo.click('.gp-forget')
-  const field=demo.locator('.gp-compose textarea')
   await demo.setViewportSize({width:320,height:568})
   await demo.evaluate(()=>window.scrollTo(0,0))
   assert(await sendButton.evaluate(b=>b.getBoundingClientRect().bottom<=innerHeight))
@@ -106,6 +108,10 @@ const root=process.argv[2]
    assert(await field.evaluate(el=>el.scrollHeight===el.clientHeight))
    await field.press('Enter')
    assert((await field.inputValue()).endsWith('\n'))
+   if(width===320){
+    await field.press('Control+Enter')
+    assert.equal(await field.inputValue(),'one\ntwo\nthree\nfour\nfive\n')
+   }
    assert(await field.evaluate(el=>el.scrollHeight>el.clientHeight))
    assert.equal(await demo.innerText('.gp-log'),'')
   }
@@ -113,7 +119,9 @@ const root=process.argv[2]
    await demo.fill('.gp-compose textarea',s)
    const metric=origin+'/answer-metrics'
    const counted=!s.trim()?null:down?demo.waitForEvent('requestfailed',r=>r.url()===metric):demo.waitForResponse(metric)
-   await demo.press('.gp-compose textarea','Control+Enter')
+   if(!s.trim())assert(await sendButton.isDisabled())
+   else if(demo.viewportSize().width<=900)await sendButton.click()
+   else await field.press('Control+Enter')
    await counted
    assert(await sendButton.isDisabled())
    assert.equal(await demo.locator('.gee-preview .practical-picker,.gee-preview select[aria-label="Browse questions by topic"]').count(),0)
