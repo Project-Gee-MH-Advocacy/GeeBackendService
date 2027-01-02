@@ -796,8 +796,6 @@ main article.gee-story figure.dec22{break-inside:avoid}
 .gee-story .dec22 small{display:block;font-size:.875em;font-weight:450;letter-spacing:normal;text-transform:none;color:#61646b}
 .gee-story .dec22 time{display:block;font:500 .8em/1.4 system-ui;text-transform:uppercase;color:#65676e}
 .gee-story .dec22 figcaption time{margin-top:8px}
-.gee-story .dec22 .message-gap{display:flex;align-items:center;gap:.75em;margin:12px 0;font-size:.82em}
-.dec22 .message-gap::before,.dec22 .message-gap::after{content:"";flex:1;border-top:1px solid #e6e7ec}
 main article.gee-story .dec22 p{
  margin:10px 0 0;font:400 clamp(16px,2.6cqi,17px)/1.35 system-ui,sans-serif;
  text-align:left;text-wrap:pretty;break-inside:avoid
@@ -1311,14 +1309,14 @@ main article.gee-story:has(.essay-cover){
 }
 .gee-story>a[href="/landing"]:hover{text-decoration:underline;text-underline-offset:4px}
 .gee-story .essay-tools select{width:fit-content;field-sizing:content;max-width:48%;padding:8px 12px;margin:0;cursor:pointer;background:#edf5f3;border:0;border-radius:6px}
-main article.gee-story .essay-opening{font:400 clamp(24px,4.35cqi,32px)/1.32 Georgia,serif;letter-spacing:-.026em;text-wrap:balance;margin:0 0 .8em;color:#12394a}
 main article.gee-story:has(.essay-cover) h2{scroll-margin-top:104px;line-height:1.16}
 main article.gee-story:has(.essay-cover) h2:focus-visible{outline-offset:5px;outline:2px solid #16776b}
 main article.gee-story:has(.essay-cover) h2::before{background:#288578;border-radius:2px;width:44px;height:3px}
 main article.gee-story:has(.essay-cover) .story-photo img{border-radius:6px;box-shadow:0 2px 4px #092a400a,0 10px 24px #092a400c}
 main article.gee-story:has(.essay-cover) .story-photo figcaption{margin-top:14px;line-height:1.5;text-wrap:pretty}
-main article.gee-story .story-photo.care-team{width:min(100%,34rem)}
-body main article.gee-story:has(.essay-cover) .story-photo.care-team figcaption{margin-inline:0;text-wrap:balance}
+main article.gee-story .story-photo.care-team{width:100%}
+main article.gee-story .story-photo.care-team img{max-width:34rem;margin-inline:auto}
+body main article.gee-story:has(.essay-cover) .story-photo.care-team figcaption{margin-inline:min(-8px,var(--spread));text-wrap:balance}
 main article.gee-story:has(.essay-cover) .story-timing{border-radius:6px;border-color:#d2e3e2}
 main article.gee-story:has(.essay-cover) .pledge{background:#eaf5f1;border-radius:6px;border:0;padding:1em .6em}
 main article.gee-story:has(.essay-cover) .support-note{background:#eff6f5;border:none;border-radius:6px;padding:clamp(16px,3cqi,24px)}
@@ -1372,7 +1370,6 @@ main article.gee-story .essay-title .byline{
  .gee-story .essay-title .byline time{display:block}
  .gee-story .essay-title .byline time::before{content:none}
 }
-body main article.gee-story .essay-opening{font:400 clamp(25px,4.55cqi,33px)/1.28 Georgia,serif;letter-spacing:-.025em;text-wrap:balance;margin:0 0 .9em;color:#12354a}
 body main article.gee-story .chapter-return{display:flex;width:fit-content;margin:24px 0 0 auto;gap:8px}
 body main article.gee-story .chapter-return+h2{margin-top:8px;scroll-margin:110px}
 body main article.gee-story .chapter-return+h2:before{width:100%;height:1px;background:#c1d9d4}
@@ -1427,7 +1424,6 @@ body:is(.guest,:has(main .gee-story,main .reflection))>header.masthead #nav #log
 body.signedout main.publicHome:has(.gee-story,.reflection) .login{padding:0;overflow:visible}
 body.signedout main.publicHome:has(.gee-story,.reflection){display:block}
 /* Shared story begins */
-main article.gee-story .essay-opening{font-size:clamp(20px,2.1vw,25px);line-height:1.35}
 main article.gee-story .time-row span b{font-weight:inherit}
 /* Shared story ends */
 
@@ -1451,15 +1447,7 @@ dialog.gp-issue :focus-visible,button.gp-report:focus-visible{outline:3px solid 
 .masthead .lockup .motto{contain:none;column-gap:4px}
 .masthead .lockup .motto i{flex:none}
 @media(max-width:960px){.masthead .lockup .brandText{gap:2px}}
-/* Give the two opening sentences the same weight. */
-body main article.gee-story .essay-opening,
-body main article.gee-story .essay-opening + p{
- font:400 clamp(22px,4.2cqi,31px)/1.31 Georgia,serif;
- color:#103449;letter-spacing:-.023em;text-wrap:balance;
- margin:0;
-}
-body main article.gee-story .essay-opening + p{margin-top:.19em}
-body main article.gee-story .essay-opening + p + .story-question{
+body main article.gee-story .essay-opening + .story-question{
  font-size:clamp(19px,3.1cqi,24px);line-height:1.44;
  letter-spacing:-.009em; text-wrap:balance;
  border-left:2px solid #58a898;padding:0 0 0 .77em;

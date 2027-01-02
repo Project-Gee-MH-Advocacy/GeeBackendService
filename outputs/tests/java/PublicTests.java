@@ -163,7 +163,7 @@ final class PublicTests extends Web {
                 "setInterval(()=>sync(),5000)","id=\"the-night-i-left-home\"","class=\"source-link\" href=\"#original-email\"",
                 "class=\"source-link\" href=\"#original-messages\"","RE: Seperation and next steps");
             present(story,"<h1>My story. <em>My mission.</em></h1>","class=\"essay-cover\"");
-            present(story,"Let me say theirs.","Brittney, Anna, Dr. Cheung and Dr. Lam,","thank you for being kind to me");
+            present(story,"Let me say theirs.","If you ever end up reading this, thank you. I will never forget you.");
             absent(story,"localStorage","<form","essay-water","/story-cover.jpg","/story-care-team.jpg");
             eq(matches(story,"src=\"data:image/jpeg;base64,"),8L);
             String[] text=story.split("<section class=\"story-source\"",2);
@@ -171,7 +171,8 @@ final class PublicTests extends Web {
             absent(text[0].toLowerCase(Locale.ROOT),"<span>lol</span>","my answer was three letters long.");
             eq(matches(story,"class=\"story-source\""),2L);eq(matches(text[1],"class=\"source-back\""),4L);
             String[] records=text[1].split("<section class=\"story-source\" id=\"original-email\"",2);
-            present(text[0],"Read 15 messages","<p class=\"essay-opening\">I wanted to call her.</p>",
+            absent(text[0],"3 messages in between");
+            present(text[0],"Read 15 messages","<p>On u</p>","<p class=\"essay-opening\">I wanted to call her. I was scared. I wanted my wife.</p>",
                 "<em>I wanted to call her.</em>","<b>My wife</b>","<figcaption>To my wife<time");
             present(records[0],"id=\"original-messages\" data-nosnippet","File [number withheld]","15 messages between Gabriel and his wife");
             eq(matches(records[0],"<span>"),15L);
