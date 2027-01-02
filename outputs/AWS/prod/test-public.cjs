@@ -30,7 +30,7 @@ const root=process.argv[2]
   assert(await sendButton.isDisabled())
   assert.equal(await sendButton.innerText(),'Send')
   const hint=demo.locator('.gp-compose small')
-  assert.equal(await hint.innerText(),'Leave out personal details. Gee cannot provide medical advice.')
+  assert.equal(await hint.innerText(),'AI can make mistakes.')
   assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
   const previousSize=demo.viewportSize()
   for(const [width,height] of [[1440,874],[1280,720],[961,768],[390,844],[320,568]]){
@@ -38,7 +38,10 @@ const root=process.argv[2]
    assert(await hint.evaluate(el=>{
     const text=document.createRange()
     text.selectNodeContents(el)
-    return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1
+    const box=el.previousElementSibling.getBoundingClientRect()
+    return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1&&
+      Math.abs(text.getBoundingClientRect().right-box.right)<=1&&el.getBoundingClientRect().top>=box.bottom&&
+      parseFloat(getComputedStyle(el).fontSize)<=13
    }),width+'px complete notice on one line')
    assert(await sendButton.evaluate(el=>parseFloat(getComputedStyle(el.parentElement).borderRadius)<=10))
    const buttons=demo.locator('.gp-options button')
@@ -155,6 +158,7 @@ const root=process.argv[2]
    await ask(prompt)
    assert.equal(await lastTurn.locator(':scope > div').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(225, 246, 232)')
    assert.match(await lastTurn.innerText(),/in writing and aloud/)
+   assert.match(await lastTurn.locator('.answer-opening').innerText(),/your rights explained/)
    assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
    assert.match(bodies.at(-1),/^a400171+$/)
   }
@@ -249,6 +253,7 @@ const root=process.argv[2]
   await ask('FictionalMarker42')
   assert.equal(await demo.locator('.gp-log .gp-confidence').count(),2)
   assert.deepEqual(await demo.locator('.gp-log .fact-checker-grade').allTextContents(),['High','Not scored'])
+  assert.deepEqual(await demo.locator('.gp-log .fact-checker-label').allTextContents(),['Answer Quality','Answer Quality'])
   assert(await demo.locator('.gp-sources').last().locator(':scope > summary').isVisible())
   down=false
   await demo.click('.gp-clear')

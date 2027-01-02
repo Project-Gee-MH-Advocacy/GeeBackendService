@@ -111,7 +111,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
    if(ready){
     ticket=null
     active=true
-    mode.textContent='AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.'
+    mode.textContent='No one monitors this chat. I can’t contact anyone for you.'
     if(current){notice.after(retry);offer()}
     return
    }
@@ -393,6 +393,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   return Array.isArray(cite)&&cite.length>0&&cite.length<=3&&new Set(cite).size===cite.length&&cite.every(k=>typeof k==='string'&&Object.hasOwn(catalog.sources,k)&&expected.has(k))
  }
  // Keep each version with its own evidence. Only the active reply belongs in the log.
+ let answerNumber=0
  function displayAnswer(turn,result,guide,report){
   if(!guide){turn.replaceChildren(result);report();return}
   const summary=guide.querySelector('summary'),anchor=guide.querySelector('.answer-label')
@@ -400,10 +401,12 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   const focused=document.activeElement
   summary.hidden=true
   anchor.textContent='Prepared guide'
+  turn.id='gee-answer-'+(++answerNumber)
   for(const [view,other,label] of [[result,guide,'Prepared guide'],[guide,result,'Back to Gee’s answer']]){
-   const change=node('button',label,'answer-link')
-   change.type='button'
-   change.onclick=()=>{
+   const change=node('a',label,'guide-link')
+   change.href='#'+turn.id
+   change.onclick=event=>{
+    event.preventDefault()
     view.replaceWith(other)
     if(other===guide)guide.open=true
     else if(report){report();report=null}
@@ -412,7 +415,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     title.focus({preventScroll:true})
     reveal(turn)
    }
-   view.insertBefore(change,view.querySelector('.answer-sources'))
+   view.append(change)
   }
   // If someone is already reading the guide, leave their place and focus alone.
   if(guide.open){
@@ -504,7 +507,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
   }
   select.value=query.follow?(['words','plain','written'].includes(query.follow)?query.follow:'next'):style
   label.append(select)
-  const explain=node('p','Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device. AI can make mistakes.','ai-note')
+  const explain=node('p','Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device.','ai-note')
   const optin=node('label','','ai-optional'),box=node('input')
   box.type='checkbox';box.autocomplete='off'
   optin.append(box,node('span','Also count the type of question and answer style. Optional.'))
@@ -588,7 +591,22 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     }
     const result=node('div','','ai-answer')
     const heading=node('h3','Gee’s answer','answer-label')
-    result.append(node(/[swdo]$/.test(turns)?'blockquote':'p',reply.answer,'ai-explanation'))
+    const opening=geeOpening.checked(ids.map(id=>catalog.terms[id][0]),turns?move:null)
+    result.append(node('p',opening,'answer-opening'))
+    // Keep the checked text and its evidence numbering intact, including B.C.
+    const script=/[swdo]$/.test(turns)
+    const body=node(script?'blockquote':'p',reply.answer,'ai-explanation')
+    const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
+    const split=spans[0].length
+    if(!script){
+     body.textContent=''
+     body.append(node('strong',spans[0]))
+     if(split<reply.answer.length)body.append(node('span',reply.answer.slice(split)))
+    }
+    result.append(body)
+    if(!turns&&reply.cite.includes('viewCertificate')){
+     result.append(node('p','I can’t see the form here. If the wording is unclear, ask someone to read the reasons with you, one line at a time.','ai-scope'))
+    }
     // Keep material statutory limits visible even when the generated summary omits them.
     const limits=[],conditions=[]
     if(ids[0]<catalog.start){
@@ -634,12 +652,7 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
      if(sourceLink.href!==url||!url.startsWith('https://'))throw Error()
      sources.append(sourceLink)
     }
-    if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
-     const help=node('a','Hospital, doctor and nurse complaint routes','direct-source')
-     help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'
-     result.append(help)
-    }
-    result.append(node('p','General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.','ai-note'))
+    result.append(node('p','General information only. Check with a rights advisor or lawyer about your situation.','ai-note'))
     const number=(turns?reply.grades.length:reply.proof.length)+conditions.length
     const proof=node('details','','claim-proof')
     proof.append(node('summary',turns?'How this reply was checked':'Evidence for '+number+(number===1?' claim':' claims')))
@@ -650,7 +663,6 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
      if(ref&&url==='https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/'+ref[0])
       proof.append(node('p',(k==='P5'?'Section 5 extract':'Section 75(3) summary')+' · '+date+' · Asset 31727E94 · SEQ 0 · Part '+ref[1],'record-reference'))
     }
-    const spans=[...reply.answer.split(/(?<!B\.C\.)(?<=[.!?])\s+/),reply.ask]
     if(turns&&reply.grades.includes('X'))proof.append(node('p','The Fact Checker also reviewed the suggested wording. Suggestions are not statements of law.'))
     const shown=new Set()
     for(const [n,k,q] of reply.proof){
@@ -663,13 +675,18 @@ function publicAnswers(page, node, countAnswer, activity, reveal, answerHead, se
     for(const [k,q] of conditions)proof.append(node('p','“'+q+'” · '+catalog.sources[k][0]))
     if(turns){
      const more=node('details','','claim-proof')
-     more.append(node('summary','Review the original answer'),node('p',past.opening,'checked-answer'))
+     more.append(node('summary','Original AI answer'),node('p',past.opening,'checked-answer'))
      result.append(more)
     }
     prior={intent:query.intent,ids:[...query.ids],topicKey,turns,opening:turns?past.opening:reply.answer,
      recent:[...(turns?past.recent:[]),reply.answer].slice(-10)}
     sources.append(proof)
     result.prepend(answerHead(heading,geeFactChecker.meter(reply.confidence??'missing','generated'),sources))
+    if(reply.cite.includes('Q3')||ids.some(i=>catalog.terms[i][0]==='complaints about care or safety')){
+     const help=node('a','Hospital, doctor and nurse complaint routes','direct-source')
+     help.href='/rights?topic=complaints';help.target='_blank';help.rel='noopener noreferrer'
+     result.append(help)
+    }
     result.append(sources)
     // Replacing a tall customization form can put the start of the answer off screen.
     // Don't move someone reading an older reply, using the guide or typing a new draft.

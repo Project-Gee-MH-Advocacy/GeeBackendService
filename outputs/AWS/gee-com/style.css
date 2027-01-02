@@ -464,6 +464,7 @@ body>dialog:has(.gee) #panel{flex:1;min-height:0}
 .signed .founder-story:hover{color:#06364b}
 /* The question and its sharing controls stay together above the sources. */
 .chat-log .ai-answer{margin:0;line-height:1.55}
+/* AI question editor */
 .chat-log details.ai-request{background:#edf7f4;border:1px solid #bddbd2;border-radius:6px;margin:1em 0;padding:.75em 1em;line-height:1.45}
 .chat-log .ai-request summary{color:#00574e;font-size:1em;font-weight:650;cursor:pointer;padding:6px 0;margin:0}
 .ai-topics{font-weight:600}
@@ -482,6 +483,7 @@ body>dialog:has(.gee) #panel{flex:1;min-height:0}
 .chat-log .ai-edit button{display:block;background:white;color:#08534d;border:1px solid #679d96;border-radius:6px;padding:.55em .7em;margin:.35em 0;min-height:44px;text-align:left;max-width:100%;overflow-wrap:anywhere}
 
 .chat-log .ai-edit :disabled{opacity:.6}
+/* End AI question editor */
 .chat-log .ai-request [hidden],.chat-log .answer-text[hidden],.chat-log .chat-checks[hidden]{display:none}
 
 /* Quiet mobile footer. Keep the two 44px contact targets. */
@@ -993,21 +995,22 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .turn-bar .draft-status{font-variant-numeric:tabular-nums}
 .gee-busy .turn-cue{color:#405f6b}
 .gee-busy .chat-prompts,.chat-prompts:empty{display:none}
-.patient-bubble{
+.patient-bubble,.chat-log .patient-bubble .show-message{
  display:flex;align-items:center;flex-wrap:wrap;justify-content:end;gap:0 .35em;
+}
+.patient-bubble{
  font:clamp(.75rem,3.6vw,.8125rem)/1.35 Arial,sans-serif;
  margin:0 0 10px;overflow-wrap:anywhere;color:#516a78
 }
+.patient-bubble:has(.show-message){width:fit-content;max-width:100%;margin:0 0 0 auto}
 .chat-log .patient-bubble .show-message{
- min-height:44px;margin:0;background:none;border:0;padding:0;
- font:inherit;font-weight:600;color:#00675f;text-decoration:underline;text-underline-offset:3px;cursor:pointer
+ min-height:44px;width:100%;margin:0;background:none;border:0;padding:6px 0;
+ font:inherit;color:inherit;text-align:right;overflow-wrap:anywhere;cursor:pointer
 }
+.message-action{font-weight:600;color:#00675f;text-decoration:underline;text-underline-offset:3px}
 .sent-message{color:var(--deep);white-space:pre-wrap;font-size:1.18em;text-align:right}
-.patient-bubble:has(.show-message){margin-bottom:0}
 @media(max-width:540px){
- /* Share the button's top padding with the byline, even if the button wraps. */
- .patient-bubble:has(.show-message) .speaker{flex-basis:100%;justify-content:end;margin:0 0 -7px}
- .patient-bubble:has(.show-message) :is(.privacy-note,.sent-message){margin-block:7px}
+ .show-message .speaker{flex-basis:100%;justify-content:end;margin:0 0 3px}
 }
 .privacy-note{display:flex;gap:.4em;align-items:center}
 .privacy-note:before{content:"";flex:none;width:1em;height:1em;background:currentColor;
@@ -1019,6 +1022,7 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 }
 .chat-exchange+.chat-exchange{margin-top:24px}
 .gee-turn h3{margin:0 0 .4em;color:#466368;font:500 .94em/1.4 system-ui;letter-spacing:0}
+/* Answer quality */
 .answer-head{--score-width:min(45%,8.5rem);display:grid;grid-template-columns:1fr var(--score-width);margin-bottom:4px}
 .gee-turn .answer-label{
  grid-area:1/1;z-index:1;align-self:start;display:flex;align-items:center;
@@ -1037,19 +1041,22 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .answer-head .fact-checker-grade{grid-area:2/2;background:none;padding:0;font-size:1em}
 .answer-head .fact-checker-track{height:5px;gap:2px;width:min(100%,48px);justify-self:end}
 .answer-head .fact-checker-reason{margin:.45em 0 0;padding:.85em 1em 0;background:#f2f8f6;border:0;border-radius:12px 12px 0 0}
-.gee-turn button.answer-link{float:right;margin:0;padding:0;border:0;font-size:.875em;color:#07655c;text-align:right;max-width:100%}
-.answer-head button.answer-link{float:none;width:100%;background:#f2f8f6;padding:0 1em;border-radius:0 0 12px 12px;font-size:1em;text-align:left}
+.answer-head button.answer-link{width:100%;margin:0;padding:0 1em;border:0;border-radius:0 0 12px 12px;background:#f2f8f6;color:#07655c;font-size:1em;text-align:left}
 .gee-turn button.answer-link:hover{text-decoration:underline}
-@container(max-width:19em){
- .gee-turn button.answer-link{float:none;text-align:left}
+.gee-turn a.guide-link{
+ display:flex;align-items:center;width:fit-content;max-width:100%;min-height:44px;
+ color:#07655c;font-size:.875em;font-weight:500;text-decoration:underline;text-underline-offset:.18em
 }
 @container(max-width:16em){
  .answer-head .answer-label{grid-column:1/-1}
  .answer-head .fact-checker-confidence{grid-row:2}
  .gee .answer-head summary.fact-checker-heading{width:min(100%,10.5rem)}
 }
+/* End answer quality */
 .gee-bubble:has(.gee-turn[role=alert]){border-left:4px solid #ae4c17}
 .gee-turn[role=alert] .answer-label{color:#8a370c}
+.gee .gee-turn .answer-opening{margin:0 0 .55em;color:#294b43;font-size:1em;line-height:1.4;text-wrap:pretty}
+.gee-turn .ai-explanation strong{font-weight:650}
 .gee-turn :is(.ai-explanation,.answer-text){
  color:#10372f;font:400 clamp(1.0625rem,1rem + .18vw,1.125rem)/1.48 system-ui;letter-spacing:-.01em;
  margin:0 0 .6em;text-wrap:pretty
@@ -1062,10 +1069,11 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 }
 .gee-turn blockquote b{font:600 .92em/1.45 system-ui;color:#26635e;margin-right:.4em}
 .gee .gee-turn :is(.review-note,.ai-answer .ai-note){margin:.6em 0;padding:0;border:0;background:none;color:#405f59;font-size:.875em;line-height:1.45}
+/* Answer sources */
 .chat-log summary{padding:11px 0;min-height:44px;cursor:pointer}
 .chat-log :is(.answer-sources,.local-reference){padding:0;margin:0;border:0}
 .chat-log .answer-sources{border-top:1px solid #bedfca}
-.chat-log :is(.answer-sources,.local-reference)>summary{font-size:.875em;font-weight:500;color:#46636a}
+.chat-log :is(.answer-sources,.local-reference,.ai-answer>.claim-proof)>summary{font-size:.875em;font-weight:500;color:#46636a}
 .chat-log .answer-sources>summary:hover{color:#00665d}
 .chat-log .answer-sources :is(.claim-proof,.practical-proof){font-size:.94em}
 .chat-log .local-reference>summary{color:#075d55}
@@ -1079,9 +1087,9 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
  transform:rotate(-45deg)
 }
 .chat-log details[open]>summary:not(.fact-checker-heading)::before{transform:rotate(45deg)}
+/* End answer sources */
 .chat-log .ai-request:has(.direct-source) .ai-status,.chat-log .ai-waiting{color:#183846;font-size:1.06em}
 .gee .ask-area{
- container-type:inline-size;
  max-height:calc(var(--visible-height,100dvh) * .6);overflow:auto;
  flex:none;padding:14px max(var(--right),var(--line)) var(--bottom) max(var(--left),var(--line));
  gap:8px
@@ -1115,7 +1123,7 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
 }
 .send-question:enabled:active{box-shadow:inset 0 2px 5px #002b3659}
 @media(forced-colors:active){.send-question{border:1px solid}}
-.gee .ask-area small{width:100%;text-align:center;font:400 clamp(.625rem,3.5cqi,.8125rem)/1.4 Arial,sans-serif;letter-spacing:-.01em;text-wrap:balance}
+.gee .ask-area small{text-align:right;font:400 .75rem/1.4 Arial,sans-serif}
 @media(max-width:679px){
  .chat-hello{--pad:14px;background-position:center,69% calc(100% - 42px)}
  .chat-hello .about-chat{margin-top:12px;padding-top:10px}

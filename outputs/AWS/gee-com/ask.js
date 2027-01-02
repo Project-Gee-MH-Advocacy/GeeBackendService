@@ -190,7 +190,7 @@ function startQuestions(page,countAnswer,activity){
   time.textContent=clock.format(now)
  }
  function byline(name,when){
-  const line=node('div','','speaker')
+  const line=node('span','','speaker')
   const time=node('time')
   stamp(time,when)
   line.append(node('strong',name),time)
@@ -226,16 +226,16 @@ function startQuestions(page,countAnswer,activity){
   const exchange=node('div','','chat-exchange')
   const patient=node('div','','patient-bubble')
   const redacted='Message redacted for privacy'
-  const note=node('div',redacted,'privacy-note')
-  patient.append(byline('Patient',sentAt),note)
+  const note=node('span',redacted,'privacy-note')
+  const speaker=byline('Patient',sentAt)
   if(message){
    const toggle=node('button','','show-message')
+   const action=node('span','','message-action')
    toggle.type='button'
    patient.setAttribute('aria-live','off')
+   toggle.append(speaker,note,action)
    function label(open){
-    const action=open?'Hide message':'Show message'
-    toggle.textContent=' ('+action.toLowerCase()+')'
-    toggle.setAttribute('aria-label',action)
+    action.textContent=open?' (click to hide)':' (click to show)'
     toggle.setAttribute('aria-expanded',String(open))
    }
    label(false)
@@ -251,7 +251,7 @@ function startQuestions(page,countAnswer,activity){
     if(open)display(true)
    }
    patient.append(toggle)
-  }
+  }else patient.append(speaker,note)
   const reply=node('div','','gee-bubble')
   speakers.set(turn,byline('Gee Agent'))
   reply.append(turn)
@@ -276,7 +276,6 @@ function startQuestions(page,countAnswer,activity){
  }
  function answerHead(label,confidence,sources){
   const head=node('div','','answer-head')
-  confidence.querySelector('.fact-checker-label').textContent='Source support'
   head.append(label,confidence)
   const show=node('button',sources.querySelector('a')?'View sources':'View checks','answer-link')
   show.type='button'
@@ -287,7 +286,7 @@ function startQuestions(page,countAnswer,activity){
   confidence.append(show)
   return head
  }
- function organizeReply(turn,confidence,label){
+ function organizeReply(turn,confidence,label,opening){
   // Reuse the checked nodes so the source links can still be verified at send time.
   const links=Array.from(turn.querySelectorAll('.direct-source'))
   const sources=node('details','','answer-sources')
@@ -296,6 +295,7 @@ function startQuestions(page,countAnswer,activity){
    const detail=turn.querySelector(selector)
    if(detail)sources.append(detail)
   }
+  if(opening)turn.prepend(node('p',opening,'answer-opening'))
   turn.prepend(answerHead(node('span',label,'answer-label'),confidence,sources))
   turn.append(sources)
   return sources
@@ -449,7 +449,7 @@ function startQuestions(page,countAnswer,activity){
     const item=node('section','','gee-turn')
     const audit=[],ok=practical.reply(local,question,item,audit)
     const confidence=geeFactChecker.meter(geeFactChecker.prepared(ok?1:4,audit))
-    const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed')
+    const sources=organizeReply(item,confidence,ok?'Gee’s answer':'Source check failed',ok&&geeOpening.practical[local])
     // Practical questions also require a complete match in the local guide.
     appendReply(item,sentAt,plainMessage.test(question)?question:message)
     if(ok&&query){
@@ -531,7 +531,7 @@ function startQuestions(page,countAnswer,activity){
   const confidence=geeFactChecker.meter(geeFactChecker.prepared(result,audit))
   const label=key==='urgent'?'Get help now':key==='safety'?'Your safety':key==='private'?'Your privacy':
    blocked?'Source check failed':missed?'Try another question':'Gee’s answer'
-  organizeReply(turn,confidence,label)
+  organizeReply(turn,confidence,label,!blocked&&geeOpening.rights[key])
   if(key==='urgent')turn.setAttribute('role','alert')
   appendReply(turn,sentAt,message)
   function recheck(){

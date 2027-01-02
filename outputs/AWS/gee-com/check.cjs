@@ -91,7 +91,7 @@ async function checkPhoneChat(browser,html){
    const box=el.getBoundingClientRect(),area=el.closest('.chat-stream').getBoundingClientRect()
    return box.top>=area.top-1&&box.bottom<=area.bottom+1
  }
- await panel.locator('.chat-status').filter({hasText:'AI can make mistakes'}).waitFor()
+ await panel.locator('.chat-status').filter({hasText:/^No one monitors this chat\./}).waitFor()
  assert(await panel.locator('#send-keys').isHidden())
  await p.setViewportSize({width:320,height:568})
  await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
@@ -111,7 +111,7 @@ async function checkPhoneChat(browser,html){
  await ask('What are my rights?')
  const answer=panel.locator('.answer-text').last()
  assert(await answer.evaluate(visible),'Keep the entire opening paragraph on screen')
- assert.equal(await panel.locator('.answer-head .fact-checker-label').last().innerText(),'Source support')
+ assert.equal(await panel.locator('.answer-head .fact-checker-label').last().innerText(),'Answer Quality')
  await stream.evaluate(el=>el.scrollTop=0)
  await latest.tap()
  assert(await latest.isHidden())
@@ -527,12 +527,15 @@ async function checkPhoneChat(browser,html){
        assert.equal(await chatPanel.getByRole('textbox',{name:'Ask Gee',exact:true}).count(),1)
        assert.equal(await input.getAttribute('placeholder'),'Ask a question…')
        const hint=chatPanel.locator('.ask-hint')
-       assert.equal(await hint.innerText(),'Leave out personal details. Gee cannot provide medical advice.')
+       assert.equal(await hint.innerText(),'AI can make mistakes.')
        assert(await hint.evaluate(el=>{
          const text=document.createRange()
          text.selectNodeContents(el)
-         return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1
-       }),'One complete chat notice at '+width)
+         const box=el.previousElementSibling.getBoundingClientRect()
+         return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1&&
+           Math.abs(text.getBoundingClientRect().right-box.right)<=1&&el.getBoundingClientRect().top>=box.bottom&&
+           parseFloat(getComputedStyle(el).fontSize)<=13
+       }),'Small notice below the right edge of the composer at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
        assert.equal(await keys.textContent(),'Ctrl+Enter to send')
        assert(await keys.isVisible())
@@ -680,27 +683,35 @@ async function checkPhoneChat(browser,html){
        assert(await patient.isVisible())
        assert(await patient.locator('.privacy-note').isVisible())
        assert(await keys.isVisible())
-       const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (show message)'
+       const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (click to show)'
        assert.equal(await patient.textContent(),hiddenPatient)
-       const toggle=patient.locator('.show-message')
-       assert.equal(await toggle.getAttribute('aria-label'),'Show message')
+       const toggle=patient.getByRole('button')
        assert(await patient.evaluate(el=>{
          const label=el.querySelector('.privacy-note')
          const note=label.getBoundingClientRect()
-         const button=el.querySelector('.show-message').getBoundingClientRect()
+         const action=el.querySelector('.message-action').getBoundingClientRect()
+         const button=el.querySelector('button').getBoundingClientRect()
          return note.height<=parseFloat(getComputedStyle(label).lineHeight)+1&&
-           note.right<=button.left&&note.top>=button.top&&note.bottom<=button.bottom&&
+           note.right<=action.left&&Math.abs(note.top-action.top)<=1&&
+           button.width>=el.clientWidth-1&&button.height>=el.clientHeight-1&&
            el.scrollWidth<=el.clientWidth+1
-       }),'Keep (show message) beside the redaction at '+width)
+       }),'Keep (click to show) beside the redaction in one button at '+width)
        assert.equal(await toggle.getAttribute('aria-expanded'),'false')
        assert((await toggle.boundingBox()).height>=44)
        await input.fill('Keep this draft')
+       await patient.locator('.privacy-note').click()
+       assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+       assert.equal(await toggle.locator('.message-action').innerText(),'(click to hide)')
+       assert.equal(await patient.locator('.sent-message').innerText(),'Why can’t I leave?')
+       await patient.locator('.sent-message').click()
+       assert.equal(await patient.textContent(),hiddenPatient)
+       await patient.locator('.speaker').click()
+       assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+       await toggle.press('Space')
+       assert.equal(await patient.textContent(),hiddenPatient)
        await toggle.press('Enter')
        assert.equal(await toggle.getAttribute('aria-expanded'),'true')
-       assert.equal(await toggle.innerText(),'(hide message)')
-       assert.equal(await toggle.getAttribute('aria-label'),'Hide message')
-       assert.equal(await patient.locator('.sent-message').innerText(),'Why can’t I leave?')
-       await toggle.click()
+       await toggle.locator('.message-action').click()
        assert.equal(await patient.textContent(),hiddenPatient)
        assert.equal(await toggle.getAttribute('aria-expanded'),'false')
        assert.equal(await input.inputValue(),'Keep this draft')
@@ -735,12 +746,12 @@ async function checkPhoneChat(browser,html){
            extra.every(n=>n&&n.getBoundingClientRect().top>=rect.bottom-1&&parseFloat(getComputedStyle(n).fontSize)<parseFloat(getComputedStyle(answer).fontSize))
        }),'The reply should lead the suggested wording and checks at '+width)
        if(width===320){
-         await patient.getByRole('button',{name:'Show message'}).click()
+         await patient.getByRole('button',{name:/click to show/}).click()
          assert(await patient.evaluate(el=>{
            const box=s=>el.querySelector(s).getBoundingClientRect()
            return box('.sent-message').top>=box('.speaker').bottom
          }),'The revealed question must clear the timestamp at 320px')
-         await patient.getByRole('button',{name:'Hide message'}).click()
+         await patient.getByRole('button',{name:/click to hide/}).click()
        }
        const sources=last.locator('.answer-sources > summary')
        assert(await last.locator('.direct-source').first().isHidden())

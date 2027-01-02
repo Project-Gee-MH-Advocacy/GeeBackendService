@@ -132,16 +132,16 @@ async function main(){
  assert.equal(log.childElementCount,0)
  // The public catalogue must finish streaming and decompressing before a question can be sent.
  const mode=q('.about-chat'),readyUntil=performance.now()+3000
- while(!mode.textContent.includes('AI can make mistakes.')&&performance.now()<readyUntil){
+ while(!mode.textContent.startsWith('No one monitors this chat.')&&performance.now()<readyUntil){
   await new Promise(resolve=>setTimeout(resolve,5))
  }
- assert.match(mode.textContent,/AI can make mistakes.*No one monitors this chat/)
+ assert.match(mode.textContent,/^No one monitors this chat\. I can’t contact anyone for you\./)
  function patientTime(exchange){
   assert.deepEqual(exchange.children.map(n=>n.className),['patient-bubble','gee-bubble'])
   const patient=exchange.firstElementChild,time=patient.querySelector('time')
   assert(time.textContent&&Number.isFinite(Date.parse(time.dateTime)))
   const toggle=patient.querySelector('.show-message')
-  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?' (show message)':''))
+  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?' (click to show)':''))
   if(toggle)assert.equal(toggle.getAttribute('aria-expanded'),'false')
   return time.dateTime
  }
@@ -179,6 +179,7 @@ async function main(){
   for(const bad of ['My name is TestExample. What are my rights?', 'My PHN is 0000000000', 'Hi\u200b Gee!', 'I feel exhausted', 'I feel alone.', 'I cannot breathe', 'Help me, TestExample']){
    ask(bad)
    assert(!log.lastElementChild.querySelector('.show-message'),bad)
+   assert(!log.lastElementChild.querySelector('.answer-opening'),bad)
   }
   q('.erase').onclick()
  }
@@ -187,11 +188,19 @@ async function main(){
    assert.equal(turn.querySelectorAll(cls).length,1,cls)
   const head=turn.querySelector('.answer-head')
   assert(head.contains(turn.querySelector('.fact-checker-confidence')))
-  assert.equal(head.querySelector('.fact-checker-label').textContent,'Source support')
+  assert.equal(head.querySelector('.fact-checker-label').textContent,'Answer Quality')
   assert.equal(head.querySelectorAll('.fact-checker-step').length,3)
   assert(!turn.querySelector('.answer-sources').contains(head))
  }
- const swap=turn=>turn.querySelectorAll('.answer-link').find(b=>b.parentNode!==turn.querySelector('.fact-checker-confidence')).onclick()
+ const swap=turn=>{
+  const link=turn.querySelector('.guide-link')
+  assert.equal(link.tag,'a')
+  assert.equal(link.href,'#'+turn.id)
+  assert.equal(link.parentNode.lastElementChild,link)
+  let prevented=false
+  link.onclick({preventDefault(){prevented=true}})
+  assert(prevented)
+ }
  // Check the actual assembled chat, including its local fallback in a browser
  // with no language model. A greeting must never become an answer request.
  {
@@ -640,6 +649,7 @@ async function main(){
   assert.equal(matched,text)
   assert(!turn.closest('.chat-exchange').textContent.includes(rights))
   assert.match(turn.querySelector('.answer-text').textContent,/notice about your rights in writing/)
+  assert.match(turn.querySelector('.answer-opening').textContent,/your rights explained/)
   assert.match(turn.querySelector('.direct-source').href,/#section34$/)
   assert.equal(rating(turn),'High')
   assert.doesNotMatch(turn.closest('.chat-exchange').textContent,/rigjte|rigite|rigths/i)
@@ -700,6 +710,13 @@ async function main(){
  await reasons.querySelector('.ask-ai').onclick()
  singleReply(reasons)
  assert(reasons.querySelector('.ai-answer'))
+ const explanation=reasons.querySelector('.ai-answer')
+ assert.deepEqual(explanation.children.map(n=>n.className),[
+  'answer-head','answer-opening','ai-explanation','ai-scope','','ai-note','answer-sources','guide-link'
+ ])
+ assert.match(explanation.querySelector('.answer-opening').textContent,/unsettling.*want to know why/)
+ assert.match(explanation.querySelector('.ai-scope').textContent,/one line at a time/)
+ assert.equal(explanation.querySelector('.ai-explanation').textContent,payload.answer)
  assert.match(reasons.textContent,/Evidence for 1 claim/)
  assert.doesNotMatch(reasons.textContent,/Evidence for 2 claims|BC5DF991/)
  swap(reasons)
@@ -744,7 +761,7 @@ async function main(){
  payload=pass
  turn=ask()
  assert.equal(rating(turn),'High')
- assert.equal(turn.querySelector('.fact-checker-track').getAttribute('aria-label'),'Fact Checker confidence in source support')
+ assert.equal(turn.querySelector('.fact-checker-track').getAttribute('aria-label'),'Answer Quality')
  assert.equal(turn.querySelector('.fact-checker-track').getAttribute('aria-valuenow'),'3')
  await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'High')
@@ -753,7 +770,8 @@ async function main(){
  singleReply(turn)
  const answer=turn.querySelector('.ai-answer')
  assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
- assert.equal(answer.children[1].className,'ai-explanation')
+ assert.equal(answer.children[1].className,'answer-opening')
+ assert.equal(answer.children[2].className,'ai-explanation')
  assert(!answer.querySelector('.answer-sources').open)
  answer.querySelector('.fact-checker-confidence').querySelector('button').onclick()
  assert(answer.querySelector('.answer-sources').open)

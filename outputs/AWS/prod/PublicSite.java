@@ -85,6 +85,7 @@ public final class PublicSite {
     }
 
     static final String FACT_CHECKER_JS = checked(read(AWS.resolve("fact-checker.js")), "</script");
+    static final String CHAT_OPENING_JS = checked(read(AWS.resolve("chat-opening.js")), "</script");
     static final String FACT_CHECKER_CSS = checked(read(AWS.resolve("fact-checker.css")), "</style");
     static final String PRACTICAL_CSS = checked(read(AWS.resolve("practical.css")), "</style");
     static final String ADMIN_CSS = PRACTICAL_CSS + checked(read(PROD.resolve("admin.css")), "</style");
@@ -254,7 +255,7 @@ public final class PublicSite {
         for (String group : List.of("claims", "admission", "opinion", "directory")) {
             checker = removeSection(checker, "// Patient " + group + " only", "// End patient " + group);
         }
-        String js = checker + "\n;" + FACT_CHECKER_JS + "\n;" + practicalScript() + ";"
+        String js = checker + "\n;" + FACT_CHECKER_JS + "\n;" + CHAT_OPENING_JS + "\n;" + practicalScript() + ";"
             + "document.addEventListener('DOMContentLoaded',()=>{\n const chapters=document.querySelectorAll('.book-pages > details.chapter')\n"
             + " if(chapters.length===6&&location.pathname==='/rights')geePractical.guide(chapters,true)\n})\n;"
             + read(PROD.resolve("gee-preview.js"));

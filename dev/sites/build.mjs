@@ -107,13 +107,13 @@ function adaptChat(html, port) {
     .replace('Gee automatically counts each reply.', 'Live analytics are disabled.')
     .replace('Ask about your rights in B.C. Review the general question before sending it to Gee AI.', 'Simulated chat. Use fictional questions only.')
     .replace('Ask Gee AI about your rights', 'Review your test question')
-    .replace('Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device. AI can make mistakes.', info)
+    .replace('Gee uses these topics and your choices to ask a general question with public sources. Amazon Bedrock processes it in Canada or the United States. Your words stay on this device.', info)
     .replace(/Only this general question, your choice and public sources go to Amazon Bedrock[^']+/, info)
     .replace(/<p>(?:Opening the chat checks whether AI is available|Your device turns supported questions into general topics)\.[^<]*<\/p>/g, '<p>' + info + '</p>')
-    .replace('AI can make mistakes. No one monitors this chat. I can’t contact anyone for you.', info)
+    .replace("'No one monitors this chat. I can’t contact anyone for you.'", `'${info}'`)
     .replaceAll('Send this question to AI', 'Send to simulator')
     .replace("node('h3','Gee’s answer','answer-label')", "node('h3','Simulated reply · Development only','answer-label')")
-    .replace('General information only. AI can miss important details. Check with a rights advisor or lawyer about your situation.', 'This fixed answer tests the simulator. Do not use it as advice.')
+    .replace('General information only. Check with a rights advisor or lawyer about your situation.', 'This fixed answer tests the simulator. Do not use it as advice.')
     .replace('Also count the type of question and answer style. Optional.', 'Test the optional counting flag. No live analytics.')
   if (!out.includes('"version":"0000000000000001"') || !out.includes('Send to simulator') ||
       /go to Amazon Bedrock|send it to Amazon Bedrock|Amazon Bedrock (?:may )?process|Send this question to AI|I use Nova|Send uses Amazon Nova/.test(out)) {

@@ -126,7 +126,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.deepEqual(requests,['status','status'])
     await retry.click()
    }
-   await p.locator('dialog .about-chat').filter({hasText:'AI can make mistakes.'}).waitFor({state:'attached'})
+   await p.locator('dialog .chat-status').filter({hasText:/^No one monitors this chat\./}).waitFor({state:'attached'})
    assert.deepEqual(requests,Array(offline+1).fill('status'))
    assert.equal(renewals,width===390?2:0)
    requests.splice(0,offline)
@@ -137,7 +137,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.equal(await p.locator('dialog .chat-log :is(.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
     const patient=p.locator('dialog .chat-exchange').last().locator('.patient-bubble')
     const toggle=patient.locator('.show-message')
-    const action=await toggle.count()?' (show message)':''
+    const action=await toggle.count()?' (click to show)':''
     assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy'+action)
     if(action)assert.equal(await toggle.getAttribute('aria-expanded'),'false')
     assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
@@ -145,7 +145,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
-   assert.equal(await p.locator('dialog .about-chat').textContent(),'AI can make mistakes. No one monitors this chat. I can’t contact anyone for you. My operating contract.')
+   assert.equal(await p.locator('dialog .about-chat').textContent(),'No one monitors this chat. I can’t contact anyone for you. My operating contract.')
+   assert.equal(await p.locator('dialog .ask-hint').textContent(),'AI can make mistakes.')
    assert(await p.locator('dialog .about-chat a').isVisible())
    const options=p.locator('dialog .chat-more')
    async function clearChat(){
@@ -336,6 +337,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const reply=await turn.locator('.answer-text').innerText()
     assert.equal(await offer.count(),0,kind)
     assert.equal(await p.locator('dialog .patient-bubble').last().locator('button').count(),0,kind)
+    assert.equal(await turn.locator('.answer-opening').count(),0,kind)
     assert.equal(await p.locator('dialog .chat-question').count(),0,kind)
     assert.doesNotMatch(await turn.innerText(),/rowan|zorvella|000333|0000000000|test@example|42b|z\.q\.|1901|epilepsy|indigo|i have sent your complaint/i)
     if(kind==='urgent'){
@@ -416,6 +418,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      const last=p.locator('.gee-turn').last()
      await last.locator('.ai-answer').waitFor()
      assert.equal(await last.locator('.ai-explanation:visible').innerText(),payload.answer)
+     assert.match(await last.locator('.answer-opening:visible').innerText(),steps==='s'?/say aloud/:/short note/)
      assert.equal(requests.at(-1).split('/')[2],topic)
      assert.equal(requests.at(-1).split('/')[5],steps)
     }
@@ -455,9 +458,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const full=latest.locator('.checked-answer')
     assert.equal(await full.textContent(),language.answer)
     assert(!await full.isVisible())
-    await latest.getByText('Review the original answer').click()
+    await latest.getByText('Original AI answer').click()
     assert(await full.isVisible())
-    await latest.getByText('Review the original answer').click()
+    await latest.getByText('Original AI answer').click()
    }
    assert.equal(requests.length,12)
    await clearChat()
@@ -493,6 +496,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await p.locator('dialog .chat-exchange').count(),1)
    assert.equal(await p.locator('dialog .chat-question,dialog .ai-topics').count(),0)
    assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/Why can’t I leave\?/)
+   assert.match(await checked.locator('.answer-opening').innerText(),/unsettling.*want to know why/)
+   assert.equal(await checked.locator('.ai-explanation strong').innerText(),payload.answer)
+   assert.deepEqual((await p.locator('dialog').innerText()).match(/AI can (?:make mistakes|miss important details)\./g),['AI can make mistakes.'])
+   assert(await checked.evaluate(el=>{
+    const parts=['.answer-opening','.ai-explanation','.ai-scope','blockquote','.ai-note','.answer-sources','.guide-link']
+    const boxes=parts.map(s=>el.querySelector(s).getBoundingClientRect())
+    return boxes.every((b,i)=>b.height>0&&(!i||b.top>=boxes[i-1].bottom-1))
+   }),'Keep the request, answer, details, suggested words, notice and links in reading order')
    assert.deepEqual(await p.locator('dialog .speaker strong').allTextContents(),['Patient','Gee Agent'])
    assert.match(await p.locator('dialog .turn-cue').innerText(),/^Your turn/)
    assert(await p.locator('dialog .chat-prompts').isVisible())
@@ -568,6 +579,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await offer.waitFor()
    assert.match(await offer.locator('.ai-topics').innerText(),/review hearings/)
    assert.match(await offer.locator('.ai-note').innerText(),/in Canada or the United States/)
+   assert.doesNotMatch(await offer.innerText(),/AI can make mistakes\./)
    assert.equal(await offer.locator('input').isChecked(),false)
    await fit()
    assert.equal(requests.length,2)
@@ -615,16 +627,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await fit()
    await proofPanel.locator('summary').click()
    await sources.locator(':scope > summary').click()
-   assert.equal(await checked.locator('a').count(),filing.cite.length)
+   assert.equal(await checked.locator('a').count(),filing.cite.length+1)
    assert(await checked.locator('a[href$="#section6"]').count()===1)
    const active=p.locator('.gee-turn').last()
    const sent=requests.length
-   await active.getByRole('button',{name:'Prepared guide'}).press('Enter')
+   const originalURL=p.url()
+   const guideLink=active.getByRole('link',{name:'Prepared guide'})
+   assert(await guideLink.evaluate(el=>el===el.parentElement.lastElementChild&&
+     el.getBoundingClientRect().top>=el.parentElement.querySelector('.answer-sources').getBoundingClientRect().bottom-1&&
+     getComputedStyle(el).textDecorationLine.includes('underline')))
+   await guideLink.press('Enter')
    assert.equal(await checked.count(),0)
    assert.equal(await active.locator('.answer-sources').count(),1)
    assert.equal(await active.locator('.fact-checker-confidence').count(),1)
    assert(await active.locator('.answer-text').isVisible())
-   await active.getByRole('button',{name:'Back to Gee’s answer'}).click()
+   await active.getByRole('link',{name:'Back to Gee’s answer'}).click()
+   assert.equal(p.url(),originalURL)
    assert.equal(await active.locator('.fact-checker-confidence').count(),1)
    assert.equal(await checked.locator('.ai-explanation').innerText(),filing.answer)
    assert.equal(requests.length,sent)
