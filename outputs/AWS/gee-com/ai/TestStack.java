@@ -106,6 +106,35 @@ public final class TestStack {
         }
     }
 
+    private static void checkModelRules(String reviewed, List<?> samples) throws IOException {
+        String text = (String) Stack.rules(reviewed, samples).get("contract");
+        String last = "**Before sending**";
+        Stack.require(text.startsWith(reviewed.lines().findFirst().orElseThrow() + "\n\n**Scope.** "),
+            "Unexpected model preamble");
+        for (String rule : List.of("## 1. ", "## 2. ", "### 3.1 ", "### 3.3 ", "## 4. ", "### 4.2 ", "## 5. ",
+                "## 6. ", "## 7. ", "### 7.2 ", "### 7.3 ", "### 7.4 ", "### 7.6 ", last))
+            Stack.require(text.contains("\n" + rule), "Lost operating rule " + rule);
+        Stack.require(text.endsWith(reviewed.substring(reviewed.indexOf(last), reviewed.indexOf("\n## 8. ")).stripTrailing()),
+            "Truncated final instructions");
+        for (String excluded : List.of("https://", "### 4.1 ", "### 7.1 ", "### 7.5 ", "## 8. ", "**Internal evidence**"))
+            Stack.require(!text.contains(excluded), "Unexpected reader content " + excluded);
+        var constants = Prompts.text("probe").lines().filter(s -> s.contains(" constant: ")).toList();
+        Stack.require(constants.size() == 2, "Missing urgent or privacy reply");
+        for (String line : constants) {
+            String fixed = line.substring(line.indexOf(" constant: ") + " constant: ".length());
+            Stack.require(text.replace("\n> ", " ").contains(fixed), "Probe and contract replies differ");
+        }
+        for (String heading : List.of("**Scope.** ", "### 4.1 ", "### 4.2 ", "### 7.1 ", "### 7.2 ",
+                "### 7.5 ", "### 7.6 ", "## 8. ")) {
+            reject("Missing operating", () -> Stack.rules(reviewed.replace("\n" + heading, "\n"), samples));
+            reject("Missing operating", () -> Stack.rules(reviewed.replace("\n" + heading,
+                "\n" + heading + "Duplicate\n" + heading), samples));
+        }
+        String swapped = reviewed.replace("### 7.1 ", "### TEMP ").replace("### 7.2 ", "### 7.1 ")
+            .replace("### TEMP ", "### 7.2 ");
+        reject("Missing operating", () -> Stack.rules(swapped, samples));
+    }
+
     private static void invalidPackage(Path directory) throws IOException {
         try {
             Stack.main(new String[0]);
@@ -118,8 +147,8 @@ public final class TestStack {
         reject("Missing or duplicate", () -> Stack.resolve("a.md#key", "a.md#", parts));
         reject("Incomplete contract", () -> Stack.rules("", List.of()));
         String reviewed = Stack.reviewedContract(Files.readString(Path.of("../../../Gee-Operating-Contract.md")));
-        String pending = reviewed.replace("# Gee Operating Contract v1.34\n", "# Gee Operating Contract v1.33\n")
-            .replace("**End of Gee operating contract · v 1.34**", "**End of Gee operating contract · v 1.33**");
+        String pending = reviewed.replace("# Gee Operating Contract v1.35\n", "# Gee Operating Contract v1.34\n")
+            .replace("**End of Gee operating contract · v 1.35**", "**End of Gee operating contract · v 1.34**");
         Stack.require(reviewed.equals(Stack.reviewedContract(pending)), "Unnumbered contract changed the rules");
         Stack.require(reviewed.equals(Stack.reviewedContract(reviewed)), "Published contract changed the rules");
         reject("Changed pending operating contract", () -> Stack.reviewedContract(pending + " "));
@@ -134,8 +163,7 @@ public final class TestStack {
         String end = "**End of Gee operating contract · v 1.3**";
         reject("Missing operating", () -> Stack.rules(title + examples + end, samples));
         reject("Missing operating", () -> Stack.rules(title + scope + end, samples));
-        var rules = Stack.rules(title + "> Reader note.\n\n" + scope + examples + end, samples);
-        Stack.require((title + scope).equals(rules.get("contract")), "Reader note leaked into chat rules");
+        checkModelRules(reviewed, samples);
         reject("Answer catalogue too large", () -> Stack.manifest("demo", new byte[500_001]));
         reject("Unsafe inline", () -> Stack.manifest("<", new byte[1]));
         for (String template : List.of("{}", "@REVISION@".repeat(3)))
@@ -252,7 +280,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "03b79d058ad2843c2ea9a13ea4c48d3afbc936077552d39bc4a9a595d41dfaf3", "answer edition");
+            "24dbb3c55d59027750c5b9b59c9741baf03228151463bd3a982d49149901a56f", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),
