@@ -29,13 +29,15 @@ final class Release extends ReleaseSupport {
 
     static void authorize(String stage, String sha, Map<String,String> env) {
         require(sha.equals(env.get("GITHUB_SHA")) && "refs/heads/main".equals(env.get("GITHUB_REF"))
-                && REPO.equals(env.get("GITHUB_REPOSITORY")), "Expected a reviewed main commit.");
+                && "Project-Gee-MH-Advocacy/GeeBackendService".equals(env.get("GITHUB_REPOSITORY"))
+                && "1520090859".equals(env.get("GITHUB_REPOSITORY_ID"))
+                && "375974457".equals(env.get("GITHUB_REPOSITORY_OWNER_ID"))
+                && "workflow_dispatch".equals(env.get("GITHUB_EVENT_NAME"))
+                && "1".equals(env.get("GITHUB_RUN_ATTEMPT")), "Expected a reviewed main commit.");
         if (stage.equals("prod")) {
-            require("workflow_dispatch".equals(env.get("GITHUB_EVENT_NAME"))
-                    && "1".equals(env.get("GITHUB_RUN_ATTEMPT"))
-                    && ("PUBLISH "+sha).equals(env.get("RELEASE_APPROVAL")),
+            require(("PUBLISH "+sha).equals(env.get("RELEASE_APPROVAL")),
                     "Production requires a fresh dispatch confirming the reviewed SHA.");
-        } else require(Set.of("alpha","gamma").contains(stage),"Unknown test stage.");
+        } else require(Set.of("alpha","gamma","inspect").contains(stage),"Unknown test stage.");
     }
     static void ensureOffline(Map<String,String> env) {
         for (var key : List.of("AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN","AWS_WEB_IDENTITY_TOKEN_FILE"))
@@ -86,11 +88,14 @@ final class Release extends ReleaseSupport {
             ensureOffline(env);
             require(Set.of("alpha","gamma").contains(stage), "Only nonproduction stages can be rehearsed.");
         } else authorize(stage,sha,env);
-        boolean prod = stage.equals("prod");
-        String scope = prod ? optional(options,"scope","both") : "both";
+        boolean inspect = stage.equals("inspect");
+        boolean prod = stage.equals("prod") || inspect;
+        boolean website = options.remove("--source","website");
+        String scope = prod ? optional(options,"scope",website?"patient":"both") : "both";
+        require(!website || !prod || scope.equals("patient"),"The website workflow only publishes the patient page.");
         Path output = prod ? null : Path.of(argument(options,"output"));
         done(options);
-        var candidate = SitePackage.readPackage(folder,scope);
+        var candidate = website ? SitePackage.website(folder,prod,digest) : SitePackage.readPackage(folder,scope);
         SiteTargets.validate(candidate,sha);
         var cloud = offline ? new Stage.Memory() : connect.apply(prod?55:8);
         if (!prod) {
@@ -100,8 +105,10 @@ final class Release extends ReleaseSupport {
             return;
         }
         String function = env.get("GEE_SWITCH_FUNCTION_ARN");
-        String plan = new SiteTargets(cloud,candidate,sha,function,root).inspect();
-        new SiteTargets(cloud,candidate,sha,function,root).apply(plan,probe);
+        var targets = new SiteTargets(cloud,candidate,sha,function,root);
+        String plan = targets.inspect();
+        if (website) targets.checkCatalogues();
+        if (!inspect) new SiteTargets(cloud,candidate,sha,function,root).apply(plan,probe);
         receipt(env,Map.of("stage",stage,"revision",sha,"digest",digest,"scope",scope,
                 "verified",candidate.files().keySet().stream().sorted().toList()));
     }

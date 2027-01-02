@@ -111,7 +111,8 @@ final class TestStage extends TestRelease {
                     .deploy(output),seconds==6?"p95":"maximum latency");
         }
         var env = Map.of("GITHUB_SHA",SHA,"GITHUB_REF","refs/heads/main","GITHUB_RUN_ATTEMPT","1",
-                "GITHUB_REPOSITORY",REPO,"RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch");
+                "GITHUB_REPOSITORY","Project-Gee-MH-Advocacy/GeeBackendService","GITHUB_REPOSITORY_ID","1520090859",
+                "GITHUB_REPOSITORY_OWNER_ID","375974457","RELEASE_APPROVAL","PUBLISH "+SHA,"GITHUB_EVENT_NAME","workflow_dispatch");
         Release.authorize("prod",SHA,env);
         for (var k : env.keySet()) reject(() -> Release.authorize("prod",SHA,changed(env,k,"invalid")));
         for (var k : List.of("AWS_ACCESS_KEY_ID","AWS_SECRET_ACCESS_KEY","AWS_SESSION_TOKEN","AWS_WEB_IDENTITY_TOKEN_FILE"))

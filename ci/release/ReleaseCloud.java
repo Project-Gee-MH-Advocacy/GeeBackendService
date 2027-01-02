@@ -9,6 +9,13 @@ class ReleaseCloud extends ReleaseSupport {
     static final String PATIENT = "project-gee-com-web", FOUNDER = "project-g-regional-prod", ANSWERS = "project-gee-com-answers";
     static final Set<String> PARAMETERS = Set.of("Website","KeyArn","PageKey","AnswerGatewayArn","Daily","Visitors",
             "RuntimeBucket","RuntimeKey","RuntimeVersion");
+    static final Set<String> INLINE = Set.of("Website","KeyArn","PageKey","AnswerGatewayArn","Daily","Visitors");
+    // Original template of the deployed inline handler. Never accept another template on shape alone.
+    static final String INLINE_HASH = "0ab714750f779e414c2f0a3125e7b6d8f41522f465cd1d7902e204c13081dae8";
+    static boolean reviewedSite(Set<String> keys, String deployed, String packaged) {
+        return (keys.equals(INLINE) && INLINE_HASH.equals(deployed))
+                || (keys.equals(PARAMETERS) && packaged.equals(deployed));
+    }
     private static final Set<String> SHIELD = Set.of("BlockPublicAcls","IgnorePublicAcls","BlockPublicPolicy","RestrictPublicBuckets");
     private final Aws aws;
 
@@ -56,9 +63,9 @@ class ReleaseCloud extends ReleaseSupport {
     String template(String id) {
         return string(aws.call("cloudformation","GetTemplate",Map.of("StackName",id,"TemplateStage","Original")).get("TemplateBody"));
     }
-    void updatePage(String id, String key, String token) {
+    void updatePage(String id, String key, String token, Set<String> parameters) {
         var changes = new ArrayList<Map<String,Object>>();
-        for (String name : new TreeSet<>(PARAMETERS)) {
+        for (String name : new TreeSet<>(parameters)) {
             changes.add(name.equals("PageKey") ? Map.of("ParameterKey",name,"ParameterValue",key)
                     : Map.of("ParameterKey",name,"UsePreviousValue",true));
         }

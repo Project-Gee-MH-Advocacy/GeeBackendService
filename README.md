@@ -24,7 +24,7 @@ Use the [public test suite](https://github.com/Project-Gee-MH-Advocacy/GeeTestin
 >
 > [DEV web](#github-actions-for-dev-web) and [DEV workers](#github-actions-for-dev-workers) require `github.event.repository.private == true`.
 > While this repository is public, GitHub skips both builds and their deployments on pushes and manual runs.
-> GitHub Actions is paused for preview and production promotion.
+> For the patient website use [manual website release](#website-promotion). The legacy jobs stay paused.
 > Record the revision, commands and local results with every change.
 
 ## Java answer service
@@ -499,7 +499,7 @@ git diff --shortstat FETCH_HEAD^1 FETCH_HEAD
 The base tree is `40589325e1131ae23f098006785329db65812353` and the prompt tree is `75dc989c41891241d5af83f7a083a3ed2e8cb414`. The diff contains 43 new files and 36 modified files, with 4,731 insertions and 1,712 deletions.
 
 - **Reviews and releases.** The former repository held 14 pull requests. The chat recovery fix from PR 14 arrived here under a different commit. Historical run numbers refer to the retired repository.
-- **Release access.** The [promotion checks](#website-promotion) still refer to the old repository identity. Keep staging and production workflows paused.
+- **Release access.** Use the [website workflow](#website-promotion) for the patient site. Keep the four legacy workflows off.
 
 ### Verify the application
 
@@ -737,6 +737,28 @@ the current websites, the Java agent or the personal SAM sandbox.
 
 ## Website promotion
 
+Use [Release Project Gee website](.github/workflows/website-release.yml) for page-only changes.
+This workflow runs only on an owner dispatch of the current protected main commit.
+It leaves the answer service, site runtime, founder site and DEV jobs alone.
+
+1. Check the entire main revision, including shared chat and media changes. Record the current
+   page key, answer revision, rollback operator and observation window in the private release record.
+2. Run `gh workflow run website-release.yml --ref main -f reviewed_sha="$SHA"` with the full reviewed
+   commit. Leave approval blank. Inspect the run and confirm the production step reports `inspect`.
+3. Alpha reads back all four assets. Gamma verifies the same bytes over 24 reads.
+   Require zero errors, p95 at most 5000 ms and maximum at most 10000 ms.
+   Unprivileged browser jobs test the readbacks. Only public website assets enter GitHub artifacts.
+4. The production check compares the exact stack template, both live catalogues, answer revision,
+   gateway and storage controls. It cannot write with the inspection session policy.
+   A changed catalogue needs a paired gateway release. Never substitute a revision manually.
+5. After separate publication approval for the complete commit, start a fresh run with the same
+   SHA and `-f "approval=PUBLISH $SHA"`. This repeats both stages before publication. Stop if main
+   moves. Verify both hosts, fresh and open tabs and the health checks after the switch.
+   Use the [rollback procedure](outputs/AWS/gee-com/deploy/README.md) if needed.
+
+The old launcher and ten-file archive belong to the retired private repository.
+Do not enable them or upload private reports to the public repository.
+
 Reconcile release fixes into `main` before selecting a new candidate. The `production` branch records
 release source history. A Git comparison alone cannot confirm the deployed gateway, workers or page.
 Compare the released artifact digests and catalogue revision with the serving versions separately.
@@ -757,7 +779,7 @@ For a nonzero first count, compare the affected files at both tips. A fix applie
 commit IDs. Preserve any release-only changes and use a merge commit to retain both parents.
 Recheck the counts after the merge. Keep promotion and AWS verification separate from this Git check.
 
-### Promotion gates
+### Legacy promotion gates
 
 This procedure is inactive. Resume only after explicit owner approval and validation of a fresh candidate.
 
@@ -797,7 +819,7 @@ The AWS stages require both roles described below. An AWS failure stops promotio
 
 > **Important**
 >
-> **Online promotion to Alpha, Gamma and production is paused.** The [launcher](ci/Dispatch.java) and [release checks](ci/release/ReleaseSupport.java) still identify the original repository. The [stage](ci/stage-stack.yml) and [production](ci/production-access.yml) trust policies also refer to that identity. Before enabling promotion, review these bindings together with the workflow guards and AWS roles. Keep the existing checks intact.
+> The historical launcher and ten-file workflow are disabled. Use the manual website release above.
 
 Use JDK 21 and Bash to check the launcher offline.
 
@@ -820,11 +842,11 @@ The `kb` scope verifies that the two catalogues agree before publishing both com
 
 ### Stack lifecycle and recovery
 
-The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Its trust policy still names the retired repository’s `main` branch for access to the four release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
+The [test stack template](ci/stage-stack.yml) uses one account GitHub OIDC issuer and a different role per stage. Its trust policy requires the current repository and owner IDs, workflow name and `main` branch for access to the four release object paths. The template defaults to storage only. Set `EnableDeploymentRole=true` after authorizing short-lived GitHub access. Create Alpha first. If the account already has the provider, reuse it. Gamma always reuses it. Both buckets block public access, require TLS, version objects and expire releases after seven days.
 
 The [production access stack](ci/production-access.yml) is `project-gee-web-prod`. It creates a short-lived release role and a versioned Lambda function. The existing site stacks keep their names. Set the `prod` environment to allow only the `main` branch, with no tags. Copy the stack outputs `RoleArn` and `SwitchFunctionArn` to environment variables `GEE_PROD_ROLE_ARN` and `GEE_SWITCH_FUNCTION_ARN`. Pin the function to its numeric version. No workflow stores an AWS key.
 
-For a separately approved infrastructure update, build `bash ci/release.sh package-switch ../switch.jar` from the same checkout as the patient template. The package binds the exact bytes of `Site.yml` by SHA-256. Use the versioned object coordinates `SwitchBucket`, `SwitchKey` and `SwitchVersion` in the access stack. The switch requires the Java 21 patient stack and preserves every parameter except `PageKey`, including the runtime object version. The release role can invoke only the published numeric version. The website workflow verifies the answer revision and leaves the answer service unchanged.
+For a separately approved infrastructure update, build `bash ci/release.sh package-switch ../switch.jar` from the same checkout as the patient template. The package binds the exact bytes of `Site.yml` by SHA-256. Use the versioned object coordinates `SwitchBucket`, `SwitchKey` and `SwitchVersion` in the access stack. The switch accepts the exact Java template or the pinned six-parameter inline template. It preserves every parameter except `PageKey`. Only CloudFormation can replace the page reader under the stack-specific page path. The release role can invoke only the published numeric version. The website workflow verifies the answer revision and leaves the answer service unchanged.
 
 **Founder promotion remains blocked pending a reviewed Java gateway handoff.** The [reviewed hashes](ci/founder-handoff.json) identify the previous portable and deployed Regional templates. Retain that pair until the new portable template and the exact deployed handoff have both been reviewed. The `founder`, `both` and `kb` scopes check both hashes before writing any assets. Local Alpha and Gamma rehearsals require no deployed template.
 

@@ -1,0 +1,317 @@
+name: Release Project Gee website
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_sha:
+        description: Full reviewed main commit
+        type: string
+        required: true
+      approval:
+        description: Leave blank for checks only. To publish the patient site enter PUBLISH followed by a space and the same SHA.
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: gee-web-promotion
+  cancel-in-progress: false
+env:
+  REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+  RELEASE_APPROVAL: ${{ inputs.approval }}
+  AWS_EC2_METADATA_DISABLED: 'true'
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == 1 &&
+      github.repository == 'Project-Gee-MH-Advocacy/GeeBackendService' &&
+      github.repository_id == '1520090859' && github.repository_owner_id == '375974457' &&
+      github.actor_id == '375974457' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      inputs.reviewed_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    outputs:
+      package: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.package.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - name: Check owner, workflow, checkout and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/site-release.cjs guard
+      - name: Verify release logic and build the two public files
+        id: package
+        run: |
+          set -euo pipefail
+          node --test ci/site-release.test.cjs
+          bash ci/check-release.sh
+          curl --proto '=https' -fsS --max-time 25 -H 'Sec-Purpose: prefetch' -H 'DNT: 1' https://projectgee.com/ -o "$RUNNER_TEMP/live.html"
+          mkdir "$RUNNER_TEMP/site"
+          bash outputs/AWS/gee-com/build.sh patient "$RUNNER_TEMP/site/gee-com.html" --match-page "$RUNNER_TEMP/live.html"
+          bash outputs/AWS/gee-com/build.sh founder "$RUNNER_TEMP/site/public.zip"
+          digest=$(node ci/site-release.cjs digest "$RUNNER_TEMP/site")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
+        with:
+          name: website-${{ github.sha }}
+          path: ${{ runner.temp }}/site
+          retention-days: 1
+          if-no-files-found: error
+
+  alpha:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    outputs:
+      readback: ${{ steps.save.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.package }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/site
+      - name: Check owner, workflow, checkout and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/site-release.cjs guard
+      - name: Verify the exact build before requesting access
+        run: |
+          test "$(node ci/site-release.cjs digest "$RUNNER_TEMP/site")" = "$DIGEST"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        id: role
+        with:
+          aws-region: ca-central-1
+          role-to-assume: arn:aws:iam::436001847949:role/project-gee-web-alpha
+          allowed-account-ids: '436001847949'
+          role-session-name: gee-alpha-${{ github.run_id }}
+          role-duration-seconds: 900
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+      - name: Write immutable assets and check each readback
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.role.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.role.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.role.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          bash ci/release.sh promote alpha --source website --run "$GITHUB_RUN_ID" \
+            --sha "$GITHUB_SHA" --digest "$DIGEST" --folder "$RUNNER_TEMP/site" --output "$RUNNER_TEMP/deployed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: save
+        with:
+          name: alpha-readback-${{ github.sha }}
+          path: ${{ runner.temp }}/deployed
+          retention-days: 1
+          if-no-files-found: error
+
+  alpha-tests:
+    needs: alpha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.alpha.outputs.readback }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/deployed
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test alpha readback without cloud permissions
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+          dir="$RUNNER_TEMP/deployed"
+          page="$dir/gee-com.html"
+          bash outputs/tests/gee_contract/contract.sh unit
+          bash outputs/AWS/gee-com/build.sh test
+          node outputs/AWS/gee-com/fact-checker-test.cjs "$page"
+          bash outputs/tests/services.sh public_resources "$dir" "$page"
+
+  gamma:
+    needs: [build, alpha-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+    outputs:
+      readback: ${{ steps.save.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.package }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/site
+      - name: Check owner, workflow, checkout and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/site-release.cjs guard
+      - name: Verify the exact build before requesting access
+        run: |
+          test "$(node ci/site-release.cjs digest "$RUNNER_TEMP/site")" = "$DIGEST"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        id: role
+        with:
+          aws-region: ca-central-1
+          role-to-assume: arn:aws:iam::436001847949:role/project-gee-web-gamma
+          allowed-account-ids: '436001847949'
+          role-session-name: gee-gamma-${{ github.run_id }}
+          role-duration-seconds: 900
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+      - name: Write immutable assets and check each readback
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.role.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.role.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.role.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          bash ci/release.sh promote gamma --source website --run "$GITHUB_RUN_ID" \
+            --sha "$GITHUB_SHA" --digest "$DIGEST" --folder "$RUNNER_TEMP/site" --output "$RUNNER_TEMP/deployed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: save
+        with:
+          name: gamma-readback-${{ github.sha }}
+          path: ${{ runner.temp }}/deployed
+          retention-days: 1
+          if-no-files-found: error
+
+  gamma-tests:
+    needs: gamma
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.gamma.outputs.readback }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/deployed
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test gamma readback without cloud permissions
+        env:
+          NODE_PATH: ${{ runner.temp }}/tools/node_modules
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" --no-package-lock --no-save --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/playwright" install --with-deps chromium
+          dir="$RUNNER_TEMP/deployed"
+          page="$dir/gee-com.html"
+          bash outputs/AWS/prod/gateway/monitor.sh "$dir"
+          node outputs/AWS/gee-com/check.cjs "$page"
+          node outputs/AWS/gee-com/ai/browser.cjs "$page"
+          node outputs/tests/source_checks.cjs "$dir" "$page"
+
+  prod:
+    needs: [build, gamma-tests]
+    environment: prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DIGEST: ${{ needs.build.outputs.digest }}
+      GEE_SWITCH_FUNCTION_ARN: ${{ vars.GEE_SWITCH_FUNCTION_ARN }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select Java 21
+        run: |
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build.outputs.package }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/site
+      - name: Check owner, workflow, checkout and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ci/site-release.cjs guard
+      - name: Verify the exact build before requesting access
+        run: |
+          test "$(node ci/site-release.cjs digest "$RUNNER_TEMP/site")" = "$DIGEST"
+          [[ "$GEE_SWITCH_FUNCTION_ARN" =~ ^arn:aws:lambda:ca-central-1:436001847949:function:project-gee-web-prod-switch:[1-9][0-9]*$ ]]
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        id: role
+        with:
+          aws-region: ca-central-1
+          role-to-assume: arn:aws:iam::436001847949:role/project-gee-web-prod
+          allowed-account-ids: '436001847949'
+          role-session-name: gee-prod-${{ github.run_id }}
+          role-duration-seconds: 2700
+          output-credentials: true
+          output-env-credentials: false
+          retry-max-attempts: 3
+          inline-session-policy: >-
+            ${{ inputs.approval == '' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["cloudformation:DescribeStacks","cloudformation:GetTemplate","s3:GetBucketPublicAccessBlock","s3:GetBucketVersioning","s3:GetObject","kms:Decrypt"],"Resource":"*"}]}' || '' }}
+      - name: Inspect the live website or publish the approved page
+        env:
+          AWS_ACCESS_KEY_ID: ${{ steps.role.outputs.aws-access-key-id }}
+          AWS_SECRET_ACCESS_KEY: ${{ steps.role.outputs.aws-secret-access-key }}
+          AWS_SESSION_TOKEN: ${{ steps.role.outputs.aws-session-token }}
+        run: |
+          set -euo pipefail
+          step=inspect
+          if [[ -n "$RELEASE_APPROVAL" ]]; then step=prod; fi
+          bash ci/release.sh promote "$step" --source website --run "$GITHUB_RUN_ID" \
+            --sha "$GITHUB_SHA" --digest "$DIGEST" --folder "$RUNNER_TEMP/site" --scope patient

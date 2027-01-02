@@ -26,13 +26,17 @@ public final class PageSwitch extends ReleaseSupport {
         var before = cloud.stack(id);
         var params = before.params();
         require(before.id().equals(id) && before.role().equals(env.get("STACK_ROLE"))
-                && params.keySet().equals(ReleaseCloud.PARAMETERS) && previous.equals(params.get("PageKey"))
+                && previous.equals(params.get("PageKey"))
                 && bucket.equals(params.get("Website")) && kms.equals(params.get("KeyArn"))
-                && digest(bytes(cloud.template(id))).equals(templateHash), "Page stack changed.");
+                && reviewed(params, cloud.template(id), templateHash), "Page stack changed.");
         var page = cloud.get(bucket,key,env.get("OWNER"));
         ReleaseCloud.verifyObject(page, "text/html", kms);
         require(pageKey(page.body()).equals(key) && before.equals(cloud.stack(id)), "Page or stack changed.");
-        cloud.updatePage(id,key,token);
+        cloud.updatePage(id,key,token,params.keySet());
         return Map.of("accepted",true,"stack_id",id,"token",token);
+    }
+
+    private static boolean reviewed(Map<String,String> params, String deployed, String packaged) {
+        return ReleaseCloud.reviewedSite(params.keySet(),digest(bytes(deployed)),packaged);
     }
 }
