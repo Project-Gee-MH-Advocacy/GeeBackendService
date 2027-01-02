@@ -15,6 +15,7 @@ public final class Assemble {
     private static final String PAGE = "<!--GEE_PAGE-->";
     private static final String ESSAY = "<!--GEE_ESSAY-->";
     private static final String SCRIPT = "<script nonce=\"GEE_NONCE\">";
+    private static final String ICONS = "/* Shared new-tab icons */";
     private static final Pattern VERSION = Pattern.compile("(?m)^const catalog=\\{\"version\":\"([a-f0-9]{16})\"");
 
     // Keep the historical template id, deep links, nonce and classic fallback.
@@ -31,6 +32,9 @@ public final class Assemble {
         run.nonce=nonce;run.textContent=source.textContent;source.remove()
         const styles=document.createElement('style')
         styles.nonce=nonce;styles.textContent=[...page.querySelectorAll('style')].map(e=>e.textContent).join('\\n')
+        // Keep only the shared icon rules when replacing the classic reader's stylesheet.
+        const icons=document.head.querySelector('style').textContent.split('/* Shared new-tab icons */')[1]
+        if(icons)styles.textContent+=icons.split('/* End new-tab icons */')[0]
         document.head.querySelectorAll('style').forEach(e=>e.remove())
         document.head.append(styles)
         document.title=page.title
@@ -78,7 +82,11 @@ public final class Assemble {
         require(start >= 0 && start == tail.lastIndexOf(SCRIPT) && end > start + SCRIPT.length()
                 && end == tail.lastIndexOf("</script>"), "Unexpected page script");
         int body = start + SCRIPT.length();
-        panels[4] = tail.substring(0, body) + LOADER + tail.substring(body, end) + "\n}\n" + tail.substring(end);
+        int icons = tail.indexOf(ICONS, body);
+        // Older base pages keep all their scripts inside the classic branch.
+        if (icons < 0) icons = end;
+        require(icons <= end, "Shared link observer outside page script");
+        panels[4] = tail.substring(0, body) + LOADER + tail.substring(body, icons) + "\n}\n" + tail.substring(icons);
 
         String packed = Stack.deflate(guide);
         checkPacked(packed);

@@ -466,7 +466,9 @@ public final class SiteBuild {
             admin, String.join("\n", secondary));
         page = replace(page, "STYLES", replace(compactCss(base), PUBLIC_STYLES, STORY_STYLES) + icons);
         page = replace(page, "WHY_GEE", read("story.html"));
-        page = replace(page, "SCRIPTS", scripts(js, bridge) + PublicSite.newTabIcons(app) + packedStyle(compactCss(extra)));
+        // The local guide replaces the classic reader, but both use the same link observer.
+        page = replace(page, "SCRIPTS", scripts(js, bridge) + packedStyle(compactCss(extra))
+            + "\n/* Shared new-tab icons */" + PublicSite.newTabIcons(app));
         page = replace(page, "SIGNATURE", read("signature.svg"));
         page = replace(page, "<link rel=\"icon\" href=\"SHIELD\">",
             offline ? "" : "<link rel=\"icon\" href=\"/favicon.ico\">");

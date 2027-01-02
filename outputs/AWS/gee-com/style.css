@@ -109,7 +109,7 @@ body>header .masthead{
 }
 
 header .masthead{position:relative;font:14px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-header .masthead svg{stroke:none;fill:initial}
+header .masthead svg:not(.gee-external){stroke:none;fill:initial}
 header .masthead .hosting svg{height:auto}
 header .masthead .hosting .st0{fill:white}
 header .masthead .hosting .st1{fill:#f90;fill-rule:evenodd}
@@ -1081,7 +1081,7 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .chat-log :is(.answer-sources,.local-reference,.ai-answer>.claim-proof)>summary{font-size:.875em;font-weight:500;color:#115a99}
 .chat-log .answer-sources>summary:hover{color:var(--deep)}
 .chat-log .answer-sources>summary[aria-label]{font-size:1rem;padding-block:8px}
-.gee-turn .guide-link:before,.answer-sources>a:before{content:"🔗" / "";display:inline-block;margin-right:.4em}
+.gee-turn .guide-link:not([target="_blank" i]):before,.answer-sources>a:not([target="_blank" i]):before{content:"🔗" / "";display:inline-block;margin-right:.4em}
 .chat-log .answer-sources :is(.claim-proof,.practical-proof){font-size:.94em}
 .answer-sources>a{clear:both;padding:.6em 0;text-decoration-color:#81bcb0;text-wrap:balance}
 .answer-sources .claim-proof p{color:#445f69;margin:.3em 0 1em}

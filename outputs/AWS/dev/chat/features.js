@@ -16,8 +16,19 @@
   box.append(elem('p',ref.location,'dev-location'))
   if(ref.directory)box.append(elem('p','Directory link only. Check the official page for current information.'))
   else box.append(elem('blockquote',ref.excerpt))
-  const a=elem('a','Open original source ↗')
+  const a=elem('a','Open original source')
   a.href=ref.url;a.target='_blank';a.rel='noopener noreferrer'
+  // The standalone DEV chat has no public page observer.
+  const ns='http://www.w3.org/2000/svg',icon=document.createElementNS(ns,'svg')
+  icon.setAttribute('class','gee-external')
+  icon.setAttribute('viewBox','0 0 16 16')
+  icon.setAttribute('role','img')
+  icon.setAttribute('aria-label','Opens in a new tab')
+  icon.setAttribute('focusable','false')
+  const arrow=document.createElementNS(ns,'path')
+  arrow.setAttribute('d','M13 9V3H7 M13 3L7 9 M3 5V13H11')
+  icon.append(arrow)
+  a.append(icon)
   box.append(a)
   return box
  }
