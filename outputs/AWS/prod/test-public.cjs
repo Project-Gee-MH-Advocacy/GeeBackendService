@@ -29,10 +29,18 @@ const root=process.argv[2]
   const sendButton=demo.getByRole('button',{name:'Send',exact:true})
   assert(await sendButton.isDisabled())
   assert.equal(await sendButton.innerText(),'Send')
+  const hint=demo.locator('.gp-compose small')
+  assert.equal(await hint.innerText(),'Leave out personal details. Gee cannot provide medical advice.')
   assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
   const previousSize=demo.viewportSize()
   for(const [width,height] of [[1440,874],[1280,720],[961,768],[390,844],[320,568]]){
    await demo.setViewportSize({width,height})
+   assert(await hint.evaluate(el=>{
+    const text=document.createRange()
+    text.selectNodeContents(el)
+    return text.getClientRects().length===1&&el.scrollWidth<=el.clientWidth+1
+   }),width+'px complete notice on one line')
+   assert(await sendButton.evaluate(el=>parseFloat(getComputedStyle(el.parentElement).borderRadius)<=10))
    const buttons=demo.locator('.gp-options button')
    assert.equal(await buttons.count(),3)
    assert(await demo.locator('.gp-bar').evaluate(bar=>{

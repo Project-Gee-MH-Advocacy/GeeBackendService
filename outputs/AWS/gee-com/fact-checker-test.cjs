@@ -141,7 +141,7 @@ async function main(){
   const patient=exchange.firstElementChild,time=patient.querySelector('time')
   assert(time.textContent&&Number.isFinite(Date.parse(time.dateTime)))
   const toggle=patient.querySelector('.show-message')
-  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?'Show message':''))
+  assert.equal(patient.textContent,'Patient'+time.textContent+'Message redacted for privacy'+(toggle?' (show message)':''))
   if(toggle)assert.equal(toggle.getAttribute('aria-expanded'),'false')
   return time.dateTime
  }
