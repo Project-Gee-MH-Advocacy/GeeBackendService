@@ -735,6 +735,16 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
 }
 /* End Project Gee direct navigation */
 /* Homepage reading rhythm and paths to support */
+.recruit{background:linear-gradient(110deg,#e0f1ef,#f5fbf6 55%,#e8f6ed);color:var(--ink);border-bottom:1px solid var(--border)}
+.recruit .wrap{display:flex;align-items:center;justify-content:center;gap:1.2em;font-size:.94rem;line-height:1.4;padding-block:4px}
+.recruit strong{color:var(--teal)}
+.recruit p{text-wrap:pretty}
+.recruit a{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;flex:none}
+.recruit svg{width:1.2em;height:1.2em}
+@media(max-width:600px){
+ .recruit .wrap{flex-direction:column;gap:0;text-align:center;padding-block:12px 0}
+ .recruit p{text-wrap:balance}
+}
 .hero .lead,.hero .offer{color:#153746;text-wrap:pretty}
 .hero .free,.hero .story-action{display:flex;align-items:center;justify-content:center;gap:.45em;width:min(100%,30rem);text-align:center}
 .hero .free{min-height:22px;margin:10px 0 0;color:#2a5053;font-size:.875rem;line-height:1.4}
