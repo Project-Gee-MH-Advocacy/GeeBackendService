@@ -418,7 +418,17 @@ async function checkPhoneChat(browser,html){
     const box=img.getBoundingClientRect()
     return img.naturalWidth===960 && img.naturalHeight===720 && box.width>0 && box.left>=0 && box.right<=innerWidth
    }),'Show the mug in the postscript at '+width+'px')
-   assert.equal(await p.locator('main .gee-story .story-photo').count(),4)
+   assert.equal(await p.locator('main .gee-story .story-photo').count(),5)
+   const team=p.locator('main .gee-story .care-team')
+   assert.match(await team.locator('figcaption').innerText(),/Brittney, Anna, Dr\. Cheung and Dr\. Lam,\s+thank you/)
+   assert(await team.evaluate(async figure=>{
+     const img=figure.querySelector('img')
+     await img.decode()
+     const photo=img.getBoundingClientRect(),caption=figure.querySelector('figcaption').getBoundingClientRect()
+     return img.src.startsWith('data:image/jpeg;base64,') && img.naturalWidth===img.naturalHeight &&
+       photo.width>0 && Math.abs(photo.width-photo.height)<1 && caption.top>=photo.bottom &&
+       [photo,caption].every(box=>box.left>=0 && box.right<=innerWidth+1)
+   }),'Keep the care team and thank-you together at '+width+'px')
    const flight=p.locator('main .gee-story .flight-pair')
    assert.equal(await flight.locator('figure').count(),2)
    assert(await flight.evaluate(async pair=>{

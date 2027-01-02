@@ -163,8 +163,9 @@ final class PublicTests extends Web {
                 "setInterval(()=>sync(),5000)","id=\"the-night-i-left-home\"","class=\"source-link\" href=\"#original-email\"",
                 "class=\"source-link\" href=\"#original-messages\"","RE: Seperation and next steps");
             present(story,"<h1>My story. <em>My mission.</em></h1>","class=\"essay-cover\"");
-            absent(story,"localStorage","<form","essay-water","/story-cover.jpg");
-            eq(matches(story,"src=\"data:image/jpeg;base64,"),7L);
+            present(story,"Let me say theirs.","Brittney, Anna, Dr. Cheung and Dr. Lam,","thank you for being kind to me");
+            absent(story,"localStorage","<form","essay-water","/story-cover.jpg","/story-care-team.jpg");
+            eq(matches(story,"src=\"data:image/jpeg;base64,"),8L);
             String[] text=story.split("<section class=\"story-source\"",2);
             absent(story.toLowerCase(Locale.ROOT),"least of your concerns","least of her concerns","16 messages");
             absent(text[0].toLowerCase(Locale.ROOT),"<span>lol</span>","my answer was three letters long.");
