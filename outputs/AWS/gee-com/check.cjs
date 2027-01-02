@@ -556,11 +556,17 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.getAttribute('href'),'/my-story')
    assert.equal(await personal.getAttribute('target'),null)
    assert(await personal.isVisible())
-   assert.equal(await personal.textContent(),'My Personal Story →')
+   assert.equal(await personal.textContent(),'Gabriel’s Personal Journey →')
+   assert.equal(await p.locator('.hero .free').textContent(),'Free to use. No account or name needed.')
+   const note=await p.locator('.hero .free').boundingBox(),journey=await personal.boundingBox()
+   assert(note.x+note.width<journey.x && Math.abs(note.y+note.height/2-journey.y-journey.height/2)<1,
+     'Keep the free-use note and journey side by side at '+width)
+   assert(journey.height>=44 && journey.x+journey.width<=width+1)
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))
    assert.equal(await p.locator('.actions .primary').innerText(),'Explore Your Rights')
+   assert.equal(await p.locator('.actions .primary svg').count(),0)
    const landingButtons=await p.locator('.hero .actions a').evaluateAll(links=>links.map(link=>{
      const {backgroundImage,color,borderColor,borderRadius}=getComputedStyle(link)
      return {backgroundImage,color,borderColor,borderRadius}
