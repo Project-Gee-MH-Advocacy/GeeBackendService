@@ -11,7 +11,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Add the reviewed V22 guide to one already-built website. No AWS access. */
 public final class Assemble {
-    private static final String GUIDE_SHA256 = "e8ed84ac1ebec873bb425b17c1c79815962b6b358c414fad95075220d4a931ea";
+    private static final String GUIDE_SHA256 = "593490639489562f863c8213a64b5c4ea2b65dfb5d940079879ef98c993ff6f1";
     private static final String PAGE = "<!--GEE_PAGE-->";
     private static final String ESSAY = "<!--GEE_ESSAY-->";
     private static final String SCRIPT = "<script nonce=\"GEE_NONCE\">";
