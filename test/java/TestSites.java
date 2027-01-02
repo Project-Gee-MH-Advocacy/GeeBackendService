@@ -100,6 +100,10 @@ final class TestSites {
     private static List<Object> array(Object value) { return (List<Object>) value; }
 
     private static void statistics() throws Exception {
+        var rows = array(Json.parse("[{\"a\":0},null,{\"b\":8,\"a\":3},{\"b\":null}]"));
+        var table = SiteBuild.columns(rows);
+        check(table.get("keys").equals(List.of("a","b")));
+        check(table.get("rows").equals(Json.parse("[[0,null],null,[3,8],[null,null]]")));
         String source = Files.readString(Path.of("stats.json"));
         SiteBuild.validateStatistics(object(Json.parse(source)));
         for (String section : List.of("review", "load"))

@@ -769,16 +769,21 @@ async function checkPhoneChat(browser,html){
      await p.keyboard.press('Escape');assert(!await p.locator('dialog').isVisible())
    }
    // The public entry counter and the dated production figures are separate.
+   let refreshed=false
    await p.route('**/statistics/summary',async r=>{
      const h=await r.request().allHeaders()
      assert.equal(r.request().url(),'https://projectgee.com/statistics/summary')
      assert.equal(r.request().method(),'GET')
      assert(!h.cookie&&!h.referer&&!h.authorization)
      const chat={Answers:20,SlowAnswer:3,NoMatch:2,Friction:4,AutoCheckError:0,
+       AutoPass:14,AutoWrongAnswer:2,AutoUngraded:refreshed?4:3,IntentMismatch:1,WordingMismatch:0,SourceMismatch:1,
        ClaimsSupported:27,ClaimsContradicted:1,ClaimsUnsubstantiated:2,
        ClaimsMissingCondition:0,ClaimsWrongNumber:0,ClaimsInvalidEvidence:0}
+     const web={entry:15,help:2,guide:1,story:0,about:0,sources:0,privacy:1,how:1,
+       speed_load:10,speed_loadslow:2,speed_compactknown:4,speed_compactslow:2,speed_wideknown:6,speed_wideslow:0}
      return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,
-       chat:days===1?{...chat,ClaimsSupported:null}:days===30?{...chat,Friction:1}:chat,web:null}))}})
+       chat:days===1?{...chat,ClaimsSupported:null,AutoPass:null}:days===30?{...chat,Friction:1,AutoUngraded:6}:chat,
+       web:days===30?null:days===1?{...web,speed_compactknown:1,speed_wideknown:0}:web}))}})
    })
    if(width<=960&&!await inline.first().isVisible())await toggle.click()
    await p.click('header nav a.stats-link')
@@ -799,10 +804,35 @@ async function checkPhoneChat(browser,html){
    assert.match(await live.innerText(),/27 of 30 graded claims had support\.\s*3 lacked full support/)
    assert.deepEqual(await live.locator('.gs-split small').allTextContents(),['16 replies','4 replies'])
    assert.deepEqual(await live.locator('.gs-grid b').allTextContents(),['15%','10%','0%'])
+   assert.match(await live.innerText(),/Both issues affected 1 reply\./)
+   const grades=live.locator('.gs-grades')
+   assert.equal(await grades.locator('small').first().innerText(),'16 of 20 replies graded (80%)')
+   assert.match(await grades.innerText(),/4 without a recorded grade/)
+   assert.deepEqual(await grades.locator('span').allTextContents(),['14 passed','2 flagged','3 ungraded','1 missing'])
+   assert.deepEqual(await grades.locator('rect').evaluateAll(bars=>bars.map(b=>[+b.getAttribute('x'),+b.getAttribute('width'),getComputedStyle(b).stroke])),
+     [[0,14,'none'],[14,2,'none'],[16,3,'none'],[19,1,'none']])
+   assert.equal(await p.locator('.gs-checks dd').nth(1).textContent(),'—')
+   const speed=p.locator('.gs-speed')
+   assert.equal(await speed.locator('strong').innerText(),'80%')
+   assert.match(await speed.innerText(),/8 of 10 timed loads under 3,000 ms/)
+   assert.match(await speed.innerText(),/10 full load times.*20 page loads/)
+   if(width<=850)assert((await speed.boundingBox()).y<(await p.locator('.gs-pages').boundingBox()).y)
+   assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['50%','100%'])
+   assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),['2 of 4','6 of 6'])
    for(const label of ['1 day','30 days','7 days']){
      await p.locator('[data-period]').filter({hasText:label}).press('Enter')
      assert.equal(await p.locator('[data-period][aria-pressed=true]').innerText(),label)
      assert((await p.locator('#gs-window').innerText()).includes(label))
+     const range=await p.locator('.gs-stamp span').innerText()
+     assert.match(range,{'1 day':/Snapshot 18 May 2033/,'30 days':/Snapshot 19 Apr.*18 May 2033/,'7 days':/Snapshot 12.*18 May 2033/}[label])
+     assert(range.endsWith('03:33 UTC'))
+     assert.equal(await grades.count(),label==='7 days'?1:0)
+     if(label!=='7 days')assert.match(await live.innerText(),/Check totals are incomplete/)
+     if(label==='1 day'){
+       assert.deepEqual(await speed.locator('.gs-line b').allTextContents(),['—','—'])
+       assert.deepEqual(await speed.locator('.gs-line small').allTextContents(),['Unavailable','No timings'])
+     }
+     if(label==='30 days')assert.equal(await speed.count(),0)
      assert.equal(await live.locator('.gs-number').innerText(),label==='1 day'?'—':'90%')
      if(label==='1 day')assert.match(await live.innerText(),/Claim totals unavailable/)
      const inconsistent=label==='30 days'
@@ -815,6 +845,16 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.locator('#definitions summary').first().textContent(),'Response Degradation Rate and check errors')
    assert.doesNotMatch(await p.locator('.gs').textContent(),/friction/i)
    assert.equal(await p.locator('.gs-checks details').count(),3)
+   if(width===390){
+     const first=p.locator('.gs-checks summary').first()
+     await first.press('Enter')
+     refreshed=true
+     await p.evaluate(()=>window.dispatchEvent(new Event('online')))
+     await grades.getByText('0 missing',{exact:true}).waitFor()
+     assert(await first.evaluate(el=>el.parentElement.open&&document.activeElement===el))
+     assert.equal(await p.locator('.gs-checks dd').nth(1).textContent(),'87.5%')
+     await first.press('Enter')
+   }
    for(const detail of await p.locator('.gs-checks summary,.gs-browser summary').all()){
      await detail.press('Enter')
      await fit()

@@ -1,6 +1,12 @@
 // Only published totals and reviewed test data belong on this page.
 ;(() => {
- const {review, load, date, library, feedback, hard, report, refreshTotals} = __GEE_STATS__
+ const {review:tests, load:runs, date, library, feedback, hard, report, refreshTotals} = __GEE_STATS__
+ const expand=({keys,rows})=>rows.map(row=>row&&Object.fromEntries(keys.map((key,i)=>[key,row[i]])))
+ const review=expand(tests),load=expand(runs)
+ if(report){
+  const chat=expand(report.chat),web=expand(report.web)
+  report.periods=report.days.map((days,i)=>({days,chat:chat[i],web:web[i]}))
+ }
  const page = document.createElement('div')
  page.className = 'gs'
  document.title = 'Our Stats | Project Gee'
@@ -99,7 +105,8 @@
      ${group(rate+' and check errors',`<p>The rate counts replies that took at least 2,000 ms to prepare or lacked a matching topic. Replies with both issues count once. Check errors mean no verdict. Both rates use all replies reported by browsers.</p>
      <p>Chat covers ProjectGee.com and the founder’s site through the time shown, including the partial UTC day. Reports may repeat, arrive late or include bots. Validation runs are excluded. We need five replies to show totals. A dash means missing data or an unavailable rate.</p>`)}
      ${group('Answers, claims and feedback',`<p>Low scores pass at most two of four structural checks. Flags record the first mismatch. Pass rates use only graded replies with consistent totals. Ungraded replies include check errors.</p>
-     <p>One draft can make several claims. Support counts all graded claims, even in withheld drafts. It can’t prove accuracy or completeness. Ratings and problem reports are separate.</p>`)}
+     <p>Passed and flagged replies have grades. Ungraded means the checker gave no grade. Missing is the gap between the reply count and all three reported outcomes. We don’t know why.</p>
+     <p>Support includes all graded claims, even in withheld drafts. One draft can make several claims. Support alone can’t prove accuracy or completeness. Ratings and problem reports are separate.</p>`)}
      ${group('Website activity and privacy',`<p>ProjectGee.com loads include reloads and reported restores. How Gee Works and Our Stats share a route. All-time entry loads cover both sites and refresh every 5,000 ms without adding visits. Neither count measures unique visitors.</p>
      <p>Browser reports cover participating page loads. A compact screen is at most 760 pixels wide. Automated traffic is estimated from browser signals. Each source ID and address counts once, even if several entries use it.</p>
      <p>These totals contain no conversations, visitor identifiers, logs or individual events. <a href="/rights/privacy">Privacy and page counts</a></p>`)}
@@ -135,6 +142,26 @@
   [labels[key],key==='Confidence'?pct(data.Confidence,100*data.Answers):fmt(data[key]),test?key:''])
  const bar=(label,n,total)=>`<div class="gs-line"><span>${label}</span><b>${fmt(n)}</b>${meter(n,total)}</div>`
  const empty=message=>`<p class="gs-empty">${message}</p>`
+ function outcomes(c,graded){
+  const n=c.Answers,counts=[c.AutoPass,c.AutoWrongAnswer,c.AutoUngraded],known=sum(counts)
+  if(known===null||known>n||valid(c.AutoCheckError)&&c.AutoCheckError>c.AutoUngraded)
+   return empty('Check totals are incomplete or don’t add up. See Answer checks.')
+  counts.push(n-known)
+  const names=['passed','flagged','ungraded','missing']
+  let x=0
+  const bars=counts.map(value=>{
+   const rect=`<rect x="${x}" width="${value}" height="1"/>`
+   x+=value
+   return rect
+  })
+  return `<div class="gs-grades">
+   <div><h3>Automatic checks</h3><small>${fmt(graded)} of ${fmt(n)} replies graded (${pct(graded,n)})</small>
+    <small>${fmt(n-graded)} without a recorded grade</small></div>
+   <div><svg viewBox="0 0 ${n} 1" preserveAspectRatio="none" aria-hidden="true">${bars.join('')}</svg>
+    <div>${counts.map((v,i)=>`<span>${fmt(v)} ${names[i]}</span>`).join('')}</div>
+    ${known<n?'<small>Missing means no status was reported.</small>':''}</div>
+  </div>`
+ }
  function chat(c){
   const box=find('.gs-live'),folds=find('.gs-checks')
   if(!c||!valid(c.Answers)||c.Answers<5){
@@ -147,6 +174,7 @@
   const claims=sum([c.ClaimsSupported,c.ClaimsContradicted,c.ClaimsUnsubstantiated,c.ClaimsMissingCondition,c.ClaimsWrongNumber,c.ClaimsInvalidEvidence])
   const graded=sum([c.AutoPass,c.AutoWrongAnswer])
   const checked=sum([graded,c.AutoUngraded])===n&&c.AutoWrongAnswer===sum([c.IntentMismatch,c.WordingMismatch,c.SourceMismatch])
+   &&(!valid(c.AutoCheckError)||c.AutoCheckError<=c.AutoUngraded)
   const support=claims?`${fmt(c.ClaimsSupported)} of ${fmt(claims)} graded claims had support.<br>${fmt(claims-c.ClaimsSupported)} lacked full support.`:
    claims===0?'No claims graded.':'Claim totals unavailable.'
   const replies=x=>valid(x)?fmt(x)+(x===1?' reply':' replies'):'—'
@@ -169,11 +197,11 @@
      ${tile('No topic match',pct(miss,n),replies(miss))}
      ${tile('Check errors',pct(c.AutoCheckError,n),replies(c.AutoCheckError))}
     </div>
-    <small>Slow replies took at least 2,000 ms to prepare. Replies with both issues count once. Check errors mean the checker stopped without a verdict.</small>
+    <small>Slow replies took at least 2,000 ms to prepare. ${ok&&slow+miss>f?'Both issues affected '+replies(slow+miss-f)+'. Each counts once. ':''}Check errors mean no verdict.</small>
    </div>
-  </div>`
+  </div>${outcomes(c,graded)}`
   fillGroups(folds,
-   group('Answer checks',table([[rate,ok?pct(f,n):'—'],['Pass rate',checked?pct(c.AutoPass,graded):'—'],...measures(c,0,14)]),fmt(c.AutoPass)+' passed · '+fmt(c.AutoWrongAnswer)+' flagged · '+fmt(c.AutoUngraded)+' ungraded')+
+   group('Answer checks',table([[rate,ok?pct(f,n):'—'],['Pass rate among graded replies',checked?pct(c.AutoPass,graded):'—'],...measures(c,0,14)]),'Timing, scores and flags')+
    group('Claims and evidence',table(measures(c,14,27)),fmt(c.ClaimsSupported)+' supported · '+fmt(c.ClaimRepliesBlocked)+' drafts blocked')+
    group('Ratings and reports',table(measures(c,27,35)),!valid(c.RatedAnswer)&&!valid(c.BugReports)?'No data':fmt(c.RatedAnswer)+' ratings · '+fmt(c.BugReports)+' reports'))
  }
@@ -188,17 +216,28 @@
    return
   }
   const by=(key,names)=>names.map((label,i)=>[label,fmt(w['traffic_'+key+i])])
-  const timing=(label,key)=>{
-   const n=w['speed_'+key+'slow'],t=w['speed_'+key+(['compact','wide'].includes(key)?'known':'')]
-   return [label,valid(n)&&valid(t)&&n<=t?fmt(n)+' / '+fmt(t):'—']
+  const times=key=>{
+   const slow=w['speed_'+key+'slow'],n=w['speed_'+key+(['compact','wide'].includes(key)?'known':'')]
+   return {slow,n,fast:valid(slow)&&valid(n)&&slow<=n?n-slow:null}
   }
+  const timing=(label,key)=>{
+   const {slow,n,fast}=times(key)
+   return [label,fast===null?'—':fmt(slow)+' / '+fmt(n)]
+  }
+  const screen=(label,key)=>{
+   const {fast,n}=times(key)
+   return `<div class="gs-line"><span>${label}<small>${fast===null?'Unavailable':n?fmt(fast)+' of '+fmt(n):'No timings'}</small></span><b>${pct(fast,n)}</b>${meter(fast,n)}</div>`
+  }
+  const {fast,n}=times('load')
   box.innerHTML=`<div class="gs-pair">
    <div class="gs-pages"><h3>${fmt(total)} page loads</h3>
     ${values.map(([name,value])=>bar(name,value,total)).join('')}</div>
    <div class="gs-speed"><h3>Page speed</h3>
-    <strong>${valid(w.speed_loadslow)&&valid(w.speed_load)?pct(w.speed_load-w.speed_loadslow,w.speed_load):'—'}</strong>
-    <small>under 3,000 ms · ${fmt(w.speed_load)} timed loads</small>
-    ${table([timing('First byte ≥ 800 ms','first'),timing('First paint ≥ 1,800 ms','paint'),timing('Page ready ≥ 2,000 ms','dom'),timing('Full load ≥ 3,000 ms','load')])}</div>
+    <strong>${pct(fast,n)}</strong>
+    <small>${fast===null?'Full load times unavailable':n?fmt(fast)+' of '+fmt(n)+' timed loads under 3,000 ms':'No full load times reported'}</small>
+    ${screen('Compact screens','compact')}${screen('Wide screens','wide')}
+    ${table([timing('First response ≥ 800 ms','first'),timing('First content ≥ 1,800 ms','paint'),timing('Page ready ≥ 2,000 ms','dom'),timing('Full load ≥ 3,000 ms','load')])}
+    <small>${valid(n)?'Browsers reported '+fmt(n)+' full load times. ':''}The site counted ${fmt(total)} page loads separately. Some browsers skip timing reports for privacy.</small></div>
   </div>`
   fillGroups(folds,
    group('Traffic sources',table([...by('src',['Unknown','Direct','Same origin','Same site','External','Founder’s site']),
@@ -218,10 +257,11 @@
   chat(p.chat)
   website(p.web)
 
-  const time=new Date(snapshot.at*1000).toISOString()
-  const dates=new Date(snapshot.at*1000).toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
-  find('#gs-window').textContent='ProjectGee.com · '+periods[i]+' · '+dates+' at '+time.slice(11,16)+' UTC'
-  stamp.textContent='Both sites · '+(retry.hidden?'Snapshot':'Last snapshot')+' '+dates+' at '+time.slice(11,16)+' UTC'
+  const end=new Date(snapshot.at*1000)
+  const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+  const range=dates.formatRange(end-(p.days-1)*86400000,end)+' through '+end.toISOString().slice(11,16)+' UTC'
+  find('#gs-window').textContent='ProjectGee.com · '+periods[i]+' · '+range
+  stamp.textContent='Both sites · '+(retry.hidden?'Snapshot':'Last snapshot')+' '+range
  }
  list('[data-period]').forEach((button,i)=>button.onclick=()=>showPeriod(i))
  showPeriod(period)
@@ -273,8 +313,10 @@
  find('.gs-review').addEventListener('toggle',updateMore,true)
  function fillGroups(box,content){
   const open=Array.from(box.children,d=>d.open)
+  const focus=Array.from(box.children).findIndex(d=>d.contains(document.activeElement))
   box.innerHTML=content
   open.forEach((v,i)=>{if(box.children[i])box.children[i].open=v})
+  box.children[focus]?.querySelector('summary').focus({preventScroll:true})
  }
 
  function showTest(i){
