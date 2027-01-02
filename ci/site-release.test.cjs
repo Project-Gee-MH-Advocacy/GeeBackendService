@@ -41,6 +41,9 @@ test('manual website jobs match both trust policies', () => {
   assert.doesNotMatch(file,/pull_request|workflow_run:|push:|schedule:|secrets: inherit|GeePrivateBackend/)
   assert.equal(file.match(/id-token: write/g).length,3)
   assert.equal(file.match(/node ci\/site-release.cjs guard/g).length,4)
+  const build = file.slice(0,file.indexOf('\n  alpha:'))
+  assert.match(build,/digest=\$\(node ci\/site-release\.cjs digest[^]*bash ci\/release\.sh rehearse alpha --source website[^]*uses: actions\/upload-artifact/)
+  assert.doesNotMatch(build,/id-token: write/)
   for (const [,action] of file.matchAll(/uses: (\S+)/g)) assert.match(action,/@[a-f0-9]{40}$/)
   for (const name of ['stage-stack','production-access']) {
     const policy = fs.readFileSync('ci/'+name+'.yml','utf8')

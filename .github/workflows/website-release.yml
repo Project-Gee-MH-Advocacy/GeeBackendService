@@ -57,6 +57,9 @@ jobs:
           bash outputs/AWS/gee-com/build.sh patient "$RUNNER_TEMP/site/gee-com.html" --match-page "$RUNNER_TEMP/live.html"
           bash outputs/AWS/gee-com/build.sh founder "$RUNNER_TEMP/site/public.zip"
           digest=$(node ci/site-release.cjs digest "$RUNNER_TEMP/site")
+          # Validate the actual HTML, CSS, SVG and catalogues before upload or cloud access.
+          bash ci/release.sh rehearse alpha --source website --sha "$GITHUB_SHA" \
+            --digest "$digest" --folder "$RUNNER_TEMP/site" --output "$RUNNER_TEMP/rehearsal"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         id: upload

@@ -1185,7 +1185,7 @@ body.gee-open>.gee-preview{--inset:clamp(12px,3vw,28px);display:flex;flex-direct
 .gp-compose textarea::placeholder{color:#405f6b;opacity:1}
 #gp-keys{position:absolute;bottom:15px;left:21px;color:#506975;font:.8125rem/1.4 system-ui;pointer-events:none}
 .gp-compose textarea:is([aria-keyshortcuts],:not(:placeholder-shown))+#gp-keys{display:none}
-@container (width < 16rem){#gp-keys{display:none}}
+@container (16rem > width){#gp-keys{display:none}}
 .gp-compose .gp-send{
  display:grid;place-content:center;justify-items:center;gap:3px;min-width:76px;min-height:76px;
  padding:6px;border:0;border-radius:5px;background:#00675f;color:white;font:650 .9rem/1.15 system-ui;transition:none
