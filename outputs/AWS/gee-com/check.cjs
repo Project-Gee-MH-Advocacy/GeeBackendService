@@ -166,11 +166,11 @@ async function checkPhoneChat(browser,html){
  await checkPhoneChat(browser,static)
  assert.doesNotMatch(essay, /<article id="how-it-works">|function mountKnowledgeBase\(/)
  const errors=[]
- // Production colours in button order: rights, human help, chat.
+ // Keep the original colours as stops in each stronger gradient.
  const landingPalette=[
-   ['rgb(243, 249, 249), rgb(220, 235, 237)','rgb(18, 56, 73)','rgb(145, 175, 182)'],
-   ['rgb(38, 100, 114), rgb(25, 78, 91)','rgb(255, 255, 255)','rgb(25, 78, 91)'],
-   ['rgb(25, 61, 84), rgb(11, 38, 58)','rgb(255, 255, 255)','rgb(11, 38, 58)']
+   ['rgb(243, 249, 249), rgb(220, 235, 237) 58%, rgb(190, 220, 225)','rgb(18, 56, 73)','rgb(119, 157, 165)'],
+   ['rgb(43, 118, 130), rgb(38, 100, 114) 35%, rgb(25, 78, 91) 78%, rgb(16, 63, 78)','rgb(255, 255, 255)','rgb(25, 78, 91)'],
+   ['rgb(42, 85, 113), rgb(25, 61, 84) 40%, rgb(11, 38, 58)','rgb(255, 255, 255)','rgb(11, 38, 58)']
  ].map(([tones,color,borderColor])=>({
    backgroundImage:'linear-gradient(90deg, '+tones+')',color,borderColor,borderRadius:'5px'
  }))
@@ -362,7 +362,7 @@ async function checkPhoneChat(browser,html){
      const {backgroundImage,color,borderColor,borderRadius}=getComputedStyle(link)
      return {backgroundImage,color,borderColor,borderRadius}
    }))
-   assert.deepEqual(landingButtons,landingPalette,'Match production colours and 5px corners at '+width)
+   assert.deepEqual(landingButtons,landingPalette,'Keep the same gradients and 5px corners at '+width)
    assert(rights.height>=48 && advocate.height>=44)
    assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
    if(width>960){
