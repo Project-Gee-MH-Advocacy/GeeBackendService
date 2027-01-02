@@ -342,24 +342,19 @@ async function checkPhoneChat(browser,html){
    const cover=p.locator('main .essay-cover')
    assert.equal(await cover.locator('h1').textContent(),'My story. My mission.')
    assert.equal(await cover.locator('time').getAttribute('datetime'),'2026-12-30')
-   assert(await p.locator('main .gee-story').evaluate(article=>{
-     const bounds=selector=>article.querySelector(selector).getBoundingClientRect()
-     const text=bounds('.essay-opening')
-     const tools=article.querySelector('.essay-tools')
-     return tools.scrollWidth<=tools.clientWidth+1 && ['.essay-tools','.essay-cover','.essay-cover>img'].every(selector=>{
-       const box=bounds(selector)
-       return Math.abs(box.left-text.left)<1 && Math.abs(box.right-text.right)<1
-     })
-   }),'Align the cover and reading controls with the story text at '+width+'px')
    assert(await cover.evaluate(async el=>{
      const art=el.querySelector('img'),copy=el.querySelector('.essay-title')
      await art.decode()
      const image=art.getBoundingClientRect(),title=copy.getBoundingClientRect()
+     const frame=el.getBoundingClientRect(),fade=getComputedStyle(el,'::after').backgroundImage
+     const stacked=title.bottom<=image.top+1,tools=el.parentElement.querySelector('.essay-tools')
+     if(tools.scrollWidth>tools.clientWidth+1)return false
+     if(Math.abs(image.width-frame.width)>1 || (innerWidth>=1024 && Math.abs(frame.width-844)>1))return false
+     if(stacked ? fade!=='none' : !fade.includes('50%'))return false
      return art.src.startsWith('data:image/jpeg;base64,')&&art.alt.includes('cats')&&
        art.naturalWidth===3*art.naturalHeight&&copy.scrollWidth<=copy.clientWidth+1&&
-       (title.bottom<=image.top+1||title.right<=image.left+image.width*.49)&&
-       (innerWidth<1024||title.top>=image.top-1 && title.bottom<=image.bottom+1)
-   }),'Keep the story heading clear of the illustration at '+width+'px')
+       (stacked||title.right<=image.left+image.width*.49)
+   }),'Keep the wide cover and centre the fade only behind the side-by-side title at '+width+'px')
    await checkNewTabIcons(p)
    await checkVisibleButton(p,'main a.story-code')
    await checkVisibleButton(p,'main .story-guide a')
