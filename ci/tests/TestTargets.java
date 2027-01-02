@@ -370,6 +370,57 @@ final class TestTargets extends TestRelease {
                 new Aws.Response(200,changed(good,"x-amz-function-error","Unhandled"),bytes(json))))
             reject(() -> SiteTargets.checkReceipt(invalid,ARN,PATIENT_ID,TOKEN));
     }
+    private static void retryTests(Map<String,byte[]> files) throws Exception {
+        var headers=Map.of("x-amz-executed-version","12","x-amz-function-error","Unhandled");
+        var trace=List.of("Aws.exchange(Aws.java:165)","Aws.request(Aws.java:169)","Aws.call(Aws.java:205)",
+                "ReleaseCloud.describe(ReleaseCloud.java:51)","ReleaseCloud.stack(ReleaseCloud.java:56)",
+                "PageSwitch.switchPage(PageSwitch.java:26)","PageSwitch.handleRequest(PageSwitch.java:10)");
+        String error=Json.stringify(Map.of("errorType","Aws$Failure","errorMessage","AWS operation failed (0)","stackTrace",trace));
+        var readFailure=new Aws.Response(200,headers,bytes(error));
+        ok(SiteTargets.failedStackRead(readFailure,ARN));
+        for (var invalid : List.of(new Aws.Response(202,headers,bytes(error)),
+                new Aws.Response(200,changed(headers,"x-amz-executed-version","11"),bytes(error)),
+                new Aws.Response(200,Map.of("x-amz-executed-version","12"),bytes(error)),
+                new Aws.Response(200,headers,null),new Aws.Response(200,headers,new byte[8193])))
+            ok(!SiteTargets.failedStackRead(invalid,ARN));
+        for (String wrong : List.of(error.replace("Aws$Failure","Other"),error.replace("(0)","(403)"),
+                error.replace(Json.stringify(trace),"[]"),error.replace("ReleaseCloud.describe","ReleaseCloud.updatePage"),
+                error.replace("PageSwitch.handleRequest","PageSwitch.other")))
+            ok(!SiteTargets.failedStackRead(new Aws.Response(200,headers,bytes(wrong)),ARN));
+        reject(() -> SiteTargets.failedStackRead(new Aws.Response(200,headers,bytes("{")),ARN));
+        for (String scenario : List.of("cold","twice","drift","replaced","write","restore")) {
+            var cloud=new Cloud() {
+                int calls;
+                Map<String,String> first;
+                @Override Aws.Response invoke(String arn,Map<String,String> request) {
+                    ok(ARN.equals(arn));
+                    if (scenario.equals("restore") && switches==0) return super.invoke(arn,request);
+                    if (++calls==1) {
+                        first=Map.copyOf(request);
+                        if (scenario.equals("drift")) params.put("Daily","changed");
+                        if (scenario.equals("replaced")) objects.get(OLD).headers().put("etag","changed");
+                        if (scenario.equals("write")) return new Aws.Response(200,headers,
+                                bytes(error.replace("ReleaseCloud.describe","ReleaseCloud.updatePage")));
+                        return readFailure;
+                    }
+                    ok(calls==2 && first.equals(request));
+                    if (scenario.equals("twice")) return readFailure;
+                    return super.invoke(arn,request);
+                }
+            };
+            if (scenario.equals("cold")) {
+                cloud.publish(files);
+                ok(cloud.calls==2 && cloud.switches==1 && cloud.changes.equals(List.of(pageKey(files.get(PAGE)),"switch")));
+            } else if (scenario.equals("restore")) {
+                cloud.fail="probe";
+                reject(() -> cloud.publish(files),"Preview failed");
+                ok(cloud.calls==2 && cloud.switches==2 && cloud.latest.endsWith("-restore") && OLD.equals(cloud.params.get("PageKey")));
+            } else {
+                reject(() -> cloud.publish(files));
+                ok(cloud.calls==(scenario.equals("twice")?2:1) && cloud.switches==0);
+            }
+        }
+    }
     private static void commands(Path tmp) throws Exception {
         reject(() -> Release.execute(new String[]{"rehearse","alpha","--sha",SHA,"--folder","unused"},
                 Map.of(),null,null,synthetic,null),"Expected a SHA-256 digest");
@@ -639,6 +690,7 @@ final class TestTargets extends TestRelease {
         switchTests();
         commands(tmp);
         var files=all();
+        retryTests(Map.of(PAGE,files.get(PAGE)));
         inspectionChecks(tmp,files);
         publicChecks(files);
         assetRecovery();

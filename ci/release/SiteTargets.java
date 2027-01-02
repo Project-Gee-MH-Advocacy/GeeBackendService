@@ -172,11 +172,38 @@ final class SiteTargets extends ReleaseSupport {
                 Map.of("accepted",true,"stack_id",id,"token",token).equals(Json.parse(text(r.body()))),
                 "Mismatched switch receipt.");
     }
+    // Only a synchronous failure inside the pinned switcher's DescribeStacks is
+    // unambiguous. Never replay a lost response, a write failure or a bad receipt.
+    static boolean failedStackRead(Aws.Response r, String arn) {
+        if (r.status()!=200 || !arn.substring(arn.lastIndexOf(':')+1).equals(r.header("x-amz-executed-version"))
+                || !Set.of("Handled","Unhandled").contains(r.headers().getOrDefault("x-amz-function-error",""))
+                || r.body()==null || r.body().length>8192) return false;
+        var error = object(Json.parse(text(r.body())));
+        if (!"Aws$Failure".equals(error.get("errorType"))
+                || !"AWS operation failed (0)".equals(error.get("errorMessage"))) return false;
+        var trace = list(error.get("stackTrace"));
+        var frames = List.of("Aws.exchange","Aws.request","Aws.call","ReleaseCloud.describe",
+                "ReleaseCloud.stack","PageSwitch.switchPage","PageSwitch.handleRequest");
+        if (trace.size()<frames.size()) return false;
+        for (int i=0;i<frames.size();i++) {
+            String method = frames.get(i);
+            String prefix = method+"("+method.substring(0,method.indexOf('.'))+".java:";
+            if (!string(trace.get(i)).matches(java.util.regex.Pattern.quote(prefix)+"[0-9]+\\)")) return false;
+        }
+        return true;
+    }
     private void switchPage(String key, String requestToken) throws Exception {
         var web = stacks.get(PATIENT);
         var request = Map.of("stack_id",web.id(),"previous_key",web.params().get("PageKey"),
                 "page_key",key,"token",requestToken);
-        checkReceipt(cloud.invoke(arn,request),arn,web.id(),requestToken);
+        var reply = cloud.invoke(arn,request);
+        if (failedStackRead(reply,arn)) {
+            stable();
+            require(old.get(PAGE).same(get(PAGE,pageKey(old.get(PAGE).data))), "Prior page changed before retry.");
+            System.out.println("Page switch stack read failed before update. Retrying once.");
+            reply = cloud.invoke(arn,request);
+        }
+        checkReceipt(reply,arn,web.id(),requestToken);
         cloud.await(web.id());
         var current = stack(PATIENT);
         require(current.equals(web.updated(key,current.stamp())) && requestToken.equals(cloud.latestToken(web.id())),
