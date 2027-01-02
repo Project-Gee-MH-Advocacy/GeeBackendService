@@ -941,7 +941,7 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .chat-stream>*{flex:none}
 .chat-hello{
  --pad:clamp(16px,4vw,28px);
- padding:var(--pad) var(--pad) 0;border-radius:22px 22px 0 0;overflow:hidden;
+ padding:var(--pad) var(--pad) 0;border-radius:8px 8px 0 0;overflow:hidden;
  background:linear-gradient(90deg,#fff,#ffffffed 44%,#fff0 90%),var(--landscape) 70% 78%/cover var(--paper)
 }
 .chat-hello h3{font:650 clamp(32px,2.25rem,44px)/1.1 system-ui;letter-spacing:-.045em;color:var(--deep);margin:0 0 7px}
@@ -968,7 +968,7 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 /* Patient send times, Gee's replies and optional supporting material. */
 .speaker{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .8em;font-size:.88em;line-height:1.5;margin-bottom:.3em}
 .speaker time{font-variant-numeric:tabular-nums;font-size:.94em;font-weight:450}
-.patient-bubble .speaker{margin:0;font-size:inherit}
+.patient-bubble .speaker{margin:0 .5em 0 0;font-size:inherit}
 .gee-bubble .speaker{color:#125441}
 .gee-turn .answer-label .speaker{margin:0;letter-spacing:normal}
 .gee-bubble .answer-head .fact-checker-confidence{background:transparent}
@@ -982,28 +982,27 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .gee-busy .turn-cue{color:#405f6b}
 .gee-busy .chat-prompts,.chat-prompts:empty{display:none}
 .patient-bubble{
- display:flex;align-items:center;flex-wrap:wrap;justify-content:end;gap:2px 12px;font-size:.8125em;
- margin:0 4px 10px;overflow-wrap:anywhere;color:#516a78
+ display:flex;align-items:center;flex-wrap:wrap;justify-content:end;gap:0 .35em;
+ font:clamp(.75rem,3.6vw,.8125rem)/1.35 Arial,sans-serif;
+ margin:0 0 10px;overflow-wrap:anywhere;color:#516a78
 }
 .chat-log .patient-bubble .show-message{
- min-height:44px;margin:0;background:none;border:0;padding:0 2px;
- font:600 1em/1.35 system-ui;color:#00675f;text-decoration:underline;text-underline-offset:3px;cursor:pointer
+ min-height:44px;margin:0;background:none;border:0;padding:0;
+ font:inherit;font-weight:600;color:#00675f;text-decoration:underline;text-underline-offset:3px;cursor:pointer
 }
 .sent-message{color:var(--deep);white-space:pre-wrap;font-size:1.18em;text-align:right}
-.patient-bubble:has(.show-message){margin-bottom:4px}
+.patient-bubble:has(.show-message){margin-bottom:0}
 @media(max-width:540px){
- .patient-bubble:has(.show-message){
-  display:grid;grid-template-columns:auto fit-content(42%);gap:0 10px;justify-items:end;line-height:1.3
- }
- .chat-log .patient-bubble .show-message{grid-area:1/2/3;padding-top:1.45em}
- .patient-bubble .speaker{justify-content:end}
+ /* Share the button's top padding with the byline, even if the button wraps. */
+ .patient-bubble:has(.show-message) .speaker{flex-basis:100%;justify-content:end;margin:0 0 -7px}
+ .patient-bubble:has(.show-message) :is(.privacy-note,.sent-message){margin-block:7px}
 }
 .privacy-note{display:flex;gap:.4em;align-items:center}
 .privacy-note:before{content:"";flex:none;width:1em;height:1em;background:currentColor;
  clip-path:polygon(15% 41%,25% 41%,25% 26%,30% 14%,40% 6%,50% 4%,60% 6%,70% 14%,75% 26%,75% 41%,64% 41%,64% 26%,60% 19%,50% 15%,40% 19%,36% 26%,36% 41%,85% 41%,85% 94%,15% 94%)}
 .chat-exchange .gee-bubble{
  container-type:inline-size;
- background:#e1f6e8;border-radius:22px;overflow-wrap:anywhere;
+ background:#e1f6e8;border-radius:8px;overflow-wrap:anywhere;
  padding:6px clamp(16px,3vw,24px) 2px
 }
 .chat-exchange+.chat-exchange{margin-top:24px}
@@ -1070,12 +1069,13 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .chat-log details[open]>summary:not(.fact-checker-heading)::before{transform:rotate(45deg)}
 .chat-log .ai-request:has(.direct-source) .ai-status,.chat-log .ai-waiting{color:#183846;font-size:1.06em}
 .gee .ask-area{
+ container-type:inline-size;
  max-height:calc(var(--visible-height,100dvh) * .6);overflow:auto;
  flex:none;padding:14px max(var(--right),var(--line)) var(--bottom) max(var(--left),var(--line));
  gap:8px
 }
 .composer{
- display:flex;align-items:end;gap:2px;padding:5px;border:1px solid #8ba5ab;border-radius:30px;
+ display:flex;align-items:end;gap:2px;padding:5px;border:1px solid #8ba5ab;border-radius:10px;
  box-shadow:0 3px 14px #1238490c
 }
 .composer:has(textarea:focus){outline:2px solid var(--teal);outline-offset:-2px}
@@ -1088,12 +1088,12 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
 @media(max-height:420px),(pointer:coarse){#send-keys{display:none}}
 .gee .ask-area textarea{
  field-sizing:content;margin:0;min-height:min(2lh + 28px,var(--visible-height,100dvh) * .3);max-height:min(5lh + 28px,var(--visible-height,100dvh) * .3);
- padding:13px 16px;background:white;border:1px solid transparent;border-radius:24px;outline:none;
+ padding:13px 16px;background:white;border:1px solid transparent;border-radius:5px;outline:none;
  font-size:max(16px,1rem);line-height:1.5;overflow-y:auto
 }
 .ask-area .send-question{
  display:grid;place-content:center;justify-items:center;gap:3px;min-width:76px;min-height:76px;
- padding:6px;border-radius:24px;background:var(--teal);color:white;font:650 .9rem/1.15 system-ui
+ padding:6px;border-radius:5px;background:var(--teal);color:white;font:650 .9rem/1.15 system-ui
 }
 .send-question svg{width:32px;height:32px;fill:currentColor;stroke:none}
 .ask-area .send-question:disabled{background:#edf3f4;color:#486471}
@@ -1103,7 +1103,7 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
 }
 .send-question:enabled:active{box-shadow:inset 0 2px 5px #002b3659}
 @media(forced-colors:active){.send-question{border:1px solid}}
-.gee .ask-area small{width:100%;text-align:center;font-size:clamp(13px,.8rem,17px);text-wrap:balance;line-height:1.35}
+.gee .ask-area small{width:100%;text-align:center;font:400 clamp(.625rem,3.5cqi,.8125rem)/1.4 Arial,sans-serif;letter-spacing:-.01em;text-wrap:balance}
 @media(max-width:679px){
  .chat-hello{--pad:14px;background-position:center,69% calc(100% - 42px)}
  .chat-hello .about-chat{margin-top:12px;padding-top:10px}

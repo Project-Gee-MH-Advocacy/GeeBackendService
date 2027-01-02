@@ -229,15 +229,20 @@ function startQuestions(page,countAnswer,activity){
   const note=node('div',redacted,'privacy-note')
   patient.append(byline('Patient',sentAt),note)
   if(message){
-   const toggle=node('button','Show message','show-message')
+   const toggle=node('button','','show-message')
    toggle.type='button'
-   toggle.setAttribute('aria-expanded','false')
    patient.setAttribute('aria-live','off')
+   function label(open){
+    const action=open?'Hide message':'Show message'
+    toggle.textContent=' ('+action.toLowerCase()+')'
+    toggle.setAttribute('aria-label',action)
+    toggle.setAttribute('aria-expanded',String(open))
+   }
+   label(false)
    function display(open){
     note.className=open?'sent-message':'privacy-note'
     note.textContent=open?message:redacted
-    toggle.textContent=open?'Hide message':'Show message'
-    toggle.setAttribute('aria-expanded',String(open))
+    label(open)
     hideMessage=open?()=>display(false):null
    }
    toggle.onclick=()=>{

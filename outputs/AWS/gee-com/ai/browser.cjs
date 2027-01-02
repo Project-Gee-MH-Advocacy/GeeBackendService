@@ -137,7 +137,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.equal(await p.locator('dialog .chat-log :is(.patient-summary,.chat-question,.hidden-message,h3:not(.answer-label))').count(),0)
     const patient=p.locator('dialog .chat-exchange').last().locator('.patient-bubble')
     const toggle=patient.locator('.show-message')
-    const action=await toggle.count()?'Show message':''
+    const action=await toggle.count()?' (show message)':''
     assert.equal(await patient.textContent(),'Patient'+await patient.locator('time').textContent()+'Message redacted for privacy'+action)
     if(action)assert.equal(await toggle.getAttribute('aria-expanded'),'false')
     assert.doesNotMatch(await p.locator('dialog .chat-log').textContent(),/In short, “|Your topic:|How can Gee help\?/)
