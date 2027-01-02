@@ -574,20 +574,22 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  display:flex;align-items:center;justify-content:center;gap:8px;
  width:auto;min-width:0;min-height:48px;padding:10px 6px;
  font:600 .94rem/1.28 system-ui,sans-serif;letter-spacing:-.015em;
- border-radius:4px;box-shadow:0 2px 4px #0c30460d;text-align:center;text-decoration:none;
- background:#fffefa linear-gradient(90deg,#fffefa,#e0f4ef);border:1px solid #5e9188;color:var(--teal)
+ border-radius:5px;box-shadow:none;text-align:center;text-decoration:none;
+ --tones:#266472,#194e5b;
+ background:linear-gradient(90deg,var(--tones));border:1px solid #194e5b;color:white
 }
 .hero .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}
 .hero .actions .primary{
- grid-column:1/-1;min-height:54px;border-color:var(--teal);color:white;font-size:1.07rem;
- background:var(--teal) linear-gradient(90deg,#08796f,#00525a);box-shadow:0 3px 8px #064d5326
+ grid-column:1/-1;min-height:54px;font-size:1.07rem;
+ --tones:#f3f9f9,#dcebed;border-color:#91afb6;color:#123849
 }
 .hero .actions .primary svg{display:block;width:1.15em;height:1.15em}
-.hero .actions .secondary small{border-radius:4px;padding:2px 4px;border:1px solid #78aaa0;letter-spacing:.01em;font:700 .75rem/1 system-ui}
-.hero .actions a:hover{box-shadow:inset 0 0 0 2px currentColor;text-decoration:underline}
+.hero .actions .secondary{--tones:#193d54,#0b263a;border-color:#0b263a}
+.hero .actions .secondary small{border-radius:4px;padding:2px 4px;border:1px solid #ffffff80;letter-spacing:.01em;font:700 .75rem/1 system-ui}
+.hero .actions a:hover{background-image:linear-gradient(#001b2912,#001b2912),linear-gradient(90deg,var(--tones));text-decoration:underline}
 .chat-prompts button:focus-visible{outline:3px solid #0e5069;outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){
- .hero .actions a{transition:transform .16s ease,box-shadow .16s ease}
+ .hero .actions a{transition:transform .16s ease}
  .hero .actions a:hover{transform:translateY(-2px)}
  .hero .actions a:active{transform:translateY(0)}
 }
