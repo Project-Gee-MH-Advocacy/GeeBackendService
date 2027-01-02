@@ -417,6 +417,10 @@ async function checkPhoneChat(browser,html){
      const thread=section.getByRole('group',{name:'15 messages between Gabriel and Grace'})
      await checkThread(thread,15)
      assert.equal(await link.textContent(),'Read 15 messages')
+     const preview=reader.locator('#december-22-messages')
+     const messages=await thread.locator('p span').allTextContents()
+     assert.deepEqual(await preview.locator('p span').allTextContents(),[messages[0],messages[4]])
+     assert.equal(await preview.locator('.message-gap').textContent(),'3 messages in between')
      assert.equal(await thread.locator('p span').last().textContent(),'Ok ill call then')
      assert.match(await section.innerText(),/File \[number withheld\]/)
     }else{

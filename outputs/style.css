@@ -793,6 +793,8 @@ main article.gee-story figure.dec22{break-inside:avoid}
 .gee-story .dec22 small{display:block;font-size:.875em;font-weight:450;letter-spacing:normal;text-transform:none;color:#61646b}
 .gee-story .dec22 time{display:block;font:500 .8em/1.4 system-ui;text-transform:uppercase;color:#65676e}
 .gee-story .dec22 figcaption time{margin-top:8px}
+.gee-story .dec22 .message-gap{display:flex;align-items:center;gap:.75em;margin:12px 0;font-size:.82em}
+.dec22 .message-gap::before,.dec22 .message-gap::after{content:"";flex:1;border-top:1px solid #e6e7ec}
 main article.gee-story .dec22 p{
  margin:10px 0 0;font:400 clamp(16px,2.6cqi,17px)/1.35 system-ui,sans-serif;
  text-align:left;text-wrap:pretty;break-inside:avoid

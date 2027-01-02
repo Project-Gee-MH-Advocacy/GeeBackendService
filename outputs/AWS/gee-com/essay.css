@@ -24,7 +24,7 @@ main article.gee-story .source-intro time{font:500 1rem/1.5 system-ui;color:#465
 main article.gee-story .source-intro p{margin:.85em auto 0;max-width:39ch;text-align:center;font:italic clamp(17px,3cqi,21px)/1.5 Georgia,serif;color:#3d585e;text-wrap:pretty}
 main article.gee-story .story-source .dec22{margin:0 auto 2em}
 main article.gee-story .dec22 .reply-link{
- display:block;font:400 .86em/1.4 system-ui;color:#595c65;border-inline-start:2px solid #c8ccd5;
+ display:block;font:400 .95em/1.4 system-ui;color:#595c65;border-inline-start:2px solid #c8ccd5;
  margin:3px .7em 5px;padding-inline-start:.6em
 }
 main article.gee-story .source-end{border-top:1px solid #cbdfd9;padding-top:1.15em}
