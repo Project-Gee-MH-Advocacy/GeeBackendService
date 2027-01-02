@@ -6,7 +6,7 @@ public final class OutputsAwsGeeComBuildShTest {
                     "outputs/AWS/chat-opening.js",
                     "outputs/AWS/evidence.json", "outputs/AWS/check-evidence.js", "outputs/index.html",
                     "outputs/Gee-Operating-Contract.md", "outputs/app.js", "outputs/Project-G.svg", "outputs/style.css",
-                    "outputs/story-home.jpg", "outputs/story-wedding.jpg", "outputs/story-first-night.jpg",
+                    "outputs/story-cover.jpg", "outputs/story-home.jpg", "outputs/story-wedding.jpg", "outputs/story-first-night.jpg",
                     "outputs/story-harbour.jpg", "outputs/story-flight.jpg", "outputs/story-mug.jpg",
                     "outputs/rights-scenes.jpg", "outputs/rights-phone.jpg", "outputs/rights-forms.jpg",
                     "outputs/rights-advisor.jpg",
