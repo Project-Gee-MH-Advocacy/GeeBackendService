@@ -47,6 +47,10 @@ const root=process.argv[2]
       parseFloat(getComputedStyle(el).fontSize)<=13
    }),width+'px complete notice on one line')
    assert(await sendButton.evaluate(el=>parseFloat(getComputedStyle(el.parentElement).borderRadius)<=10))
+   assert(await field.evaluate((el,lines)=>{
+    const style=getComputedStyle(el)
+    return el.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)>=lines*parseFloat(style.lineHeight)
+   },height<650?3:4),'Draft space before typing at '+width)
    const buttons=demo.locator('.gp-options button')
    assert.equal(await buttons.count(),3)
    assert(await demo.locator('.gp-bar').evaluate(bar=>{
@@ -99,12 +103,13 @@ const root=process.argv[2]
    await field.fill('')
    const empty=await field.boundingBox()
    assert.equal(await field.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
-   await field.fill('one\ntwo')
+   await field.fill('one\ntwo\nthree\nfour')
    assert(await field.evaluate(el=>getComputedStyle(el).outlineStyle==='none' &&
     parseFloat(getComputedStyle(el.parentElement).outlineWidth)>=2),'One focus ring around the composer')
    assert(Math.abs((await field.boundingBox()).height-empty.height)<1)
    await field.fill('one\ntwo\nthree\nfour\nfive')
-   assert((await field.boundingBox()).height>empty.height+60)
+   const line=await field.evaluate(el=>parseFloat(getComputedStyle(el).lineHeight))
+   assert(Math.abs((await field.boundingBox()).height-empty.height-line)<1,'Grow by one line for the fifth')
    assert(await field.evaluate(el=>el.scrollHeight===el.clientHeight))
    await field.press('Enter')
    assert((await field.inputValue()).endsWith('\n'))

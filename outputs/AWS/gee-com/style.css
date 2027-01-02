@@ -1125,7 +1125,7 @@ textarea:not([aria-keyshortcuts]:placeholder-shown)+#send-keys{display:none}
 @container (width < 12rem){#send-keys{display:none}}
 @media(max-height:420px),(pointer:coarse){#send-keys{display:none}}
 .gee .ask-area textarea{
- field-sizing:content;margin:0;min-height:min(2lh + 28px,var(--visible-height,100dvh) * .3);max-height:min(5lh + 28px,var(--visible-height,100dvh) * .3);
+ field-sizing:content;margin:0;min-height:clamp(76px,var(--visible-height,100dvh) * .19,4lh + 28px);max-height:min(5lh + 28px,var(--visible-height,100dvh) * .3);
  padding:13px 16px;background:white;border:1px solid transparent;border-radius:5px;outline:none;
  font-size:max(16px,1rem);line-height:1.5;overflow-y:auto
 }

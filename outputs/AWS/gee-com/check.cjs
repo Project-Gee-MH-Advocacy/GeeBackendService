@@ -81,8 +81,17 @@ async function checkPhoneChat(browser,html){
  await p.goto('https://projectgee.com/#gee')
  const panel=p.locator('dialog [data-panel=gee]'),field=panel.locator('textarea')
  const stream=panel.locator('.chat-stream'),latest=panel.locator('.latest')
- // A touch tablet stays button-only even above the phone breakpoint.
  await field.waitFor()
+ for(const [width,height,lines] of [[320,568,3],[375,667,4],[390,844,4]]){
+   await p.setViewportSize({width,height})
+   await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+   const empty=await field.boundingBox()
+   await field.fill(Array(lines).fill('Line').join('\n'))
+   assert.equal((await field.boundingBox()).height,empty.height,'Room for '+lines+' lines before typing')
+   assert(await field.evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+   await field.fill('')
+ }
+ // A touch tablet stays button-only even above the phone breakpoint.
  await p.setViewportSize({width:1024,height:768})
  assert(await panel.locator('#send-keys').isHidden())
  assert.equal(await field.getAttribute('aria-keyshortcuts'),null)
@@ -574,12 +583,12 @@ async function checkPhoneChat(browser,html){
        }))
        const visibleRows=async rows=>assert(await input.evaluate((el,n)=>{
          const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
-         return Math.abs(el.clientHeight-padding-n*parseFloat(css.lineHeight))<2&&
+         return Math.floor((el.clientHeight-padding)/parseFloat(css.lineHeight))===n&&
            parseFloat(getComputedStyle(el.closest('.ask-area')).paddingTop)>=14
        },rows),rows+' visible lines with space above the input at '+width)
-       await visibleRows(2)
-       await input.fill('one\ntwo\nthree')
-       await visibleRows(3)
+       await visibleRows(4)
+       await input.fill('one\ntwo\nthree\nfour')
+       await visibleRows(4)
        const sendBox=await send.boundingBox()
        for(const length of [359,360,400]){
          await input.fill('a'.repeat(length))
@@ -595,7 +604,7 @@ async function checkPhoneChat(browser,html){
        await visibleRows(5)
        assert(await input.evaluate(el=>el.scrollHeight>el.clientHeight))
        await input.fill('')
-       await visibleRows(2)
+       await visibleRows(4)
        const draft=async s=>{await input.fill(s);await showReply(()=>send.click());assert.equal(await input.inputValue(),'')}
        const last=p.locator('.gee-turn').last()
        const showReply=async submit=>{
@@ -625,7 +634,7 @@ async function checkPhoneChat(browser,html){
          assert(!await options.evaluate(d=>d.open))
          assert.equal(await chatPanel.locator('.chat-exchange').count(),0)
          assert(await hello.isVisible())
-         await visibleRows(2)
+         await visibleRows(width===320?3:4)
        }
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
@@ -749,7 +758,7 @@ async function checkPhoneChat(browser,html){
        assert.equal(replyFill,'rgb(225, 246, 232)')
        assert.equal(new Set([replyFill,emptyFill,await patient.evaluate(composerFill)]).size,3)
        await chatPanel.locator('.turn-cue').filter({hasText:/^Your turn/}).waitFor()
-       await visibleRows(2)
+       await visibleRows(width===320?3:4)
        assert.equal(counts.length,1)
        await clearChat()
        counts.length=0

@@ -264,6 +264,8 @@ function startQuestions(page,countAnswer,activity){
  function reveal(turn,fitReply=false){
   placeSpeaker(turn)
   fitTurn()
+  // Reserve space for the navigation buttons before measuring the reply.
+  updateLatest()
   // Keep the send time in view when the opening paragraph still fits.
   const exchange=turn.closest('.chat-exchange')
   const answer=turn.querySelector('.answer-text,.ai-explanation')
