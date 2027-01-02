@@ -189,7 +189,7 @@ public final class Stack {
 
     private static Map<String, Object> rules() throws IOException {
         String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "28eb84b5111c026731e82af566bf5645b9730236eb2ac49d05ce9b92c2c3f53e", "operating contract");
+        verify(contract.getBytes(UTF_8), "bed765fc3aa4b888c32e0df197f11d204ba001979d4e1c89ac8fd3beb29657b0", "operating contract");
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         return rules(contract, fixtures);
     }
