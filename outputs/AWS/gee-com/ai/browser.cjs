@@ -3,6 +3,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const browser=await chromium.launch(process.env.CI?{}:{channel:'chrome'})
  try{
   const [before,home,,,after]=fs.readFileSync(process.argv[2],'utf8').split('<!--GEE_ESSAY-->')[0].replaceAll('GEE_NONCE','ZmFrZQ==').replace('VISITORS','123').split('<!--GEE_PAGE-->')
+  const catalog=JSON.parse((before+home+after).match(/const catalog=(\{.*\})\r?\n/)[1])
+  const {terms}=catalog.packed?JSON.parse(require('node:zlib').inflateSync(Buffer.from(catalog.packed,'base64'))):catalog
   for(const width of [390,1280,320,391]){
    const origin=width===1280?'https://www.projectgee.com':'https://projectgee.com'
    const p=await browser.newPage({viewport:{width,height:width===320?640:860},reducedMotion:'reduce'})
@@ -28,8 +30,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     return {state:'continued',turns,cite,evidence,grades,binding,answer}
    }
    const filing=sample('applications for review hearings')
-   let payload=filing,hold=false,release,signal
-   const held=new Promise(resolve=>{signal=resolve})
+   let payload=filing,hold
    await p.route('**/*',async r=>{
     const req=r.request(),url=req.url()
     if(url===origin+'/'){
@@ -63,7 +64,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      return r.fulfill({status:403,json:{}})
     }
     if(code==='status')return r.fulfill({json:{state:requests.length<=offline?'offline':'ready'}})
-    if(hold)await new Promise(resolve=>{release=resolve;signal()})
+    if(hold)await hold.promise
     return r.fulfill({json:payload}).catch(()=>{})
    })
    const offline=width===390?1:width===320?2:0
@@ -395,7 +396,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await p.locator('dialog [role=alert],dialog .gee-chat-allow,dialog .fact-checker-confidence').count(),0)
    await clearChat()
    assert.deepEqual(requests,['status'])
-   assert.equal(await p.locator('dialog .customize-gee').isChecked(),false)
+   assert.equal(await options.locator('input').count(),0)
    const language=sample('an interpreter at a review hearing')
    payload=language
    for(const q of ['Can I get a free interpreter at my hearing?', 'How do I apply for an interpreter for my review hearing?', 'Do interpreters at review hearings cost money?', 'When do I ask the Board for language support for my hearing?', 'Can I request a sign language interpreter on Form 7?']){
@@ -597,20 +598,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await submit.count(),0)
    assert.equal(requests.length,2)
    assert.match(requests[1],/^ask\/7\/[0-9.]+\/next\/0$/)
-   await clearChat()
-   await options.locator('summary').click()
-   await options.locator('.customize-gee').check()
-   await ask('How do I ask for a review hearing in BC?')
-   await offer.waitFor()
-   assert.match(await offer.locator('.ai-topics').innerText(),/review hearings/)
-   assert.match(await offer.locator('.ai-note').innerText(),/in Canada or the United States/)
-   assert.doesNotMatch(await offer.innerText(),/AI can make mistakes\./)
-   assert.equal(await offer.locator('input').isChecked(),false)
+   assert.equal(await p.locator('dialog .ai-edit,dialog .ai-topics').count(),0)
    await fit()
-   assert.equal(requests.length,2)
-   await submit.click()
-   await checked.waitFor()
-   assert.match(requests.at(-1),/^ask\/7\/[0-9.]+\/next\/0$/)
    assert((await checked.innerText()).includes(filing.answer))
    assert(await checked.locator('.ai-explanation').evaluate(answer=>{
     const rect=answer.getBoundingClientRect(),stream=answer.closest('.chat-stream').getBoundingClientRect()
@@ -675,83 +664,79 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await checked.locator('.ai-explanation').innerText(),filing.answer)
    assert.equal(requests.length,sent)
    await fit()
-   for(const text of ['How can I correct mistakes in my medical records?', 'How do I get a mistake in my chart corrected?']){
-    await ask(text)
-    const preview=await offer.locator('.ai-topics').innerText()
-    assert.match(preview,/correcting personal information/)
-    assert.doesNotMatch(preview,/access to medical records|rights notice/)
+   // Read the actual topic codes sent by the browser. Every question sends once,
+   // with optional counting off. No free text or preview is needed.
+   const askRights=async question=>{
+    const before=requests.length
+    await ask(question)
+    await p.locator('dialog .turn-cue').filter({hasText:/^Your turn/}).waitFor()
+    assert.equal(requests.length,before+1,question)
+    const code=requests.at(-1)
+    assert.match(code,/^ask\/\d\/[0-9.]+\/(next|written|words|plain)\/0$/,question)
+    return code.split('/')[2].split('.').map(id=>terms[id][0]).join(', ')
    }
-   await ask('What are my rights if I want a second opinion?')
-   assert.doesNotMatch(await offer.locator('.ai-topics').innerText(),/rights notice/)
-   await ask('Should I be told about my rights?')
-   assert.match(await offer.locator('.ai-topics').innerText(),/rights notice/)
-   await ask('How can I see my medical records and correct mistakes?')
-   assert.match(await offer.locator('.ai-topics').innerText(),/correcting personal information/)
-   assert.match(await offer.locator('.ai-topics').innerText(),/access to medical records/)
-   await offer.locator('.ai-edit summary').click()
-   await offer.locator('.ai-edit button').first().click()
-   await offer.locator('.ai-edit summary').click()
-   await offer.locator('label > select').last().selectOption('written')
-   await offer.locator('input').check()
+   payload={state:'withheld'}
+   for(const text of ['How can I correct mistakes in my medical records?', 'How do I get a mistake in my chart corrected?']){
+    const matched=await askRights(text)
+    assert.match(matched,/correcting personal information/)
+    assert.doesNotMatch(matched,/access to medical records|rights notice/)
+   }
+   assert.doesNotMatch(await askRights('What are my rights if I want a second opinion?'),/rights notice/)
+   assert.match(await askRights('Should I be told about my rights?'),/rights notice/)
    payload={...pass,ask:'<img src=x onerror=alert(1)>'}
-   await submit.click()
+   const records=await askRights('How can I see my medical records and correct mistakes?')
+   assert.match(records,/correcting personal information/)
+   assert.match(records,/access to medical records/)
    await offer.getByText(/couldn’t verify/).waitFor()
-   assert.match(requests.at(-1),/^ask\/1\/[0-9]+\/written\/1$/)
+   assert.match(requests.at(-1),/^ask\/1\/\d+\.\d+\/next\/0$/)
    assert.equal(await p.locator('dialog .ai-request img').count(),0)
    assert.equal(await checked.count(),1)
    payload={...pass,cite:['P29']}
-   await ask('How do I request a review hearing?')
-   await submit.click()
+   await askRights('How do I request a review hearing?')
    await offer.getByText(/couldn’t verify/).waitFor()
    assert.equal(await checked.count(),1)
+   payload={state:'incomplete'}
    for(const [question,term] of [
     ['Could someone else ask for a review hearing on my behalf in BC?', 'a review hearing request on a patient’s behalf'],
     ['Can I ask for a second opinion about treatment, and would that mean the treatment has to change?', 'whether a second opinion requires a treatment change'],
     ['If I decide not to sign Form 13.1, can I still speak with a rights advisor?', 'rights advice without signing Form 13.1']
    ]){
-    await ask(question)
-    assert.equal(await offer.locator('.ai-topics').innerText(),term)
+    assert.equal(await askRights(question),term)
     await fit()
    }
    const reference=p.locator('.gee-turn').last().locator('.local-reference')
-   assert.equal(await reference.locator('.answer-text').isVisible(),false)
-   await reference.locator('summary').first().click()
+   assert(await reference.locator('.answer-text').isVisible())
    assert.match(await reference.innerText(),/You can choose whether to sign it/)
    await reference.locator('.answer-sources > summary').click()
    assert.equal(await reference.locator('.fact-checker-grade').innerText(),'HIGH')
-   payload={state:'incomplete'}
-   await submit.click()
+   assert.equal(await p.locator('.gee-turn').last().locator('.ai-answer').count(),0)
    await offer.getByText(/accuracy check returned an incomplete result/).waitFor()
    await again.waitFor()
    const broken=['A review hearing examines whether','A review hearing examines…',
                  'A review hearing examines...',pass.answer+' Your turn.']
    for(const answer of broken){
     payload={...pass,answer}
-    await ask('How do I challenge my detention?')
-    await submit.click()
+    await askRights('How do I challenge my detention?')
     await offer.getByText(/couldn’t verify/).waitFor()
     const current=p.locator('.gee-turn').last()
     assert.equal(await current.locator('.ai-answer').count(),0)
-    assert(!(await reference.evaluate(d=>d.open)),'A withheld answer must never be replaced by a prepared reply')
-    await reference.locator('summary').first().click()
+    assert(await reference.evaluate(d=>d.open))
+    assert.equal(await reference.locator('.answer-label').innerText(),'Prepared guide')
     assert.match(await current.locator('.answer-text').innerText(),/section 22/)
     assert(await current.locator('.direct-source').count()>0)
    }
    console.log('Passed exact privacy controls and complete legal fallback',width)
    payload={state:'offline'}
-   await ask('What is Form 7?')
-   await submit.click()
+   await askRights('What is Form 7?')
    await offer.getByText(/couldn’t reach the answer service/).waitFor()
    await again.click()
    await offer.getByText(/couldn’t reach the answer service/).waitFor()
    assert.equal(await again.count(),0)
    assert.equal(requests.pop(),requests.at(-1))
-   assert(!(await reference.evaluate(d=>d.open)),'A withheld answer must never be replaced by a prepared reply')
-    await reference.locator('summary').first().click()
+   assert(await reference.evaluate(d=>d.open))
+   assert.equal(await reference.locator('.answer-label').innerText(),'Prepared guide')
    assert.match(await reference.innerText(),/Use Form 7 to ask for a review panel hearing/)
-   await ask('How do I get Form 7 to the Review Board?')
-   await offer.waitFor()
-   assert.match(await offer.locator('.ai-topics').innerText(),/Form 7|review|application/i)
+   assert.match(await askRights('How do I get Form 7 to the Review Board?'),/Form 7|review|application/i)
    for(const [question,expect] of [
     ['Who can recall me from extended leave?',/recall from leave/],
     ['How can I complain about hospital staff?',/complaints about care/],
@@ -762,8 +747,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['Can I get a second opinion?',/second opinion/],
     ['Can I challenge discrimination if I am in seclusion?',/discrimination/]
    ]){
-    await ask(question)
-    assert.match(await offer.locator('.ai-topics').innerText(),expect)
+    assert.match(await askRights(question),expect)
     await fit()
    }
    for(const [question,cite,limit] of [
@@ -772,8 +756,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     ['How do I complain about a doctor?','Q7',/consent to refer/]
    ]){
     payload={state:'answered',answer:'You can ask where to send a request.',ask:'Who should I ask?',cite:[cite],proof:[[1,cite,'an excerpt for this fictional test']]}
-    await ask(question)
-    await submit.click()
+    await askRights(question)
     await offer.waitFor({state:'detached'})
     assert.match(await checked.last().locator('.ai-scope').innerText(),limit)
     await p.waitForLoadState('networkidle')
@@ -781,31 +764,40 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(cite==='Q7')assert(await checked.last().locator('a[href$="#section4"]').count()===1)
     await fit()
    }
-   // A consent preview is not a displayed answer. Opening one cannot bump
-   // confidence, missed replies or the denominator for the degraded response rate.
+   // A pending request is not a displayed answer. Hold its response while
+   // opening the prepared guide, then verify clearing drops the late reply.
    await clearChat()
    await p.waitForLoadState('networkidle')
    const unopened=metrics.length
-   await ask('What is Form 7?')
-   await p.waitForLoadState('networkidle')
+   async function pendingQuestion(text){
+    hold=Promise.withResolvers()
+    const started=p.waitForRequest(r=>r.url()===origin+'/gee-answer'&&r.postData()?.startsWith('ask/'))
+    await ask(text)
+    await started
+    assert.equal(await p.locator('dialog .turn-cue').innerText(),'Gee is replying…')
+   }
+   await pendingQuestion('What is Form 7?')
    assert.equal(metrics.length,unopened)
    const toggle=reference.locator('summary').first()
+   const counted=p.waitForRequest(r=>r.url()===origin+'/answer-metrics')
    await toggle.click()
    await reference.locator('.answer-text').waitFor()
+   await counted
    await toggle.click()
    await toggle.click()
-   await p.waitForLoadState('networkidle')
-   assert.equal(metrics.length,unopened+1)
    assert.equal(await reference.locator('.answer-feedback,.gp-vote').count(),0)
    await clearChat()
+   hold.resolve()
+   await p.waitForLoadState('networkidle')
+   assert.equal(metrics.length,unopened+1)
    const baseline=metrics.length
-   await ask('What is an approved home under the Mental Health Act?')
+   payload={state:'withheld',findings:'3'}
+   await pendingQuestion('What is an approved home under the Mental Health Act?')
    assert(await offer.isVisible())
    assert(await p.locator('.gee-turn').last().locator('.answer-text').isHidden())
-   await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,baseline)
-   payload={state:'withheld',findings:'3'}
-   await submit.click()
+   hold.resolve()
+   hold=null
    await offer.getByText(/couldn’t verify/).waitFor()
    await p.waitForLoadState('networkidle')
    assert.equal(metrics.length,baseline+1)
@@ -839,8 +831,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      ["What are the rules about using seclusion in hospital?", "secure room seclusion standards"]
     ]){
      await clearChat()
-     await ask(question)
-     assert.equal(await offer.locator('.ai-topics').innerText(),topic)
+     assert.equal(await askRights(question),topic)
      await fit()
     }
    }
@@ -850,8 +841,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    let bookingCode
    for(const wording of ['How do I find a rights advisor?','How do I contact a rights advisor?']){
     payload=booking
-    await ask(wording)
-    await submit.click()
+    await askRights(wording)
     await checked.waitFor()
     assert((await checked.innerText()).includes(booking.answer))
     await checked.locator('.answer-sources > summary').click()
@@ -871,32 +861,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     payload=sample(topic)
     assert(payload.answer.includes(wording))
     payload.answer=payload.answer.replace(wording,'or might')
-    await ask(question);await submit.click()
+    await askRights(question)
     await offer.getByText(/couldn’t verify/).waitFor()
     assert.equal(await p.locator('.gee-turn').last().locator('.ai-answer').count(),0)
    }
-   hold=true;payload=pass
-   await ask('Can I ask for a hearing?')
-   await submit.click()
-   await Promise.race([held,new Promise(resolve=>{const timer=setTimeout(resolve,3000);timer.unref()})])
-   assert.equal(typeof release,'function')
-   assert.equal(await p.locator('dialog .turn-cue').innerText(),'Gee is replying…')
+   payload=pass
+   const beforeClear=requests.length
+   await pendingQuestion('Can I ask for a hearing?')
    assert(await p.locator('dialog .chat-prompts').isHidden())
    await clearChat()
-   release()
+   hold.resolve()
+   hold=null
+   await p.waitForLoadState('networkidle')
    assert.equal(await p.locator('dialog .gee-turn').count(),0)
    await ask('Help me write it')
    assert.equal(await offer.count(),0)
    assert.equal(await checked.count(),0)
    assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
-   assert.equal(requests.length,16+broken.length)
-   assert(requests.slice(1).every(s=>/^ask\/\d\/[0-9.]+\/(next|written|words)\/[01]$/.test(s)))
+   assert.equal(requests.length,beforeClear+1)
+   assert(requests.slice(1).every(s=>/^ask\/\d\/[0-9.]+\/(next|written|words|plain)\/0$/.test(s)))
    assert(metrics.every(c=>/^a[0-4][01][01][0-5]7(?:[1-6]{0,12}|[89])$/.test(c)))
    assert(metrics.some(c=>/^a40[01]171+$/.test(c)))
    assert(metrics.some(c=>c.endsWith('578')))
    assert.deepEqual(errors,[])
    await p.close()
-   console.log('PASS public rights questions, editing, privacy, source validation, failure and clear',width)
+   console.log('PASS public rights questions, topic codes, privacy, source validation, failure and clear',width)
   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -364,7 +364,6 @@ dialog.gp-issue button:nth-child(2){background:#00675b;color:white}
 dialog.gp-issue button:disabled{opacity:.5;cursor:default}
 dialog.gp-issue :focus-visible,button.gp-report:focus-visible{outline:3px solid #297bb7;outline-offset:2px}
 .gp-check-warning{display:block;font-weight:600;color:#80360e;margin:10px 0}
-[data-panel="gee"] button.gp-report{margin:8px 0}
 .guide-cover{background:linear-gradient(95deg,var(--paper) 26%,#fffaf0ef 40%,transparent 74%),var(--landscape) right 58%/76% auto no-repeat var(--paper);border:1px solid #e9e1ce}
 .choose-path h2,.kb-start h2{font-size:clamp(1.6rem,2.4vw,2rem);margin:0 0 .52em}
 .choose-path input[type=search]{margin:0 0 .65em;min-height:48px;line-height:1.35;min-width:0;color:var(--ink);padding-inline:.85em}
@@ -495,28 +494,13 @@ body>dialog:has(.gee) #panel{flex:1;min-height:0}
 .signed .founder-story{display:inline-flex;align-items:center;gap:.5em;min-height:44px;color:#005c54;text-decoration:underline;text-underline-offset:4px;font:600 1rem/1.45 system-ui,sans-serif}
 .signed .founder-story i{font-size:.85em;font-style:normal}
 .signed .founder-story:hover{color:#06364b}
-/* The question and its sharing controls stay together above the sources. */
+/* AI response status */
 .chat-log .ai-answer{margin:0;line-height:1.55}
-/* AI question editor */
-.chat-log details.ai-request{background:#edf7f4;border:1px solid #bddbd2;border-radius:6px;margin:1em 0;padding:.75em 1em;line-height:1.45}
-.chat-log .ai-request summary{color:#00574e;font-size:1em;font-weight:650;cursor:pointer;padding:6px 0;margin:0}
-.ai-topics{font-weight:600}
-.chat-log .ai-request label{display:block;font-size:.93em;font-weight:600}
-.chat-log .ai-request select{display:block;max-width:100%;width:100%;min-height:44px;padding:.4em;margin:.35em 0;border:1px solid #58958d;border-radius:6px;background:white;color:#123e4b;font:inherit}
-.chat-log .ai-request label.ai-optional{display:flex;gap:.65em;align-items:flex-start;padding:.45em 0;font-weight:400}
-.ai-optional input{margin:.18em 0;min-width:19px;height:19px;accent-color:#00675f}
-.chat-log .ai-note,.chat-log .ai-status,.chat-log .ai-request label.ai-optional{font-size:.88em;color:#375761}
+.chat-log .ai-note,.chat-log .ai-status{font-size:.88em;color:#375761}
 .chat-log .ai-request .ask-ai{min-height:44px;margin-top:.65em;border:0;border-radius:6px;background:#00675f;color:white;padding:.6em 1em;font-size:.95em}
 .chat-log .ai-request .ask-ai:disabled{cursor:progress;background:#416c65}
 .chat-log .ai-status:empty{display:none}
-
-/* Public rights questions and linked AI answers */
-.chat-log .ai-edit{font-size:.95em;margin:.5em 0 .8em}
-.chat-log details.ai-request .ai-edit summary{font-weight:500;text-decoration:underline}
-.chat-log .ai-edit button{display:block;background:white;color:#08534d;border:1px solid #679d96;border-radius:6px;padding:.55em .7em;margin:.35em 0;min-height:44px;text-align:left;max-width:100%;overflow-wrap:anywhere}
-
-.chat-log .ai-edit :disabled{opacity:.6}
-/* End AI question editor */
+/* End AI response status */
 .chat-log .ai-request [hidden],.chat-log .answer-text[hidden],.chat-log .chat-checks[hidden]{display:none}
 
 /* Quiet mobile footer. Keep the two 44px contact targets. */
@@ -956,13 +940,8 @@ body>dialog[open]:has(.gee) #close:focus-visible,.chat-more summary:focus-visibl
 .chat-more summary{letter-spacing:2px;font-size:17px}
 .chat-more summary::-webkit-details-marker,.chat-more summary:after{display:none}
 .chat-more>div{position:absolute;right:-44px;top:calc(100% + 4px);padding:5px;width:min(252px,calc(100vw - var(--left) - var(--right)));border-radius:6px;background:#103b49;box-shadow:0 10px 32px #0c304533;max-height:calc(var(--visible-height,100dvh) - var(--top) - 64px);overflow:auto}
-.chat-more label{
- display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;padding:8px 14px;
- font-size:min(.91rem,17px);line-height:1.35;font-weight:600;border-bottom:1px solid #ffffff30
-}
-.chat-more .customize-gee{flex:none;width:18px;height:18px;margin:0;accent-color:#b2f5e0}
-.chat-more button{width:100%;justify-content:flex-start;padding:0 14px;min-height:48px;background:none}
-.chat-more button:hover{background:#ffffff17}
+.chat-tools .chat-more button{width:100%;justify-content:flex-start;padding:0 14px;min-height:48px;background:transparent}
+.chat-tools .chat-more button:is(:hover,:focus-visible){background:#ffffff17}
 .chat-stream{
  overflow-anchor:none;padding:12px max(var(--right),var(--line)) 6px max(var(--left),var(--line))
 }

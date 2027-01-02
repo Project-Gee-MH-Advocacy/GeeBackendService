@@ -220,7 +220,6 @@ function startQuestions(page,countAnswer,activity){
   }
   const message=state==='waiting'?'Gee is replying…':
    state==='consent'?'Choose whether to send.':
-   state==='review'?'Your turn. Check the topics before sending.':
    log.childElementCount?'Your turn. Choose a suggestion or type a message.':'Ask Gee'
   if(cue.textContent!==message)cue.textContent=message
   page.classList.toggle('gee-busy',state==='waiting')
@@ -552,7 +551,7 @@ function startQuestions(page,countAnswer,activity){
   else ai.stop()
   suggest(key==='urgent'?['urgent']:blocked?['practice','advisor']:next)
   reveal(turn)
-  // A preview is not an answer. If the prepared guide starts closed,
+  // A pending request is not an answer. If the prepared guide starts closed,
   // measure preparation now and report it just once when first shown.
   const slow=performance.now()-start>=2000
   const reportReply=()=>countAnswer(turn,passed,missed,slow,result,audit)

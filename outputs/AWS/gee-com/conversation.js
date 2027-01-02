@@ -186,10 +186,9 @@ function conversation(page,normal,node,sendChat){
  }
  page.addEventListener('gee-close',clear,{once:true})
  const fallback='I couldn’t answer that one. Could you ask it a different way without personal details?'
- function permission(turn,body,signal,review){
-  const scope=review?'this message':'this and future general chat messages'
-  body.textContent='Send '+scope+' to Amazon Bedrock in Canada or the United States? This may include up to 3 earlier messages from you and Gee’s replies. Leave out private details.'
-  const allow=node('button',review?'Send this message':'Allow for this chat','gee-chat-allow')
+ function permission(turn,body,signal){
+  body.textContent='Send this and future general chat messages to Amazon Bedrock in Canada or the United States? This may include up to 3 earlier messages from you and Gee’s replies. Leave out private details.'
+  const allow=node('button','Allow for this chat','gee-chat-allow')
   const decline=node('button','No thanks','gee-chat-decline')
   allow.type=decline.type='button'
   turn.append(allow,decline)
@@ -221,9 +220,8 @@ function conversation(page,normal,node,sendChat){
    else body.textContent='I stopped working on that question.'
   },{once:true})
   if(!sendChat||!allowed(message))return finish(fallback,true)
-  const review=page.querySelector('.customize-gee')?.checked===true
-  if(!enabled||review){
-   const choice=permission(turn,body,signal,review)
+  if(!enabled){
+   const choice=permission(turn,body,signal)
    state('consent')
    const accepted=await choice
    if(!current()||signal.aborted)return
@@ -231,7 +229,7 @@ function conversation(page,normal,node,sendChat){
     topic='offer';enabled=false;history=[]
     return finish('I didn’t send that message. We can still do quick things here. Want to try a riddle?')
    }
-   enabled=!review
+   enabled=true
    body.textContent='Thinking…'
    state('waiting')
   }

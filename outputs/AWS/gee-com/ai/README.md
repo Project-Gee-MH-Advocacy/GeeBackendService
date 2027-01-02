@@ -18,7 +18,7 @@ After the person chooses to send their message, the browser sends a separate
 `chat/` request to the same endpoint. The request contains explicit consent, one
 general message of up to 480 characters and at most three recent user and assistant pairs.
 The browser keeps this context in memory. Clear or close chat to remove it.
-**Review before sending** asks again for each turn. Do not include real patient data in tests.
+Clearing or closing the chat also resets permission. Do not include real patient data in tests.
 
 Both the browser and Java gateway screen the text. The versioned router accepts chat
 only on enabled revisions. The gateway uses the ready Bedrock profile and a separate

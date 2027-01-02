@@ -268,7 +268,7 @@ function practise(page){
    toggle.textContent='•••'
    toggle.setAttribute('aria-label','Chat options')
    const options=document.createElement('div')
-   options.append(...tools.querySelectorAll('label,button'))
+   options.append(...tools.querySelectorAll('button'))
    more.append(toggle,options)
    tools.append(more)
    page.addEventListener('click',e=>{

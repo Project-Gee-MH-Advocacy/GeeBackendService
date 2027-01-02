@@ -128,7 +128,7 @@ const page = new Element('article')
 body.append(page)
 for (const name of ['chat-stream', 'send-question', 'chat-log', 'chat-prompts', 'ask-hint',
   'turn-cue', 'latest', 'jump-prompts',
-  'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat', 'customize-gee']) {
+  'erase', 'draft-status', 'chat-hello', 'chat-about', 'chat-back', 'about-chat']) {
   page.append(new Element('div', name))
 }
 page.querySelector('.about-chat').append(new Element('span', 'chat-status'))
@@ -226,17 +226,15 @@ assert(!q('.ai-answer'))
 assert.match(q('.ai-status').textContent, /couldn’t verify/)
 q('.erase').onclick()
 calls.length = 0
-q('.customize-gee').checked = true
 field.value = 'Can I ask for a review hearing in BC?'
 field.oninput()
 q('.send-question').onclick()
 assert.equal(field.value, '')
-assert.deepEqual(calls, [])
-assert.equal(q('.ask-ai').textContent, 'Send to simulator')
-await q('.ask-ai').onclick()
+await new Promise(resolve => setImmediate(resolve))
+assert(!q('.ask-ai'))
 assert.deepEqual(calls, [['/gee-answer', 'ask/7/18/next/0']])
 assert(q('.ai-answer').textContent.includes('Simulated reply'))
-assert(q('.ai-answer').querySelector('a').href.endsWith('#section25'))
+assert(q('.ai-answer').querySelector('.answer-sources').querySelector('a').href.endsWith('#section25'))
 q('.erase').onclick()
 assert(!q('.ai-answer'))
 assert.equal(q('.turn-cue').textContent, 'Ask Gee')
