@@ -34,7 +34,7 @@
 .gs-body :is(.gs-web,.gs-pair,.gs-kpis,.gs-load),#answers .gs-report{margin-top:1.25rem}
 .gs-report>div,.gs-web>div,.gs-pair>div,.gs-load,.gs-kpis>div{padding:clamp(18px,2.45vw,32px)}
 .gs-rings,.gs .gs-score{background-color:#10394a;background-image:var(--ocean);color:white}
-.gs-live .gs-report>div>h3,.gs-gaps h3,.gs-history h3,.gs-pages h3,.gs-speed h3{font:normal clamp(1.45rem,2.3vw,2rem)/1.15 var(--serif);letter-spacing:-.03em}
+.gs-live .gs-report>div>h3,.gs-gaps h3,.gs-history h3,.gs-pages h3,.gs-speed h3,.gs-proof h3{font:normal clamp(1.45rem,2.3vw,2rem)/1.15 var(--serif);letter-spacing:-.03em}
 .gs :is(.gs-score,.gs-rings) h3{color:white}
 .gs :is(.gs-score,.gs-rings) small{color:#c5e7e1}
 .gs-live .gs-number{color:var(--mint)}
@@ -84,8 +84,15 @@
 .gs .gs-speed,.gs .gs-load{background:linear-gradient(120deg,#ebf7f3,white)}
 .gs-speed .gs-list{grid-template-columns:minmax(0,1fr)}
 .gs-speed .gs-list>div{padding-inline:0;border-top:1px solid var(--edge)}
+.gs .gs-proof{margin:.6em 0}
+.gs-proof .gs-list{display:block}
+.gs-proof .gs-list>div{padding:.46em 0}
+.gs-proof .gs-line{grid-template-columns:minmax(0,1.4fr) 1fr 3em}
+.gs-proof progress::-webkit-progress-value{background:#ae5d1a}
+.gs-proof progress::-moz-progress-bar{background:#ae5d1a}
+.gs-proof small{margin-top:1em}
 .gs-speed strong{font-size:clamp(2.8rem,5vw,4rem);margin:.38em 0 .05em}
-.gs-speed small,.gs-pages h3{margin-bottom:1.1rem}
+.gs-speed small,.gs-pages h3,.gs-proof h3{margin-bottom:1.1rem}
 .gs-speed .gs-line{grid-template-columns:1fr 1fr 4.1em}
 .gs-speed .gs-line b{grid-column:-2}
 .gs-speed small:last-child{margin-bottom:0}
