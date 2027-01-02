@@ -34,9 +34,10 @@
   ${items.map((text,i)=>`<button type="button" data-${name}="${i}" aria-pressed="false">${text}</button>`).join('')}</div>`
  const picked=(name,i)=>list('[data-'+name+']').forEach(b=>b.setAttribute('aria-pressed',String(i===+b.dataset[name])))
  const periodButtons=buttons('period','Chat and website period in UTC',periods)
- const dial = value => `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/>
-  <circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${value} 100"/></svg>`
- const ring=(label,value,time)=>`<div><div class="gs-dial">${dial(value)}<strong>${value}</strong></div>
+ const dial=(value,text=value)=>`<div class="gs-dial">${value===null?'':`<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/>
+  <circle cx="50" cy="50" r="44" pathLength="100" stroke-dasharray="${value} 100"/></svg>`}<strong>${text}</strong></div>`
+ const gauge=(m,n,detail)=>`<div class="gs-gauge">${dial(n?100*m/n:null,pct(m,n))}${detail}</div>`
+ const ring=(label,value,time)=>`<div>${dial(value)}
    <h3>${label}</h3><small>${time} UTC</small></div>`
  const difficult=sum(hard.topics.map(t=>t[3]))
  page.innerHTML = `
@@ -199,23 +200,21 @@
   box.innerHTML=`<div class="gs-report">
    <div class="gs-score">
     <h3>Claims backed by sources</h3>
-    <strong class="gs-number">${pct(c.ClaimsSupported,claims)}</strong>
-    <p>${support}</p>
+    ${gauge(c.ClaimsSupported,claims,`<p>${support}</p>`)}
     <small>Includes drafts Gee held back. Source support alone can’t prove an answer is right.</small>
    </div>
    <div class="gs-replies">
     <h3>${fmt(n)} replies measured</h3>
-    ${ok?meter(n-f,n):''}
-    <div class="gs-split">
-     ${tile('Topic matched, under 2,000 ms',ok?pct(n-f,n):'—',ok?replies(n-f):'')}
-     ${tile('Slow or unmatched',ok?pct(f,n):'—',ok?replies(f):'')}
-    </div>
+    ${gauge(n-f,ok?n:null,`<div>
+     <h3>Topic matched, under 2,000 ms</h3><small>${ok?replies(n-f):'—'}</small>
+     <h3>Slow or unmatched</h3><small>${ok?replies(f)+' ('+pct(f,n)+')':'—'}</small>
+     ${ok&&slow+miss>f?'<small>'+fmt(slow+miss-f)+' had both. Counted once.</small>':''}</div>`)}
     <div class="gs-grid">
      ${tile('Slow replies',pct(slow,n),replies(slow))}
      ${tile('No topic match',pct(miss,n),replies(miss))}
      ${tile('Check errors',pct(c.AutoCheckError,n),replies(c.AutoCheckError))}
     </div>
-    <small>Slow replies took at least 2,000 ms to prepare. ${ok&&slow+miss>f?'Both issues affected '+replies(slow+miss-f)+'. Each counts once. ':''}Check errors mean no verdict.</small>
+    <small>Slow means at least 2,000 ms to prepare. Check errors mean no verdict.</small>
    </div>
   </div>${outcomes(c,graded)}`
   fillGroups(folds,
