@@ -39,6 +39,7 @@ const p=await br.newPage();p.setDefaultTimeout(9000);p.on('pageerror',console.er
 let p=await page()
 async function checkLayout(){
  assert.equal(await p.locator('header').count(),1)
+ assert.equal(await p.locator('.motto').textContent(),'Involuntary Patient Advocacy Organization')
  const title=await p.locator('.wordmark').boundingBox(),motto=await p.locator('.motto').boundingBox()
  assert(Math.abs(title.x-motto.x)<1&&Math.abs(title.width-motto.width)<1)
  assert(await p.locator('.motto').evaluate(el=>el.scrollWidth<=el.clientWidth+1))

@@ -721,7 +721,10 @@ async function checkPhoneChat(browser,html){
      assert(!await inline.first().isVisible())
      assert.equal(await toggle.getAttribute('aria-expanded'),'false')
    }
-   assert(await p.locator('.motto').evaluate(el=>parseFloat(getComputedStyle(el).columnGap)>=4))
+   assert.equal(await p.locator('.motto').textContent(),'Involuntary Patient Advocacy Organization')
+   assert.equal(await p.locator('.wordmark em').evaluate(el=>getComputedStyle(el).fontStyle),'italic')
+   assert(await p.locator('.motto').evaluate(el=>el.scrollWidth<=el.clientWidth+1 &&
+     el.getBoundingClientRect().bottom<=el.closest('.masthead').getBoundingClientRect().bottom))
    if(width>760) assert.match(await footer.innerText(),/privately funded advocacy organization for involuntarily committed patients in BC \| We do not accept donations\./)
    assert.match(await footer.innerText(),/Canada · 24\/7/)
    for(const scheme of ['tel','sms']){

@@ -40,11 +40,10 @@ body>header .masthead .lockup .brand{justify-content:center;min-height:44px}
 .masthead .lockup .brand img{
  width:clamp(29px,2.36vw,34px);height:auto;filter:drop-shadow(0 2px 4px #03132138)
 }
-.masthead .brandText{display:grid;grid-template-columns:max-content;justify-items:stretch;gap:2px;font-size:clamp(20px,1.59vw,23px)}
-.masthead .wordmark{font:600 1em/1.04 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-.015em}
-.masthead .wordmark em{color:#79e3c9}
-.masthead .motto{color:#d2e7eb;display:flex;align-items:center;contain:inline-size;justify-content:space-between;gap:0;white-space:nowrap;letter-spacing:0;font:500 .366em/1.14 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
-.masthead .motto i{font-style:normal;color:#70e0c7;font-size:.62em}
+.masthead .brandText{display:grid;justify-items:stretch;text-align:center;gap:2px;font-size:clamp(27px,2.1vw,30px)}
+.masthead .wordmark{font:500 1em/1.04 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;white-space:nowrap;color:#f9fbff}
+.masthead .wordmark em{font:italic 600 1.24em/.8 Baskerville,Georgia,serif;color:#88f5da}
+.masthead .motto{font:600 10px/1.12 "Avenir Next",system-ui,sans-serif;letter-spacing:0;color:#e3f2fc;white-space:nowrap}
 .masthead .hosting{grid-area:1/3;justify-self:center;gap:clamp(18px,1.55vw,26px);align-items:center;min-height:44px}
 .masthead .hosting svg{width:clamp(32px,2.65vw,39px)}
 .masthead .hosting .securityText{display:grid;grid-template-columns:max-content;gap:2px;font:500 clamp(10px,.76vw,11px)/1.18 Arial,sans-serif;letter-spacing:.04px;color:#d7e9ef}
@@ -59,7 +58,7 @@ body>header .masthead>p{
 .masthead>p b{display:block;font:600 8.5px/1.15 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:#7ee2cb;margin-bottom:2px}
 @media(min-width:961px){
  .masthead .lockup :is(.brand,.hosting){
-  display:flex;width:clamp(184px,13.6vw,200px);justify-content:space-between;flex-wrap:nowrap
+  display:flex;width:clamp(264px,22vw,280px);justify-content:space-between;flex-wrap:nowrap
  }
  .masthead .lockup .hosting{gap:clamp(12px,1vw,15px);justify-content:center}
  .masthead>p::before,.masthead>p::after{
@@ -74,9 +73,7 @@ body>header .masthead>p{
 @media(min-width:961px) and (max-width:1140px){
  .masthead .lockup .hosting{gap:11px}
  .masthead .lockup .hosting .securityText{font-size:10px}
- .masthead .lockup :is(.brand,.hosting){width:172px}
  .masthead .lockup .brand{gap:14px}
- .masthead .brandText{font-size:20px}
  .masthead .hosting svg{width:30px}
 }
 @media(max-width:960px){
@@ -86,21 +83,14 @@ body>header .masthead>p{
  body>header .masthead>p,.masthead .hosting{display:none}
  .masthead .lockup .brand{grid-area:1/1;gap:12px}
  .masthead .lockup .brand img{width:24px}
- .masthead .brandText{font-size:19px;gap:1px}
- .masthead .motto{font-size:7.4px}
+ .masthead .brandText{font-size:24px;gap:1px}
 }
 body>header .masthead{
  isolation:isolate;border-bottom:1px solid #76c8bd;
- background:radial-gradient(ellipse at 50% 145%,#23546a 0%,transparent 68%),linear-gradient(115deg,#0c2d45,#092238 48%,#0b3043);
+ background:radial-gradient(ellipse at 100% 94%,#00b1b14d,transparent 36%),radial-gradient(ellipse at 10% 106%,#317eae4a,transparent 44%),linear-gradient(106deg,#0d253f,#121e3b 47%,#0e3246);
  box-shadow:0 1px 2px #05273710,0 5px 16px #0527370a
 }
 .masthead .skyline{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
-.masthead .wordmark{letter-spacing:-.022em;font-weight:600}
-.masthead .wordmark em{color:#89ebd6}
-.masthead .motto{color:#e0edf1}
-@media(max-width:960px){
- .masthead .brandText .wordmark{letter-spacing:.01em}
-}
 .masthead .hosting .securityText{color:#d2e5eb}
 .masthead .mission-link b{color:#93ebd6;letter-spacing:.16em}
 .masthead .mission-link span{color:#f7fbfa}
@@ -115,9 +105,8 @@ header .masthead .hosting .st0{fill:white}
 header .masthead .hosting .st1{fill:#f90;fill-rule:evenodd}
 header .masthead .brand{margin:0;letter-spacing:normal;font:inherit}
 header .masthead .brand span{margin:0}
-header .masthead .brand .wordmark{color:#f7fbff}
-header .masthead .brand .motto{color:#e0edf1}
-header .masthead .wordmark em{font-style:normal}
+header .masthead .brand .wordmark{color:#f9fbff}
+header .masthead .brand .motto{color:#e3f2fc}
 header .masthead>p span.mission-link{display:grid;align-content:center;min-height:44px;color:inherit;font:inherit;text-decoration:none}
 
 /* Shared navigation frame. The main links use the grid below. */
@@ -145,11 +134,13 @@ header .nav :is(.language:hover,#zoom:hover,#zoom[aria-expanded=true]){backgroun
  .language svg{color:#89ebd6;width:17px;height:17px}
  body>header .masthead{padding-left:clamp(0px,408px - 100%,46px)}
 }
+/* Keep the full name clear of adjacent controls on phones. */
+@media(max-width:479px){
+ .masthead .brandText{font-size:18px;width:106px;gap:1px}
+ .masthead .motto{white-space:normal;text-wrap:balance;font-size:9px}
+}
 @media(max-width:359px){
  header .nav :is(.language,#zoom){width:46px;font-size:14px}
- /* Allow for the wider Arial fallback between the two phone controls. */
- .masthead .brandText{font-size:18px}
- .masthead .motto{font-size:min(7.4px,2.14vw)}
  header .nav :is(.language,#zoom).language{display:grid;grid-template-columns:auto auto;align-content:center;justify-items:center;font-size:12px}
  .language svg{grid-column:1/-1}
 }
@@ -267,12 +258,6 @@ html.enlarged .guide .guide-grid{grid-template-columns:minmax(0,1fr)}
 }
 html.enlarged .reader h1{font-size:1.76rem}
 
-/* Keep the two lines of the name together without squeezing the separators. */
-.masthead .lockup .brandText{gap:3px}
-.masthead .lockup .wordmark{text-align:center;letter-spacing:.026em}
-.masthead .lockup .motto{contain:none;column-gap:4px}
-.masthead .lockup .motto i{flex:none}
-@media(max-width:960px){.masthead .lockup .brandText{gap:2px}}
 
 /* Same footer as the founder site. */
 body>footer{font:500 10px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;text-align:center}
