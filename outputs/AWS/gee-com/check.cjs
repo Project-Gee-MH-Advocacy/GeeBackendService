@@ -714,7 +714,7 @@ async function checkPhoneChat(browser,html){
        const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
        const keys=chatPanel.locator('#send-keys')
        assert.equal(await chatPanel.getByRole('textbox',{name:'Ask Gee',exact:true}).count(),1)
-       assert.equal(await input.getAttribute('placeholder'),'Ask a question…')
+       assert.equal(await input.getAttribute('placeholder'),'Ask a question\u00a0…')
        const hint=chatPanel.locator('.ask-hint')
        assert.equal(await hint.innerText(),'AI can make mistakes.')
        assert(await hint.evaluate(el=>{

@@ -84,7 +84,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const input=p.locator('dialog textarea'),send=p.locator('dialog .send-question')
     const early='What is an approved home under the Mental Health Act?'
     await input.fill(early);await send.click()
-    await p.getByText('Checking available topics…',{exact:true}).waitFor()
+    await p.getByText('Checking available topics …',{exact:true}).waitFor()
     assert.equal(await input.inputValue(),'')
     assert.equal(await p.locator('dialog .gee-turn').count(),0)
     await input.fill('I need urgent help');await send.click()
@@ -774,7 +774,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const started=p.waitForRequest(r=>r.url()===origin+'/gee-answer'&&r.postData()?.startsWith('ask/'))
     await ask(text)
     await started
-    assert.equal(await p.locator('dialog .turn-cue').innerText(),'Gee is replying…')
+    assert.equal(await p.locator('dialog .turn-cue').innerText(),'Gee is replying\u00a0…')
    }
    await pendingQuestion('What is Form 7?')
    assert.equal(metrics.length,unopened)

@@ -31,6 +31,7 @@ const root=process.argv[2]
   assert.equal(await sendButton.innerText(),'Send')
   const hint=demo.locator('.gp-compose small')
   const field=demo.locator('.gp-compose textarea')
+  assert.equal(await field.getAttribute('placeholder'),'Ask a question\u00a0…')
   const keys=demo.locator('#gp-keys')
   assert.equal(await hint.innerText(),'AI can make mistakes.')
   assert(await sendButton.locator('svg[aria-hidden="true"]').isVisible())
