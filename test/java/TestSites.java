@@ -105,7 +105,18 @@ final class TestSites {
         check(table.get("keys").equals(List.of("a","b")));
         check(table.get("rows").equals(Json.parse("[[0,null],null,[3,8],[null,null]]")));
         String source = Files.readString(Path.of("stats.json"));
-        SiteBuild.validateStatistics(object(Json.parse(source)));
+        var snapshot = object(Json.parse(source));
+        SiteBuild.validateStatistics(snapshot);
+        SiteBuild.packStatistics(snapshot);
+        var report = object(snapshot.get("report"));
+        check(report.get("days").equals(List.of(1,7,30)));
+        for (String key : List.of("chat","web"))
+            check(array(object(report.get(key)).get("rows")).size()==3);
+        var offline = object(Json.parse(source));
+        offline.remove("report");
+        SiteBuild.packStatistics(offline);
+        check(!offline.containsKey("report"));
+        for (String key : List.of("review","load")) check(offline.get(key).equals(snapshot.get(key)));
         for (String section : List.of("review", "load"))
             corrupt(source, data -> data.put(section, List.of()));
         for (var change : List.of(Map.of("receipts", -1), Map.of("scores", List.of()), Map.of("direct", -1000),

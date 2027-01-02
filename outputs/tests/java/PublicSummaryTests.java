@@ -13,7 +13,7 @@ final class PublicSummaryTests extends Web {
     }
     static final class Fixture extends Aws {
         int metrics,reads;
-        boolean partial,unprocessed,small,gaps,auditOnly;
+        boolean partial,unprocessed,small,gaps,auditOnly,ratingsOnly;
         @Override public Map<String,Object> call(String service,String operation,Map<String,?> args) {
             if(service.equals("cloudwatch")) {
                 metrics++;
@@ -39,6 +39,7 @@ final class PublicSummaryTests extends Web {
                         if(day==7 && (name.startsWith("Claim")||name.equals("NoFactualClaim"))) continue;
                         if(gaps && day==29 && name.equals("Answers")) continue;
                         if(auditOnly && day==6 && !name.equals("ClaimAudits")) continue;
+                        if(ratingsOnly && day==6 && !Set.of("RatedAnswer","CorrectAnswer","WrongAnswer").contains(name)) continue;
                         times.add(stamp(time));
                         long n=switch(name) {
                             case "Answers" -> small?1:8;
@@ -152,6 +153,10 @@ final class PublicSummaryTests extends Web {
         sparse.auditOnly=true;
         String orphan=new PublicSummary(sparse,"daily","api").snapshot(now);
         check(period(orphan,0,"chat","Answers").equals(8)&&period(orphan,1,"chat")==null);
+        sparse.auditOnly=false;
+        sparse.ratingsOnly=true;
+        String feedback=new PublicSummary(sparse,"daily","api").snapshot(now);
+        check(period(feedback,1,"chat","Answers").equals(8)&&period(feedback,1,"chat","AutoPass").equals(0));
         c.small=true;
         json=summary.snapshot(now+300);
         check(period(json,2,"chat")==null&&period(json,2,"web")!=null&&c.metrics==3);

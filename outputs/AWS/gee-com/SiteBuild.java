@@ -351,10 +351,7 @@ public final class SiteBuild {
         return table;
     }
 
-    private static String statistics(String frame, List<?> entries) throws IOException {
-        var stats = object(Json.parse(read("stats.json")));
-        stats.put("library", library(entries));
-        validateStatistics(stats);
+    static void packStatistics(Map<String, Object> stats) {
         for (String key : List.of("review", "load")) stats.put(key, columns(array(stats.get(key))));
         if (stats.get("report") != null) {
             var report = object(stats.get("report"));
@@ -363,6 +360,13 @@ public final class SiteBuild {
             for (String key : List.of("chat", "web"))
                 report.put(key, columns(periods.stream().map(p -> p.get(key)).toList()));
         }
+    }
+
+    private static String statistics(String frame, List<?> entries) throws IOException {
+        var stats = object(Json.parse(read("stats.json")));
+        stats.put("library", library(entries));
+        validateStatistics(stats);
+        packStatistics(stats);
         String payload = Json.stringify(stats);
         exclude(payload, "<", "&");
         String script = replace(compact(read("stats.js"), null), "__GEE_STATS__", payload);
