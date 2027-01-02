@@ -363,9 +363,16 @@ async function checkPhoneChat(browser,html){
      return {backgroundImage,color,borderColor,borderRadius}
    }))
    assert.deepEqual(landingButtons,landingPalette,'Match production colours and 5px corners at '+width)
-   assert(rights.height>=48 && rights.bottom<=advocate.top && advocate.height>=44)
+   assert(rights.height>=48 && advocate.height>=44)
    assert(advocate.right<=chat.left && advocate.top===chat.top && chat.height===advocate.height)
-   assert(rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
+   if(width>960){
+     assert(rights.right<=advocate.left && rights.top===advocate.top && rights.height===advocate.height,
+       'Align all three desktop actions at '+width)
+     const copy=await p.locator('.hero .copy').boundingBox()
+     assert(rights.left===copy.x && chat.right<=width)
+   }else{
+     assert(rights.bottom<=advocate.top && rights.left===advocate.left && Math.abs(rights.right-chat.right)<1)
+   }
    assert.equal(await p.locator('.actions .secondary small').innerText(),'AI')
    const footer=p.locator('footer')
    const owner=p.locator('footer a.mac-admin')
