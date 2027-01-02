@@ -6,6 +6,11 @@ Both the chat and website selectors change the same period locally. Keep the sel
 
 ## Public totals
 
+The developer portal also reads `pageViews3d` from the version 1 response.
+This field contains only the eight ProjectGee.com page totals from midnight UTC
+two days ago through the snapshot time. A missing web report yields `null`.
+The existing three periods and the minimum sample size for chat stay unchanged.
+
 The dated `report` in `stats.json` is a snapshot of production counters for 1, 7 and 30 UTC calendar days including the partial final day. Always show the measurement time. Use only the fixed numeric projection. Never include identifiers, requests, conversations, log entries or event series. An absent counter is unknown. A recorded zero is a result.
 
 * Chat uses sums from `ProjectGee/PROD`, service `GeeGateway`, suite `LiveAnswers` across both sites. Keep `LiveValidation` separate. Automated visits and repeated browser reports can contribute. Suppress chat periods with fewer than five replies.
