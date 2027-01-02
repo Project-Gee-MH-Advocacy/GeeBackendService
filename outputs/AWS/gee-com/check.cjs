@@ -647,6 +647,20 @@ async function checkPhoneChat(browser,html){
      const menu=await p.locator('#phone-nav-toggle').boundingBox()
      const brand=await p.locator('.masthead .brand').boundingBox()
      assert(menu.x+menu.width<=left.x&&left.x+left.width+12<=brand.x&&brand.x+brand.width+12<=right.x)
+     if(width===320||width===390){
+       // Simulate wider glyphs even on hosts without the Linux system font.
+       assert(await p.locator('.motto').evaluate(el=>{
+         const original=el.style.cssText
+         try{
+           el.style.fontFamily='Arial,sans-serif'
+           el.style.letterSpacing='.085em'
+           const range=document.createRange()
+           range.selectNodeContents(el)
+           return range.getClientRects().length<=2 && el.scrollWidth<=el.clientWidth+1 &&
+             el.getBoundingClientRect().bottom<=el.closest('.masthead').getBoundingClientRect().bottom
+         }finally{el.style.cssText=original}
+       }),'Keep the advocacy line within two rows at '+width)
+     }
      if(width===320){
        const wide=await p.locator('.masthead .brand').evaluate(el=>{
          const text=[...el.querySelectorAll('.wordmark,.motto')]

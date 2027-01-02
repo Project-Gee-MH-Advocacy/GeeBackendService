@@ -43,7 +43,7 @@ body>header .masthead .lockup .brand{justify-content:center;min-height:44px}
 .masthead .brandText{display:grid;justify-items:stretch;text-align:center;gap:2px;font-size:clamp(27px,2.1vw,30px)}
 .masthead .wordmark{font:500 1em/1.04 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;white-space:nowrap;color:#f9fbff}
 .masthead .wordmark em{font:italic 600 1.24em/.8 Baskerville,Georgia,serif;color:#88f5da}
-.masthead .motto{font:600 10px/1.12 "Avenir Next",system-ui,sans-serif;letter-spacing:0;color:#e3f2fc;white-space:nowrap}
+.masthead .motto{font:600 10px/1.12 "Avenir Next",Arial,sans-serif;letter-spacing:0;color:#e3f2fc;white-space:nowrap}
 .masthead .hosting{grid-area:1/3;justify-self:center;gap:clamp(18px,1.55vw,26px);align-items:center;min-height:44px}
 .masthead .hosting svg{width:clamp(32px,2.65vw,39px)}
 .masthead .hosting .securityText{display:grid;grid-template-columns:max-content;gap:2px;font:500 clamp(10px,.76vw,11px)/1.18 Arial,sans-serif;letter-spacing:.04px;color:#d7e9ef}
@@ -135,9 +135,9 @@ header .nav :is(.language:hover,#zoom:hover,#zoom[aria-expanded=true]){backgroun
  body>header .masthead{padding-left:clamp(0px,408px - 100%,46px)}
 }
 /* Keep the full name clear of adjacent controls on phones. */
-@media(max-width:479px){
- .masthead .brandText{font-size:18px;width:106px;gap:1px}
- .masthead .motto{white-space:normal;text-wrap:balance;font-size:9px}
+@media(max-width:539px){
+ .masthead .brandText{font-size:18px;width:clamp(106px,100vw - 214px,122px);gap:1px}
+ .masthead .motto{white-space:normal;text-wrap:balance;font-size:clamp(8px,5vw - 8px,9px)}
 }
 @media(max-width:359px){
  header .nav :is(.language,#zoom){width:46px;font-size:14px}
