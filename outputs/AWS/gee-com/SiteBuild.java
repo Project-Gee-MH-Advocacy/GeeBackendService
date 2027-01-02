@@ -235,7 +235,7 @@ public final class SiteBuild {
         String questions = Json.stringify(Json.parse(reviewed));
         exclude(questions, "<");
         check(Json.parse(questions).equals(Json.parse(reviewed)), "Changed reply data");
-        String kb = browser.lines().map(String::stripLeading).collect(joining("\n"));
+        String kb = compact(browser, null);
         String script = replace(compact(site, null), "/* INSERT_SHARED_KB */", kb);
         script = replace(script, "if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))", LOAD_CATALOGUE);
         String result = String.join("\n;", checker, compact(PublicSite.FACT_CHECKER_JS, null),
@@ -444,7 +444,7 @@ public final class SiteBuild {
         // These controls only exist when the catalogue is available.
         String search = section(base, "/* Source search */", "/* End source search */");
         base = replace(base, search, "");
-        String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(compactCss(search) + css, data));
+        String page = replace(read("index.html"), "__PUBLIC_KB_INDEX__", pack(compactCss(search + css), data));
         String icons = section(styles, "/* Shared new-tab icons */", "/* End new-tab icons */");
         String origin = section(base, "/* Origin styles */", "/* End origin styles */");
         String how = section(base, "/* How Gee works */", "/* Same-tab pages and inline controls. */");

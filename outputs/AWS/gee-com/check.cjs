@@ -493,6 +493,10 @@ async function checkPhoneChat(browser,html){
      await fit()
       if(key==='words'){
        const size=p.locator('dialog .phrase-size').first()
+       const opinion=p.getByRole('heading',{name:'I want a second opinion.'})
+       assert(await opinion.isVisible())
+       assert.equal(await opinion.evaluate(el=>el.nextElementSibling.textContent),
+        '“I’d like a second opinion about my treatment. Could you help me make that request?”')
        const phrase=p.locator('dialog blockquote').first()
        const font=()=>phrase.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))
        const before=await font()
@@ -1141,6 +1145,8 @@ async function checkPhoneChat(browser,html){
    await p.click('.actions .primary')
    await p.waitForURL('https://projectgee.com/rights')
    assert.equal(await p.locator('main h1').innerText(),'Know your rights')
+   // The icon masks unpack with the guide styles. The links themselves are present immediately.
+   await p.waitForFunction(()=>getComputedStyle(document.querySelector('header nav > a'),'::before').maskImage.includes('data:image/svg+xml'))
    const icons=await p.locator('header nav > a').evaluateAll(links=>links.map(a=>getComputedStyle(a,'::before').maskImage))
    assert.equal(icons.length,9)
    assert(icons.every(icon=>icon.includes('data:image/svg+xml')),'Each navigation link needs its SVG mask on the active rights page')
@@ -1153,10 +1159,26 @@ async function checkPhoneChat(browser,html){
    assert.equal(await p.locator('[data-path]').count(),6)
    const finder=p.getByRole('searchbox',{name:'Find a question'})
    const matches=p.locator('.guide-matches')
+   const clipboard=fail=>p.evaluate(fail=>{
+    window.copied=[]
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+     writeText:async value=>{if(fail)throw new Error('No clipboard');window.copied.push(value)}
+    }})
+   },fail)
+   const quote=p.locator('.qa blockquote').first()
+   const copy=p.locator('.qa .quote-tools button').first()
+   await clipboard(false)
+   await copy.press('Enter')
+   assert.deepEqual(await p.evaluate(()=>window.copied),[(await quote.innerText()).slice(1,-1)])
+   await clipboard(true)
+   await copy.click()
+   assert.equal(await p.evaluate(()=>getSelection().toString()),await quote.innerText())
+   await fit()
    const sourcePaths=await p.locator('.guide .kb-start a').evaluateAll(links=>links.map(a=>a.hash))
    assert.equal(new Set(sourcePaths).size,17)
    await finder.fill('zzzzzzz')
    assert.match(await p.locator('.choose-path [role=status]').innerText(),/No questions found/)
+   assert.equal(await matches.locator('a').getAttribute('href'),'/rights/data-sources')
    assert.equal(await p.locator('[data-path]:visible').count(),6)
    await finder.fill('interpreter')
    assert.equal(await matches.locator('button').count(),1)
@@ -1175,11 +1197,21 @@ async function checkPhoneChat(browser,html){
     assert(await matches.locator('[href="/rights/data-sources#guide-correction"]').isVisible())
    }
    await finder.clear()
+   for(const [query,title] of [['they won’t let me out','leave'],['2nd opinion','another opinion'],['my meds','another opinion'],['apply for a hearing','Form 7'],['missing records','missing pages']]){
+    await finder.fill(query)
+    assert((await matches.locator('button').first().innerText()).includes(title),query)
+   }
+   await finder.clear()
    await fit()
    for(let n=0;n<6;n++){
     await p.click('[data-path="'+n+'"]')
     assert.equal(await p.locator('.qa>details:visible').count(),1)
     assert(await p.locator('.qa>details').nth(n).locator('blockquote').isVisible())
+    assert(await p.locator('.qa>details').nth(n).getByRole('button',{name:'Copy words'}).isVisible())
+    if(width<=860){
+     await p.locator('.qa>details:visible .question-return').click()
+     assert(await finder.evaluate(input=>document.activeElement===input))
+    }
     await fit()
    }
    await p.click('[data-path="2"]')
@@ -1296,12 +1328,37 @@ async function checkPhoneChat(browser,html){
    assert.equal(await entries.count(),13)
    await p.fill('#search','How do I request a hearing?')
    assert((await entries.first().innerText()).includes('Form 7'))
-   await entries.first().locator('.kb-keep').click()
+   const bookmark=async()=>{
+    const row=entries.first(),link=row.locator('.kb-primary')
+    const expected=await link.evaluate(a=>a.href)
+    await row.getByRole('button',{name:/^Add to list/}).click()
+    assert.equal(await row.locator('.kb-keep').getAttribute('aria-pressed'),'true')
+    return expected
+   }
+   const form=await bookmark()
    await p.fill('#search','ASL')
-   await entries.first().locator('.kb-keep').click()
-   await p.getByRole('button',{name:'View selected (2)',exact:true}).click()
+   const asl=await bookmark()
+   const myList=p.getByRole('button',{name:'My list (2)',exact:true})
+   assert(await myList.isVisible())
+   await entries.first().getByRole('button',{name:'View my list →'}).click()
    assert.equal(await entries.count(),2)
-   await p.getByRole('button',{name:'Clear selection',exact:true}).click()
+   assert.equal(await entries.getByRole('button',{name:'View my list →'}).count(),0)
+   await clipboard(false)
+   const copyLinks=p.getByRole('button',{name:'Copy 2 links',exact:true})
+   await copyLinks.press('Enter')
+   const links=await p.evaluate(()=>window.copied[0])
+   assert.deepEqual(links.split('\n').filter(s=>s.startsWith('https:')),[form,asl])
+   await clipboard(true)
+   await copyLinks.click()
+   assert.equal(await p.getByLabel('Links to copy').inputValue(),links)
+   await fit()
+   await p.getByRole('button',{name:'Back to results',exact:true}).click()
+   assert.equal(await p.inputValue('#search'),'ASL')
+   await myList.click()
+   await p.getByRole('button',{name:'Clear list',exact:true}).click()
+   assert.equal(await p.inputValue('#search'),'ASL')
+   assert.equal(await p.locator('.kb-manual,.kb-view:visible,.kb-keep[aria-pressed=true]').count(),0)
+   await p.click('#clear-search')
    assert.equal(await entries.count(),20)
    await p.fill('#search','Form 4')
    await p.locator('#search').press('Enter')
