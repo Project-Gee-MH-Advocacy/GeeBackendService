@@ -151,12 +151,16 @@ function startQuestions(page,countAnswer,activity){
   field.focus({preventScroll:true})
  }
  const cue=q('.turn-cue'),latest=q('.latest'),jump=q('.jump-prompts')
+ const unreadHeight=()=>log.getBoundingClientRect().bottom-stream.getBoundingClientRect().bottom
  // Offer a way back when reading older replies. Never move the reader on scroll.
  function updateLatest(){
   const view=stream.getBoundingClientRect()
   latest.hidden=log.childElementCount<2||stream.scrollHeight-stream.clientHeight-stream.scrollTop<2||
    log.lastElementChild.getBoundingClientRect().top<=view.top+32
-  jump.hidden=!latest.hidden||!log.childElementCount||prompts.getBoundingClientRect().bottom<=view.bottom+1
+  const more=unreadHeight()>1
+  jump.hidden=!latest.hidden||!log.childElementCount||(!more&&prompts.getBoundingClientRect().bottom<=view.bottom+1)
+  const label=more?'Read more ↓':'Suggested questions'
+  if(!jump.hidden&&jump.textContent!==label)jump.textContent=label
  }
  stream.addEventListener('scroll',updateLatest,{passive:true})
  // Leave just enough room to scroll the newest exchange to the top.
@@ -174,6 +178,14 @@ function startQuestions(page,countAnswer,activity){
   page.addEventListener('gee-close',()=>resize.disconnect(),{once:true})
  }
  jump.onclick=()=>{
+  // Overlap pages so the reader never skips the end of a line or the source notice.
+  const left=unreadHeight()
+  if(left>1){
+   stream.scrollTop+=Math.min(left+10,stream.clientHeight*.8)
+   updateLatest()
+   if(jump.hidden)stream.focus({preventScroll:true})
+   return
+  }
   prompts.scrollIntoView({block:'start'})
   prompts.querySelector('button')?.focus({preventScroll:true})
  }
@@ -279,6 +291,9 @@ function startQuestions(page,countAnswer,activity){
  function answerHead(label,confidence,sources){
   const head=node('div','','answer-head')
   head.append(label,confidence)
+  if(confidence.dataset.level==='high'||confidence.dataset.level==='moderate'){
+   confidence.querySelector('.fact-checker-heading').append(node('span','source support','score-basis'))
+  }
   const show=node('button',sources.querySelector('a')?'View sources':'View checks','answer-link')
   show.type='button'
   show.onclick=()=>{

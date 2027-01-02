@@ -453,13 +453,14 @@ public final class SiteBuild {
         // Compress secondary styles together, keeping footer rules in cascade order.
         // Keep the composer, answer text and direct links usable before optional styles load.
         String editing = section(base, "/* AI question editor */", "/* End AI question editor */");
+        String welcome = section(base, "/* Chat welcome */", "/* End chat welcome */");
         String quality = section(base, "/* Answer quality */", "/* End answer quality */");
         String sources = section(base, "/* Answer sources */", "/* End answer sources */");
         String footer = section(base, "/* Same footer as the founder site. */", "/* End shared footer */");
         String refinements = section(base, "/* Quiet mobile footer.", "/* End footer refinements */");
         check(PublicSite.ADMIN_CSS.startsWith(PublicSite.PRACTICAL_CSS), "Expected shared styles first");
         String admin = offline ? "" : PublicSite.ADMIN_CSS.substring(PublicSite.PRACTICAL_CSS.length());
-        var secondary = List.of(footer, editing, refinements, origin, help, how, quality, sources);
+        var secondary = List.of(footer, editing, refinements, origin, help, how, quality, sources, welcome);
         for (String block : secondary) base = replace(base, block, "");
         String extra = String.join("\n", PublicSite.PRACTICAL_CSS, PublicSite.FACT_CHECKER_CSS,
             admin, String.join("\n", secondary));

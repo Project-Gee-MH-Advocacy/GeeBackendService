@@ -114,11 +114,41 @@ async function checkPhoneChat(browser,html){
  }
  await panel.locator('.chat-status').filter({hasText:/^No one monitors this chat\./}).waitFor()
  assert(await panel.locator('#send-keys').isHidden())
- await p.setViewportSize({width:320,height:568})
- await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
- assert(await panel.locator('.chat-prompts').evaluate(visible),'All three starter questions fit a short phone')
- await p.setViewportSize(viewport)
- await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+ const resize=async size=>{
+   await p.setViewportSize(size)
+   await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+ }
+ const send=panel.locator('.send-question')
+ const formats=[[320,568],[390,844],[568,320],[667,320],[844,390],[507,768],[600,720],[768,1024],[1024,768],[1180,820]]
+ for(const [width,height] of formats){
+   await resize({width,height})
+   await checkSuggestions(panel)
+   const welcome=await panel.locator('.chat-hello').boundingBox()
+   const rows=panel.locator('.chat-prompts')
+   const questions=await rows.boundingBox()
+   assert(await rows.evaluate(visible)&&await panel.locator('.chat-hello').evaluate(visible),
+     'Welcome and all three questions visible at '+width+'×'+height)
+   if(height<=390)assert(welcome.x+welcome.width<=questions.x,'Landscape questions beside welcome')
+   else assert(welcome.y+welcome.height<=questions.y,'Questions below welcome')
+   if(width>=600&&height>=720)assert((await rows.locator('button').first().boundingBox()).height>=60)
+   const box=await send.boundingBox()
+   assert(box.height>=44&&box.width>=44&&box.y+box.height<=height)
+   const draftHeight=(await field.boundingBox()).height
+   if(height<=390)assert(draftHeight>=48&&draftHeight<=52,'Compact field on short screens')
+   else assert(draftHeight>=100&&box.height>=76,'Keep the full field and Send button at '+width)
+   assert(await panel.locator('.ask-hint').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1))
+ }
+ await resize(viewport)
+ const empty=await send.boundingBox()
+ await field.fill('one\ntwo\nthree\nfour\nfive')
+ assert(await field.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.clientHeight>=5*parseFloat(getComputedStyle(el).lineHeight)))
+ assert.deepEqual(await send.boundingBox(),empty,'Growing a draft keeps Send in place')
+ await field.fill('')
+ await p.waitForFunction(()=>{
+   const icons=[...document.querySelectorAll('dialog .starters button')].map(button=>
+     getComputedStyle(button,'::before').backgroundImage)
+   return new Set(icons).size===3&&icons.every(icon=>icon.includes('data:image/svg+xml'))
+ })
  for(const question of await panel.locator('.chat-prompts button').all()){
    assert(await question.evaluate(visible),'Starter above the input')
    assert(await question.evaluate(el=>{
@@ -133,16 +163,39 @@ async function checkPhoneChat(browser,html){
  const answer=panel.locator('.answer-text').last()
  assert(await answer.evaluate(visible),'Keep the entire opening paragraph on screen')
  assert.equal(await panel.locator('.answer-head .fact-checker-label').last().innerText(),'Answer Quality')
+ const rating=panel.locator('.answer-head .fact-checker-heading').last()
+ assert.equal(await rating.locator('.fact-checker-grade').innerText(),'High')
+ assert.equal(await rating.locator('.score-basis').innerText(),'source support')
  await stream.evaluate(el=>el.scrollTop=0)
  await latest.tap()
  assert(await latest.isHidden())
  assert(await answer.evaluate(visible))
  assert(await panel.locator('.gee-bubble').last().evaluate(el=>el===document.activeElement))
  const jump=panel.locator('.jump-prompts')
- await jump.tap()
  const first=panel.locator('.chat-prompts button').first()
- assert(await first.evaluate(visible))
- assert(await first.evaluate(el=>el===document.activeElement))
+ await field.fill('Unsent draft')
+ for(const [width,height] of [[375,667],[568,320],[507,768]]){
+   await resize({width,height})
+   await panel.locator('.gee-bubble').last().evaluate(el=>el.scrollIntoView({block:'start'}))
+   const more=panel.getByRole('button',{name:/^Read more/})
+   if(width!==507)await more.waitFor()
+   for(let i=0;i<5&&await more.isVisible();i++){
+     const [before,room]=await stream.evaluate(el=>[el.scrollTop,el.clientHeight])
+     await more.tap()
+     const after=await stream.evaluate(el=>el.scrollTop)
+     assert(after>before&&after<before+room,'Read the next lines without skipping any at '+width)
+   }
+   await panel.getByRole('button',{name:'Suggested questions',exact:true}).waitFor()
+   assert(await panel.locator('.review-note').last().evaluate(visible),'Review warning before suggestions')
+   assert(await panel.locator('.answer-sources summary').first().evaluate(visible),'Sources before suggestions')
+   if(width===507)await jump.press('Enter')
+   else await jump.tap()
+   assert(await first.evaluate(visible))
+   assert(await first.evaluate(el=>el===document.activeElement))
+   assert.equal(await field.inputValue(),'Unsent draft')
+ }
+ await field.fill('')
+ await resize(viewport)
  assert.equal(await panel.locator('.chat-exchange').count(),2)
  assert.equal(await field.inputValue(),'')
  await ask('Why does the moon shine?')
@@ -155,12 +208,15 @@ async function checkPhoneChat(browser,html){
  await panel.locator('.gee-chat-decline').tap()
  await panel.locator('.answer-text').filter({hasText:'I didn’t send that message'}).waitFor()
  await field.fill('Unsent draft')
- for(const size of [{width:375,height:310},{width:844,height:390},viewport]){
-   await p.setViewportSize(size)
-   await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
+ for(const [width,height] of [[375,310],[667,320],[844,390],[1024,410],[768,1024],[507,768],[375,667]]){
+   await resize({width,height})
    assert.equal(await field.inputValue(),'Unsent draft')
-   const send=await panel.locator('.send-question').boundingBox()
-   assert(send.y>=0&&send.y+send.height<=size.height)
+   const box=await send.boundingBox()
+   assert(box.y>=0&&box.y+box.height<=height&&box.x+box.width<=width)
+   assert(await stream.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+   if(width>=560&&height<=410){
+     assert((await stream.boundingBox()).height>=height/2,'Keep half the landscape screen for replies')
+   }
  }
  const close=p.locator('dialog #close')
  const notice=panel.locator('.close-note')
@@ -177,6 +233,17 @@ async function checkPhoneChat(browser,html){
  assert.equal(await field.inputValue(),'')
  assert.equal(await panel.locator('.chat-exchange').count(),0)
  assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0)
+ await close.tap()
+ await p.locator('#zoom').tap()
+ await p.locator('[data-size="200"]').tap()
+ await p.locator('.actions .secondary').tap()
+ await resize({width:568,height:320})
+ const title=panel.locator('.chat-hello h3')
+ assert(await title.evaluate(visible),'The enlarged heading stays below the toolbar in landscape')
+ const last=panel.locator('.chat-prompts button').last()
+ await last.scrollIntoViewIfNeeded()
+ assert(await last.evaluate(visible),'The final question stays reachable at 200%')
+ assert(await stream.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
  assert.deepEqual(errors,[])
  await p.close()
 }
