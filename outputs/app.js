@@ -1950,7 +1950,7 @@ function setupRightsBook(book){
    '<div class="kb-options" role="group" aria-label="Topics"><strong>Topics</strong></div>'+
    '<div class="kb-options" role="group" aria-label="Source types"><strong>Source types</strong></div>'+
    '<p class="kb-no-tags" role="status" hidden>No matching filters. Try a shorter name.</p><button class="kb-done" type="button">Show results</button></div></div>'+
-   '<div class="kb-status"><output class="source-count" role="status" aria-live="polite" aria-atomic="true"></output><button id="clear-search" type="button" hidden>Clear all</button></div>'+
+   '<div class="kb-status"><output class="source-count" role="status" aria-live="polite" aria-atomic="true"></output><button id="clear-search" type="button" hidden>Reset search</button></div>'+
    '<div id="no-matches" hidden><strong>No sources found</strong><p>Try a shorter search or remove a filter.</p><button type="button">Show all sources</button></div>'
   const intro=root.previousElementSibling
   if(intro?.classList.contains('kb-intro'))ui.querySelector('.kb-find').prepend(intro)
@@ -1966,19 +1966,65 @@ function setupRightsBook(book){
    query('.kb-status').before(directory,context,related)
   }
   let only=false
-  const view=make('button','kb-view'),clear=make('button','kb-drop','Clear selection')
-  view.type=clear.type='button'
-  query('.kb-status').append(view,clear)
-  view.onclick=()=>{only=!only;clearAll();view.focus();ui.scrollIntoView({block:'start'})}
+  const view=make('button','kb-view'),clear=make('button','kb-drop','Clear list')
+  const links=make('button','kb-links','Copy links'),hint=make('small','','Your list clears when you reload this page.')
+  const status=query('.kb-status'),message=make('span','kb-copied')
+  message.setAttribute('role','status')
+  view.type=clear.type=links.type='button'
+  status.append(view,links,clear,message,hint)
+  links.onclick=()=>copyText(message,Array.from(kept,({r})=>r.title+'\n'+r.url).join('\n\n'),'Links')
+  let prior
+  function returnToSearch(){
+   only=false
+   field.value=prior.text;pick.value=prior.path
+   topicSet.clear();typeSet.clear()
+   prior.topics.forEach(k=>topicSet.add(k))
+   prior.types.forEach(k=>typeSet.add(k))
+   showDrawer(false)
+   if(prior.limit>limit){limit=prior.limit;filter()}
+  }
+  view.onclick=()=>{
+   if(only)returnToSearch()
+   else{
+    prior={text:field.value,path:pick.value,topics:[...topicSet],types:[...typeSet],limit}
+    only=true;clearAll()
+   }
+   view.focus()
+  }
   clear.onclick=()=>{
    for(const r of kept)mark(r,false)
-   only=false;filter();field.focus()
+   if(only)returnToSearch()
+   else filter()
+   field.focus()
   }
   function mark(row,value){
-   if(value)kept.add(row)
-   else kept.delete(row)
+   if(value){
+    kept.add(row)
+    row.jump=make('button','kb-go','View my list →')
+    row.jump.type='button'
+    row.jump.onclick=view.onclick
+    row.item.append(row.jump)
+   }else{
+    kept.delete(row)
+    row.jump?.remove()
+   }
    row.keep.setAttribute('aria-pressed',String(value))
-   row.keep.lastElementChild.textContent=value?'Selected':'Select'
+   const label=value?'On list':'Add to list'
+   row.keep.lastElementChild.textContent=label
+   row.keep.setAttribute('aria-label',label+' · '+row.r.title)
+  }
+  async function copyText(notice,value,label){
+   notice.parentElement.querySelector('.kb-manual')?.remove()
+   try{
+    await navigator.clipboard.writeText(value)
+    notice.textContent='Copied'
+   }catch{
+    const text=make('textarea','kb-manual')
+    text.readOnly=true;text.rows=5;text.value=value;text.setAttribute('aria-label',label+' to copy')
+    notice.after(text)
+    notice.textContent='Select and copy below'
+    text.focus();text.select()
+   }
   }
   for(const [key,label] of Object.entries(paths)){
    const option=make('option','',label)
@@ -1999,7 +2045,7 @@ function setupRightsBook(book){
   const isType=k=>types.includes(k)
   const selected=k=>k==='all'?!pick.value&&!(topicSet.size+typeSet.size):(isType(k)?typeSet:topicSet).has(k)
   function clearPin(){
-   if(location.hash&&/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search)
+   if(!only&&location.hash&&/^https?:$/.test(location.protocol))history.replaceState(null,'',location.pathname+location.search)
   }
   function choose(k){
    clearPin()
@@ -2100,7 +2146,7 @@ function setupRightsBook(book){
    }
    const meta=make('div','kb-meta'),host=a.hostname.replace(/^www\./,''),details=make('details','kb-details')
    const identity=r.id?'Asset '+r.id+' · SEQ '+r.seq+(r.ref?' · Reference '+r.ref:''):'Gee reference '+r.ref
-   const ids=make('small','kb-ids',identity)
+   const ids=make('small','kb-ids',r.id?identity:'Search code · '+r.ref)
    const extra=r.service,partList=[...r.parts]
    if(extra){
     if(extra.id!==r.id)ids.append(make('span','kb-extra','Service summary · Asset '+extra.id+' · SEQ '+extra.seq))
@@ -2109,28 +2155,15 @@ function setupRightsBook(book){
    const partLabel=partList.length?(partList.length===1?'Part ':'Parts ')+partList.join(' · '):''
    if(partLabel)ids.append(make('span','kb-parts',partLabel))
    if(extra)ids.append(make('span','kb-extra','On this page · '+extra.where))
-   const summary=make('summary','','Source details')
-   summary.setAttribute('aria-label','Source details for '+r.title)
+   const summary=make('summary','','About this source')
+   summary.setAttribute('aria-label','About this source · '+r.title)
    const copy=make('button','kb-copy','Copy citation')
    copy.type='button'
    copy.setAttribute('aria-label','Copy citation for '+r.title)
    const notice=make('span','kb-copied')
    notice.setAttribute('role','status')
    const cite=[r.title,r.caption,r.url,identity,extra&&extra.id!==r.id?'Service summary '+extra.id+' · SEQ '+extra.seq:'',partLabel].filter(Boolean).join('\n')
-   copy.onclick=async()=>{
-    try{
-     await navigator.clipboard.writeText(cite)
-     notice.textContent='Copied'
-    }catch{
-     if(!details.querySelector('.kb-manual')){
-      const text=make('textarea','kb-manual')
-      text.readOnly=true;text.rows=5;text.value=cite;text.setAttribute('aria-label','Citation to copy')
-      details.append(text)
-     }
-     notice.textContent='Select and copy below'
-     const text=details.querySelector('.kb-manual');text.focus();text.select()
-    }
-   }
+   copy.onclick=()=>copyText(notice,cite,'Citation')
    details.append(summary)
    if(r.caption)details.append(make('p','kb-caption',r.caption))
    if(r.tags.length>1){
@@ -2151,7 +2184,6 @@ function setupRightsBook(book){
    }
    const keep=make('button','kb-keep')
    keep.type='button'
-   keep.setAttribute('aria-label','Select '+r.title)
    keep.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg><span></span>'
    badges.append(keep)
    meta.append(make('span','kb-host',host),details)
@@ -2162,8 +2194,8 @@ function setupRightsBook(book){
    keep.onclick=()=>{
     const was=only
     mark(row,!kept.has(row))
-    if(!kept.size)only=false
-    filter()
+    if(was&&!kept.size)returnToSearch()
+    else filter()
     if(was)(only?view:field).focus()
    }
    return row
@@ -2214,6 +2246,9 @@ function setupRightsBook(book){
    query('.kb-no-tags').hidden=any
   }
   function filter(){
+   message.textContent=''
+   status.querySelector('textarea')?.remove()
+   for(const row of kept)row.jump.hidden=only
    const terms=searchTerms(field.value),counts=new Map(),ordered=[]
    let visible=0
    const bump=k=>counts.set(k,1+(counts.get(k)||0))
@@ -2287,10 +2322,9 @@ function setupRightsBook(book){
     if(where==='quick')b.hidden=!quickKeys.includes(k)&&!on
     if(where==='drawer')b.lastElementChild.textContent=String(counts.get(k)||0)
    }
-   view.hidden=!kept.size;clear.hidden=!only
-   view.textContent=only?'All sources':'View selected ('+kept.size+')'
-   view.setAttribute('aria-pressed',String(only))
-   view.title='Your selection lasts until this page reloads.'
+   view.hidden=links.hidden=hint.hidden=!kept.size;clear.hidden=!only
+   view.textContent=only?'Back to results':'My list ('+kept.size+')'
+   links.textContent='Copy '+kept.size+(kept.size===1?' link':' links')
    const n=topicSet.size+typeSet.size
    toggle.querySelector('span').textContent=drawer.hidden?'Filters'+(n?' ('+n+')':''):'Close filters'
    query('.kb-question').textContent=paths[pick.value]||'Browse by question'
@@ -2309,10 +2343,10 @@ function setupRightsBook(book){
       }
      }
     }
-    back.textContent='↑ Back to search'+(kept.size?' · '+kept.size+' selected':'')
+    back.textContent='↑ Back to search'+(kept.size?' · '+kept.size+' on list':'')
    }
    reset.hidden=!field.value&&!n&&!tagSearch.value&&!pick.value
-   note.textContent=(shown<visible?shown+' of ':'')+visible+(visible===1?' source':' sources')+(only?' in selection':'')
+   note.textContent=(shown<visible?shown+' of ':'')+visible+(visible===1?' source':' sources')+(only?' on my list':'')
    query('.kb-done').textContent=visible?'Show '+visible+(visible===1?' source':' sources'):'Close filters'
    empty.hidden=!!visible
   }

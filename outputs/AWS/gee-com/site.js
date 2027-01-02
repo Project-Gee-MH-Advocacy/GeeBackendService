@@ -182,7 +182,7 @@ function display(id,back=false){
    size.setAttribute('aria-label',size.textContent+' · '+quote.previousElementSibling.textContent)
    if(large)quote.scrollIntoView({block:'center'})
   }
-  quote.after(size)
+  quote.after(size,copyWords(quote))
  }
  if(!box.open){
   startY=window.scrollY
@@ -392,11 +392,35 @@ function showSupport(page){
  choices.forEach(btn=>btn.onclick=()=>pick(btn.dataset.help))
  pick('advice')
 }
+function copyWords(quote){
+ const button=document.createElement('button'),status=document.createElement('span')
+ const tools=document.createElement('span')
+ tools.className='quote-tools'
+ button.type='button'
+ button.textContent='Copy words'
+ status.setAttribute('role','status')
+ tools.append(button,status)
+ let timer
+ button.onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(quote.textContent.replace(/^“|”$/g,''))
+   status.textContent='Copied'
+  }catch{
+   getSelection()?.selectAllChildren(quote)
+   status.textContent='Select the words and copy them.'
+  }
+  clearTimeout(timer)
+  timer=setTimeout(()=>status.textContent='',4000)
+ }
+ return tools
+}
 function guideChoices(){
  const choices=all('[data-path]'),steps=all('.qa>details'),reset=$('.all-paths')
  const menu=$('.choose-path'),field=menu.querySelector('input'),matches=$('.guide-matches')
  const library=$('.guide-tools a:not(.back)').getAttribute('href')
  geePractical.guide(steps,false)
+ for(const link of all('.qa .direct-source'))link.textContent=link.textContent.replace(/^MHRB ·/,'Mental Health Review Board ·')
+ for(const title of all('.qa .practical-proof summary'))title.textContent='Where this answer comes from'
  const interpreter=steps[2].querySelector('[data-question="interpreter"]')
  if(interpreter){
   const contact=document.createElement('p')
@@ -425,23 +449,33 @@ function guideChoices(){
   sources.href=library+'#'+['guide-admission','rights','guide-hearing','guide-treatment','guide-rights','guide-complaints'][i]
   sources.textContent='More sources on this topic →'
   const quote=step.querySelector('blockquote')
-  const cue=document.createElement('strong')
-  cue.textContent='You can say'
+  const cue=document.createElement('div')
+  cue.className='quote-head'
+  cue.innerHTML='<strong>You can say</strong>'
+  cue.append(copyWords(quote))
   quote.before(cue)
   const firstGroup=step.querySelector('.practical-group')
   step.insertBefore(action,firstGroup)
   step.insertBefore(sources,firstGroup)
+  const back=document.createElement('button')
+  back.className='question-return'
+  back.textContent='↑ Back to questions'
+  back.onclick=()=>{field.focus({preventScroll:true});menu.scrollIntoView()}
+  step.append(back)
  })
  const directory=libraryTopics(library)
  $('.guide-grid').after(directory)
  const list=menu.querySelector('[role=group]')
  const options=[]
  const clean=text=>text.toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\b(records|hearings)\b/g,word=>word.slice(0,-1)).replace(/\btranslator\b/g,'interpreter').trim()
- const aliases=['detention admission held certificate hospital stay go home here involuntary','notice form 13.1 explained','panel form 7','medication treatment second opinion','advice advocate talk','mistreatment staff care report']
+ const aliases=['detention admission held certificate hospital stay go home here involuntary let out detained','notice form 13.1 explained','panel form 7','medication meds medicine treatment second 2nd opinion','advice advocate talk private','mistreatment staff care report']
  const hints={
   chart:'see access request hospital chart file health notes',
   lawyer:'lawyer legal aid counsel representation speak talk',
-  interpreter:'language translation',
+  interpreter:'language translation hearing',
+  disclosure:'read documents hearing papers',
+  filing:'apply request hearing form 7',
+  missing:'missing incomplete redacted records',
   delay:'delay reschedule change date',
   reasons:'result decision outcome',
   family:'family',communication:'language translation accessibility',
@@ -470,9 +504,9 @@ function guideChoices(){
   matches.hidden=!query
   status.textContent=''
   if(!query)return
-  const words=query.split(' ').filter(word=>!/^(how|can|do|i|a|the|my|to|get|want|need|an|for|is|of|what|when|where|why|would|could|am|are|me|at|with|find|please)$/.test(word))
+  const words=query.split(' ').filter(word=>!/^(how|can|do|i|a|the|my|to|get|want|need|an|for|is|of|what|when|where|why|would|could|am|are|me|at|with|find|please|wont|they|in|about|im)$/.test(word))
   for(const {index,item,label,terms,link} of options){
-   if(!words.length||!words.every(word=>terms.includes(word)))continue
+   if(!words.length||!words.every(word=>(' '+terms).includes(' '+word)))continue
    if(link){
     const source=link.cloneNode(true)
     source.textContent='Sources · '+label
@@ -486,7 +520,12 @@ function guideChoices(){
   }
   const count=matches.childElementCount
   status.textContent=count?count+(count===1?' question':' questions'):'No questions found. Try “hearing” or “records”.'
-  if(!count)list.hidden=false
+  if(!count){
+   list.hidden=false
+   const more=document.createElement('a')
+   more.href=library;more.textContent='Search the Knowledge Base →'
+   matches.append(more)
+  }
  }
  function pick(index,item=steps[index]){
   field.value='';search()
