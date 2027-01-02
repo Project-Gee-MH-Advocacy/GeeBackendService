@@ -109,7 +109,7 @@
      ${group('Answers, claims and feedback',`<p>Low scores pass at most two of four structural checks. Flags record the first mismatch. Pass rates require consistent totals and count only passed and flagged replies.</p>
      <p>Ungraded includes check errors. Missing means no outcome was recorded. We don’t know why.</p>
      <p>We count all graded claims. Support can’t prove accuracy or completeness. A missing condition is a limit left out, like “only on weekdays”. Ratings and reports are separate.</p>`)}
-     ${group('Website activity and privacy',`<p>Loads include reloads and reported restores. How Gee Works and Our Stats share a count. All-time entry loads cover both sites. Checks every 5,000 ms add no visits. Neither count measures unique visitors.</p>
+     ${group('Website activity and privacy',`<p>Loads include reloads and reported restores. How it Works and Our Stats share a count. All-time entry loads cover both sites. Checks every 5,000 ms add no visits. Neither count measures unique visitors.</p>
      <p>Compact screens are up to 760 pixels wide. Browser signals help estimate bot traffic. Each source ID and URL counts once.</p>
      <p>No conversations, visitor IDs, logs or individual events appear here. <a href="/rights/privacy">Privacy and page counts</a></p>`)}
      ${group('What changed in the harder test?',`<p>The first run started at ${hard.before} UTC. After the update one reply misstated who could change leave conditions. Gee withheld another that missed a condition about transfers and warrants.</p><p>A separate AI review checked directness and source support. Dots show passes and squares show gaps.</p>`)}
@@ -224,7 +224,7 @@
  }
  function website(w){
   const box=find('.gs-traffic'),folds=find('.gs-browser')
-  const pages={entry:'Home',help:'Find an Advocate',guide:'Your Rights',story:'My Story',about:'Why G',sources:'Knowledge Base',privacy:'Privacy',how:'How Gee Works & Stats'}
+  const pages={entry:'Home',help:'Find an Advocate',guide:'Your Rights',story:'My Story',about:'Why G',sources:'Knowledge Base',privacy:'Privacy',how:'How it Works & Stats'}
   if(!w){
    box.innerHTML=empty('No website totals available for this period.')
    folds.replaceChildren()
