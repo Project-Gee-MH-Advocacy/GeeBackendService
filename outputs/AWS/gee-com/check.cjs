@@ -128,6 +128,10 @@ async function checkPhoneChat(browser,html){
    await resize({width,height})
    await checkSuggestions(panel)
    const welcome=await panel.locator('.chat-hello').boundingBox()
+   const intro=await panel.locator('.chat-intro').boundingBox()
+   const notice=await panel.locator('.about-chat').boundingBox()
+   assert(intro.y+intro.height<=notice.y+1 && notice.y+notice.height<=welcome.y+welcome.height+1,
+     'The full chat notice stays below the artwork at '+width+'×'+height)
    const rows=panel.locator('.chat-prompts')
    const questions=await rows.boundingBox()
    assert(await rows.evaluate(visible)&&await panel.locator('.chat-hello').evaluate(visible),
@@ -247,6 +251,8 @@ async function checkPhoneChat(browser,html){
  await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
  const title=panel.locator('.chat-hello h3')
  assert(await title.evaluate(visible),'The enlarged heading stays below the toolbar in landscape')
+ assert.equal(await panel.locator('.chat-intro').evaluate(el=>getComputedStyle(el).backgroundImage),'none',
+   'Keep enlarged text on a plain background')
  const last=panel.locator('.chat-prompts button').last()
  await last.scrollIntoViewIfNeeded()
  assert(await last.evaluate(visible),'The final question stays reachable at 200%')
