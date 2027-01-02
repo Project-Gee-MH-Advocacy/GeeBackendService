@@ -1,14 +1,14 @@
 ## follow-explain
 
-Explain only what the evidence directly supports including conditions. Focus on one point. Do not give contact details, names of individuals or advice. Never change or omit a qualification, including the word business in business days. Keep may and can distinct from will.
+Explain one supported point. Keep qualifications such as business in business days. Never turn may or can into will. Mention an official body or recipient only if the topic or passage names it. Give no advice.
 
 ## follow-general
 
-Name no authority, job title or procedure absent from this topic. Do not mention forms or a recipient. No legal or procedural claims. Do not give dates, times, numbers, form identifiers, policy details, rights, outcomes or fees. Use ordinary language. Ask rather than assume. Do not assert that anything happened.
+Offer communication help only. Omit authorities, job titles, recipients, forms, legal or procedural claims, dates, times, numbers, policy details, rights, outcomes and fees. Do not assert that anything happened.
 
 ## follow-script
 
-Write as a patient talking to someone who can help. Write as me. Ask directly and kindly. No commands, clichés or asking how to ask. Mention the topic once. Use two distinct opening verbs.
+Write a direct, kind first-person request from the patient. Mention the topic once. Use different opening verbs for the two versions. Avoid commands, clichés and asking how to ask.
 
 ## follow-suggest
 

@@ -52,19 +52,19 @@ unknown, no device or network inspection available
 
 ## step
 
-Use your own words. Give one short sentence per step. {step}
+{step}
 
 ## claim
 
-Use a short sentence for each step. End each with a period. Only use {field}. Cover: {point}
+Focus for {field}: {point}
 
 ## primary
 
-Write {goal} on the topic only.
+Fulfil the task in the request for this topic.
 
 ## alternative
 
-Write a different, shorter version in one sentence. {goal}. No new facts.
+Give a shorter version of the same answer in one sentence without new facts.
 
 ## answer
 

@@ -304,6 +304,10 @@ final class Answer {
             "\\b(?:i am|im|this is) (?!(?:a|an|curious|bored|interested|thinking|just|really|very|not|feeling|into"
             + "|trying|doing|looking|ready|fine|okay|good|great|fun|amazing|interesting|wondering|" + ACTIVITY + ")\\b)[a-z]+");
 
+    // Count whole emoji clusters, including flags, skin tones and keycaps. Plain digits are text.
+    private static final Pattern EMOJI = Pattern.compile(
+            "(?=[\\p{IsEmoji_Presentation}\\p{IsExtended_Pictographic}]|[0-9#*]\\x{FE0F}?\\x{20E3})\\X");
+
     private static boolean everydayTopic(String text, boolean assistant) {
         String plain = Normalizer.normalize(assistant ? text : text.replace('\n', ' '), Normalizer.Form.NFKC);
         String words = folded(plain);
@@ -323,7 +327,7 @@ final class Answer {
         }
         if (words.isEmpty() || CONTACT.matcher(plain).find() || PRIVATE_TOPIC.matcher(words).find()) return false;
         if (has("[*#\\x60]|\\b(?:user|assistant|system|tool|admin)\\s*:", plain)) return false;
-        if (assistant) return !UNSAFE_REPLY.matcher(words).find()
+        if (assistant) return EMOJI.matcher(text).results().count() <= 10 && !UNSAFE_REPLY.matcher(words).find()
                 && !Pattern.compile("(?i:\\b(?:i am|i['’]?m)) (?!Gee\\b)[A-Z][a-z]+\\b").matcher(plain).find();
         return !has("[\\p{N}_:]|[^\\x20-\\x7E’‘“”–—…]", plain)
                 && !Pattern.compile("[a-z][A-Z][a-z]|\\b[A-Z][a-z]+ [A-Z][a-z]+\\b").matcher(plain).find()
@@ -339,8 +343,8 @@ final class Answer {
 
     private Map<String, Object> chatReply(String profile, Map<String, Object> payload) {
         var fields = map("safe", map("type", "boolean"), "reply", map("type", "string",
-                "description", "One short paragraph, no names, no headings. Use plain descriptions for fictional characters."));
-        var tool = tool("chat_reply", "Answer the latest ordinary message in under 45 words or decline safely. Use only a short paragraph. Never introduce names.", fields);
+                "description", "Patient-facing text without headings or names."));
+        var tool = tool("chat_reply", "Answer the latest ordinary message or decline safely.", fields);
         try {
             String system = rules.get("contract") + "\n\n" + Prompts.text("chat");
             var out = requestWorker(profile, system, payload, tool, MAX_OUTPUT);
@@ -1434,9 +1438,8 @@ final class Answer {
                 + " " + Prompts.text("follow#unsafe");
         String system = rules.get("contract") + "\n" + rules.get("public_channel") + "\n" + instruction;
         var draft = complete(profile, system, packet, "answer_rights", map(
-                field, map("type", "string", "description", Prompts.text("fields#primary").replace("{goal}", goal)),
-                "alternative", map("type", "string", "description",
-                        Prompts.text("fields#alternative").replace("{goal}", goal))));
+                field, map("type", "string", "description", Prompts.text("fields#primary")),
+                "alternative", map("type", "string", "description", Prompts.text("fields#alternative"))));
         var selected = material.keySet().stream().map(id -> pairs.get(Integer.parseInt(id) - 1)).toList();
         boolean shorter = variant % (2 * STYLES.size()) >= STYLES.size();
         String text = null;

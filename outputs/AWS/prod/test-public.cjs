@@ -789,7 +789,8 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     const note='> This prompt follows [Anthropic’s prompting best practices][anthropic].'
     const guideLink='[anthropic]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices'
     assert(md.startsWith('# Gee Operating Contract '+edition+'\n\n'+note+'\n\n'+guideLink+'\n\n**Scope.**'))
-    assert(md.includes('When editing this contract, follow Anthropic’s prompting best practices.'))
+    assert.equal(md.split(guideLink.slice('[anthropic]: '.length)).length-1,1)
+    assert.equal(md.split('Anthropic’s prompting best practices').length-1,1)
     assert(!md.includes('for Claude'))
     assert.match(md,/^## 7\. Topics$/m)
     const identity=md.slice(md.indexOf('## 1. Who you are'),md.indexOf('## 2. What you'))
@@ -830,7 +831,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
     const groups=md.split('\n\n').filter(block=>/^- \*\*[^*]+\*\* — /.test(block))
     const layouts=[
      [5,'Goal','Gee may','Boundary'],
-     [7,'Condition','What Gee does','Allowed processing'],
+     [4,'Condition','What Gee does','Allowed processing'],
      [11,'Question','Start here','Also check'],
      [5,'Evidence','Response'],
      [3,'Question','Passage','Internal evidence'],

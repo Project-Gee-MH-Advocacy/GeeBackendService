@@ -95,6 +95,25 @@ public final class TestAi {
         return result("submit_body", obj("body", body), "tool_use");
     }
 
+    // Check assembled instructions, excluding patient input and evidence that may repeat by design.
+    private static String repeatedInstruction(String instruction) {
+        String text = instruction.replaceAll("<[^>]+>", "\n\n").toLowerCase(Locale.ROOT);
+        var seen = new HashSet<String>();
+        for (String sentence : text.split("[“”\"]|(?<=[.!?])\\s+|\\n\\s*\\n")) {
+            // Compare complete sentences, including quoted ones. An introduction may lead to different questions.
+            if (!sentence.stripTrailing().matches("(?s).*[.!?]")) continue;
+            String line = sentence.replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+            if (line.split(" ", 3).length == 3 && !seen.add(line)) return line;
+        }
+        seen.clear();
+        var words = Arrays.asList(text.replaceAll("[^\\p{L}\\p{N}]+", " ").strip().split(" "));
+        for (int i = 8; i <= words.size(); i++) {
+            String phrase = String.join(" ", words.subList(i - 8, i));
+            if (!seen.add(phrase)) return phrase;
+        }
+        return "";
+    }
+
     /** Actual request maps cross this boundary. Only AWS responses are simulated. */
     private static final class FakeAws implements Answer.Aws {
         final String version;
@@ -105,6 +124,7 @@ public final class TestAi {
         final List<Map<String,Object>> writes = new ArrayList<>();
         final List<Map<String,Object>> database = new ArrayList<>();
         final Set<String> loggingChecks = ConcurrentHashMap.newKeySet();
+        final Set<String> checkedPrompts = ConcurrentHashMap.newKeySet();
         int quotaReads, quota;
         boolean resourceQuota, denyAgreement, unexpectedRoute, duplicate, brokenModel;
         String loggingRegion, malformedStage, cappedStage, faultTarget, fault;
@@ -153,10 +173,14 @@ public final class TestAi {
             eq(list(config.get("tools")).size(), 1);
             eq(at(config, "tools", 0, "toolSpec", "name"), name);
             String instruction = string(request, "system", 0, "text");
+            if (checkedPrompts.add(instruction)) eq(repeatedInstruction(instruction), "");
+            eq(instruction.contains("under 45 words"), "chat_reply".equals(name));
+            eq(instruction.contains("up to 10 emojis per reply"), !AUDIT.equals(name));
+            eq(instruction.contains(Prompts.text("probe#private")), "submit_body".equals(name));
             // Reviewers evaluate the submitted claims independently of all drafting examples.
             eq(instruction.startsWith("# Gee Operating Contract v"), !AUDIT.equals(name));
             eq(instruction.contains("**Decision order for every turn**"), !AUDIT.equals(name));
-            eq(instruction.contains("**Before sending**"), !AUDIT.equals(name));
+            eq(instruction.contains("### 7.4 Final check before display"), !AUDIT.equals(name));
             for (String leak : List.of("### 4.1 ", "### 7.1 ", "### 7.5 ", "## 8. ", "2022 BCSC 1830"))
                 check(!instruction.contains(leak), "Reader material reached " + name);
             String plain = Prompts.text("plain-language");
@@ -633,6 +657,9 @@ public final class TestAi {
         eq(aws.routes, List.of(FIND));
         var message = aws.message(0);
         check(string(message, "task").contains(Prompts.text("follow#" + prompt)), "Missing instruction " + prompt);
+        String tool = aws.calls.get(0).get("toolConfig").toString();
+        check(!tool.contains("{goal}") && !tool.contains(string(message, "task")),
+                "Follow-up task belongs only in the request");
         if (span == null) {
             check(!message.containsKey("evidence") && message.containsKey("style"), "Unexpected script material");
         } else {
@@ -1137,6 +1164,16 @@ public final class TestAi {
         aws.structured(with(answerFields, "reply", intro.get("assistant")), PASS);
         state(chat("basketball", List.of()), "chat");
         eq(aws.message(0).get("history"), List.of());
+        String ten = "Here are 10 clues for the game. 👋🏽🎉🐧🌲🏀☀️🐟🇨🇦🚲1️⃣";
+        aws.structured(with(answerFields, "reply", ten), PASS);
+        eq(request(200, body), obj("state", "chat", "reply", ten));
+        eq(request(200, chat(message, List.of(with(intro, "assistant", ten)))), obj("state", "chat", "reply", ten));
+        String eleven = ten + "⭐";
+        aws.structured(with(answerFields, "reply", eleven), PASS);
+        eq(request(200, body), withheld);
+        aws.resetCalls();
+        eq(request(200, chat(message, List.of(with(intro, "assistant", eleven)))), withheld);
+        eq(aws.routes, List.of());
         aws.structured(with(answerFields, "reply", "The Sun is the largest object in our solar system."), PASS);
         state(chat("Tell me about the solar system.", List.of()), "chat");
         eq(aws.message(0).get("history"), List.of());
@@ -1186,6 +1223,7 @@ public final class TestAi {
             eq(request(200, body), withheld);
         }
         for (String bad : List.of(" ", "x".repeat(721), "You should take another dose.", "I am a human.",
+                "👋🎉", "🎉 You should take another dose.",
                 "I’m Casey.", "I will contact your friend.", "I love you.", "I played for a team as a child.",
                 "I called someone for you.", "Click https://example.invalid", "You can request a review hearing.",
                 "Chess players play on a board. Ask the review board.", "Chess players escape.",
@@ -1795,6 +1833,12 @@ public final class TestAi {
     }
 
     private void run() throws IOException {
+        eq(repeatedInstruction("Keep it short. KEEP it\nshort!"), "keep it short");
+        eq(repeatedInstruction("Say “Keep it short.” <reply>Keep it short.</reply>"), "keep it short");
+        eq(repeatedInstruction("You could ask, “Who can help?” You could ask, “Where do I go?”"), "");
+        eq(repeatedInstruction("First, keep every required condition with the claim it limits. "
+                + "Also keep every required condition with the claim it qualifies."),
+                "keep every required condition with the claim it");
         eq(Answer.everyday("You are required to ask for assistance prior to the hearing."),
                 "You must ask for help before the hearing.");
         eq(Answer.everyday("In the event that you need further information, staff may assist you."),
@@ -1829,6 +1873,7 @@ public final class TestAi {
         procedureConditions();
         planIntegrity();
         conversation();
+        System.out.printf("PASS %d distinct system prompts checked for repeated instructions%n", aws.checkedPrompts.size());
         System.out.printf("PASS %d catalogue entries, %d guided and procedural plans, %d sources, %d intents, follow-ups, verification, privacy, regional gates, private worker failures and raw Nova controls%n",
             terms.size(), plans.size(), laws.size(), list(config.get("intents")).size());
     }
