@@ -1138,8 +1138,10 @@ textarea:not(:placeholder-shown)+#send-keys{display:none}
 @media(max-width:360px){
  body>dialog[open]:has(.gee){--edge:14px}
  .chat-hello p{width:72%}
- .starters button{padding-inline:8px}
  .chat-identity svg{display:none}
+}
+@media(max-width:400px){
+ .starters button{padding-inline:8px;gap:6px}
 }
 @media(max-width:679px) and (max-height:610px){
  .gee:not(.has-replies) .chat-stream{padding-block:6px}
@@ -1193,7 +1195,7 @@ body>dialog[data-short]:has(.gee){--top:env(safe-area-inset-top,0px);--bottom:ma
 }
 .starters button:nth-child(2)::before{background-color:#fff0cf}
 .starters button:nth-child(3)::before{background-color:#e4eff7}
-@media(max-width:679px) and (max-height:610px){
+@media(max-width:400px),(max-width:679px) and (max-height:610px){
  .starters button::before{width:24px;height:24px;background-size:75%}
 }
 @container chat (min-height:780px){
