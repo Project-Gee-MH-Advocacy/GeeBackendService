@@ -185,6 +185,7 @@ caller rechecks interruption, cancellation and expiry before classifying an ordi
    citation modes, the form rule, questions and 13 shared focus entries. A [private digest](compatibility/private.sha256)
    covers 19 additional entries, channel instructions, the procedure tone and the drafting and review
    instructions for grounded answers and follow-ups. The checker scopes each pair to its own function.
+   The digest also covers the chat prompt and the line that joins it to the operating contract.
    The check runs the pinned catalogue importer and reads gateway files as data. It also compares all
    twelve DEV fixture files against the shared Markdown sources.
 
