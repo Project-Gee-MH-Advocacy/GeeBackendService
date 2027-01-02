@@ -17,14 +17,14 @@ public final class CiPublicContractTestShTest {
                     esac
                     """);
             f.fake("node", """
-                    if [[ "$1" == -e ]]; then echo '{}'; else echo "$2" >> "$HOME/number"; fi
+                    if [[ "$1" == -e ]]; then echo '{}'; else echo "${1##*/} $2" >> "$HOME/number"; fi
                     """);
             f.write("ci/public-contract/sync.sh", """
                     cat upstream/outputs/Gee-Operating-Contract.md >> "$HOME/seen"
                     echo 'Verified v 1.27 at docs test'
                     """);
             f.contains(f.run(1), "Unnumbered change leaked");
-            f.same("--publish\n", f.read("../home/number"));
+            f.same("test-number.cjs no-writes\n", f.read("../home/number"));
             String snapshots = f.read("../home/seen");
             f.contains(snapshots, "v 1.27\n\nOld lines");
             f.contains(snapshots, "# Gee Operating Contract v1.27\n\nNew lines. $HOME stays literal.");

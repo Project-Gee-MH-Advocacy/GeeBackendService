@@ -84,7 +84,14 @@ function plan(head) {
   const text=versioned.format(versioned.version)
   return {text,version:versioned.version,sha256:hash(text)}
 }
-function number() {
+const repository='Project-Gee-MH-Advocacy/GeeBackendService'
+function github(method,endpoint,body) {
+  const result=execFileSync('gh',['api','--hostname','github.com','--method',method,
+    'repos/'+repository+'/'+endpoint,'--input','-'],
+    {input:JSON.stringify(body),encoding:'utf8',timeout:30000,maxBuffer:8*1024*1024})
+  return JSON.parse(result)
+}
+function number(request) {
   const dir=mkdtempSync(join(tmpdir(),'gee-edition-'))
   try {
     process.env.GIT_INDEX_FILE=join(dir,'index')
@@ -104,22 +111,42 @@ function number() {
       }
       const tree=git('write-tree')
       const paths=git('diff-tree','--no-renames','--name-only','-r',head,tree).split('\n')
-      assert(paths.every(p=>p===receipt || p===file))
-      const commit=git('-c','user.name=github-actions[bot]',
-        '-c','user.email=41898282+github-actions[bot]@users.noreply.github.com',
-        'commit-tree',tree,'-p',head,'-m','Record Gee operating contract v'+version)
-      verified(commit)
-      try { git('push','origin',commit+':refs/heads/main') }
+      assert(paths.length && paths.every(p=>p===receipt || p===file))
+      assert.equal(verified(tree).body,parse(read(head,file)).body,'Numbering changed the contract body')
+
+      // Create unreferenced objects first. Never attest a branch tip or a caller-supplied SHA.
+      const created=request('POST','git/trees',{
+        base_tree:git('rev-parse',head+'^{tree}'),
+        tree:[file,receipt].map(path=>({path,mode:'100644',type:'blob',content:read(tree,path)}))
+      })
+      assert.equal(created.sha,tree,'Remote tree differs from the checked tree')
+      const commit=request('POST','git/commits',{
+        message:'Record Gee operating contract v'+version,tree,parents:[head]
+      })
+      assert.match(commit.sha,/^[0-9a-f]{40}$/)
+      assert.notEqual(commit.sha,head)
+      assert.equal(commit.tree.sha,tree)
+      assert.deepEqual(commit.parents.map(parent=>parent.sha),[head])
+      const context='Gee / merge tests'
+      const status=request('POST','statuses/'+commit.sha,{
+        state:'success',context,description:'Verified contract numbering and receipt only. No code changes.'
+      })
+      assert.equal(status.context,context)
+      assert.equal(status.state,'success')
+      let updated
+      try { updated=request('PATCH','git/refs/heads/main',{sha:commit.sha,force:false}) }
       catch(error) {
-        if(attempt===3) throw error
+        if(attempt===3 || git('ls-remote','origin','refs/heads/main').split('\t')[0]===head) throw error
         continue // a newer main won the race, re-read and rebuild
       }
-      console.log('Recorded v'+version,commit,sha256)
+      assert.equal(updated.object.sha,commit.sha)
+      console.log('Recorded v'+version,commit.sha,sha256)
       return
     }
   } finally { rmSync(dir,{recursive:true,force:true}) }
 }
-switch(process.argv[2]) {
+module.exports={number}
+if(require.main===module) switch(process.argv[2]) {
   case '--check': console.log('v '+verified(process.argv[3]).version); break
   case '--preview': {
     const previous=verified(git('log','-1','--first-parent','--format=%H','HEAD','--',receipt))
@@ -127,6 +154,10 @@ switch(process.argv[2]) {
     console.log('v'+edit.version,hash(edit.format(edit.version)))
     break
   }
-  case '--publish': number(); break
+  case '--publish':
+    assert.equal(process.env.GITHUB_REPOSITORY,repository)
+    assert.equal(process.env.GITHUB_REF,'refs/heads/main')
+    number(github)
+    break
   default: throw new Error('Expected --preview, --check REV or --publish')
 }

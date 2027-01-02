@@ -24,7 +24,7 @@ change() {
   git -C upstream push -q origin main
 }
 number() {
-  (cd numbering && node "$here/number.cjs" --publish) || return 1
+  (cd numbering && node "$here/test-number.cjs" "$@") || return 1
   git -C upstream pull -q --ff-only origin main
 }
 publish() {
@@ -53,12 +53,17 @@ git -C editor commit -qm 'Initial docs'
 git clone -q --bare editor published
 git -C editor remote add origin "$tmp/published"
 git clone -q --no-local --depth 1 published docs
-number
+number no-writes
 bash "$here/sync.sh" | grep -F 'Verified v 1.27 at docs'
 
 fixture 1.27 'New lines. $HOME stays literal.' > "upstream/$src"
 change
 if bash "$here/sync.sh" >before.log 2>&1; then echo 'Unnumbered change leaked'; exit 1; fi
+unverified=$(git -C canonical rev-parse main)
+for fault in tree head commit parent status denied; do
+  number "$fault"
+  [[ $(git -C canonical rev-parse main) == "$unverified" ]]
+done
 publish 1.28
 [[ $(git -C published log -1 --format=%s) == 'Sync Gee operating contract v 1.28' ]]
 [[ $(git -C canonical diff --name-only main^ main) == "$(printf '%s\n%s' "$receipt" "$src")" ]]
@@ -140,6 +145,8 @@ reject
 rm "upstream/$src"
 fixture 1.100 'Valid repair' > "upstream/$src"
 change
+number race
+[[ $(git -C canonical log -1 --format=%s main^) == 'Concurrent change' ]]
 publish 1.101
 
 # A missing, duplicate or linked destination must stop publication.
