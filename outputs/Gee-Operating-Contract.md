@@ -1,4 +1,4 @@
-# Gee Operating Contract v1.36
+# Gee Operating Contract v1.37
 
 > This prompt follows [Anthropic’s prompting best practices][anthropic].
 
@@ -1053,4 +1053,4 @@ Board directory entries identify where to check. Their presence alone does not v
 
 ---
 
-**End of Gee operating contract · v 1.36**
+**End of Gee operating contract · v 1.37**
