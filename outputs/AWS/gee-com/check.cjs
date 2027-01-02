@@ -420,7 +420,8 @@ async function checkPhoneChat(browser,html){
    }),'Show the mug in the postscript at '+width+'px')
    assert.equal(await p.locator('main .gee-story .story-photo').count(),5)
    const team=p.locator('main .gee-story .care-team')
-   assert.match(await team.locator('figcaption').innerText(),/Brittney, Anna, Dr\. Cheung and Dr\. Lam,\s+thank you/)
+   assert.match(await team.locator('img').getAttribute('alt'),/Brittney.*Anna.*Dr\. Cheung.*Dr\. Lam/)
+   assert.equal(await team.locator('figcaption').textContent(),'You were kind to me when I was scared. If you ever end up reading this, thank you. I will never forget you.')
    assert(await team.evaluate(async figure=>{
      const img=figure.querySelector('img')
      await img.decode()
@@ -490,7 +491,8 @@ async function checkPhoneChat(browser,html){
      const messages=await thread.locator('p span').allTextContents()
      assert.deepEqual(await preview.locator('p span').allTextContents(),[messages[0],messages[4]])
      assert.equal(await preview.locator('p:not(.mine) b').textContent(),'My wife')
-     assert.equal(await preview.locator('.message-gap').textContent(),'3 messages in between')
+     assert.equal(await preview.locator('.message-gap').count(),0)
+     assert.equal(await reader.locator('#december-22-messages + p + p').textContent(),'On u')
      assert.equal(await thread.locator('p span').last().textContent(),'Ok ill call then')
      assert.match(await section.innerText(),/File \[number withheld\]/)
     }else{

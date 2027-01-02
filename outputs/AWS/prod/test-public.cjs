@@ -623,19 +623,24 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    const opening=await page.locator('main article.gee-story').evaluate(article=>{
     const first=article.querySelector('.essay-opening')
     if(!first)return null
-    const second=first.nextElementSibling
+    const question=first.nextElementSibling
+    const body=question.nextElementSibling
+    const range=document.createRange()
+    range.selectNodeContents(first)
     const photo=article.querySelector('figure.story-photo')
     const caption=photo.querySelector('figcaption')
     const type=el=>[getComputedStyle(el).fontSize,getComputedStyle(el).fontWeight,getComputedStyle(el).fontFamily]
     return {
-     first:type(first),second:type(second),
-     rule:getComputedStyle(second.nextElementSibling).borderLeftWidth,
+     first:type(first),body:type(body),text:first.innerText,lines:range.getClientRects().length,
+     rule:getComputedStyle(question).borderLeftWidth,
      width:photo.clientWidth,line:first.clientWidth,
      alignment:getComputedStyle(caption).textAlign
     }
    })
    assert(opening,'The story reader should initialise')
-   assert.deepEqual(opening.first,opening.second)
+   assert.equal(opening.text,'I wanted to call her. I was scared. I wanted my wife.')
+   assert.deepEqual(opening.first,opening.body)
+   if(width>=768)assert.equal(opening.lines,1,'Opening wraps at '+width)
    assert.equal(opening.rule,'2px')
    assert.equal(opening.width,opening.line,'The wedding photo spans the reading column at '+width)
    assert.equal(opening.alignment,'left')
