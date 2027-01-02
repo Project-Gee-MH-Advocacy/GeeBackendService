@@ -187,9 +187,20 @@ public final class Stack {
         return result;
     }
 
+    // Merge tests run before the publisher updates the two version labels on main.
+    // Pin both inputs and build only the reviewed, numbered edition in either case.
+    static String reviewedContract(String contract) {
+        if (contract.startsWith("# Gee Operating Contract v1.33\n")) {
+            verify(contract.getBytes(UTF_8), "e09829ea13d809ee14921947da65fdbda1f99393ab13bb88cbab4d021712d24e", "pending operating contract");
+            contract = contract.replace("# Gee Operating Contract v1.33\n", "# Gee Operating Contract v1.34\n")
+                .replace("**End of Gee operating contract · v 1.33**", "**End of Gee operating contract · v 1.34**");
+        }
+        verify(contract.getBytes(UTF_8), "238a31ededa95f96bae62b1374fb58d157d58db9780686c05c097d1564b0515d", "operating contract");
+        return contract;
+    }
+
     private static Map<String, Object> rules() throws IOException {
-        String contract = Files.readString(Path.of("../../../Gee-Operating-Contract.md"));
-        verify(contract.getBytes(UTF_8), "bed765fc3aa4b888c32e0df197f11d204ba001979d4e1c89ac8fd3beb29657b0", "operating contract");
+        String contract = reviewedContract(Files.readString(Path.of("../../../Gee-Operating-Contract.md")));
         var fixtures = list(pinned("synthetic126.json", "cae146d896938f1c603c0e12c72dc7c97950493fa759f6a3d49e755a0e64aa7c"));
         return rules(contract, fixtures);
     }
