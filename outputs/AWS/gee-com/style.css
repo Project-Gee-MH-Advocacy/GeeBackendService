@@ -576,17 +576,18 @@ body:not(.show-visitor-count):not(:has(main.publicHome :is(.roleboxes,.gee-story
  display:flex;align-items:center;justify-content:center;gap:8px;
  min-width:0;min-height:48px;padding:10px 6px;
  font:600 .94rem/1.28 system-ui,sans-serif;letter-spacing:-.015em;
- border-radius:5px;box-shadow:none;text-align:center;text-decoration:none;
- --tones:#266472,#194e5b;
+ border-radius:5px;text-align:center;text-decoration:none;
+ box-shadow:inset 0 1px #fff3,0 1px 2px #0b263a29;
+ --tones:#2b7682,#266472 35%,#194e5b 78%,#103f4e;
  background:linear-gradient(90deg,var(--tones));border:1px solid #194e5b;color:white
 }
 .actions a:focus-visible{outline:3px solid #0e5069;outline-offset:4px}
 .hero .actions .primary{
  grid-column:1/-1;min-height:54px;font-size:1.07rem;
- --tones:#f3f9f9,#dcebed;border-color:#91afb6;color:#123849
+ --tones:#f3f9f9,#dcebed 58%,#bedce1;border-color:#779da5;color:#123849
 }
 .actions .primary svg{width:1.15em;height:1.15em}
-.hero .actions .secondary{--tones:#193d54,#0b263a;border-color:#0b263a}
+.hero .actions .secondary{--tones:#2a5571,#193d54 40%,#0b263a;border-color:#0b263a}
 .actions small{border-radius:4px;padding:2px 4px;border:1px solid #ffffff80;letter-spacing:.01em;font:700 .75rem/1 system-ui}
 .hero .actions a:hover{background-image:linear-gradient(#001b2912,#001b2912),linear-gradient(90deg,var(--tones));text-decoration:underline}
 @media(min-width:961px){
