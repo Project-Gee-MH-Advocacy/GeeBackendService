@@ -145,7 +145,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const offer=p.locator('dialog .ai-request'),submit=offer.locator('.ask-ai')
    const checked=p.locator('dialog .ai-answer')
    const fit=async()=>assert(await p.evaluate(()=>Array.from(document.querySelectorAll('dialog[open],.chat-stream,.ai-request,.ai-answer')).filter(n=>n.clientWidth).every(n=>n.scrollWidth<=n.clientWidth+1)))
-   assert.equal(await p.locator('dialog .about-chat').textContent(),'No one monitors this chat. I can’t contact anyone for you. My operating contract.')
+   assert.equal(await p.locator('dialog .about-chat').textContent(),'No one monitors this chat. I can’t contact anyone for you. Rules I follow.')
    assert.equal(await p.locator('dialog .ask-hint').textContent(),'AI can make mistakes.')
    assert(await p.locator('dialog .about-chat a').isVisible())
    const options=p.locator('dialog .chat-more')
@@ -161,6 +161,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     payload={...item,confidence:'moderate'}
     await ask('Can I get an interpreter at my hearing?')
     await checked.waitFor()
+    assert.match(await checked.locator('.fact-checker-reason').textContent(),/different wording from the cited sources/)
     await p.waitForLoadState('networkidle')
     assert.match(metrics.at(-1),/^a30[01]171+$/)
     await clearChat()
@@ -458,9 +459,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const full=latest.locator('.checked-answer')
     assert.equal(await full.textContent(),language.answer)
     assert(!await full.isVisible())
-    await latest.getByText('Original AI answer').click()
+    if(payload.grades.every(g=>g==='X'))assert.match(await latest.locator('.fact-checker-reason').textContent(),/suggested wording/)
+    const earlier=latest.getByText('See Gee’s first answer on this topic')
+    await earlier.click()
     assert(await full.isVisible())
-    await latest.getByText('Original AI answer').click()
+    await earlier.click()
    }
    assert.equal(requests.length,12)
    await clearChat()
@@ -606,11 +609,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.doesNotMatch(await checked.textContent(),/Rate (this )?answer/i)
    const sources=checked.locator('.answer-sources')
    const proofPanel=checked.locator('.claim-proof')
-   assert.equal(await sources.locator(':scope > summary').innerText(),'Sources and checks')
+   assert.equal(await sources.locator(':scope > summary').innerText(),'See sources for this answer')
    assert.equal(await sources.locator('a').count(),filing.cite.length)
    assert(!await sources.locator('a').first().isVisible())
    await checked.locator('.fact-checker-heading').press('Enter')
    assert(await checked.locator('.fact-checker-reason').isVisible())
+   assert.match(await checked.locator('.fact-checker-reason').innerText(),/how well the sources support the answer.*can still be wrong/)
    await checked.getByRole('button',{name:'View sources'}).press('Enter')
    assert(await sources.locator(':scope > summary').evaluate(s=>s===document.activeElement))
    await checked.locator('.fact-checker-heading').press('Enter')
@@ -632,7 +636,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const active=p.locator('.gee-turn').last()
    const sent=requests.length
    const originalURL=p.url()
-   const guideLink=active.getByRole('link',{name:'Prepared guide'})
+   const guideLink=active.getByRole('link',{name:'Read the guide for this question'})
    assert(await guideLink.evaluate(el=>el===el.parentElement.lastElementChild&&
      el.getBoundingClientRect().top>=el.parentElement.querySelector('.answer-sources').getBoundingClientRect().bottom-1&&
      getComputedStyle(el).textDecorationLine.includes('underline')))

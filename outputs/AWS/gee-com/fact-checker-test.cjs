@@ -769,7 +769,7 @@ async function main(){
  assert.match(turn.querySelector('.ai-answer').querySelector('.fact-checker-reason').textContent,/checked every claim/)
  singleReply(turn)
  const answer=turn.querySelector('.ai-answer')
- assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'Sources and checks')
+ assert.equal(answer.querySelector('.answer-sources').querySelector('summary').textContent,'See sources for this answer')
  assert.equal(answer.children[1].className,'answer-opening')
  assert.equal(answer.children[2].className,'ai-explanation')
  assert(!answer.querySelector('.answer-sources').open)
@@ -788,6 +788,7 @@ async function main(){
  payload=suggestion
  turn=ask();await turn.querySelector('.ask-ai').onclick()
  assert.equal(rating(turn.querySelector('.ai-answer')),'Moderate')
+ assert.match(turn.querySelector('.ai-answer').querySelector('.fact-checker-reason').textContent,/Sentence 2 is suggested wording without a direct citation/)
  assert.equal(turn.querySelector('.ai-answer').querySelector('.fact-checker-track')['aria-valuenow'],'2')
  swap(turn)
  singleReply(turn)

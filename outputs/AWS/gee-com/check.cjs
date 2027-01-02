@@ -93,9 +93,12 @@ async function checkPhoneChat(browser,html){
  }
  // A touch tablet stays button-only even above the phone breakpoint.
  await p.setViewportSize({width:1024,height:768})
- assert(await panel.locator('#send-keys').isHidden())
+ const keys=panel.locator('#send-keys')
+ assert.equal(await keys.innerText(),'Enter adds a line.')
+ assert(await keys.isVisible())
  assert.equal(await field.getAttribute('aria-keyshortcuts'),null)
  await field.fill('Unsent draft')
+ assert(await keys.isHidden())
  await field.press('Control+Enter')
  await field.press('Meta+Enter')
  assert.equal(await field.inputValue(),'Unsent draft')
@@ -113,7 +116,8 @@ async function checkPhoneChat(browser,html){
    return box.top>=area.top-1&&box.bottom<=area.bottom+1
  }
  await panel.locator('.chat-status').filter({hasText:/^No one monitors this chat\./}).waitFor()
- assert(await panel.locator('#send-keys').isHidden())
+ assert.equal(await keys.innerText(),'Enter adds a line.')
+ assert(await keys.isVisible())
  const resize=async size=>{
    await p.setViewportSize(size)
    await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
@@ -612,7 +616,7 @@ async function checkPhoneChat(browser,html){
        assert.equal(await hello.locator('h3').textContent(),'Hi, I’m Gee')
        assert.equal(await chatPanel.locator('.chat-links,.chat-about,[data-open=practice],[data-open=support]').count(),0)
        const contract=hello.locator('.about-chat a')
-       assert.equal(await contract.textContent(),'operating contract')
+       assert.equal(await contract.textContent(),'Rules I follow')
        assert.equal(await contract.getAttribute('href'),'https://github.com/Project-Gee-MH-Advocacy/GeeBackendService/blob/main/outputs/Gee-Operating-Contract.md')
        assert.equal(await contract.getAttribute('rel'),'noreferrer')
        assert.equal(await contract.getAttribute('target'),'_blank')
@@ -643,13 +647,13 @@ async function checkPhoneChat(browser,html){
            parseFloat(getComputedStyle(el).fontSize)<=13
        }),'Small notice below the right edge of the composer at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
-       assert.equal(await keys.textContent(),'Ctrl+Enter to send')
        const mobile=width<=900
-       assert.equal(await keys.isVisible(),!mobile)
-       assert.equal(await input.getAttribute('aria-describedby'),mobile?null:'send-keys')
-       if(!mobile)assert(await keys.evaluate(el=>{
+       assert.equal(await keys.textContent(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.')
+       assert(await keys.isVisible())
+       assert.equal(await input.getAttribute('aria-describedby'),'send-keys ask-hint')
+       assert(await keys.evaluate(el=>{
          const hint=el.getBoundingClientRect(),box=el.previousElementSibling.getBoundingClientRect()
-         return hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
+         return el===document.getElementById('send-keys')&&hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
        }))
        const visibleRows=async rows=>assert(await input.evaluate((el,n)=>{
          const css=getComputedStyle(el),padding=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom)
@@ -790,7 +794,8 @@ async function checkPhoneChat(browser,html){
        const patient=chatPanel.locator('.chat-exchange > .patient-bubble')
        assert(await patient.isVisible())
        assert(await patient.locator('.privacy-note').isVisible())
-       assert.equal(await keys.isVisible(),!mobile)
+       assert(await keys.isVisible())
+       assert.equal(await keys.innerText(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl+Enter to send.')
        const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (click to show)'
        assert.equal(await patient.textContent(),hiddenPatient)
        const toggle=patient.getByRole('button')
@@ -868,6 +873,7 @@ async function checkPhoneChat(browser,html){
          await patient.getByRole('button',{name:/click to hide/}).click()
        }
        const sources=last.locator('.answer-sources > summary')
+       assert.equal(await sources.innerText(),'See sources for this answer')
        assert(await last.locator('.direct-source').first().isHidden())
        assert(await last.locator('.answer-head .fact-checker-confidence').isVisible())
        assert(await last.locator('.fact-checker-reason').isHidden())

@@ -1172,7 +1172,7 @@ body.gee-open>.gee-preview{--inset:clamp(12px,3vw,28px);display:flex;flex-direct
 .gee-preview .gp-jump{align-self:center;border:0;font-size:.9em;min-height:44px}
 .gp-compose{container-type:inline-size;padding:14px var(--inset) 12px}
 .gp-compose>div{
- display:flex;align-items:end;gap:2px;padding:5px;border:1px solid #8ba5ab;border-radius:10px;
+ position:relative;display:flex;align-items:end;gap:2px;padding:5px;border:1px solid #8ba5ab;border-radius:10px;
  box-shadow:0 3px 14px #1238490c
 }
 .gp-compose>div:has(textarea:focus){outline:2px solid #00675f;outline-offset:-2px}
@@ -1183,6 +1183,9 @@ body.gee-open>.gee-preview{--inset:clamp(12px,3vw,28px);display:flex;flex-direct
  border:1px solid transparent;border-radius:5px;outline:none;background:white
 }
 .gp-compose textarea::placeholder{color:#405f6b;opacity:1}
+#gp-keys{position:absolute;bottom:15px;left:21px;color:#506975;font:.8125rem/1.4 system-ui;pointer-events:none}
+.gp-compose textarea:is([aria-keyshortcuts],:not(:placeholder-shown))+#gp-keys{display:none}
+@container (width < 16rem){#gp-keys{display:none}}
 .gp-compose .gp-send{
  display:grid;place-content:center;justify-items:center;gap:3px;min-width:76px;min-height:76px;
  padding:6px;border:0;border-radius:5px;background:#00675f;color:white;font:650 .9rem/1.15 system-ui;transition:none
@@ -1264,6 +1267,7 @@ body.gee-open>.gee-preview:has(.gp-log:empty){height:auto;min-height:0}
  .gp-cue:not(:empty){margin:2px 8px 0;letter-spacing:-.02em}
  .gp-compose{padding-block:4px max(4px,env(safe-area-inset-bottom,0px))}
  .gp-compose>div{padding:3px}
+ #gp-keys{bottom:8px;left:14px}
  /* Fit three draft lines beside Send without pushing follow-ups off short phones. */
  .gee-preview .gp-compose textarea{min-height:76px;max-height:min(5lh + 10px,30dvh);padding:4px 10px;line-height:1.375}
  .gp-compose small{margin-top:4px}

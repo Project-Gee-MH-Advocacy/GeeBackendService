@@ -15,7 +15,7 @@ const geeFactChecker=(()=>{
   return covered?'high':'moderate'
  }
 
- function meter(level,kind='prepared'){
+ function meter(level,kind='prepared',proof=[],sentences=[]){
   const el=(tag,name,text='')=>{
    const e=document.createElement(tag)
    e.className=name
@@ -42,13 +42,18 @@ const geeFactChecker=(()=>{
   header.append(line,track)
   let reason
   if(high)reason=kind==='generated'
-   ?'Gee checked every claim against the cited sources and found support for each one. The wording may differ from the sources.'
-   :'The reply matches the prepared wording. The Fact Checker found support for every checked claim in the listed sources.'
-  else if(moderate)reason='The Fact Checker found support for the factual claims. The answer also includes a suggestion without a cited passage.'
-  else if(level==='none')reason='There are no factual claims to score in this reply.'
-  else if(level==='missing')reason='The source check returned no confidence rating.'
-  else reason='The Fact Checker could not complete the evidence check for this answer.'
-  if(high||moderate)reason+=' This checks source support. It can’t establish accuracy or how the information applies to you.'
+   ?'Gee checked every claim and found support for each one.'
+   :'This reply matches the guide. The sources support each checked claim.'
+  else if(moderate){
+   const missing=sentences.flatMap((_,i)=>proof.some(([n])=>n===i+1)?[]:[i+1])
+   if(!proof.length)reason='This reply offers suggested wording. It has no direct citation.'
+   else if(!missing.length)reason='The answer uses different wording from the cited sources.'
+   else reason=(missing.length===1?'Sentence '+missing[0]+' is':'Sentences '+missing.join(', ')+' are')+' suggested wording without a direct citation.'
+  }
+  else if(level==='none')reason='This reply has no facts to check.'
+  else if(level==='missing')reason='The source check gave no score.'
+  else reason='Gee could not finish checking the sources.'
+  if(high||moderate)reason='This score shows how well the sources support the answer. '+reason+' The answer can still be wrong or may not fit your situation.'
   info.append(header,el('span','fact-checker-reason',reason))
   return info
  }
