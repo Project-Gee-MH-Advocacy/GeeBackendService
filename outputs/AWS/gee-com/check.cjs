@@ -311,6 +311,7 @@ async function checkPhoneChat(browser,html){
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,180))})
    const counts=[]
    let visitorValue='1,235'
+   const views={entry:1200,help:2,guide:4,story:9,about:11,sources:5,privacy:3,how:7}
    await p.route('**/*',async r=>{
      const u=new URL(r.request().url())
      if(u.href==='https://projectgee.com/gee-answer'){
@@ -330,6 +331,12 @@ async function checkPhoneChat(browser,html){
      let header=title?before.replaceAll('Project Gee | Help for involuntary patients in B.C.',title+' | Project Gee'):before
      if(u.pathname==='/rights')header=header.replaceAll('href="/rights"','href="/rights" aria-current="page"')
      if(u.origin==='https://projectgee.com'&&page)return r.fulfill({contentType:'text/html',body:page===essay?essay:header+page+after,headers:{'content-security-policy':"default-src 'none'; script-src 'nonce-ZmFrZV90ZXN0'; style-src 'nonce-ZmFrZV90ZXN0'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}})
+     if(u.href==='https://projectgee.com/statistics/summary'){
+       const h=await r.request().allHeaders()
+       assert.equal(r.request().method(),'GET')
+       assert(!h.cookie&&!h.authorization&&!h.referer)
+       return r.fulfill({json:{version:1,at:Math.floor(Date.now()/1000),pageViews3d:views}})
+     }
      if(u.href==='https://projectgee.com/visitor-count'){
        assert.equal(r.request().method(),'GET')
        assert.equal((await r.request().allHeaders()).referer,undefined)
@@ -361,9 +368,24 @@ async function checkPhoneChat(browser,html){
    await checkButtonIcons(p)
    assert.match(await p.locator('main .gee-story').innerText(),/Alexa was already in people’s homes when I joined Amazon[\s\S]*Alexa’s artifacts/)
    assert.equal(await p.locator('.signature .signed-name').evaluate(el=>el.getBoundingClientRect().width),width<=760?266:310)
-   assert.equal(await p.locator('.story-share strong').innerText(),'1,234')
+   const checkShare=async(selector,path)=>{
+     const card=p.locator(selector)
+     await card.scrollIntoViewIfNeeded()
+     await card.locator('.share-visits strong').waitFor()
+     assert.match(await card.innerText(),/1,241 page views across Project Gee in the last 3 days/)
+     assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+     const button=card.getByRole('button',{name:path==='/'?'Copy home link':'Copy story link'})
+     await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,
+       value:{writeText:async text=>{window.copied=text}}}))
+     await button.click()
+     assert.equal(await p.evaluate(()=>window.copied),'https://projectgee.com'+path)
+     await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}))
+     await button.click()
+     assert.equal(await card.getByRole('status').textContent(),'https://projectgee.com'+path)
+     await p.evaluate(()=>{delete navigator.clipboard;scrollTo(0,0)})
+   }
+   await checkShare('.story-share','/my-story')
    assert.equal(await p.locator('.story-share strong').evaluate(el=>getComputedStyle(el).display),'inline')
-   assert.match(await p.locator('.story-share').innerText(),/recorded 1,234\svisits\./)
    assert.match(await p.locator('.story-funding').innerText(),/privately funded by its founder/)
    assert(await p.locator('.story-funding p').first().isVisible())
    assert.match(await p.locator('main .gee-story').innerText(),/almost all sense of agency, almost all sovereignty over my own life/)
@@ -490,6 +512,7 @@ async function checkPhoneChat(browser,html){
    await p.goto('https://projectgee.com/')
    assert.deepEqual(errors,[])
    assert.equal(await p.locator('#visitorCount').isVisible(),width>760)
+   await checkShare('.home-share','/')
    const signed=p.locator('.signed')
    const titleBox=await p.locator('#pledge').boundingBox()
    const ink=await signed.locator('svg').boundingBox()
@@ -1097,7 +1120,7 @@ async function checkPhoneChat(browser,html){
        speed_reports:12,speed_compact:5,speed_wide:7,speed_first:8,speed_firstslow:1,
        speed_paint:10,speed_paintslow:0,speed_dom:12,speed_domslow:3,
        speed_load:10,speed_loadslow:2,speed_compactknown:4,speed_compactslow:2,speed_wideknown:6,speed_wideslow:0}
-     return r.fulfill({json:{version:1,at:2000000000,periods:[1,7,30].map(days=>({days,
+     return r.fulfill({json:{version:1,at:2000000000,pageViews3d:views,periods:[1,7,30].map(days=>({days,
        chat:days===1?{...chat,ClaimsSupported:null,ClaimsWrongNumber:null,AutoPass:null,ClaimAudits:null}:
          days===30?{...chat,Friction:1,AutoUngraded:6,ClaimAudits:21,ClaimsPresented:28}:chat,
        web:days===30?null:days===1?{...web,guide:null,traffic_tool1:null,speed_compactknown:1,speed_wideknown:0,

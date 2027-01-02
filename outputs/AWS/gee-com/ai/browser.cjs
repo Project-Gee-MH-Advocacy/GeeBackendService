@@ -44,6 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      return r.fulfill({contentType:'text/html',body:width===390&&renewals<2?html.replace(version,stale):html})
     }
     if(url===origin+'/visitor-count')return r.fulfill({body:'123'})
+    if(url===origin+'/statistics/summary')return r.fulfill({json:{version:1,pageViews3d:null}})
     if(url===origin+'/answer-metrics'){
      metrics.push(req.postData())
      return r.fulfill({status:204})

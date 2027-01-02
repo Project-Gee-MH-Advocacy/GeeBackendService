@@ -10,7 +10,7 @@ function watchVisits(){
  if(location.protocol!=='https:'||!['projectgee.com','www.projectgee.com'].includes(location.hostname))return
  let pending
  function unavailable(){
-  // Keep the high-water mark in memory. Story and Stats observe this same element.
+  // Keep the high-water mark in memory for the footer and Stats.
   count.parentNode.hidden=true
   if(count.textContent)count.textContent=''
   delete count.dataset.checked
@@ -44,6 +44,60 @@ function watchVisits(){
  addEventListener('online',()=>sync())
  setInterval(()=>sync(),5000)
  if(last===null||navigator.onLine===false)sync()
+}
+function setupShare(share,story){
+ const button=share.querySelector('button'),result=share.querySelector('.share-result')
+ const visits=share.querySelector('.share-visits'),intro=share.querySelector('.share-intro')
+ share.hidden=button.hidden=false
+ button.onclick=async()=>{
+  const url=new URL(story?'/my-story':'/',location.origin).href
+  try{
+   await navigator.clipboard.writeText(url)
+   result.textContent=story?'Story link copied.':'Home link copied.'
+  }catch{result.textContent=url}
+ }
+ let near=false,pending,checked=0
+ function show(n){
+  visits.hidden=n===null
+  if(intro)intro.hidden=!visits.hidden
+  if(n===null){visits.replaceChildren();return}
+  const value=document.createElement('strong')
+  value.textContent=n.toLocaleString('en-CA')
+  visits.replaceChildren(value,n===1?' page view':' page views',' across Project Gee in the last 3 days')
+ }
+ async function refresh(){
+  if(!near||document.hidden||pending)return
+  const time=Date.now()
+  if(Math.floor(checked/86400000)!==Math.floor(time/86400000))show(null)
+  else if(time-checked<300000)return
+  const request=pending=new AbortController()
+  const timer=setTimeout(()=>request.abort(),12000)
+  try{
+   const r=await fetch('/statistics/summary',{credentials:'omit',mode:'same-origin',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer',signal:request.signal})
+   if(!r.ok)throw Error()
+   const {version,at,pageViews3d}=await r.json()
+   const now=Date.now()/1000
+   const counts=['entry','help','guide','story','about','sources','privacy','how'].map(k=>pageViews3d[k])
+   if(version!==1||!Number.isSafeInteger(at)||at>now+60||now-at>600||
+      Math.floor(at/86400)!==Math.floor(now/86400)||!counts.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error()
+   const total=counts.reduce((sum,n)=>sum+n,0)
+   if(!Number.isSafeInteger(total))throw Error()
+   checked=at*1000
+   show(total)
+  }catch{show(null)}
+  finally{clearTimeout(timer);pending=null}
+ }
+ // Only load the public totals when the share panel is near the reader.
+ if(window.IntersectionObserver){
+  new IntersectionObserver(([entry])=>{near=entry.isIntersecting;refresh()},{rootMargin:'300px'}).observe(share)
+ }else{near=true;refresh()}
+ document.addEventListener('visibilitychange',refresh)
+ setInterval(refresh,300000)
+}
+if(location.protocol==='https:'&&['projectgee.com','www.projectgee.com'].includes(location.hostname)){
+ const story=location.pathname==='/my-story'
+ const share=story?$('.story-share'):['/','/landing'].includes(location.pathname)&&$('.home-share')
+ if(share)setupShare(share,story)
 }
 {
 const links=document.querySelector('header nav[aria-label="Main"]')
