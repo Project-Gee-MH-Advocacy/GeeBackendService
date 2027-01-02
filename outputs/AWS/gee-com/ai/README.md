@@ -58,6 +58,12 @@ These sections explain the interface and include real citations that could be mi
 Keep the numbered headings unique and in order. The build checks these boundaries.
 The gateway appends the selected task to the shared rules for ordinary chat, rights drafts and fictional
 tests. The separate reviewer receives its own instructions and the evidence for the proposed answer.
+
+Keep shared rules in the contract and each output format in its task. Put the follow-up goal only
+in the request’s `task` field. Section 8 shows the fixed replies that only the fictional probe needs
+verbatim. The offline worker tests check each distinct system prompt for repeated sentences of
+three or more words and repeated eight-word phrases, ignoring case, tags and punctuation.
+
 The gateway JAR includes the Markdown instructions and resolved catalogue, so it needs no repository
 checkout or network connection to load prompts. Run the compatibility check from the repository root
 after changing a shared instruction.

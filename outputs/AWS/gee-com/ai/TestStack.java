@@ -87,7 +87,7 @@ public final class TestStack {
         }
         for (var entry : Map.of("answer", "{citation}", "question", "{intent} {topics}",
                 "follow-up", "{field}", "fields#claim", "{field}", "fields#step", "{step}",
-                "fields#primary", "{goal}", "fields#alternative", "{goal}", "follow#anchor", "{anchor}").entrySet()) {
+                "follow#anchor", "{anchor}").entrySet()) {
             String value = Prompts.text(entry.getKey());
             int slot = value.indexOf(entry.getValue());
             Stack.require(slot >= 0 && slot == value.lastIndexOf(entry.getValue()), "Invalid slot " + entry.getKey());
@@ -108,11 +108,11 @@ public final class TestStack {
 
     private static void checkModelRules(String reviewed, List<?> samples) throws IOException {
         String text = (String) Stack.rules(reviewed, samples).get("contract");
-        String last = "**Before sending**";
+        String last = "### 7.6 How Gee handles a follow-up";
         Stack.require(text.startsWith(reviewed.lines().findFirst().orElseThrow() + "\n\n**Scope.** "),
             "Unexpected model preamble");
         for (String rule : List.of("## 1. ", "## 2. ", "### 3.1 ", "### 3.3 ", "## 4. ", "### 4.2 ", "## 5. ",
-                "## 6. ", "## 7. ", "### 7.2 ", "### 7.3 ", "### 7.4 ", "### 7.6 ", last))
+                "## 6. ", "## 7. ", "### 7.2 ", "### 7.3 ", "### 7.4 ", last))
             Stack.require(text.contains("\n" + rule), "Lost operating rule " + rule);
         Stack.require(text.endsWith(reviewed.substring(reviewed.indexOf(last), reviewed.indexOf("\n## 8. ")).stripTrailing()),
             "Truncated final instructions");
@@ -120,9 +120,12 @@ public final class TestStack {
             Stack.require(!text.contains(excluded), "Unexpected reader content " + excluded);
         var constants = Prompts.text("probe").lines().filter(s -> s.contains(" constant: ")).toList();
         Stack.require(constants.size() == 2, "Missing urgent or privacy reply");
+        String examples = reviewed.substring(reviewed.indexOf("\n## 8. "), reviewed.indexOf("\n## 9. "))
+            .replaceAll("\\s+", " ");
         for (String line : constants) {
             String fixed = line.substring(line.indexOf(" constant: ") + " constant: ".length());
-            Stack.require(text.replace("\n> ", " ").contains(fixed), "Probe and contract replies differ");
+            Stack.require(examples.contains("<reply> " + fixed + " </reply>"), "Probe and contract replies differ");
+            Stack.require(!text.replaceAll("\\s+", " ").contains(fixed), "Repeated probe reply in shared rules");
         }
         for (String heading : List.of("**Scope.** ", "### 4.1 ", "### 4.2 ", "### 7.1 ", "### 7.2 ",
                 "### 7.5 ", "### 7.6 ", "## 8. ")) {
@@ -147,8 +150,8 @@ public final class TestStack {
         reject("Missing or duplicate", () -> Stack.resolve("a.md#key", "a.md#", parts));
         reject("Incomplete contract", () -> Stack.rules("", List.of()));
         String reviewed = Stack.reviewedContract(Files.readString(Path.of("../../../Gee-Operating-Contract.md")));
-        String pending = reviewed.replace("# Gee Operating Contract v1.35\n", "# Gee Operating Contract v1.34\n")
-            .replace("**End of Gee operating contract · v 1.35**", "**End of Gee operating contract · v 1.34**");
+        String pending = reviewed.replace("# Gee Operating Contract v1.36\n", "# Gee Operating Contract v1.35\n")
+            .replace("**End of Gee operating contract · v 1.36**", "**End of Gee operating contract · v 1.35**");
         Stack.require(reviewed.equals(Stack.reviewedContract(pending)), "Unnumbered contract changed the rules");
         Stack.require(reviewed.equals(Stack.reviewedContract(reviewed)), "Published contract changed the rules");
         reject("Changed pending operating contract", () -> Stack.reviewedContract(pending + " "));
@@ -280,7 +283,7 @@ public final class TestStack {
 
         // Check every reading instruction, evidence seal and public field, excluding only the new revision.
         Stack.verify(bundle.getBytes(UTF_8),
-            "24dbb3c55d59027750c5b9b59c9741baf03228151463bd3a982d49149901a56f", "answer edition");
+            "8c64f3ed167af40a45ee92f5c66c9283509357dbe5f30bbec22eadd886959270", "answer edition");
         var catalogue = Stack.map(Json.parse(Files.readString(directory.resolve("catalog.json"))));
         Stack.require(revision.equals(catalogue.put("VERSION", "")), "Stale answer catalogue");
         Stack.verify(Json.stringify(catalogue).getBytes(UTF_8),

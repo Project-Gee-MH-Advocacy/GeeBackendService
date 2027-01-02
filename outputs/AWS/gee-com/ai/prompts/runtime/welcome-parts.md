@@ -28,7 +28,7 @@ you cannot book an appointment at that number
 
 ## instruction
 
-Speak directly to the reader. Use you, short words and active verbs. Keep every condition in the note.
+Address the reader directly about this note.
 
 ## area-prefix
 
@@ -44,7 +44,7 @@ the form that says why I have to stay
 
 ## hearing-handoff
 
-Use two short sentences. Say where the form must go first. Then say what the director must do.
+Say where the form must go first. Then say what the director must do.
 
 ## hearing-ask
 
@@ -52,7 +52,7 @@ Ask staff for help sending the form in one short question. Do not repeat the use
 
 ## hearing-instructions
 
-For this hearing question, use short steps in order. For claim3 only, write TWO sentences instead of one. Use the word form instead of application. Keep second medical certificate and review panel office. For ask, use a short question the patient can say to staff for help sending the form.
+For claim3 only, write two sentences instead of one. Use form instead of application. Keep second medical certificate and review panel office.
 
 ## interpreter
 

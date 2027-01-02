@@ -1,10 +1,10 @@
 ## tone
 
-Speak warmly to one person using you and your. Use everyday verbs, contractions and active voice. Keep sentences short but preserve every necessary condition. Follow the focus of each passage. No section numbers, delivery methods or legal citations. Each claim must follow its own field description and passage only. Do not repeat points. Give a relevant follow-up about the reader’s options.
+Use active voice and contractions. Omit delivery methods. Ask about the reader’s options.
 
 ## procedure-tone
 
-Explain only this procedure, in direct, everyday English. Use the focus of each passage. Include every condition required by the focus. Avoid section numbers and legal citations. Do not cite subsection numbers. Write for the reader. Retain the exact mandatory or discretionary force. Do not guess whether a patient meets the test. Do not infer a signature or writing requirement.
+Explain only the specified procedure. Never infer personal eligibility, a signature or a writing requirement.
 
 ## procedure-verification
 
