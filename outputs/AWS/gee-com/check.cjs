@@ -85,6 +85,19 @@ async function checkNewTabIcons(page){
  }).map(link=>link.textContent.trim()))
  assert.deepEqual(mismatches,[])
 }
+async function checkSendPlacement(send,mobile){
+ const fit=await send.evaluate((button,mobile)=>{
+   const box=button.getBoundingClientRect()
+   const composer=button.closest('.composer').getBoundingClientRect()
+   const field=button.closest('.composer').querySelector('textarea').getBoundingClientRect()
+   if(field.right>=box.left||box.bottom>innerHeight+1||box.right>innerWidth)return false
+   if(!mobile)return box.width>=76&&box.height>=76&&Math.abs(box.top+box.bottom-field.top-field.bottom)<2
+   const right=composer.right-box.right,bottom=composer.bottom-box.bottom
+   return Math.abs(box.width-box.height)<1&&box.width>=48&&right>=6&&right<=10&&
+     Math.abs(right-bottom)<1&&Math.abs(box.height-Math.max(48,composer.height/3))<9
+ },mobile)
+ assert(fit,mobile?'Square Send in the lower right with equal insets':'Send centered beside the draft')
+}
 async function checkPhoneChat(browser,html){
  const viewport={width:375,height:667}
  const p=await browser.newPage({viewport,isMobile:true,hasTouch:true,reducedMotion:'reduce'})
@@ -117,8 +130,8 @@ async function checkPhoneChat(browser,html){
  // A touch tablet stays button-only even above the phone breakpoint.
  await p.setViewportSize({width:1024,height:768})
  const keys=panel.locator('#send-keys')
- assert.equal(await keys.innerText(),'Enter adds a line.')
- assert(await keys.isVisible())
+ assert(await keys.isHidden())
+ assert.equal(await field.getAttribute('aria-describedby'),'ask-hint')
  assert.equal(await field.getAttribute('aria-keyshortcuts'),null)
  await field.fill('Unsent draft')
  assert(await keys.isHidden())
@@ -139,8 +152,7 @@ async function checkPhoneChat(browser,html){
    return box.top>=area.top-1&&box.bottom<=area.bottom+1
  }
  await panel.locator('.chat-status').filter({hasText:/^No one monitors this chat\./}).waitFor()
- assert.equal(await keys.innerText(),'Enter adds a line.')
- assert(await keys.isVisible())
+ assert(await keys.isHidden())
  const resize=async size=>{
    await p.setViewportSize(size)
    await p.waitForFunction(()=>Math.abs(document.querySelector('dialog[open]').clientHeight-visualViewport.height)<2)
@@ -162,20 +174,19 @@ async function checkPhoneChat(browser,html){
    if(height<=390)assert(welcome.x+welcome.width<=questions.x,'Landscape questions beside welcome')
    else assert(welcome.y+welcome.height<=questions.y,'Questions below welcome')
    if(width>=600&&height>=720)assert((await rows.locator('button').first().boundingBox()).height>=60)
-   const box=await send.boundingBox()
-   assert(box.height>=44&&box.width>=44&&box.y+box.height<=height)
+   await checkSendPlacement(send,true)
    const draftHeight=(await field.boundingBox()).height
    if(height<=390)assert(draftHeight>=48&&draftHeight<=52,'Compact field on short screens')
-   else assert(draftHeight>=100&&box.height>=76,'Keep the full field and Send button at '+width)
+   else assert(draftHeight>=100,'Keep the full field at '+width)
    assert(await panel.locator('.ask-hint').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1))
  }
  await resize(viewport)
  const empty=await send.boundingBox()
  await field.fill('one\ntwo\nthree\nfour\nfive')
  assert(await field.evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.clientHeight>=5*parseFloat(getComputedStyle(el).lineHeight)))
- const grown=await send.boundingBox(),draft=await field.boundingBox()
+ const grown=await send.boundingBox()
  assert.equal(grown.x,empty.x)
- assert(Math.abs(grown.y+grown.height/2-draft.y-draft.height/2)<1,'Center Send as a draft grows')
+ await checkSendPlacement(send,true)
  await field.fill('')
  await p.waitForFunction(()=>{
    const icons=[...document.querySelectorAll('dialog .starters button')].map(button=>
@@ -257,13 +268,8 @@ async function checkPhoneChat(browser,html){
    }
  }
  const close=p.locator('dialog #close')
- const notice=panel.locator('.close-note')
- assert.equal(await notice.innerText(),'Closing clears chat and draft.')
- assert.equal(await close.getAttribute('aria-describedby'),await notice.getAttribute('id'))
- assert(await notice.evaluate(el=>{
-   const r=el.getBoundingClientRect(),bar=el.closest('.chat-tools').getBoundingClientRect()
-   return r.top>=bar.top&&r.bottom<=bar.bottom&&r.right<=document.querySelector('dialog .chat-more').getBoundingClientRect().left
- }),'Close warning fits the header with a draft')
+ assert.equal(await panel.locator('.close-note').count(),0)
+ assert.equal(await close.getAttribute('aria-describedby'),null)
  await close.tap()
  await panel.waitFor({state:'detached'})
  assert.equal(await close.getAttribute('aria-describedby'),null)
@@ -835,15 +841,14 @@ async function checkPhoneChat(browser,html){
          const title=el.closest('.chat-tools').querySelector('#heading').getBoundingClientRect()
          const box=el.getBoundingClientRect()
          return box.height>0&&box.top>=title.bottom-1&&Math.abs(box.left-title.left)<1&&
-           box.bottom<=el.nextElementSibling.getBoundingClientRect().top+1&&el.scrollWidth<=el.clientWidth+1
+           box.bottom<=el.closest('.chat-tools').getBoundingClientRect().bottom&&el.scrollWidth<=el.clientWidth+1
        }),'Show the AI notice directly below the chat title at '+width)
        assert(await input.evaluate(el=>parseFloat(getComputedStyle(el.closest('.composer')).borderRadius)<=10))
        const mobile=width<=900
-       assert.equal(await keys.textContent(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
-       assert.deepEqual(await keys.locator('kbd').allInnerTexts(),mobile?[]:['Ctrl','Enter'])
-       assert(await keys.isVisible())
-       assert.equal(await input.getAttribute('aria-describedby'),'send-keys ask-hint')
-       assert(await keys.evaluate(el=>{
+       assert.equal(await keys.isVisible(),!mobile)
+       assert.deepEqual(await keys.locator('kbd:visible').allInnerTexts(),mobile?[]:['Ctrl','Enter'])
+       assert.equal(await input.getAttribute('aria-describedby'),mobile?'ask-hint':'send-keys ask-hint')
+       if(!mobile)assert(await keys.evaluate(el=>{
          const hint=el.getBoundingClientRect(),box=el.previousElementSibling.getBoundingClientRect()
          return el===document.getElementById('send-keys')&&hint.left>=box.left&&hint.right<=box.right&&hint.bottom<=box.bottom&&hint.top>box.top+35
        }))
@@ -859,9 +864,8 @@ async function checkPhoneChat(browser,html){
        for(const length of [359,360,400]){
          await input.fill('a'.repeat(length))
          assert.equal(await chatPanel.locator('.draft-status').isVisible(),length>=360)
-         const button=await send.boundingBox(),field=await input.boundingBox()
-         assert.equal(button.x,sendBox.x)
-         assert(Math.abs(button.y+button.height/2-field.y-field.height/2)<1,'Send stays centered at '+length)
+         assert.equal((await send.boundingBox()).x,sendBox.x)
+         await checkSendPlacement(send,mobile)
        }
        await input.fill('one\ntwo\nthree\nfour\nfive\nsix\nseven')
        await visibleRows(7)
@@ -907,13 +911,12 @@ async function checkPhoneChat(browser,html){
        assert.equal(await menu.getAttribute('aria-label'),'Chat options')
        assert.equal(await send.getAttribute('aria-label'),'Send')
        assert.equal(await send.innerText(),'Send')
+       await checkSendPlacement(send,mobile)
        assert(await send.evaluate(button=>{
          const icon=button.querySelector(':scope > svg[aria-hidden="true"][focusable="false"]')
          const box=button.getBoundingClientRect(),mark=icon?.getBoundingClientRect()
          const label=button.querySelector('span').getBoundingClientRect()
-         const field=button.closest('.ask-area').querySelector('textarea').getBoundingClientRect()
-         return box.width>=76&&box.height>=76&&mark?.width>=32&&mark.height>=32&&
-           field.right<box.left&&box.right<=innerWidth&&Math.abs(box.top+box.bottom-field.top-field.bottom)<2&&
+         return mark?.width>=22&&mark.height>=22&&
            Math.abs(mark.top+label.bottom-box.top-box.bottom)<2&&
            mark.bottom<label.top&&label.bottom<=box.bottom&&label.height>0&&
            [mark,label].every(r=>Math.abs(r.x+r.width/2-box.x-box.width/2)<=2)&&
@@ -922,11 +925,8 @@ async function checkPhoneChat(browser,html){
        }),'Send has a centered plane above its label beside the draft at '+width)
        assert(await send.locator('svg path').evaluate(path=>{
          const inside=(x,y)=>path.isPointInFill(new DOMPoint(x,y))
-         for(let y=0.5;y<24;y++)for(let x=0.5;x<12;x++){
-           if(inside(x,y)!==inside(24-x,y))return false
-         }
-         return inside(12,3)&&inside(4,19)&&!inside(12,21)
-       }),'The Send plane points up with matching wings')
+         return inside(22,3)&&inside(3,11)&&inside(18,20)&&!inside(12,3)&&!inside(3,20)
+       }),'The folded Send plane points to the upper right')
        await input.fill('   ')
        assert(await send.isDisabled())
        await input.fill('')
@@ -1018,8 +1018,8 @@ async function checkPhoneChat(browser,html){
        const patientGreen='rgb(216, 246, 228)',agentBlue='rgb(229, 242, 255)'
        assert.equal(await patient.evaluate(composerFill),patientGreen)
        assert(await patient.locator('.privacy-note').isVisible())
-       assert(await keys.isVisible())
-       assert.equal(await keys.innerText(),mobile?'Enter adds a line.':'Enter adds a line. Ctrl + Enter to send.')
+       assert.equal(await keys.isVisible(),!mobile)
+       if(!mobile)assert.equal(await keys.innerText(),'Enter adds a line. Ctrl + Enter to send.')
        const hiddenPatient='Patient'+await patient.locator('time').textContent()+'Message redacted for privacy (show)'
        assert.equal(await patient.textContent(),hiddenPatient)
        const toggle=patient.getByRole('button')

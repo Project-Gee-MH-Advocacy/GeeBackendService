@@ -585,11 +585,11 @@ function startQuestions(page,countAnswer,activity){
  if(mobile){
   const keys=field.nextElementSibling
   keys.id='send-keys'
-  field.setAttribute('aria-describedby','send-keys ask-hint')
+  keys.append('Enter adds a line. ',node('kbd','Ctrl'),' + ',node('kbd','Enter'),' to send.')
   function syncShortcut(){
    field.onkeydown=mobile.matches?null:sendShortcut
-   keys.textContent='Enter adds a line.'
-   if(!mobile.matches)keys.append(' ',node('kbd','Ctrl'),' + ',node('kbd','Enter'),' to send.')
+   keys.hidden=mobile.matches
+   field.setAttribute('aria-describedby',mobile.matches?'ask-hint':'send-keys ask-hint')
    if(mobile.matches)field.removeAttribute('aria-keyshortcuts')
    else field.setAttribute('aria-keyshortcuts','Control+Enter Meta+Enter')
   }
