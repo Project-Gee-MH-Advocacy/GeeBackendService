@@ -378,7 +378,7 @@ async function checkPhoneChat(browser,html){
    }),'Dee and Gee should have the same emphasis')
    const mug=p.locator('main .signature + .story-postscript')
    assert.match(await mug.innerText(),/Wifey for Lifey/)
-   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where Grace used to sit.')
+   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where she used to sit.')
    assert(await mug.evaluate(el=>{
     const blocks=[...el.querySelectorAll('h3,figure,p')].map(n=>n.getBoundingClientRect())
     return blocks.length===6 && blocks.every((box,i)=>!i || box.top>=blocks[i-1].bottom-1)
@@ -442,12 +442,14 @@ async function checkPhoneChat(browser,html){
     assert.equal(await reader.locator('h1').isVisible(),false)
     assert.equal(await reader.locator('.story-source:visible').count(),1)
     if(record==='original-messages'){
-     const thread=section.getByRole('group',{name:'15 messages between Gabriel and Grace'})
+     const thread=section.getByRole('group',{name:'15 messages between Gabriel and his wife'})
      await checkThread(thread,15)
+     assert.deepEqual(await thread.locator('p:not(.mine) b').allTextContents(),Array(4).fill('My wife'))
      assert.equal(await link.textContent(),'Read 15 messages')
      const preview=reader.locator('#december-22-messages')
      const messages=await thread.locator('p span').allTextContents()
      assert.deepEqual(await preview.locator('p span').allTextContents(),[messages[0],messages[4]])
+     assert.equal(await preview.locator('p:not(.mine) b').textContent(),'My wife')
      assert.equal(await preview.locator('.message-gap').textContent(),'3 messages in between')
      assert.equal(await thread.locator('p span').last().textContent(),'Ok ill call then')
      assert.match(await section.innerText(),/File \[number withheld\]/)
@@ -456,10 +458,11 @@ async function checkPhoneChat(browser,html){
      assert.deepEqual(await section.locator('.mail-fields b').allTextContents(),['From','To','Date'])
      assert.equal(await section.locator('.mail-fields time').innerText(),'December 24, 2026 7:27 PM')
      assert.equal(await section.locator('.letter-paper>p').count(),14)
+     assert.equal(await section.locator('.letter-paper>p').first().textContent(),'Dear [name withheld],')
      assert(await section.locator('.letter-paper').evaluate(el=>
       /Cert #CA\d{6}\b/.test(el.innerText) && !el.querySelector('a[href^="mailto:"]') &&
       !el.innerHTML.includes('@') &&
-      [...el.querySelectorAll('.mail-fields span')].map(s=>s.textContent).join(',')==='Gabriel,Grace'))
+      [...el.querySelectorAll('.mail-fields span')].map(s=>s.textContent).join(',')==='Gabriel,Name withheld'))
     }
     for(const size of ['200','100']){
      await p.locator('#size').selectOption(size)
@@ -523,7 +526,7 @@ async function checkPhoneChat(browser,html){
    assert.equal(await personal.getAttribute('href'),'/my-story')
    assert.equal(await personal.getAttribute('target'),null)
    assert(await personal.isVisible())
-   assert.equal(await personal.textContent(),'Gabriel’s Personal Story →')
+   assert.equal(await personal.textContent(),'My Personal Story →')
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)
    const [rights,advocate,chat]=await p.locator('.actions a').evaluateAll(links=>links.map(el=>el.getBoundingClientRect().toJSON()))

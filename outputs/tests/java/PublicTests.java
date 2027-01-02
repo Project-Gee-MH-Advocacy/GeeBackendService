@@ -135,7 +135,7 @@ final class PublicTests extends Web {
             var home=c.get(host,"/",200);
             String page=str(home,"body");
             present(page,"id=\"visitorCount\">1,000<","href=\"/rights\">Explore Your Rights","mailto:"+contact,
-                "apple-mobile-web-app-capable","href=\"/manifest.webmanifest\"","class=\"story-action\" href=\"/my-story\"");
+                "apple-mobile-web-app-capable","href=\"/manifest.webmanifest\"","class=\"story-action\" href=\"/my-story\">My Personal Story");
             eq(c.updates.size(),2);check(c.fields().contains("gee_entry"));
             check(!home.containsKey("cookies")&&page.indexOf("let failure='resource'")<page.indexOf("<link rel=\"icon\""));
             var tokens=Pattern.compile("nonce=\"([^\"]+)\"").matcher(page).results().map(r->r.group(1)).toList();
@@ -170,14 +170,16 @@ final class PublicTests extends Web {
             absent(text[0].toLowerCase(Locale.ROOT),"<span>lol</span>","my answer was three letters long.");
             eq(matches(story,"class=\"story-source\""),2L);eq(matches(text[1],"class=\"source-back\""),4L);
             String[] records=text[1].split("<section class=\"story-source\" id=\"original-email\"",2);
-            present(text[0],"Read 15 messages");
-            present(records[0],"id=\"original-messages\" data-nosnippet","File [number withheld]","15 messages between Gabriel and Grace");
+            present(text[0],"Read 15 messages","<p class=\"essay-opening\">I wanted to call her.</p>",
+                "<em>I wanted to call her.</em>","<b>My wife</b>","<figcaption>To my wife<time");
+            present(records[0],"id=\"original-messages\" data-nosnippet","File [number withheld]","15 messages between Gabriel and his wife");
             eq(matches(records[0],"<span>"),15L);
+            eq(matches(records[0],"<b>My wife</b>"),4L);
             eq(matches(records[0],"[\\w.+-]+@[\\w.-]+|\\b[0-9]{6,}\\b"),0L);
             String email=records[1].split("</section>",2)[0];
             present(email,"data-nosnippet","class=\"mail-fields\"","2026-12-24T19:27","Regards,<br>Gabriel");
             absent(email,"mailto:","[number withheld]");eq(matches(email,"<strong>"),2L);
-            present(email,"<b>From</b><span>Gabriel</span>","<b>To</b><span>Grace</span>");
+            present(email,"<b>From</b><span>Gabriel</span>","<b>To</b><span>Name withheld</span>","Dear [name withheld],");
             String licence="Commercial Pilot License Cert #CA[0-9]{6}\\b";
             eq(matches(email,licence),1L);
             eq(matches(email.replaceAll(licence,""),"@|\\b[0-9]{6,}\\b"),0L);

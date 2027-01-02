@@ -664,7 +664,7 @@ assert.match(await page.locator('main #reflection').innerText(),/I think about t
    }),'Dee and Gee should have the same emphasis')
    const mug=page.locator('main .signature + .story-postscript')
    assert.match(await mug.innerText(),/Wifey for Lifey/)
-   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where Grace used to sit.')
+   assert.equal(await mug.locator('figcaption').innerText(),'This is the desk where she used to sit.')
    assert(await mug.evaluate(el=>{
     const blocks=[...el.querySelectorAll('h3,figure,p')].map(n=>n.getBoundingClientRect())
     return blocks.length===6 && blocks.every((box,i)=>!i || box.top>=blocks[i-1].bottom-1)
