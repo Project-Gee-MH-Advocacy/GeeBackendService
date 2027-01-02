@@ -572,6 +572,12 @@ async function checkPhoneChat(browser,html){
    const note=await p.locator('.hero .free').boundingBox(),journey=await personal.boundingBox()
    assert(note.x+note.width<journey.x && Math.abs(note.y+note.height/2-journey.y-journey.height/2)<1,
      'Keep the free-use note and journey side by side at '+width)
+   const lines=await p.locator('.action-info > *').evaluateAll(labels=>labels.map(label=>{
+     const range=document.createRange()
+     range.selectNodeContents([...label.childNodes].find(n=>n.nodeType===Node.TEXT_NODE && n.textContent.trim()))
+     return range.getClientRects().length
+   }))
+   assert.deepEqual(lines,[1,1],'Keep both labels on one line at '+width)
    assert(journey.height>=44 && journey.x+journey.width<=width+1)
    assert.equal(await personal.locator('svg').count(),0)
    assert.equal(await personal.getAttribute('aria-label'),null)

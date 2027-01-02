@@ -765,7 +765,12 @@ header .nav nav[aria-label=Main] a[aria-current]{background:linear-gradient(#f4f
 .action-info::after{content:"";width:1px;height:1.4em;background:#bb8648}
 .story-action{order:1;min-height:44px}
 @container (max-width:37rem){
- .action-info>*{flex:1}
+ /* Fit both labels on one line. Let larger text wrap at the chosen size. */
+ html:not(.enlarged) .action-info{
+  font:clamp(.7rem,4cqi,1rem)/1.4 "Arial Narrow","Roboto Condensed","Avenir Next Condensed",Arial,sans-serif;
+  font-size-adjust:ch-width .425;letter-spacing:-.015em;gap:1.8%
+ }
+ .enlarged .action-info>*{flex:1}
  .free svg,.story-action span{display:none}
 }
 /* At high text zoom give each line the full width. */
