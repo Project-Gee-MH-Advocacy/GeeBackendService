@@ -617,6 +617,27 @@ function guideChoices(){
 if($('.knowledge'))mountKnowledgeBase($('#kb-browser'))
 if($('.guide'))guideChoices()
 const servicePath=location.pathname
+/* Recruitment banner */
+const banner=$('.recruit')
+if(banner&&['/','/landing'].includes(servicePath)){
+ // Cookie access can throw. Closing still works for the current page.
+ function dismissed(){
+  try{return document.cookie.split(';').some(part=>part.trim()==='geeBannerClosed=1')}
+  catch{return false}
+ }
+ banner.hidden=dismissed()
+ banner.querySelector('button').onclick=()=>{
+  banner.hidden=true
+  $('#intro').focus({preventScroll:true})
+  try{document.cookie='geeBannerClosed=1; Domain=projectgee.com; Path=/; Max-Age=34560000; Secure; SameSite=Lax'}catch{}
+ }
+ function syncBanner(){
+  if(!banner.hidden&&dismissed())banner.hidden=true
+ }
+ addEventListener('pageshow',e=>{if(e.persisted)syncBanner()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncBanner()})
+}
+/* End recruitment banner */
 const isStats=servicePath==='/rights/how-it-works'&&new URLSearchParams(location.search).get('view')==='stats'
 const entry=isStats?null:{'/get-help':'support','/rights/privacy':'privacy','/rights/why-gee':'story','/rights/how-it-works':'how-it-works'}[servicePath]
 const topic=servicePath==='/rights'&&new URLSearchParams(location.search).get('topic')

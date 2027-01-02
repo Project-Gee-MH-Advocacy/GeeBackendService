@@ -745,11 +745,20 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
 .home-share .share-result:empty{display:none}
 /* End share panel */
 /* Homepage reading rhythm and paths to support */
-.recruit{background:linear-gradient(110deg,#e0f1ef,#f5fbf6 55%,#e8f6ed);color:var(--ink);border-bottom:1px solid var(--border)}
-.recruit .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 1.2em;text-align:center;font-size:.94rem;line-height:1.4;padding-block:4px}
+.recruit{position:relative;--edge:max(2%,env(safe-area-inset-left),env(safe-area-inset-right));background:linear-gradient(110deg,#e0f1ef,#f5fbf6 55%,#e8f6ed);color:var(--ink);border-bottom:1px solid var(--border)}
+.recruit button{position:absolute;right:var(--edge);top:4px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.recruit button svg{width:28px;height:28px;padding:3px;border-radius:50%;background:#ffffff90;border:1px solid var(--border);stroke-width:2.2}
+.recruit button:hover svg{background:var(--teal);color:white}
+.recruit button:focus-visible{outline:3px solid var(--teal);outline-offset:-4px}
+.recruit .wrap{
+ /* Reserve the same space on both sides for the 44px close button. */
+ max-width:calc(100% - 88px - 2 * var(--edge));padding-block:4px;
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 1.2em;
+ text-align:center;font-size:.94rem;line-height:1.4
+}
 .recruit strong{color:var(--teal)}
 .recruit p{text-wrap:balance}
-.recruit a{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;flex:none}
+.recruit a{display:inline-flex;align-items:center;justify-content:center;gap:.45em;min-height:44px;max-width:100%;flex:none}
 .recruit svg{width:1.2em;height:1.2em}
 @media(max-width:600px){
  .recruit .wrap{padding-block:12px 0}
@@ -761,6 +770,10 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
 .hero .story-action{min-height:44px;margin-top:5px;color:var(--teal);font:600 .94rem system-ui;text-decoration:none}
 .hero .story-action span{font-size:1.2em}
 .hero .story-action:hover{text-decoration:underline}
+@media(max-width:760px){
+ .hero .copy{padding-bottom:14px}
+}
+/* Home details */
 .help h2{text-align:left;text-wrap:balance;letter-spacing:-.035em}
 .help .choices{gap:0;margin-top:1.85rem}
 .help .choices a{border-radius:0;gap:16px;min-width:0}
@@ -779,9 +792,6 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
  .promise .letter{position:relative}
  .promise .letter::before{content:"";position:absolute;top:2%;height:96%;left:-6%;width:1px;background:linear-gradient(transparent,#8fbbb0 20%,#8fbbb0 80%,transparent)}
 }
-@media(min-width:761px) and (max-width:960px){
- .hero .free{font-size:.875rem}
-}
 @media(min-width:851px) and (max-width:1080px){
  .help .choices a{display:flex;flex-direction:column}
  .help .choices a div{flex:1}
@@ -792,7 +802,6 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
  .help .choices a{padding:22px 0;gap:16px}
 }
 @media(max-width:760px){
- .hero .copy{padding-bottom:14px}
  .help h2::before,.help h2::after{display:none}
  .help h2{max-width:16em}
  .help .choices{margin-top:8px}
@@ -806,6 +815,7 @@ html.enlarged header .nav nav[aria-label=Main] a:nth-child(3n+4)::after{display:
 html.enlarged .help .choices{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 html.enlarged .help .choices a{display:block;padding:18px;overflow-wrap:anywhere}
 html.enlarged .help .choices h3{margin-top:.55em}
+/* End home details */
 
 /* The menu and Close button share the top bar. */
 body>dialog[open]:has(.gee){width:90vw;max-width:100%;border-block:0;border-radius:0;box-shadow:0 0 42px #0c38430f}

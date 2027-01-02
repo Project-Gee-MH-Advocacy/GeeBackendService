@@ -115,6 +115,15 @@ final class TestSites {
         check(SiteBuild.matchingCatalogue(result, generated).equals(original));
         check(!result.contains("oldCodeMustNotRun"));
         check(result.contains("Go to latest reply"));
+        String[] documents = result.split(ESSAY, -1);
+        check(!documents[1].contains("document.cookie"));
+        String pageBody = documents[0];
+        reject(() -> SiteBuild.checkStorage(pageBody + "document.cookie"));
+        reject(() -> SiteBuild.checkStorage(pageBody.replace("Secure; SameSite=Lax", "SameSite=None")));
+        reject(() -> SiteBuild.checkStorage(pageBody.replace("/* End recruitment banner */",
+            "document.cookie='extra=1'\n/* End recruitment banner */")));
+        reject(() -> SiteBuild.checkStorage(pageBody + "localStorage"));
+        reject(() -> SiteBuild.checkStorage(pageBody + "sessionStorage"));
     }
 
     private static void catalogue() throws Exception {
