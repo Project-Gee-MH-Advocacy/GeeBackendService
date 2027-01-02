@@ -147,6 +147,8 @@ header .nav :is(.language:hover,#zoom:hover,#zoom[aria-expanded=true]){backgroun
 }
 @media(max-width:359px){
  header .nav :is(.language,#zoom){width:46px;font-size:14px}
+ /* Allow for the wider Arial fallback between the two phone controls. */
+ .masthead .brandText{font-size:18px}
  .masthead .motto{font-size:min(7.4px,2.14vw)}
  header .nav :is(.language,#zoom).language{display:grid;grid-template-columns:auto auto;align-content:center;justify-items:center;font-size:12px}
  .language svg{grid-column:1/-1}
