@@ -174,7 +174,7 @@ const root=process.argv[2]
   assert.deepEqual(bodies.slice(1),socialTurns.map(()=>'a30007'))
   for(const prompt of ['Hi, what are my rights?','Hey, hello! What are my rights?']){
    await ask(prompt)
-   assert.equal(await lastTurn.locator(':scope > div').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(225, 246, 232)')
+   assert.equal(await lastTurn.locator(':scope > div').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(229, 242, 255)')
    assert.match(await lastTurn.innerText(),/in writing and aloud/)
    assert.match(await lastTurn.locator('.answer-opening').innerText(),/your rights explained/)
    assert.equal(await lastTurn.locator('a[href$="#section34"]').count(),1)
